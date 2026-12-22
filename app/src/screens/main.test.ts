@@ -4,11 +4,13 @@ import { createLiquid, splash, step, wave } from './tank';
 import { setTripExcluded } from './trips';
 
 describe('Combined main screen', () => {
-  it('shows the three prototype levels and warns before rounding', () => {
+  it('shows the three prototype levels and checks low fuel after rounding', () => {
     expect(rangeDisplay(3400 / 7.2)).toEqual({ km: 470, low: false });
     expect(rangeDisplay(600 / 7.2)).toEqual({ km: 80, low: true });
     expect(rangeDisplay(5000 / 7.2)).toEqual({ km: 690, low: false });
-    expect(rangeDisplay(99.9)).toEqual({ km: 99, low: true });
+    expect(rangeDisplay(94.9)).toEqual({ km: 90, low: true });
+    expect(rangeDisplay(95)).toEqual({ km: 100, low: false });
+    expect(rangeDisplay(99.9)).toEqual({ km: 100, low: false });
     expect(rangeDisplay(100)).toEqual({ km: 100, low: false });
   });
   it('shows the latest included trip, including after undo', () => {

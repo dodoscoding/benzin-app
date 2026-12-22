@@ -1,9 +1,8 @@
 import type { Drive } from './trips';
 
 export function rangeDisplay(km: number) {
-  const low = km < 100;
   const rounded = Math.round(km / 10) * 10;
-  return { low, km: low && rounded === 100 ? Math.floor(km) : rounded };
+  return { low: rounded < 100, km: rounded };
 }
 
 export function latestTrip(trips: readonly Drive[]) {
