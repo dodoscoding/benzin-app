@@ -209,6 +209,20 @@ describe('odometer readings', () => {
     expect(fuel?.litres).toBeCloseTo(32.15); // 300 km, all on the highway like the trip
   });
 
+  it('take off missing km even when they are few', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip()],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1201 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(38.04); // 201 km on the highway
+  });
+
   it('leave trips in another car out of the comparison and the mix', () => {
     const { fuel } = estimate(
       history({
@@ -280,6 +294,36 @@ describe('odometer readings', () => {
       }),
     );
     expect(fuel?.litres).toBeCloseTo(43);
+  });
+});
+
+describe('a tank of another size', () => {
+  const car = { tankLitres: 40, averageConsumption: 7 };
+
+  it('sets the level and the 5% margin of a level reading', () => {
+    const { fuel } = estimate(history({ car, levelReadings: [{ time: 0, level: 0.5 }] }));
+    expect(fuel?.litres).toBeCloseTo(20);
+    expect(fuel?.lowest).toBeCloseTo(18);
+    expect(fuel?.highest).toBeCloseTo(22);
+  });
+
+  it('sets the level and the 2% margin of a full fill-up', () => {
+    const { fuel } = estimate(history({ car, fillUps: [fullAt(0)] }));
+    expect(fuel?.litres).toBeCloseTo(40);
+    expect(fuel?.lowest).toBeCloseTo(39.2);
+    expect(fuel?.highest).toBeCloseTo(40);
+  });
+
+  it('limits what a partial fill-up can add', () => {
+    const levelReadings = [{ time: 0, level: 0.9 }];
+    const { fuel } = estimate(history({ car, levelReadings, fillUps: [partial(HOUR, 10)] }));
+    expect(fuel?.litres).toBeCloseTo(40);
+  });
+
+  it('is what a pump error is a share of', () => {
+    const fillUps = [fullAt(0), fullAt(4 * HOUR, 10)];
+    const { pumpErrors } = estimate(history({ car, fillUps, trips: [trip()] }));
+    expect(pumpErrors[0].error).toBeCloseTo(0.0475, 4); // 28.1 L expected, so 1.9 L short of 40 L
   });
 });
 
