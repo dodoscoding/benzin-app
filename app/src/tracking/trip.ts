@@ -1,0 +1,68 @@
+export type TripPoint = {
+  id: string;
+  time: number; // ms since epoch
+  latitude: number;
+  longitude: number;
+  accuracy: number; // metres
+  speed: number; // m/s, negative when unknown
+};
+
+export type Trip = {
+  startedAt: number;
+  endedAt: number;
+  distanceKm: number;
+  averageMovingKmh: number;
+};
+
+const MAX_ACCURACY_M = 50;
+const MIN_TRIP_KM = 0.5;
+const DRIVING_MPS = 7; // about 25 km/h: faster than walking or running
+const MIN_DRIVING_POINTS = 3;
+const ROLLING_MPS = 4; // trims the walk to and from the car
+const MOVING_MPS = 1.5;
+const EARTH_RADIUS_KM = 6371;
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+export function distanceKm(a: TripPoint, b: TripPoint): number {
+  const dLat = radians(b.latitude - a.latitude);
+  const dLon = radians(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Turns recorded points into a car trip, or null when they are not one. */
+export function summariseTrip(points: TripPoint[]): Trip | null {
+  const usable = points
+    .filter((p) => p.accuracy >= 0 && p.accuracy <= MAX_ACCURACY_M)
+    .sort((a, b) => a.time - b.time);
+
+  if (usable.filter((p) => p.speed >= DRIVING_MPS).length < MIN_DRIVING_POINTS) return null;
+
+  const first = usable.findIndex((p) => p.speed >= ROLLING_MPS);
+  const last = usable.findLastIndex((p) => p.speed >= ROLLING_MPS);
+  const driven = usable.slice(first, last + 1);
+
+  let totalKm = 0;
+  let movingKm = 0;
+  let movingHours = 0;
+  for (let i = 1; i < driven.length; i++) {
+    const km = distanceKm(driven[i - 1], driven[i]);
+    const hours = (driven[i].time - driven[i - 1].time) / 3_600_000;
+    totalKm += km;
+    if (hours > 0 && (km * 1000) / (hours * 3600) >= MOVING_MPS) {
+      movingKm += km;
+      movingHours += hours;
+    }
+  }
+  if (totalKm < MIN_TRIP_KM) return null;
+
+  return {
+    startedAt: driven[0].time,
+    endedAt: driven[driven.length - 1].time,
+    distanceKm: totalKm,
+    averageMovingKmh: movingHours > 0 ? movingKm / movingHours : 0,
+  };
+}
