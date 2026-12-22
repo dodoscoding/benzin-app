@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- Throwaway Benzin UI study. Should the car, range or trip history lead? ?variant=A|B|C -->
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benzin · Tasarım prototipi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:white;background:radial-gradient(ellipse at 38% 30%,#243144,transparent 65%),#0c1017;font:14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;min-height:100vh}
+main{display:flex;align-items:center;justify-content:center;gap:clamp(35px,8vw,130px);min-height:100vh;padding:28px 14px 96px}
+article,.widget{--muted:#a9b5c5;--accent:#60caff;--panel:#ffffff0d;--line:#ffffff1a;background:#090e15;color:#fafcff}
+article{width:min(380px,100%);border-radius:44px;box-shadow:0 0 0 6px #05070a,0 0 0 8px #56606b,0 24px 60px #0006;padding:19px 21px 10px;overflow:hidden}
+article:after{content:'';display:block;margin:20px auto 0;width:118px;height:4px;background:currentColor;border-radius:4px}
+.row,header,button,nav,.status{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.status{padding:0 9px 20px;font-weight:600;font-size:13px}.status svg{width:66px}
+header{margin-bottom:16px}h1,h2,p{margin:0}h1{font:28px Georgia,serif;letter-spacing:-.7px}h2{font-size:17px;font-weight:550;letter-spacing:-.3px}
+small,p{color:var(--muted);font-size:12px;line-height:1.55}small{display:block}
+button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;background:var(--panel);border-radius:13px;min-height:43px;justify-content:center;padding:0 12px;font-weight:500}button:hover{filter:brightness(1.2);box-shadow:inset 0 0 0 1px #7cbfee}svg{width:20px;vertical-align:middle;flex-shrink:0}
+.A{background:radial-gradient(ellipse 96% 28% at 50% 32%,#456b8a,#19293c 53%,transparent 100%),linear-gradient(#121a26,#080c12 65%)}
+.car{display:block;width:100%;margin:24px auto 14px;filter:drop-shadow(0 10px 8px #0009)}
+.card{background:linear-gradient(125deg,#ffffff10,#ffffff04);border:1px solid var(--line);border-radius:20px;padding:17px}
+.num{font-size:43px;font-weight:350;letter-spacing:-1.9px;line-height:1.2}.unit{font-size:.46em;letter-spacing:0;font-weight:400}
+.track{height:6px;border-radius:6px;background:var(--line);margin:13px 0;overflow:hidden}.track div{height:100%;background:linear-gradient(90deg,#1486eb,var(--accent));border-radius:6px}
+.accent{color:var(--accent)}.actions{margin:15px 0 24px}.actions button{flex:1;font-size:13px;white-space:nowrap;padding:0 6px}.primary{background:#0878da;color:white}
+.trip{width:100%;background:none;padding:12px 0;border-radius:0;text-align:left;justify-content:start;gap:12px;border-bottom:1px solid var(--line)}
+.trip b{font-weight:500;margin-left:auto}.trip i{background:var(--panel);padding:10px;border-radius:50%;color:var(--accent)}.trip>svg{width:15px;color:var(--muted)}.trip small{margin-top:3px}
+aside{width:min(342px,100%)}.kicker{color:#afbed1;font-size:11px;font-weight:600;letter-spacing:1.8px;margin:0 0 12px}
+.widget{border-radius:26px;height:160px;padding:17px;position:relative;box-shadow:0 12px 32px #0003,inset 0 1px #ffffff18;margin-bottom:28px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.widget.A{background:radial-gradient(ellipse at 80% 45%,#344f6d,transparent 74%),#0b111c}
+.widget img{position:absolute;width:52%;right:10px;top:39px}.widget .num{font-size:34px}.widget .track{margin:6px 0}.mini{width:160px}.mini img{position:static;width:84%;margin:auto}.mini .num{font-size:26px}.mini small{font-size:11px}
+.demo{background:#ffffff09;border:1px solid #ffffff16;border-radius:18px;padding:14px;--muted:#adbed1}.demo button{font-size:12px;padding:0 8px;flex:1;min-height:35px;background:#ffffff09}.demo button.active{background:#d9ecff;color:#142339}.demo p{margin-top:10px}
+nav{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#f4f7fc;color:#141b28;padding:4px;border-radius:40px;box-shadow:0 6px 32px #0007;z-index:3;white-space:nowrap}nav button{border-radius:50%;width:43px}nav strong{min-width:170px;text-align:center;font-size:14px}
+.B{--accent:#59e6ee;background:radial-gradient(circle at 50% 31%,#103346,#07111c 49%)}.B h1{font:600 19px inherit;font-family:inherit;font-size:20px}.dial{position:relative;width:100%;aspect-ratio:1.23;text-align:center}.dial>svg{width:100%;position:absolute;inset:0}.dial section{position:absolute;inset:32% 0 auto}.dial .num{font-size:65px}.dial b{display:block;margin-top:8px;font-size:18px}.B .primary{background:#77edf3;color:#05202c;border-radius:30px}.B .actions{margin:18px 0}.B .actions button:last-child{border-radius:30px}.widget .dial{width:144px;margin:auto}.widget .dial .num{font-size:29px}.widget .dial b{font-size:13px;margin:4px}.widget .dial section{top:35%}.mini .dial{width:100%}.widget.B{text-align:center}.widget.B .row{justify-content:space-around}
+.C{--accent:#155fb5;--muted:#526479;--line:#15283e22;--panel:#dbe5ef;background:linear-gradient(150deg,#fff,#e2eaf3);color:#112337}.C h1{font-size:31px}.C .track{height:11px;mask:repeating-linear-gradient(to right,#000 0 3%,transparent 3% 3.6%)}.C .trip i{background:transparent;padding:5px}.C .trip{padding:16px 0}.C .actions{margin:20px 0 10px}.C .primary{background:#102e52}.C .num{font-weight:500}.summary{margin:20px 0 26px}.summary img{width:45%}.C .card{background:white;margin-top:18px}.C .card h2{margin-bottom:6px}
+dialog{background:#152132;color:white;width:min(344px,94%);border:1px solid #415065;border-radius:25px;padding:23px;--muted:#bac9d8;--panel:#ffffff12}dialog::backdrop{background:#030912ab;backdrop-filter:blur(5px)}dialog p{margin:15px 0;font-size:14px}input[type=number]{display:block;background:#080e19;border:1px solid #455367;padding:12px;width:100%;border-radius:12px;margin:10px 0;font-size:20px}dialog .primary{width:100%;margin-top:18px}
+@media(max-width:785px){main{flex-direction:column;gap:42px}article{padding-inline:16px}aside{padding:0 6px}nav{bottom:8px}.actions button{font-size:12px}}
+</style>
+<main><article></article><aside></aside></main>
+<nav><button aria-label="Önceki" onclick="cycle(-1)">←</button><strong></strong><button aria-label="Sonraki" onclick="cycle(1)">→</button></nav>
+<dialog><form></form></dialog>
+<script>
+const $=q=>document.querySelector(q), names={A:'Garaj',B:'Menzil',C:'Yolculuklar'}
+let v=new URLSearchParams(location.search).get('variant')
+if(!Object.hasOwn(names,v))v='A'
+const paths={pump:'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4m1 1v4h3',meter:'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6M6 12h1m5-6v1m5 5h1',road:'M3 21 7 3m14 18L17 3M12 3v3m0 4v4m0 4v3',next:'m9 6 6 6-6 6',info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6m0-10v.5',city:'M3 21V4h11v17m0-13h7v13M2 21h20M7 8h3m-3 4h3m-3 4h3'}
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const car='<img src="sedan.png" alt="" class="car">',fmt=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})
+const trips=[['Şehir içi','Bugün · 08:12 – 08:46',18.4,8.4],['Şehir dışı','Dün · 17:20 – 18:05',62.8,5.95]]
+let level,err,odo,stamp,corrected,ignored,scenario,pct,km,band
+function reset(i){scenario=i;level=[34,6,50][i];err=1+(50-level)*.1;odo=48210;stamp='08:46';corrected=i===2?'Bugün':'18 Ara';ignored=[];render()}
+function cycle(d){v='ABC'[('ABC'.indexOf(v)+d+3)%3];let url=new URL(location);url.searchParams.set('variant',v);history.replaceState(null,'',url);render();scrollTo(0,0)}
+onkeydown=e=>{if(!$('dialog').open&&!e.target.matches('input,textarea,[contenteditable]')&&['ArrowLeft','ArrowRight'].includes(e.key))cycle(e.key==='ArrowLeft'?-1:1)}
+const bar=()=>'<div class="track"><div style="width:'+pct+'%;'+(pct<=15?'background:#e99632':'')+'"></div></div>'
+const range=()=>'<span class="num">'+km+' <span class="unit">km</span></span>'
+function dial(big=false){return `<div class="dial"><svg viewBox="0 0 300 244" fill="none"><path id="arc${big?'Big':''}" d="M43 235 A134 134 0 1 1 257 235" stroke="#304759" stroke-width="10"/><path d="M43 235 A134 134 0 1 1 257 235" stroke="${pct<=15?'#ffa836':'#59e6ee'}" stroke-linecap="round" stroke-width="10" pathLength="100" stroke-dasharray="${pct} 100"/><path d="M56 225 A118 118 0 1 1 244 225" stroke="#73899d" stroke-width="6" stroke-dasharray="1 9"/></svg><section>${big?'<small>Tahmini menzil</small>':''}${range()}<b class="accent">${icon('pump')} %${pct}</b></section></div>`}
+const actions=()=>'<div class="row actions"><button class="primary" onclick="sheet(1)">'+icon('pump')+' Yakıt ekle</button><button onclick="sheet(2)">'+icon('meter')+' Km gir</button></div>'
+function list(){return '<h2>Son yolculuklar</h2>'+trips.map(([type,time,d],i)=>`<button class="trip" onclick="sheet(${3+i})"><i>${icon(i?'road':'city')}</i><span>${ignored[i]?'Başka araç':type}<small>${time}</small></span><b>${fmt(d)} km</b>${icon('next')}</button>`).join('')}
+const head=title=>`<header><div><h1>${title}</h1><small>${v==='A'?'':'C 200 · '}Son güncelleme ${stamp}</small></div><button aria-label="Tahmin bilgisi" onclick="sheet(0)">${icon('info')}</button></header>`
+const details=()=>`<small>Tahmini yakıt ${band} L</small><small>Son düzeltme · ${corrected}</small>`
+function VariantA(){return head('C 200')+car+`<div class="card"><div class="row"><div><small>Tahmini menzil</small>${range()}</div><h2 class="accent">${icon('pump')} %${pct}</h2></div>${bar()+details()}</div>`+actions()+list()}
+function VariantB(){return head('Yakıt durumu')+dial(true)+`<div class="row"><h2>${fmt(level)} / 50 L</h2><div>${details()}</div></div>`+actions()+list()}
+function VariantC(){return head('Sürüş günlüğü')+`<div class="summary"><div class="row"><div><small>Tahmini menzil</small>${range()}</div>${car}</div>${bar()}<div class="row"><h2>%${pct} · ${fmt(level)} L</h2><small>${band} L aralığında</small></div></div>`+list()+`<div class="card"><h2>${odo.toLocaleString('tr-TR')} km</h2><small>Kilometre sayacı · Son düzeltme ${corrected}</small></div>`+actions()}
+function widget(mini){
+let foot='<small>Güncelleme '+stamp+'</small>',fuel=icon('pump')+' %'+pct
+if(v==='B')return mini?dial()+foot:'<div class="row">'+dial()+'<div><h2>C 200</h2><p>'+fmt(level)+' L kaldı</p>'+foot+'</div></div>'
+if(v==='C')return '<div class="row"><b>'+fuel+'</b>'+(mini?'':'C 200')+'</div>'+range()+bar()+'<div class="row">'+foot+(mini?'':'<small>Son sürüş · '+(trips.find((t,i)=>!ignored[i])?.[2]?.toLocaleString('tr-TR')??'—')+' km</small>')+'</div>'
+return '<div class="row"><b>C 200</b><b class="accent">%'+pct+'</b></div>'+car+range()+(mini?'':'<div style="width:39%">'+bar()+'</div>')+foot
+}
+function render(){
+pct=Math.round(level*2);km=Math.round(level*100/7.2);band=fmt(Math.max(0,level-err))+'–'+fmt(Math.min(50,level+err))
+$('article').className=v
+$('article').innerHTML='<div class="status">9:41<svg viewBox="0 0 66 14" fill="currentColor"><path d="M0 13v-3h3v3m2 0V7h3v6m2 0V4h3v9m2 0V1h3v12M23 4Q31-3 39 4l-2 2Q31 1 25 6M26 8Q31 3 36 8l-2 2q-3-3-6 0M29 11q2-2 4 0l-2 2"/><rect x="44" y="2" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="46" y="4" width="16" height="6" rx="1"/></svg></div>'+({A:VariantA,B:VariantB,C:VariantC}[v])()
+$('aside').innerHTML=[false,true].map(m=>`<div class="kicker">${m?'KÜÇÜK':'ORTA'} WIDGET</div><div class="widget ${v} ${m?'mini':''}">${widget(m)}</div>`).join('')+`<div class="demo"><div class="kicker">BENZİN · PROTOTİP</div><div class="row">${['Normal','Az yakıt','Dolu depo'].map((s,i)=>'<button class="'+(scenario===i?'active':'')+'" onclick="reset('+i+')">'+s+'</button>').join('')}</div><p>Örnek veri · 50 L depo · 7,2 L/100 km<br>Senaryo seçimi girişleri sıfırlar.</p></div>`
+$('strong').textContent=v+' · '+names[v]
+}
+function sheet(n){
+const t=trips[n-3],form=$('form'),dlg=$('dialog')
+form.innerHTML=`<div class="row"><h2>${['Yakıt tahmini','Yakıt ekle','Kilometre sayacı'][n]||t[0]}</h2><button type="button" aria-label="Kapat" onclick="$('dialog').close()">×</button></div>`+
+(n===0?`<p>Depoda yaklaşık ${fmt(level)} L yakıt var. Tahmin aralığı ${band} L.</p><p>Menzil, 7,2 L/100 km örnek tüketimle hesaplanır. Araçtan canlı veri alınmaz.</p><p>Son sayaç kaydı · ${odo} km</p>`:
+n===1?'<p>Depo kapasitesi 50 L</p><label>Alınan yakıt (L)<input name="amount" type="number" step=".1" min=".1" max="50" required></label><label><input name="full" type="checkbox"> Depoyu doldurdum</label>':
+n===2?`<p>Son kayıt ${odo} km. Bu örnekte aradaki mesafe kaydedilmemiş sürüş sayılır.</p><label>Güncel km<input name="amount" type="number" min="${odo}" required></label>`:
+`<p>${t[1]}</p><p>${fmt(t[2])} km · ${fmt(t[2]*t[3]/100)} L</p>`)+(n?'<button class="primary">'+(t?(ignored[n-3]?'Aracıma dahil et':'Bu benim aracım değil'):'Kaydet')+'</button>':'')
+form.onsubmit=e=>{e.preventDefault();let x=Number(form.elements.amount?.value)
+if(n===1){if(form.elements.full.checked){level=50;err=1}else level+=x;corrected='Bugün'}
+if(n===2){let used=(x-odo)*.072;level-=used;err+=used*.1;odo=x;corrected='Bugün'}
+if(t){let i=n-3;ignored[i]=!ignored[i];level+=(ignored[i]?1:-1)*t[2]*t[3]/100}
+level=Math.max(0,Math.min(50,level));stamp=new Date().toTimeString().slice(0,5);scenario=-1;dlg.close();render()}
+dlg.showModal()
+}
+reset(0)
+</script></html>
