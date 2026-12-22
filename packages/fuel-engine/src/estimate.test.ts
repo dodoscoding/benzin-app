@@ -671,6 +671,15 @@ describe('fuel use in a learning interval', () => {
     expect(consumption.city).toBeCloseTo(10); // 30 L over 300 km
   });
 
+  it('includes a partial fill-up at the same moment as the full one, however they are listed', () => {
+    const city = (...atFourHours: FuelHistory['fillUps']) =>
+      estimate(history({ fillUps: [fullAt(0), ...atFourHours], trips: [cityTrip(HOUR, 250)] }))
+        .consumption.city;
+    const [part, full] = [partial(4 * HOUR, 10), fullAt(4 * HOUR, 15)];
+    expect(city(part, full)).toBeCloseTo(10); // 25 L over 250 km
+    expect(city(full, part)).toBeCloseTo(10);
+  });
+
   it('starts at the first full fill-up, not at an earlier level reading', () => {
     const { consumption } = estimate(
       history({

@@ -28,10 +28,12 @@ export function estimate(history: FuelHistory): Estimate {
     ...checks.flatMap((check) => check.missing),
   ];
   const warnings: Warning[] = checks.at(-1)?.otherCar ? [{ kind: 'otherCar' }] : [];
+  // A partial fill-up at the same moment as a full one belongs to the tank that was filled.
+  const partialFirst = [...fillUps].sort((a, b) => Number(a.full) - Number(b.full));
   // The sort is stable, so this is also the order for entries at the same moment.
   const entries: Entry[] = [
     ...checks.map((check) => ({ kind: 'odometerCheck' as const, ...check })),
-    ...fillUps.map((fillUp) => ({ kind: 'fillUp' as const, ...fillUp })),
+    ...partialFirst.map((fillUp) => ({ kind: 'fillUp' as const, ...fillUp })),
     ...levelReadings.map((reading) => ({ kind: 'levelReading' as const, ...reading })),
   ].sort((a, b) => a.time - b.time);
   const learning = startLearning(car);
