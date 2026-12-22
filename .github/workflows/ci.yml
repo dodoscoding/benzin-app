@@ -1,39 +1,20 @@
-name: API
+name: App
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      DJANGO_SECRET_KEY: ephemeral-ci-only
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-node@v6
         with:
-          python-version: '3.11'
-          cache: pip
-      - run: pip install -r requirements.txt
-      - run: python manage.py check
-      - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py migrate --noinput
-      - run: python manage.py test
-  delivery:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-      - run: docker build -t benzin-api:${{ github.sha }} .
-      - name: Smoke test
-        run: |
-          docker run -d --name api -e DJANGO_SECRET_KEY=smoke-test-only -p 127.0.0.1:8000:8000 benzin-api:${{ github.sha }}
-          curl --retry 12 --retry-delay 2 --retry-all-errors --max-time 5 -fsS http://127.0.0.1:8000/health/ || { docker logs api; exit 1; }
-      - run: docker save benzin-api:${{ github.sha }} | gzip > benzin-api.tar.gz
-      - uses: actions/upload-artifact@v6
-        with:
-          name: benzin-api-${{ github.sha }}
-          path: benzin-api.tar.gz
-          retention-days: 7
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npx expo export --platform ios
+        working-directory: app

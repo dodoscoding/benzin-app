@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "Benzin",
+    "slug": "benzin",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.altanesmer.benzin",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Benzin, yolculuk mesafesini ölçmek için konumunuzu kullanır.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Benzin, yolculukları uygulama kapalıyken de algılamak için konumunuzu kullanır. Konum verisi telefonunuzda kalır.",
+        "NSMotionUsageDescription": "Benzin, yolculuğun başladığını ve bittiğini anlamak için hareket verisini kullanır.",
+        "UIBackgroundModes": [
+          "location",
+          "fetch",
+          "processing"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.transistorsoft.fetch",
+          "com.transistorsoft.customtask"
+        ]
+      }
+    },
+    "plugins": [
+      "./plugins/withEmbeddedJs",
+      "expo-sqlite",
+      "react-native-background-geolocation",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "extraPods": [
+              {
+                "name": "TSLocationManager",
+                "podspec": "https://raw.githubusercontent.com/transistorsoft/native-background-geolocation/4.10.0/TSLocationManager.podspec"
+              }
+            ]
+          }
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "FuelWidget",
+              "displayName": "Benzin",
+              "description": "Tahmini yakıt durumu",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+import { registerRootComponent } from 'expo';
+import App from './App';
+import { prepareDriveTest } from './src/driveTest';
+
+// Outside React, so it also runs when iOS launches the app in the background.
+prepareDriveTest().catch((error) => console.error('Tracking setup failed', error));
+
+registerRootComponent(App);
