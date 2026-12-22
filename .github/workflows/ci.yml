@@ -9,8 +9,8 @@ jobs:
     env:
       DJANGO_SECRET_KEY: ephemeral-ci-only
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: pip
@@ -25,14 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: docker build -t benzin-api:${{ github.sha }} .
       - name: Smoke test
         run: |
           docker run -d --name api -e DJANGO_SECRET_KEY=smoke-test-only -p 127.0.0.1:8000:8000 benzin-api:${{ github.sha }}
-          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/health/ || { docker logs api; exit 1; }
+          curl --retry 12 --retry-delay 2 --retry-all-errors --max-time 5 -fsS http://127.0.0.1:8000/health/ || { docker logs api; exit 1; }
       - run: docker save benzin-api:${{ github.sha }} | gzip > benzin-api.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: benzin-api-${{ github.sha }}
           path: benzin-api.tar.gz
