@@ -1,0 +1,252 @@
+<!doctype html>
+<!-- APPROVED 22 December 2026: this is the main screen design to build. Rewrite it in the app; do not ship this file.
+     Still open: real side and rear car images for slides two and three.
+     PROTOTYPE, throwaway. Question: does a liquid tank bar work better than a big km number as the main screen's answer?
+     Vitrin's screen with whole-car slides, Dolum's widgets in blue, the fuel dial behind the range.
+     ?theme=koyu|acik|oto  &yakit=normal|az|dolu  &sayfa=ana|yakit|yolculuklar -->
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benzin tasarım prototipi</title>
+<style>
+:root{--ground:#12171f;--raised:#1f2733;--line:#323d4c;--ink:#f1f5fa;--muted:#a3b0c1;--blue:#3fa4ff;--on-blue:#03172c;--amber:#f5ab3d;--on-amber:#2b1900;--stage:#080b10;color-scheme:dark}
+:root[data-theme=light]{--ground:#e8edf3;--raised:#fafcfe;--line:#c5cfdb;--ink:#121a24;--muted:#4e5c6d;--blue:#0a63d6;--on-blue:#f4f9ff;--amber:#a85a00;--on-amber:#fff8ee;--stage:#cfd8e2;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--stage);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+svg{display:block;flex-shrink:0}img{display:block}
+small{font-size:13px;color:var(--muted)}
+.wide{font-stretch:expanded;font-variation-settings:"wdth" 132;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+main{display:flex;justify-content:center;align-items:center;gap:clamp(32px,8vw,120px);min-height:100vh;padding:20px 16px}
+
+/* phone */
+.phone{position:relative;width:390px;max-width:100%;height:844px;flex-shrink:0;border-radius:54px;overflow:hidden;background:var(--ground);box-shadow:0 0 0 9px #05070b,0 0 0 11px #5d6775;isolation:isolate}
+.status{position:absolute;inset:0 0 auto;height:50px;padding:16px 32px 0;font-weight:600;z-index:5;pointer-events:none}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:5px;background:var(--ink);z-index:5;pointer-events:none}
+.screen{position:absolute;inset:0;padding:62px 22px 34px;overflow:hidden auto;scrollbar-width:none;display:flex;flex-direction:column}
+.screen::-webkit-scrollbar{display:none}
+.push{animation:push .28s ease-out}.pop{animation:pop .28s ease-out}
+@keyframes push{from{transform:translateX(70px);opacity:0}}@keyframes pop{from{transform:translateX(-70px);opacity:0}}
+.name{font-size:20px;font-weight:650;letter-spacing:-.2px}
+.range{display:block;line-height:1;white-space:nowrap}
+.range .n{font-weight:640;letter-spacing:-.045em}.range .u{font-weight:500;margin-left:.18em;letter-spacing:0}
+.low .range,.low .pct{color:var(--amber)}
+.pct{font-weight:650;color:var(--blue)}
+.chev{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:14px}.chev svg{width:15px}
+.btns{display:flex;gap:10px}
+.btn{flex:1;min-height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;background:var(--raised);color:var(--ink)}
+.btn svg{width:21px}.btn:hover{filter:brightness(1.08)}
+.btn.main,.low .btn.fuel{background:var(--blue);color:var(--on-blue)}
+.low .btn.fuel{background:var(--amber);color:var(--on-amber);flex:1.7}
+.last{display:flex;width:100%;align-items:center;gap:12px;min-height:48px}.last>span{flex:1}.last small{display:block}.last b{font-weight:600}
+.all{color:var(--blue);font-weight:600;min-height:44px;padding:0 4px}
+
+/* main screen */
+.ana{padding-top:58px}
+.slides{position:relative;margin:10px -22px 0;height:256px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;flex-shrink:0}.slides:active{cursor:grabbing}
+.track{display:flex;height:100%;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.slide{position:relative;flex:0 0 100%;overflow:hidden}.slide img{position:absolute;pointer-events:none;max-width:none}
+.whole{width:97%;left:1.5%;bottom:26px}.whole.flip{transform:scaleX(-1)}
+.close{width:800px;left:-8px;top:-52px}
+.dots{display:flex;justify-content:center;margin:0 0 8px}.dots button{width:32px;height:32px;display:grid;place-items:center}
+.dots button:after{content:'';width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .25s,background .25s}.dots button[aria-current=true]:after{width:22px;background:var(--ink)}
+.tank{display:block;width:100%;height:136px;border-radius:38px;background:var(--raised);touch-action:pan-y;cursor:grab;flex-shrink:0}
+.amounts{margin:10px 4px 14px;font-weight:600}.amounts span:last-child{color:var(--muted);font-weight:400}
+.go{display:flex;width:100%;align-items:center;gap:8px;min-height:56px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.go>span:first-child{flex:1}
+.go .range .n{font-size:25px;letter-spacing:-.03em}.go .range .u{font-size:14px}.go svg{width:17px;color:var(--muted)}
+.ana .last{padding:9px 0;margin-bottom:auto}.ana .btns{padding-top:10px}
+
+/* Dolum: the car is the gauge */
+.gauge{position:relative;display:block;width:100%}
+.gauge img{width:100%}
+.gauge .empty{filter:grayscale(1) brightness(.42) contrast(.9)}
+[data-theme=light] .gauge .empty{filter:grayscale(1) brightness(1.25) contrast(.45);opacity:.5}
+.gauge .full{position:absolute;inset:0;filter:sepia(1) hue-rotate(176deg) saturate(3.6) brightness(1.02)}
+[data-theme=light] .gauge .full{filter:sepia(1) hue-rotate(176deg) saturate(3) brightness(.95)}
+.low .gauge .full{filter:sepia(1) hue-rotate(-8deg) saturate(3.4) brightness(1.15)!important}
+
+/* inner pages */
+.bar{display:flex;align-items:center;gap:6px;margin:0 0 6px -10px}.bar h1{font-size:20px;font-weight:650}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}.icon svg{width:24px}
+.dial{position:relative;width:322px;margin:6px auto 0;max-width:100%}
+.dial svg{width:100%}.dial .in{position:absolute;inset:36% 0 auto;text-align:center}
+.dial .range .n{font-size:54px}.dial .range .u{font-size:17px}.dial .pct{display:block;font-size:20px;margin-top:9px}
+.dial .foot{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:600}
+.span{text-align:center;margin:18px 0 6px}.span b{font-size:19px;font-weight:640}
+.facts{margin:16px 0 4px;border-top:1px solid var(--line)}.facts li,.list li{border-bottom:1px solid var(--line)}
+.facts li{display:flex;justify-content:space-between;padding:12px 0}.facts b{font-weight:600}
+h2{font-size:17px;font-weight:650;margin:22px 0 4px}
+.list .item{display:flex;width:100%;align-items:center;gap:12px;padding:11px 0;min-height:58px}.list .item>span{flex:1}.list small{display:block}.list b{font-weight:600}
+.off b,.off span{color:var(--muted)}.off b{text-decoration:line-through}
+.ico{width:22px;color:var(--blue)}
+
+/* sheet */
+.veil{position:absolute;inset:0;background:#05090fb8;z-index:8;display:flex;align-items:flex-end;animation:fade .2s}
+.sheet{width:100%;background:var(--raised);border-radius:30px 30px 0 0;padding:20px 22px 40px;animation:up .26s ease-out}
+@keyframes up{from{transform:translateY(60%)}}@keyframes fade{from{opacity:0}}
+.sheet h2{margin:0;font-size:20px}.sheet p{color:var(--muted);margin:4px 0 14px}
+.sheet label{display:block;margin:12px 0}.sheet input[type=number]{display:block;width:100%;margin-top:6px;font-size:26px;font-weight:600;padding:11px 15px;border-radius:14px;border:1px solid var(--muted);background:var(--ground)}
+.sheet input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);vertical-align:-4px;margin-right:8px}
+.sheet .btn{width:100%;margin-top:18px}.sheet .btn.plain{background:var(--ground)}
+
+/* beside the phone */
+aside{width:342px;max-width:100%}.cap{margin:0 0 8px;font-weight:600}
+.w{position:relative;overflow:hidden;height:160px;border-radius:26px;background:var(--ground);padding:15px 17px;margin-bottom:22px;display:flex;flex-direction:column;isolation:isolate}
+.w.s{width:160px}.w small{font-size:12px}.w .name{font-size:15px}.w .pct{font-size:15px}
+.w .range .n{font-size:38px}.w .range .u{font-size:15px}.w.s .range .n{font-size:33px}.w.s .range .u{font-size:13px}
+.w .end{margin-top:auto}
+.w .gauge{width:158px;position:absolute;right:14px;top:44px;margin:0}.w.s .gauge{width:128px;right:16px;top:12px}
+.panel{display:grid;gap:12px}.seg{display:flex;background:var(--ground);border-radius:14px;padding:3px}
+.seg button{flex:1;text-align:center;min-height:38px;border-radius:11px;font-size:14px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--ground);font-weight:600}
+@media(max-width:839px){main{flex-direction:column;gap:34px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main><div class="phone"></div><aside></aside></main>
+<script>
+const $=q=>document.querySelector(q)
+const T={koyu:'Koyu',acik:'Açık',oto:'Otomatik'},S={normal:'Normal',az:'Az yakıt',dolu:'Dolu depo'},P={ana:1,yakit:1,yolculuklar:1}
+const q=new URLSearchParams(location.search),pick=(k,o)=>Object.hasOwn(o,q.get(k))?q.get(k):Object.keys(o)[0]
+let theme=pick('theme',T),fuel=pick('yakit',S),page=pick('sayfa',P)
+const CAP=50,USE={c:8.4,h:6},AVG=7.2,LOW=100
+const NAME={c:'Şehir içi',h:'Şehir dışı'}
+const TRIPS=[['c','Bugün','08:12','08:46',18.4],['h','Dün','17:20','18:05',62.8],['h','20 Aralık','14:02','14:39',48.3],['c','20 Aralık','10:15','11:08',31.7],['c','19 Aralık','18:20','19:24',36.4],['c','18 Aralık','19:05','19:48',24.6]]
+const FILLS=[['18 Aralık',41.2,1],['6 Aralık',38.5,1],['27 Kasım',20,0]]
+let level,err,odo,stamp,fills,corrected,ignored,sheet=null,shown=0
+function reset(){
+  level={normal:34,az:6,dolu:50}[fuel];err=1+(CAP-level)*.1;odo=48210;stamp='08:46';ignored=new Set()
+  fills=fuel==='az'?FILLS.slice(1):fuel==='dolu'?[['Bugün',21.4,1],...FILLS]:[...FILLS];corrected=fills[0][0]
+}
+const tr=(n,d=1)=>n.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d})
+const km=l=>l*100/AVG,rounded=()=>Math.round(km(level)/10)*10,isLow=()=>rounded()<LOW,pct=()=>Math.round(level/CAP*100)
+const lo=()=>Math.max(0,level-err),hi=()=>Math.min(CAP,level+err)
+const I={pump:'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',meter:'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',h:'M3 21 7 3m14 18L17 3M12 3v3m0 4v4m0 4v3',c:'M3 21V4h11v17m0-13h7v13M2 21h20M7 8h3m-3 4h3m-3 4h3',next:'m9 6 6 6-6 6',back:'m15 5-7 7 7 7',x:'M6 6l12 12M18 6 6 18'}
+const icon=(k,c='')=>`<svg class="${c}" viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[k]}"/></svg>`
+const range=()=>`<span class="range wide"><span class="n">~${rounded()}</span><span class="u">km</span></span>`
+// To use real side and rear pictures, replace the second and third entries.
+const VIEWS=[['Soldan görünüm','whole','sedan.png'],['Sağdan görünüm','whole flip','sedan.png'],['Yakından görünüm','close','sedan.png']]
+let slide=0
+const goFuel=(cls,inner)=>`<button class="${cls}" data-do="go" data-v="yakit" aria-label="Tahmini menzil yaklaşık ${rounded()} km. Yakıt ayrıntısını aç">${inner}</button>`
+const fuelBtn=()=>`<button class="btn fuel" data-do="sheet" data-v="fuel">${icon('pump')}Yakıt ekle</button>`
+const kmBtn=()=>`<button class="btn" data-do="sheet" data-v="odo">${icon('meter')}Km gir</button>`
+const lastIdx=()=>TRIPS.findIndex((_,i)=>!ignored.has(i))
+// The car body sits between 5% and 92% of the image height.
+const cut=p=>92-p*.87
+const gauge=()=>`<span class="gauge"><img class="empty" src="sedan.png" alt=""><img class="full" src="sedan.png" alt="" style="clip-path:inset(${cut(pct())}% 0 0 0)"></span>`
+
+function lastRow(){const i=lastIdx();if(i<0)return '<div class="last"><span>Henüz yolculuk yok</span></div>'
+  const t=TRIPS[i];return `<div class="last">${icon(t[0],'ico')}<span><b>${tr(t[4])} km</b><small>Son yolculuk, ${t[1].toLowerCase()} ${t[2]}</small></span><button class="all" data-do="go" data-v="yolculuklar">Tümü</button></div>`}
+
+const main=()=>`<div><h1 class="name">C 200</h1><small>Güncelleme ${stamp}</small></div>
+  <div class="slides" role="group" aria-label="Araç görünümleri"><div class="track" style="transform:translateX(${-slide*100}%)">${VIEWS.map(([l,c,f])=>`<div class="slide"><img class="${c}" src="${f}" alt="${l}" draggable="false"></div>`).join('')}</div></div>
+  <div class="dots">${VIEWS.map(([l],i)=>`<button data-do="slide" data-v="${i}" aria-label="${l}" aria-current="${i===slide}"></button>`).join('')}</div>
+  <canvas class="tank" role="img" aria-label="Depo yüzde ${pct()} dolu, ${tr(level)} litre"></canvas>
+  <div class="row amounts"><span>${tr(level)} L kaldı</span><span>${tr(CAP-level)} L boş</span></div>
+  ${goFuel('go',`<span>Tahmini menzil</span>${range()}${icon('next')}`)}${lastRow()}<div class="btns">${fuelBtn()+kmBtn()}</div>`
+const bar=t=>`<div class="bar"><button class="icon" data-do="go" data-v="ana" aria-label="Geri">${icon('back')}</button><h1>${t}</h1></div>`
+function dial(){
+  const d='M43 235 A134 134 0 1 1 257 235',a=lo()/CAP*100,b=hi()/CAP*100,c=isLow()?'var(--amber)':'var(--blue)',arc=(col,from,to,o=1)=>`<path d="${d}" stroke="${col}" stroke-width="13" pathLength="100" stroke-dasharray="${to-from} 200" stroke-dashoffset="${-from}" opacity="${o}"/>`
+  return `<div class="dial"><svg viewBox="0 0 300 250" fill="none" aria-hidden="true">${arc('var(--line)',0,100)+arc(c,0,a)+arc(c,a,b,.45)}<path d="M57 224 A116 116 0 1 1 243 224" stroke="var(--muted)" stroke-width="6" pathLength="100" stroke-dasharray=".5 1.99"/></svg>
+  <div class="in">${range()}<span class="pct wide">%${pct()}</span></div><div class="foot">${tr(level)} / ${CAP} L</div></div>`}
+const PAGES={
+ana:main,
+yakit:()=>bar('Yakıt')+dial()+`<div class="span"><b>${Math.round(km(lo()))}–${Math.round(km(hi()))} km</b><br><small>Gerçek menzil bu aralıkta olabilir</small></div>
+  <ul class="facts"><li>Şehir içi tüketim<b>${tr(USE.c)} L/100 km</b></li><li>Şehir dışı tüketim<b>${tr(USE.h)} L/100 km</b></li><li>Son düzeltme<b>${corrected}</b></li></ul>
+  <h2>Yakıt alımları</h2><ul class="list">${fills.map(f=>`<li><div class="item"><span>${f[0]}<small>${f[2]?'Depo doldu':'Kısmi alım'}</small></span><b>${tr(f[1])} L</b></div></li>`).join('')}</ul>
+  <div class="btns" style="padding-top:18px">${fuelBtn()+kmBtn()}</div>`,
+yolculuklar:()=>bar('Yolculuklar')+[...new Set(TRIPS.map(t=>t[1]))].map(day=>`<h2>${day}</h2><ul class="list">${TRIPS.map((t,i)=>t[1]!==day?'':`<li><button class="item ${ignored.has(i)?'off':''}" data-do="sheet" data-v="${i}">${icon(t[0],'ico')}<span>${ignored.has(i)?'Başka araç':NAME[t[0]]}<small>${t[2]}–${t[3]}</small></span><b>${tr(t[4])} km</b></button></li>`).join('')}</ul>`).join('')
+}
+const mins=t=>{const m=s=>s.split(':').reduce((a,b)=>a*60+ +b,0);return m(t[3])-m(t[2])}
+function sheetHtml(){
+  const head=t=>`<div class="row"><h2 id="st">${t}</h2><button type="button" class="icon" data-do="close" aria-label="Kapat">${icon('x')}</button></div>`
+  if(sheet==='fuel')return head('Yakıt ekle')+`<label>Alınan yakıt (L)<input name="n" type="number" inputmode="decimal" step="0.1" min="0.1" max="${CAP}" required></label><label><input name="full" type="checkbox">Depoyu doldurdum</label><button class="btn main">Kaydet</button>`
+  if(sheet==='odo')return head('Km gir')+`<p>Son kayıt ${odo.toLocaleString('tr-TR')} km</p><label>Kilometre sayacı<input name="n" type="number" inputmode="numeric" min="${odo}" required></label><button class="btn main">Kaydet</button>`
+  const t=TRIPS[sheet],m=mins(t),off=ignored.has(+sheet)
+  return head(off?'Başka araç':NAME[t[0]])+`<p>${t[1]}, ${t[2]}–${t[3]}</p><ul class="facts"><li>Mesafe<b>${tr(t[4])} km</b></li><li>Süre<b>${m} dk</b></li><li>Ortalama hız<b>${Math.round(t[4]/m*60)} km/sa</b></li><li>Tahmini yakıt<b>${tr(t[4]*USE[t[0]]/100)} L</b></li></ul><button class="btn plain">${off?'Bu benim aracım':'Bu benim aracım değil'}</button>`
+}
+function widget(s){
+  const n='<span class="name">C 200</span>',p=`<span class="pct">%${pct()}</span>`,u=`<small>${s?'':'Güncelleme '}${stamp}</small>`,cls=`w ${s?'s':''} ${isLow()?'low':''}`
+  return `<div class="${cls}">${s?'':n}${gauge()}<div class="end">${range()}<span class="row" style="justify-content:flex-start">${p+u}</span></div></div>`
+}
+const seg=(k,o,cur)=>`<div class="seg">${Object.entries(o).map(([v,l])=>`<button data-do="${k}" data-v="${v}" aria-pressed="${v===cur}">${l}</button>`).join('')}</div>`
+function render(anim=''){
+  const dark=theme==='koyu'||theme==='oto'&&matchMedia('(prefers-color-scheme:dark)').matches
+  document.documentElement.dataset.theme=dark?'dark':'light'
+  const url=new URL(location);url.search=new URLSearchParams({theme,yakit:fuel||'normal',sayfa:page});history.replaceState(null,'',url)
+  $('.phone').innerHTML=`<div class="status row"><span>9:41</span><svg width="66" viewBox="0 0 66 14" fill="currentColor" aria-hidden="true"><path d="M0 13v-3h3v3m2 0V7h3v6m2 0V4h3v9m2 0V1h3v12M23 4Q31-3 39 4l-2 2Q31 1 25 6M26 8Q31 3 36 8l-2 2q-3-3-6 0M29 11q2-2 4 0l-2 2"/><rect x="44" y="2" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="46" y="4" width="16" height="6" rx="1"/></svg></div>
+  <div class="screen ${page} ${isLow()?'low':''} ${anim}" ${sheet!==null?'inert':''}>${PAGES[page]()}</div>${sheet!==null?`<div class="veil"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="st">${sheetHtml()}</form></div>`:''}<span class="home"></span>`
+  $('aside').innerHTML=`<p class="cap">Orta widget</p>${widget(false)}<p class="cap">Küçük widget</p>${widget(true)}<div class="panel">${seg('theme',T,theme)+seg('scene',S,fuel)}<small>Örnek veri. Yakıt durumunu değiştirmek girişleri sıfırlar.</small></div>`
+  const from=cut(shown),to=cut(pct());shown=pct()
+  if(from!==to&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const o={duration:900,easing:'cubic-bezier(.3,.7,.2,1)'}
+    document.querySelectorAll('.gauge .full').forEach(e=>e.animate([{clipPath:`inset(${from}% 0 0 0)`},{clipPath:`inset(${to}% 0 0 0)`}],o))}
+  wireSlides();wireTank()
+  if(sheet!==null)($('.sheet input')||$('.sheet .icon')).focus()
+}
+function wireSlides(){
+  const el=$('.slides');if(!el)return;const track=$('.track');let x0=null,dx=0
+  el.onpointerdown=e=>{x0=e.clientX;dx=0;el.setPointerCapture(e.pointerId);track.style.transition='none'}
+  el.onpointermove=e=>{if(x0===null)return;dx=(e.clientX-x0)/($('.phone').style.zoom||1);const edge=slide===0&&dx>0||slide===VIEWS.length-1&&dx<0;track.style.transform=`translateX(calc(${-slide*100}% + ${edge?dx/3:dx}px))`}
+  el.onpointerup=el.onpointercancel=()=>{if(x0===null)return;x0=null;track.style.transition='';DO.slide(slide+(dx<-45?1:dx>45?-1:0))}
+}
+/* The tank fills left to right. Its front edge is a row of springs, so dragging sloshes it.
+   Dragging never changes the level: the level only comes from trips, fill-ups and odometer readings. */
+const N=30,still=matchMedia('(prefers-reduced-motion:reduce)')
+const liq={d:new Float32Array(N),v:new Float32Array(N),x:0,drops:[],raf:0}
+// Keeps the amount of liquid constant while it moves.
+const level0=a=>{let m=0;for(const x of a)m+=x/N;for(let i=0;i<N;i++)a[i]-=m}
+function wireTank(){
+  cancelAnimationFrame(liq.raf);const c=$('.tank');if(!c)return
+  const W=c.clientWidth,H=c.clientHeight,g=c.getContext('2d'),k=Math.max(2,devicePixelRatio);c.width=W*k;c.height=H*k
+  const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim(),low=isLow()
+  const fill=col(low?'--amber':'--blue'),on=col(low?'--on-amber':'--on-blue'),ink=col('--ink'),line=col('--line'),target=level/CAP,label='%'+pct()
+  let px=null,py=0,pt=0
+  const at=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]}
+  const push=(x,y,f)=>{for(let i=0;i<N;i++){const yi=i/(N-1)*H;liq.v[i]+=f*(Math.exp(-(((yi-y)/24)**2))+.35*(1-2*i/(N-1)))}
+    level0(liq.v)
+    if(x<liq.x*W&&liq.drops.length<26&&Math.abs(f)>.5)liq.drops.push({x:x+(Math.random()-.5)*26,y:y+(Math.random()-.5)*20,r:1.5+Math.random()*3.5})}
+  c.onpointerdown=e=>{[px,py]=at(e);c.setPointerCapture(e.pointerId);push(px,py,px<liq.x*W?5:-5)}
+  c.onpointermove=e=>{if(px===null)return;const [x,y]=at(e);push(x,y,Math.max(-7,Math.min(7,(x-px)*.42)));px=x;py=y}
+  c.onpointerup=c.onpointercancel=()=>{px=null}
+  function front(t,shift,amp){const p=[];let mean=0;for(const d of liq.d)mean+=d/N
+    for(let i=0;i<N;i++){const y=i/(N-1)*H,idle=still.matches?0:Math.sin(t*1.7+y*.055+shift)*2.6+Math.sin(t*1.1-y*.09+shift*2)*1.5
+      p.push([Math.max(0,liq.x*W+(liq.d[i]-mean)*amp+idle*(liq.x<.995?1:0)+(shift&&liq.x<.995?6:0)),y])}return p}
+  function shape(p){g.beginPath();g.moveTo(0,0);g.lineTo(p[0][0],0);for(let i=0;i<N-1;i++)g.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);g.lineTo(p[N-1][0],H);g.lineTo(0,H);g.closePath()}
+  function marks(color,alpha){g.fillStyle=color;g.globalAlpha=alpha;for(const q of [.25,.5,.75])g.fillRect(W*q-1,H-(q===.5?22:14),2,q===.5?22:14);g.globalAlpha=1
+    g.fillStyle=color;g.font='650 56px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';try{g.fontStretch='expanded'}catch{}g.textBaseline='middle';g.fillText(label,target<.3?W*target+20:22,H/2-3)}
+  function step(t){
+    const dv=target-liq.x
+    if(still.matches)liq.x=target;else{liq.x+=dv*.055;if(Math.abs(dv)>.01)for(let i=0;i<N;i++)liq.v[i]+=dv*2.2*Math.sin(i*.5+t*5)}
+    const o=liq.d.slice()
+    for(let i=0;i<N;i++){const a=o[Math.max(0,i-1)],b=o[Math.min(N-1,i+1)];liq.v[i]=(liq.v[i]-.022*o[i]+.21*(a+b-2*o[i]))*.965;liq.d[i]=Math.max(-46,Math.min(46,o[i]+liq.v[i]))}
+    level0(liq.d)
+    liq.drops=liq.drops.filter(b=>(b.y-=.5+b.r*.16)>-6)
+  }
+  let last=0
+  function frame(ms){ // 60 steps a second whatever the screen's refresh rate
+    const t=ms/1000;if(!last)last=ms-17;let n=Math.min(240,Math.floor((ms-last)*.06));last+=n/.06;if(ms-last>100)last=ms
+    while(n-->0)step(t-n/60)
+    g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H)
+    marks(ink,1)
+    g.globalAlpha=.4;g.fillStyle=fill;shape(front(t,1.9,.6));g.fill();g.globalAlpha=1
+    g.save();shape(front(t,0,1));g.fillStyle=fill;g.fill();g.clip()
+    g.fillStyle=on;g.globalAlpha=.28;for(const b of liq.drops){g.beginPath();g.arc(b.x+Math.sin(b.y*.12)*2,b.y,b.r,0,7);g.fill()}g.globalAlpha=1
+    marks(on,1);g.restore()
+    liq.raf=requestAnimationFrame(frame)}
+  liq.raf=requestAnimationFrame(frame)
+}
+const DO={
+  slide(v){slide=Math.max(0,Math.min(VIEWS.length-1,+v));$('.track').style.transform=`translateX(${-slide*100}%)`;document.querySelectorAll('.dots button').forEach((b,i)=>b.setAttribute('aria-current',i===slide))},
+  go(v){page=v;render(v==='ana'?'pop':'push')},sheet(v){sheet=v;render()},close(){sheet=null;render()},
+  theme(v){theme=v;render()},scene(v){fuel=v;sheet=null;reset();render()}
+}
+onclick=e=>{const b=e.target.closest('[data-do]');if(b)DO[b.dataset.do](b.dataset.v);else if(e.target.matches('.veil'))DO.close()}
+onkeydown=e=>{if(e.key==='Escape'&&sheet!==null)return DO.close();if(sheet===null&&page==='ana'&&!e.target.matches('input,textarea,[contenteditable]')&&/^Arrow(Left|Right)$/.test(e.key))DO.slide(slide+(e.key==='ArrowLeft'?-1:1))}
+onsubmit=e=>{e.preventDefault();const f=e.target.elements,x=Number(f.n?.value)
+  if(sheet==='fuel'){const full=f.full.checked;fills.unshift(['Bugün',x,full?1:0]);if(full){level=CAP;err=1;corrected='Bugün'}else level+=x}
+  else if(sheet==='odo'){const used=(x-odo)*AVG/100;level-=used;err+=used*.1;odo=x;corrected='Bugün'}
+  else{const i=+sheet,l=TRIPS[i][4]*USE[TRIPS[i][0]]/100;if(ignored.delete(i))level-=l;else{ignored.add(i);level+=l}}
+  level=Math.max(0,Math.min(CAP,level));stamp=new Date().toTimeString().slice(0,5);sheet=null;render()}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>render())
+const fit=()=>{$('.phone').style.zoom=innerWidth<840?1:Math.min(1,(innerHeight-40)/866)}
+onresize=fit;fit();reset();render()
+</script></html>
