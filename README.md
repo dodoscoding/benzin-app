@@ -31,6 +31,12 @@ npx expo run:ios --device
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
+## Preview the trips screen
+
+In a development build, open **Sürüş testi → Yolculukları dene**. Tap a trip to see its distance, duration, average speed and estimated fuel use. Choose **Bu benim aracım değil** to exclude it, then reopen **Başka araç** and select **Bu benim aracım** to undo. **Boş listeyi göster** previews the empty state.
+
+The preview uses sample trips and follows the system theme. Pressing the back arrow discards the preview changes. Recorded drives stay untouched.
+
 ## What counts as a drive?
 
 Benzin uses motion events to start and stop recording. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.

@@ -11,6 +11,7 @@ const STATUS_TEXT = {
 };
 
 export default function App() {
+  const [preview, setPreview] = useState(false);
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
   const [error, setError] = useState('');
@@ -38,6 +39,14 @@ export default function App() {
     };
   }, [refresh]);
 
+  if (__DEV__ && preview) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- keep demo assets out of release builds
+    const { TripsPreview } = require('./src/screens/TripsPreview') as typeof import(
+      './src/screens/TripsPreview'
+    );
+    return <TripsPreview onExit={() => setPreview(false)} />;
+  }
+
   return (
     <View style={styles.screen}>
       <Text style={styles.title}>Sürüş testi</Text>
@@ -46,6 +55,7 @@ export default function App() {
       <Button title="Takibi başlat" onPress={run(startTracking)} />
       {__DEV__ && (
         <>
+          <Button title="Yolculukları dene" onPress={() => setPreview(true)} />
           <Button title="Test: yolculuğu başlat" onPress={run(() => forceMoving(true))} />
           <Button title="Test: yolculuğu bitir" onPress={run(() => forceMoving(false))} />
         </>
