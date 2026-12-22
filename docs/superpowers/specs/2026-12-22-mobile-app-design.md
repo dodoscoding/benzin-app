@@ -60,7 +60,7 @@ The rules, their constants and worked examples are in [the fuel calculation spec
 - Trips lower the fuel level, using separate city and highway consumption. Partial fill-ups raise it. A full fill-up or a level reading sets it, and until the first of those it is unknown.
 - Entries are used in the order they happened, and a trip with an entry inside it is split there by time.
 - Odometer readings add missing km, spread over the time between two readings.
-- Learning compares two full fill-ups. A level reading between them does not stop it.
+- Learning compares two full fill-ups, and waits for a later one when too little fuel was used. A level reading between them does not stop it. A result that can't be right teaches nothing and returns a warning with the measured consumption.
 - The range is rounded to 10 km. The span around it covers doubt about both the fuel level and the consumption.
 
 All constants live in one file. They are starting values to be tuned with recorded trips.

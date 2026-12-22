@@ -25,8 +25,8 @@ export const LEVEL_READING_MARGIN = 0.05;
 /** The same right after a full fill-up, which says more than a gauge. */
 export const FULL_FILL_UP_MARGIN = 0.02;
 
-/** Doubt about consumption, as a share of it. */
-export const CONSUMPTION_DOUBT = 0.2;
+/** Doubt about consumption, as a share of it: before learning, after one learned interval, and after more. */
+export const CONSUMPTION_DOUBT = [0.2, 0.1, 0.07];
 
 /** Trips may be longer than the odometer shows by this share of their distance... */
 export const EXCESS_SHARE = 0.03;
@@ -34,3 +34,15 @@ export const EXCESS_SHARE = 0.03;
 export const EXCESS_KM = 2;
 /** A millimetre, so that rounding in sums of km never decides a limit. */
 export const ROUNDING_KM = 1e-6;
+
+/** Fuel use teaches something once it is at least this share of the tank. */
+export const LEARNING_SHARE = 0.25;
+
+/** The first correction of consumption applies in full, later ones by this share. */
+export const LATER_CORRECTION = 0.5;
+
+/** Real use between these times the predicted use can be right; anything else teaches nothing. */
+export const MIN_RATIO = 0.7;
+export const MAX_RATIO = 1.4;
+/** Small enough to be nothing, so that rounding in sums of litres never decides a limit. */
+export const ROUNDING = 1e-9;

@@ -56,7 +56,9 @@ export type PumpError = {
 };
 
 /** A sign that the latest entries don't add up. */
-export type Warning = { kind: 'otherCar' }; // trips longer than the odometer shows
+export type Warning =
+  | { kind: 'otherCar' } // trips longer than the odometer shows
+  | { kind: 'checkEntries'; measuredConsumption: number | null }; // fuel use that can't be right; null without km
 
 /** The fuel left and how far it goes. */
 export type Fuel = {

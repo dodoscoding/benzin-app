@@ -1,8 +1,14 @@
 import { DEFAULT_CITY_MIX, HIGHWAY_KMH } from './constants';
-import type { Trip } from './types';
+import type { Consumption, Trip } from './types';
 
 export function isHighway(trip: Trip): boolean {
   return trip.averageMovingKmh >= HIGHWAY_KMH;
+}
+
+/** The litres one trip used, which is none for a trip in another car. */
+export function tripFuel(trip: Trip, consumption: Consumption): number {
+  if (trip.notMyCar) return 0;
+  return (trip.distanceKm * (isHighway(trip) ? consumption.highway : consumption.city)) / 100;
 }
 
 /** The part of a trip driven between two moments, assuming a constant speed. */

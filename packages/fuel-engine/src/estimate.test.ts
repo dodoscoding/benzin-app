@@ -29,6 +29,7 @@ function trip(details: Partial<Trip> = {}): Trip {
 }
 
 const fullAt = (time: number, litres = 30) => ({ time, litres, full: true });
+const partial = (time: number, litres: number) => ({ time, litres, full: false });
 
 describe('fuel level', () => {
   it('is unknown without entries', () => {
@@ -130,6 +131,39 @@ describe('fuel level', () => {
       history({ levelReadings: [{ time: 0, level: 0.9 }], fillUps: [fullAt(0)] }),
     );
     expect(fuel?.litres).toBeCloseTo(45);
+  });
+
+  it('needs at least 25% of the tank', () => {
+    const after150km = (litres: number) =>
+      estimate(
+        history({ fillUps: [fullAt(0), fullAt(4 * HOUR, litres)], trips: [cityTrip(HOUR, 150)] }),
+      );
+    expect(after150km(12.5).consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
+    expect(after150km(12.4).consumption.city).toBeCloseTo(8.4);
+    expect(after150km(12.4).fuel?.litres).toBeCloseTo(50);
+  });
+
+  it('needs no more than that when it was pumped in parts', () => {
+    const fillUps = [fullAt(0), partial(HOUR, 3.3), partial(2 * HOUR, 5.1), fullAt(4 * HOUR, 4.1)];
+    const { consumption } = estimate(history({ fillUps, trips: [cityTrip(HOUR, 150)] }));
+    expect(consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
+  });
+
+  it('joins an interval that was too small to the next one', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(4 * HOUR, 12.4), fullAt(8 * HOUR, 14)],
+        trips: [cityTrip(HOUR, 150), cityTrip(5 * HOUR, 150)],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(8.8); // 26.4 L over 300 km
+  });
+
+  it('corrects by half after the first time', () => {
+    const city = (...litres: number[]) => estimate(cityTanks(litres)).consumption.city;
+    expect(city(25)).toBeCloseTo(10);
+    expect(city(25, 30)).toBeCloseTo(11); // 25 L predicted, so half of 20% more
+    expect(city(25, 30, 22)).toBeCloseTo(9.9); // 27.5 L predicted, so half of 20% less
   });
 
   it('puts a trip that ends at the moment of a fill-up before it, and one that starts then after', () => {
@@ -487,6 +521,216 @@ describe('consumption', () => {
     const { consumption } = estimate(history());
     expect(consumption.city).toBeCloseTo(8.4);
     expect(consumption.highway).toBeCloseTo(5.95);
+  });
+});
+
+/** A two-hour trip in the city. */
+const cityTrip = (startedAt: number, distanceKm: number) =>
+  trip({ startedAt, distanceKm, averageMovingKmh: 30 });
+
+/** Drives 250 km in the city before each full fill-up, which is 21 L before learning. */
+function cityTanks(litres: readonly number[], entries: Partial<FuelHistory> = {}): FuelHistory {
+  return history({
+    fillUps: [fullAt(0), ...litres.map((pumped, i) => fullAt((i + 1) * 4 * HOUR, pumped))],
+    trips: litres.map((_, i) => cityTrip((i * 4 + 1) * HOUR, 250)),
+    ...entries,
+  });
+}
+
+describe('learning', () => {
+  it('makes the first interval exact, mostly through the kind of driving done most', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(9 * HOUR, 45)],
+        trips: [cityTrip(HOUR, 400), trip({ startedAt: 4 * HOUR, distanceKm: 100 })],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(9.72);
+    expect(consumption.highway).toBeCloseTo(6.12);
+    expect(4 * consumption.city + consumption.highway).toBeCloseTo(45);
+  });
+});
+
+describe('results that cannot be right', () => {
+  /** City consumption after so many litres for so many km, starting from 8.4. */
+  const city = (litres: number, ...km: number[]) =>
+    estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(9 * HOUR, litres)],
+        trips: km.map((distanceKm, i) => cityTrip((i * 4 + 1) * HOUR, distanceKm)),
+      }),
+    ).consumption.city;
+
+  it('teach nothing below 0.7 times the predicted use', () => {
+    expect(city(14.7, 101, 149)).toBeCloseTo(5.88); // 0.7 times 21 L
+    expect(city(14.6, 101, 149)).toBeCloseTo(8.4);
+  });
+
+  it('teach nothing above 1.4 times the predicted use', () => {
+    expect(city(35.28, 300)).toBeCloseTo(11.76); // 1.4 times 25.2 L
+    expect(city(35.4, 300)).toBeCloseTo(8.4);
+  });
+
+  it('start the next interval from the latest full fill-up, which can still correct in full', () => {
+    expect(estimate(cityTanks([35, 25])).consumption.city).toBeCloseTo(10); // 25 L over 250 km
+    const joined = estimate(cityTanks([35, 12.4, 32.6]));
+    expect(joined.consumption.city).toBeCloseTo(9); // 45 L over 500 km
+  });
+});
+
+describe('the warning to check entries', () => {
+  it('gives the consumption measured over all km in this car', () => {
+    const { warnings } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(10 * HOUR, 36)],
+        trips: [cityTrip(HOUR, 200), trip({ startedAt: 4 * HOUR, notMyCar: true })],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1300 },
+        ],
+      }),
+    );
+    // 36 L over 300 km, where 25.2 L was predicted.
+    expect(warnings).toEqual([
+      { kind: 'checkEntries', measuredConsumption: expect.closeTo(12) },
+    ]);
+  });
+
+  it('gives no consumption when no km were recorded', () => {
+    const { consumption, warnings } = estimate(history({ fillUps: [fullAt(0), fullAt(HOUR, 12.5)] }));
+    expect(warnings).toEqual([{ kind: 'checkEntries', measuredConsumption: null }]);
+    expect(consumption.city).toBeCloseTo(8.4);
+  });
+
+  it('disappears once the next interval is fine', () => {
+    expect(estimate(cityTanks([35])).warnings).toEqual([
+      { kind: 'checkEntries', measuredConsumption: expect.closeTo(14) },
+    ]);
+    expect(estimate(cityTanks([35, 25])).warnings).toEqual([]);
+  });
+
+  it('stays while the next interval is still too small', () => {
+    expect(estimate(cityTanks([35, 12.4])).warnings).toEqual([
+      { kind: 'checkEntries', measuredConsumption: expect.closeTo(14) },
+    ]);
+    expect(estimate(cityTanks([35, 12.4, 32.6])).warnings).toEqual([]);
+  });
+
+  it('can come together with the warning about another car', () => {
+    const odometerReadings = [
+      { time: 0, km: 1000 },
+      { time: 9 * HOUR, km: 1100 },
+    ];
+    expect(estimate(cityTanks([35], { odometerReadings })).warnings).toEqual([
+      { kind: 'otherCar' },
+      { kind: 'checkEntries', measuredConsumption: expect.closeTo(14) },
+    ]);
+  });
+});
+
+describe('doubt after learning', () => {
+  /** The fuel left 100 km in the city after those full fill-ups. */
+  const after = (...litres: number[]) => {
+    const learned = cityTanks(litres);
+    const last = cityTrip((litres.length * 4 + 1) * HOUR, 100);
+    return estimate({ ...learned, trips: [...learned.trips, last] }).fuel;
+  };
+
+  it('is 10% after one learned interval', () => {
+    const fuel = after(25); // 10 L/100 km
+    expect(fuel?.lowest).toBeCloseTo(38); // 40 L, less 1 L and 10% of 10 L
+    expect(fuel?.highest).toBeCloseTo(42);
+    expect(fuel?.span.lowest).toBeCloseTo(345.45); // 38 L at 11 L/100 km
+    expect(fuel?.span.highest).toBeCloseTo(466.67); // 42 L at 9 L/100 km
+  });
+
+  it('is 7% after two learned intervals or more', () => {
+    const fuel = after(25, 30); // 11 L/100 km
+    expect(fuel?.lowest).toBeCloseTo(37.23); // 39 L, less 1 L and 7% of 11 L
+    expect(fuel?.highest).toBeCloseTo(40.77);
+    expect(fuel?.span.lowest).toBeCloseTo(316.31); // 37.23 L at 11.77 L/100 km
+    expect(fuel?.span.highest).toBeCloseTo(398.53); // 40.77 L at 10.23 L/100 km
+    expect(after(25, 30, 22)?.lowest).toBeCloseTo(38.407); // 40.1 L, less 1 L and 7% of 9.9 L
+  });
+
+  it('is not reduced by an interval that taught nothing', () => {
+    expect(after(35)?.lowest).toBeCloseTo(38.92); // 41.6 L, less 1 L and 20% of 8.4 L
+    expect(after(25, 40)?.lowest).toBeCloseTo(38); // 40 L, less 1 L and 10% of 10 L
+  });
+});
+
+describe('fuel use in a learning interval', () => {
+
+  it('includes every litre of partial fill-ups, also when the tank could not hold them', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), partial(HOUR, 10), fullAt(4 * HOUR, 20)],
+        trips: [cityTrip(HOUR, 300)],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(10); // 30 L over 300 km
+  });
+
+  it('starts at the first full fill-up, not at an earlier level reading', () => {
+    const { consumption } = estimate(
+      history({
+        levelReadings: [{ time: 0, level: 0.5 }],
+        fillUps: [partial(HOUR, 20), fullAt(4 * HOUR), fullAt(8 * HOUR, 18)],
+        trips: [cityTrip(HOUR, 100), cityTrip(5 * HOUR, 200)],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(9); // 18 L over 200 km
+  });
+
+  it('is compared with a distance that includes missing km', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(10 * HOUR, 27)],
+        trips: [cityTrip(HOUR, 200)],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1300 },
+        ],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(9); // 27 L over 300 km
+  });
+
+  it('is not interrupted by a level reading', () => {
+    const { consumption, fuel } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(8 * HOUR, 27)],
+        trips: [cityTrip(HOUR, 200), cityTrip(5 * HOUR, 100)],
+        levelReadings: [{ time: 4 * HOUR, level: 0.3 }],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(9); // 27 L over 300 km
+    expect(fuel?.litres).toBeCloseTo(50);
+  });
+
+  it('leaves out trips in another car', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(8 * HOUR, 18)],
+        trips: [cityTrip(HOUR, 200), trip({ startedAt: 4 * HOUR, notMyCar: true })],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(9); // 18 L over 200 km
+  });
+});
+
+describe('changed car settings', () => {
+  const withCar = (tankLitres: number, averageConsumption: number) =>
+    estimate(cityTanks([25], { car: { tankLitres, averageConsumption } }));
+
+  it('recalculate what was learned', () => {
+    expect(withCar(50, 7).consumption.city).toBeCloseTo(10);
+    expect(withCar(110, 7).consumption.city).toBeCloseTo(8.4); // 25 L is below 25% of the tank
+    const lowAverage = withCar(50, 5);
+    expect(lowAverage.consumption.city).toBeCloseTo(6); // 15 L predicted, so 25 L can't be right
+    expect(lowAverage.warnings).toEqual([
+      { kind: 'checkEntries', measuredConsumption: expect.closeTo(10) },
+    ]);
   });
 });
 

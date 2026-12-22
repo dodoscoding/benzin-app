@@ -1,15 +1,9 @@
-import {
-  CITY_SHARE,
-  CONSUMPTION_DOUBT,
-  FULL_FILL_UP_MARGIN,
-  HIGHWAY_SHARE,
-  LEVEL_READING_MARGIN,
-} from './constants';
+import { FULL_FILL_UP_MARGIN, LEVEL_READING_MARGIN } from './constants';
+import { consumptionDoubt, learnFromDriving, learnFromFillUp, startLearning } from './learning';
 import { checkOdometer, type OdometerCheck } from './odometer';
 import { fuelLeft } from './range';
-import { isHighway, kmBetween } from './trip';
+import { kmBetween, tripFuel } from './trip';
 import type {
-  Consumption,
   Correction,
   Estimate,
   FillUp,
@@ -25,17 +19,14 @@ type Entry =
   | ({ kind: 'fillUp' } & FillUp)
   | ({ kind: 'levelReading' } & LevelReading);
 
-/** The litres one trip used, which is none for a trip in another car. */
-export function tripFuel(trip: Trip, consumption: Consumption): number {
-  if (trip.notMyCar) return 0;
-  return (trip.distanceKm * (isHighway(trip) ? consumption.highway : consumption.city)) / 100;
-}
-
 /** Calculates the fuel left now from everything that happened to the car. */
 export function estimate(history: FuelHistory): Estimate {
   const { car, trips, fillUps, odometerReadings, levelReadings } = history;
   const checks = checkOdometer(odometerReadings, trips);
-  const driven = [...trips, ...checks.flatMap((check) => check.missing)];
+  const driven = [
+    ...trips.filter((trip) => !trip.notMyCar),
+    ...checks.flatMap((check) => check.missing),
+  ];
   const warnings: Warning[] = checks.at(-1)?.otherCar ? [{ kind: 'otherCar' }] : [];
   // The sort is stable, so this is also the order for entries at the same moment.
   const entries: Entry[] = [
@@ -43,10 +34,7 @@ export function estimate(history: FuelHistory): Estimate {
     ...fillUps.map((fillUp) => ({ kind: 'fillUp' as const, ...fillUp })),
     ...levelReadings.map((reading) => ({ kind: 'levelReading' as const, ...reading })),
   ].sort((a, b) => a.time - b.time);
-  const consumption: Consumption = {
-    city: car.averageConsumption * CITY_SHARE,
-    highway: car.averageConsumption * HIGHWAY_SHARE,
-  };
+  const learning = startLearning(car);
   const pumpErrors: PumpError[] = [];
   let lastCorrection: Correction | null = null;
   let litres: number | null = null;
@@ -58,15 +46,17 @@ export function estimate(history: FuelHistory): Estimate {
     for (const trip of driven) {
       if (litres === null) break;
       const part = { ...trip, distanceKm: kmBetween(trip, since, time) };
-      const used = tripFuel(part, consumption);
+      const used = tripFuel(part, learning.consumption);
       litres = Math.max(0, litres - used);
       usedSince += used;
+      learnFromDriving(learning, part);
     }
     since = time;
   };
 
   for (const entry of entries) {
     driveUntil(entry.time);
+    if (entry.kind === 'fillUp') learnFromFillUp(learning, entry, car.tankLitres);
     if (entry.kind === 'odometerCheck') {
       if (litres !== null && !entry.otherCar) {
         lastCorrection = { time: entry.time, kind: 'odometerReading' };
@@ -90,10 +80,13 @@ export function estimate(history: FuelHistory): Estimate {
     }
   }
   driveUntil(Infinity);
+  if (learning.warning) warnings.push(learning.warning);
 
-  margin += CONSUMPTION_DOUBT * usedSince;
+  const { consumption } = learning;
+  const doubt = consumptionDoubt(learning);
+  margin += doubt * usedSince;
   const { tankLitres } = car;
   const fuel =
-    litres === null ? null : fuelLeft({ litres, margin, tankLitres, consumption, trips });
+    litres === null ? null : fuelLeft({ litres, margin, tankLitres, consumption, doubt, trips });
   return { fuel, consumption, lastCorrection, pumpErrors, warnings };
 }
