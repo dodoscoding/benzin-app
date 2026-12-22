@@ -37,7 +37,7 @@ Rebuild the iOS development app after installing dependencies so it includes `re
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
-Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. The fuel page and calculations still use sample data. Changes last until you leave the preview. No sample entries are written to the drive database.
+Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. The screen takes its range span, consumption and last correction from the supplied estimate. The preview still uses sample data and a temporary dial until #13 is available. Changes last until you leave the preview. No sample entries are written to the drive database.
 
 ## Preview the trips screen
 
