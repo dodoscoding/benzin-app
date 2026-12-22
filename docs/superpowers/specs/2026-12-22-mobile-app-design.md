@@ -17,7 +17,7 @@ These are roadmap thresholds to be checked with real drives, not guarantees.
 
 In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface; "Benzin" is a working name.
 
-Out: Android, server, accounts, backup, vehicle catalogue, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
+Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
 The Django API, Docker files, Python CI and old README are removed. Nothing is ported.
 
@@ -31,7 +31,8 @@ npm workspaces, all TypeScript:
 | `app/src/db` | SQLite schema and queries (expo-sqlite, Drizzle) | SQLite |
 | `app/src/tracking` | `TripTracker` interface and its GPS implementation | GPS library |
 | `app/src/estimate` | Loads history, runs the engine, publishes the result | The three above, widget |
-| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db` |
+| `packages/car-data` | List of cars common in Turkey, and the setup values for a chosen one | Nothing |
+| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db`, `car-data` |
 | `app/widgets` | Widget layout; displays values, calculates nothing | expo-widgets |
 
 The app needs a development build; it does not run in Expo Go.
@@ -73,7 +74,7 @@ All constants live in one file. They are starting values to be tuned with record
 
 ## Screens and widget
 
-- **Setup:** tank capacity, average consumption, gauge level, then an explanation of location use before the iOS permission prompts.
+- **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the gauge level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
 - **Main:** level with its confidence range, remaining km, last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
 - **Settings:** correct the gauge level, export trip data, delete all data.
 - **Widget:** fuel %, remaining km, last update time. It shows a prompt to open the app before setup is finished.

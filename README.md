@@ -47,6 +47,7 @@ Benzin uses React Native, Expo, and TypeScript.
 | [Recorder](app/src/tracking/recorder.ts) and [store](app/src/tracking/store.ts) | Save points and recover unfinished drives after a relaunch |
 | [Trip calculations](app/src/tracking/trip.ts) | Filter GPS points and calculate distance and moving speed |
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left from trips, fill-ups and level readings; not connected to the app yet |
+| [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 
 ## Run the checks
