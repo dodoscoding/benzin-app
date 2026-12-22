@@ -70,7 +70,7 @@ Events are processed in time order.
 
 **Confidence range:** 5% of capacity after a gauge reading or 2% after a full fill-up, plus a share of the fuel used since: 20% before any learning, 10% after one learned interval, 7% after two or more.
 
-**Range** is the level divided by the consumption of the last 10 trips' city/highway mix, or by the entered average when there are no trips.
+**Remaining km** is the level divided by the consumption of the last 10 trips' city/highway mix, or by the entered average when there are no trips.
 
 All constants live in one file. They are starting values to be tuned with recorded trips.
 
@@ -84,7 +84,7 @@ All constants live in one file. They are starting values to be tuned with record
 ## Screens and widget
 
 - **Setup:** tank capacity, average consumption, gauge level, then an explanation of location use before the iOS permission prompts.
-- **Main:** level with its range, remaining km, last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
+- **Main:** level with its confidence range, remaining km, last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
 - **Settings:** correct the gauge level, export trip data, delete all data.
 - **Widget:** fuel %, remaining km, last update time. It shows a prompt to open the app before setup is finished.
 
