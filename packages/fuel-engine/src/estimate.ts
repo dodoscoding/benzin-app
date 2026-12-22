@@ -1,6 +1,13 @@
-import { CITY_SHARE, HIGHWAY_SHARE } from './constants';
+import {
+  CITY_SHARE,
+  CONSUMPTION_DOUBT,
+  FULL_FILL_UP_MARGIN,
+  HIGHWAY_SHARE,
+  LEVEL_READING_MARGIN,
+} from './constants';
 import { checkOdometer, type OdometerCheck } from './odometer';
-import { isHighway, kmBetween } from './trips';
+import { fuelLeft } from './range';
+import { isHighway, kmBetween } from './trip';
 import type {
   Consumption,
   Correction,
@@ -43,13 +50,17 @@ export function estimate(history: FuelHistory): Estimate {
   const pumpErrors: PumpError[] = [];
   let lastCorrection: Correction | null = null;
   let litres: number | null = null;
+  let margin = 0;
+  let usedSince = 0; // litres since the margin was last set
   let since = -Infinity;
 
   const driveUntil = (time: number) => {
     for (const trip of driven) {
       if (litres === null) break;
       const part = { ...trip, distanceKm: kmBetween(trip, since, time) };
-      litres = Math.max(0, litres - tripFuel(part, consumption));
+      const used = tripFuel(part, consumption);
+      litres = Math.max(0, litres - used);
+      usedSince += used;
     }
     since = time;
   };
@@ -62,6 +73,8 @@ export function estimate(history: FuelHistory): Estimate {
       }
     } else if (entry.kind === 'levelReading') {
       litres = entry.level * car.tankLitres;
+      margin = LEVEL_READING_MARGIN * car.tankLitres;
+      usedSince = 0;
       lastCorrection = { time: entry.time, kind: 'levelReading' };
     } else if (entry.full) {
       if (litres !== null) {
@@ -69,6 +82,8 @@ export function estimate(history: FuelHistory): Estimate {
         pumpErrors.push({ time: entry.time, error });
       }
       litres = car.tankLitres;
+      margin = FULL_FILL_UP_MARGIN * car.tankLitres;
+      usedSince = 0;
       lastCorrection = { time: entry.time, kind: 'fullFillUp' };
     } else if (litres !== null) {
       litres = Math.min(car.tankLitres, litres + entry.litres);
@@ -76,5 +91,9 @@ export function estimate(history: FuelHistory): Estimate {
   }
   driveUntil(Infinity);
 
-  return { fuel: litres === null ? null : { litres }, consumption, lastCorrection, pumpErrors, warnings };
+  margin += CONSUMPTION_DOUBT * usedSince;
+  const { tankLitres } = car;
+  const fuel =
+    litres === null ? null : fuelLeft({ litres, margin, tankLitres, consumption, trips });
+  return { fuel, consumption, lastCorrection, pumpErrors, warnings };
 }

@@ -58,8 +58,18 @@ export type PumpError = {
 /** A sign that the latest entries don't add up. */
 export type Warning = { kind: 'otherCar' }; // trips longer than the odometer shows
 
+/** The fuel left and how far it goes. */
+export type Fuel = {
+  litres: number;
+  lowest: number; // the level could be anything from here
+  highest: number; // to here
+  rangeKm: number; // rounded to 10 km
+  span: { lowest: number; highest: number }; // km, not rounded
+  lowFuel: boolean; // judged on the rounded range
+};
+
 export type Estimate = {
-  fuel: { litres: number } | null; // null until the level is known
+  fuel: Fuel | null; // null until the level is known
   consumption: Consumption;
   lastCorrection: Correction | null;
   pumpErrors: PumpError[]; // oldest first; none for a fill-up with no known level before it

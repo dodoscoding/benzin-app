@@ -1,11 +1,5 @@
-import {
-  DEFAULT_CITY_MIX,
-  EXCESS_KM,
-  EXCESS_SHARE,
-  HIGHWAY_KMH,
-  ROUNDING_KM,
-} from './constants';
-import { isHighway, kmBetween } from './trips';
+import { EXCESS_KM, EXCESS_SHARE, HIGHWAY_KMH, ROUNDING_KM } from './constants';
+import { cityMix, kmBetween } from './trip';
 import type { OdometerReading, Trip } from './types';
 
 /** An odometer reading compared with the one before it. */
@@ -26,29 +20,24 @@ export function checkOdometer(
     .filter((reading, i, all) => reading.time !== all[i + 1]?.time);
   return sorted.slice(1).map((reading, i) => {
     const previous = sorted[i];
-    let cityKm = 0;
-    let recordedKm = 0;
-    for (const trip of trips) {
-      if (trip.notMyCar) continue;
-      const km = kmBetween(trip, previous.time, reading.time);
-      recordedKm += km;
-      if (!isHighway(trip)) cityKm += km;
-    }
-
+    const recorded = trips
+      .filter((trip) => !trip.notMyCar)
+      .map((trip) => ({ ...trip, distanceKm: kmBetween(trip, previous.time, reading.time) }));
+    const recordedKm = recorded.reduce((km, trip) => km + trip.distanceKm, 0);
     const missingKm = reading.km - previous.km - recordedKm;
     if (missingKm <= 0) {
       const allowedKm = Math.max(EXCESS_KM, recordedKm * EXCESS_SHARE);
       return { time: reading.time, otherCar: -missingKm > allowedKm + ROUNDING_KM, missing: [] };
     }
 
-    const cityMix = recordedKm > 0 ? cityKm / recordedKm : DEFAULT_CITY_MIX;
+    const mix = cityMix(recorded);
     const spread = { startedAt: previous.time, endedAt: reading.time, notMyCar: false };
     return {
       time: reading.time,
       otherCar: false,
       missing: [
-        { ...spread, distanceKm: missingKm * cityMix, averageMovingKmh: 0 },
-        { ...spread, distanceKm: missingKm * (1 - cityMix), averageMovingKmh: HIGHWAY_KMH },
+        { ...spread, distanceKm: missingKm * mix, averageMovingKmh: 0 },
+        { ...spread, distanceKm: missingKm * (1 - mix), averageMovingKmh: HIGHWAY_KMH },
       ],
     };
   });

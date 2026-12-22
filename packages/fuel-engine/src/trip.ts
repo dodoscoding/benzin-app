@@ -1,4 +1,4 @@
-import { HIGHWAY_KMH } from './constants';
+import { DEFAULT_CITY_MIX, HIGHWAY_KMH } from './constants';
 import type { Trip } from './types';
 
 export function isHighway(trip: Trip): boolean {
@@ -9,4 +9,15 @@ export function isHighway(trip: Trip): boolean {
 export function kmBetween(trip: Trip, from: number, to: number): number {
   const overlap = Math.min(trip.endedAt, to) - Math.max(trip.startedAt, from);
   return overlap <= 0 ? 0 : (trip.distanceKm * overlap) / (trip.endedAt - trip.startedAt);
+}
+
+/** The city share of the distance driven. */
+export function cityMix(trips: readonly Trip[]): number {
+  let city = 0;
+  let total = 0;
+  for (const trip of trips) {
+    total += trip.distanceKm;
+    if (!isHighway(trip)) city += trip.distanceKm;
+  }
+  return total === 0 ? DEFAULT_CITY_MIX : city / total;
 }
