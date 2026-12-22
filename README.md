@@ -31,6 +31,14 @@ npx expo run:ios --device
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
+## Preview the main screen
+
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt** or **Dolu depo**. The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+
+Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
+
+Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. The forms and fuel page are preview destinations until the shared screens are connected. Changes last until you leave the preview. No sample entries are written to the drive database.
+
 ## Preview the trips screen
 
 In a development build, open **Sürüş testi → Yolculukları dene**. Tap a trip to see its distance, duration, average speed and estimated fuel use. Choose **Bu benim aracım değil** to exclude it, then reopen **Başka araç** and select **Bu benim aracım** to undo. **Boş listeyi göster** previews the empty state.

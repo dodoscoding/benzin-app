@@ -1,0 +1,29 @@
+import { useColorScheme } from 'react-native';
+
+// Local to the previews until the shared theme lands in #7.
+const light = {
+  bg: '#e8edf3',
+  panel: '#fafcfe',
+  line: '#c5cfdb',
+  text: '#121a24',
+  muted: '#4e5c6d',
+  accent: '#0a63d6',
+  onAccent: '#f4f9ff',
+  amber: '#a85a00',
+  onAmber: '#fff8ee',
+};
+const dark = {
+  bg: '#12171f',
+  panel: '#1f2733',
+  line: '#323d4c',
+  text: '#f1f5fa',
+  muted: '#a3b0c1',
+  accent: '#3fa4ff',
+  onAccent: '#03172c',
+  amber: '#f5ab3d',
+  onAmber: '#2b1900',
+};
+
+export function useColors() {
+  return useColorScheme() === 'dark' ? dark : light;
+}

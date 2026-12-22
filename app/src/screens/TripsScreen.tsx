@@ -22,7 +22,7 @@ import {
   tripTimes,
   type Drive,
 } from './trips';
-import { useTripColors } from './tripStyles';
+import { useColors } from './colors';
 
 const icons = {
   city: require('./icons/city.png'),
@@ -54,7 +54,7 @@ const pressed = ({ pressed }: { pressed: boolean }) => pressed && { opacity: 0.6
 type RowProps = { trip: Drive; onOpen: (trip: Drive) => void };
 
 function TripRow({ trip, onOpen }: RowProps) {
-  const c = useTripColors();
+  const c = useColors();
   const distance = number(trip.distanceKm, 1) + ' km';
   const label = trip.excluded ? 'Başka araç' : road(trip);
   const times = tripTimes(trip);
@@ -98,7 +98,7 @@ function TripRow({ trip, onOpen }: RowProps) {
 }
 
 function NoTrips() {
-  const c = useTripColors();
+  const c = useColors();
   return (
     <View style={[styles.panel, { backgroundColor: c.panel }]}>
       <Txt kind="heading" color={c.text}>Henüz yolculuk yok</Txt>
@@ -118,7 +118,7 @@ export function TripsScreen({
   onSetExcluded: (id: number, excluded: boolean) => void;
   back: () => void;
 }) {
-  const c = useTripColors();
+  const c = useColors();
   const [selectedId, setSelectedId] = useState<number>();
   const selected = selectedId === undefined ? undefined : trips.find((t) => t.id === selectedId);
   const now = useLocalDay();
@@ -181,7 +181,7 @@ export function TripDetailsScreen({
   back: () => void;
   onExclude: (excluded: boolean) => void;
 }) {
-  const c = useTripColors();
+  const c = useColors();
   const overnight = date(trip.startedAt) !== date(trip.endedAt);
   return (
     <Modal transparent animationType="fade" onRequestClose={back}>
