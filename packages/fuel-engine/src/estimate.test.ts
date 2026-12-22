@@ -31,6 +31,19 @@ function trip(details: Partial<Trip> = {}): Trip {
 const fullAt = (time: number, litres = 30) => ({ time, litres, full: true });
 const partial = (time: number, litres: number) => ({ time, litres, full: false });
 
+/** A two-hour trip in the city. */
+const cityTrip = (startedAt: number, distanceKm: number) =>
+  trip({ startedAt, distanceKm, averageMovingKmh: 30 });
+
+/** Drives 250 km in the city before each full fill-up, which is 21 L before learning. */
+function cityTanks(litres: readonly number[], entries: Partial<FuelHistory> = {}): FuelHistory {
+  return history({
+    fillUps: [fullAt(0), ...litres.map((pumped, i) => fullAt((i + 1) * 4 * HOUR, pumped))],
+    trips: litres.map((_, i) => cityTrip((i * 4 + 1) * HOUR, 250)),
+    ...entries,
+  });
+}
+
 describe('fuel level', () => {
   it('is unknown without entries', () => {
     expect(estimate(history()).fuel).toBeNull();
@@ -131,39 +144,6 @@ describe('fuel level', () => {
       history({ levelReadings: [{ time: 0, level: 0.9 }], fillUps: [fullAt(0)] }),
     );
     expect(fuel?.litres).toBeCloseTo(45);
-  });
-
-  it('needs at least 25% of the tank', () => {
-    const after150km = (litres: number) =>
-      estimate(
-        history({ fillUps: [fullAt(0), fullAt(4 * HOUR, litres)], trips: [cityTrip(HOUR, 150)] }),
-      );
-    expect(after150km(12.5).consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
-    expect(after150km(12.4).consumption.city).toBeCloseTo(8.4);
-    expect(after150km(12.4).fuel?.litres).toBeCloseTo(50);
-  });
-
-  it('needs no more than that when it was pumped in parts', () => {
-    const fillUps = [fullAt(0), partial(HOUR, 3.3), partial(2 * HOUR, 5.1), fullAt(4 * HOUR, 4.1)];
-    const { consumption } = estimate(history({ fillUps, trips: [cityTrip(HOUR, 150)] }));
-    expect(consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
-  });
-
-  it('joins an interval that was too small to the next one', () => {
-    const { consumption } = estimate(
-      history({
-        fillUps: [fullAt(0), fullAt(4 * HOUR, 12.4), fullAt(8 * HOUR, 14)],
-        trips: [cityTrip(HOUR, 150), cityTrip(5 * HOUR, 150)],
-      }),
-    );
-    expect(consumption.city).toBeCloseTo(8.8); // 26.4 L over 300 km
-  });
-
-  it('corrects by half after the first time', () => {
-    const city = (...litres: number[]) => estimate(cityTanks(litres)).consumption.city;
-    expect(city(25)).toBeCloseTo(10);
-    expect(city(25, 30)).toBeCloseTo(11); // 25 L predicted, so half of 20% more
-    expect(city(25, 30, 22)).toBeCloseTo(9.9); // 27.5 L predicted, so half of 20% less
   });
 
   it('puts a trip that ends at the moment of a fill-up before it, and one that starts then after', () => {
@@ -568,19 +548,6 @@ describe('consumption', () => {
   });
 });
 
-/** A two-hour trip in the city. */
-const cityTrip = (startedAt: number, distanceKm: number) =>
-  trip({ startedAt, distanceKm, averageMovingKmh: 30 });
-
-/** Drives 250 km in the city before each full fill-up, which is 21 L before learning. */
-function cityTanks(litres: readonly number[], entries: Partial<FuelHistory> = {}): FuelHistory {
-  return history({
-    fillUps: [fullAt(0), ...litres.map((pumped, i) => fullAt((i + 1) * 4 * HOUR, pumped))],
-    trips: litres.map((_, i) => cityTrip((i * 4 + 1) * HOUR, 250)),
-    ...entries,
-  });
-}
-
 describe('learning', () => {
   it('makes the first interval exact, mostly through the kind of driving done most', () => {
     const { consumption } = estimate(
@@ -592,6 +559,39 @@ describe('learning', () => {
     expect(consumption.city).toBeCloseTo(9.72);
     expect(consumption.highway).toBeCloseTo(6.12);
     expect(4 * consumption.city + consumption.highway).toBeCloseTo(45);
+  });
+
+  it('needs at least 25% of the tank', () => {
+    const after150km = (litres: number) =>
+      estimate(
+        history({ fillUps: [fullAt(0), fullAt(4 * HOUR, litres)], trips: [cityTrip(HOUR, 150)] }),
+      );
+    expect(after150km(12.5).consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
+    expect(after150km(12.4).consumption.city).toBeCloseTo(8.4);
+    expect(after150km(12.4).fuel?.litres).toBeCloseTo(50);
+  });
+
+  it('needs no more than that when it was pumped in parts', () => {
+    const fillUps = [fullAt(0), partial(HOUR, 3.3), partial(2 * HOUR, 5.1), fullAt(4 * HOUR, 4.1)];
+    const { consumption } = estimate(history({ fillUps, trips: [cityTrip(HOUR, 150)] }));
+    expect(consumption.city).toBeCloseTo(8.333); // 12.5 L over 150 km
+  });
+
+  it('joins an interval that was too small to the next one', () => {
+    const { consumption } = estimate(
+      history({
+        fillUps: [fullAt(0), fullAt(4 * HOUR, 12.4), fullAt(8 * HOUR, 14)],
+        trips: [cityTrip(HOUR, 150), cityTrip(5 * HOUR, 150)],
+      }),
+    );
+    expect(consumption.city).toBeCloseTo(8.8); // 26.4 L over 300 km
+  });
+
+  it('adjusts by half after the first time', () => {
+    const city = (...litres: number[]) => estimate(cityTanks(litres)).consumption.city;
+    expect(city(25)).toBeCloseTo(10);
+    expect(city(25, 30)).toBeCloseTo(11); // 25 L predicted, so half of 20% more
+    expect(city(25, 30, 22)).toBeCloseTo(9.9); // 27.5 L predicted, so half of 20% less
   });
 });
 
@@ -615,7 +615,7 @@ describe('results that cannot be right', () => {
     expect(city(35.4, 300)).toBeCloseTo(8.4);
   });
 
-  it('start the next interval from the latest full fill-up, which can still correct in full', () => {
+  it('start the next interval from the latest full fill-up, which can still adjust in full', () => {
     expect(estimate(cityTanks([35, 25])).consumption.city).toBeCloseTo(10); // 25 L over 250 km
     const joined = estimate(cityTanks([35, 12.4, 32.6]));
     expect(joined.consumption.city).toBeCloseTo(9); // 45 L over 500 km
@@ -810,12 +810,12 @@ describe('last correction', () => {
 
   it('is the latest full fill-up or level reading, not a later partial fill-up', () => {
     const levelReadings = [{ time: HOUR, level: 0.5 }];
-    const partial = { time: 9 * HOUR, litres: 10, full: false };
-    expect(estimate(history({ levelReadings, fillUps: [fullAt(0), partial] })).lastCorrection).toEqual(
+    const later = partial(9 * HOUR, 10);
+    expect(estimate(history({ levelReadings, fillUps: [fullAt(0), later] })).lastCorrection).toEqual(
       { time: HOUR, kind: 'levelReading' },
     );
     expect(
-      estimate(history({ levelReadings, fillUps: [fullAt(2 * HOUR), partial] })).lastCorrection,
+      estimate(history({ levelReadings, fillUps: [fullAt(2 * HOUR), later] })).lastCorrection,
     ).toEqual({ time: 2 * HOUR, kind: 'fullFillUp' });
   });
 });

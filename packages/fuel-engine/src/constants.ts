@@ -38,11 +38,11 @@ export const ROUNDING_KM = 1e-6;
 /** Fuel use teaches something once it is at least this share of the tank. */
 export const LEARNING_SHARE = 0.25;
 
-/** The first correction of consumption applies in full, later ones by this share. */
-export const LATER_CORRECTION = 0.5;
+/** The first adjustment of consumption applies in full, later ones by this share. */
+export const LATER_ADJUSTMENT = 0.5;
 
 /** Real use between these times the predicted use can be right; anything else teaches nothing. */
 export const MIN_RATIO = 0.7;
 export const MAX_RATIO = 1.4;
-/** Small enough to be nothing, so that rounding in sums of litres never decides a limit. */
+/** Small enough to be nothing, so that rounding never decides a limit for litres or for their ratio. */
 export const ROUNDING = 1e-9;

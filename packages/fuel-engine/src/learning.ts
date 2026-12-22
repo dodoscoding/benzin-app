@@ -2,13 +2,13 @@ import {
   CITY_SHARE,
   CONSUMPTION_DOUBT,
   HIGHWAY_SHARE,
-  LATER_CORRECTION,
+  LATER_ADJUSTMENT,
   LEARNING_SHARE,
   MAX_RATIO,
   MIN_RATIO,
   ROUNDING,
 } from './constants';
-import { isHighway, tripFuel } from './trip';
+import { tripFuel, tripKind } from './trip';
 import type { Car, Consumption, FillUp, Trip, Warning } from './types';
 
 /** What happened since the full fill-up that started a learning interval. */
@@ -38,7 +38,7 @@ export function startLearning(car: Car): Learning {
   };
 }
 
-/** The share the consumption could be off by, which falls with each learned interval. */
+/** The share the consumption could be off by, which falls with the first two learned intervals. */
 export function consumptionDoubt({ learnedIntervals }: Learning): number {
   return CONSUMPTION_DOUBT[Math.min(learnedIntervals, CONSUMPTION_DOUBT.length - 1)];
 }
@@ -47,7 +47,7 @@ export function consumptionDoubt({ learnedIntervals }: Learning): number {
 export function learnFromDriving({ interval, consumption }: Learning, trip: Trip) {
   if (!interval) return;
   interval.km += trip.distanceKm;
-  interval.predicted[isHighway(trip) ? 'highway' : 'city'] += tripFuel(trip, consumption);
+  interval.predicted[tripKind(trip)] += tripFuel(trip, consumption);
 }
 
 /** Adds the litres to the current interval. A full fill-up ends it, unless too little was used. */
@@ -62,7 +62,7 @@ export function learnFromFillUp(learning: Learning, fillUp: FillUp, tankLitres: 
   learning.interval = { pumped: 0, km: 0, predicted: { city: 0, highway: 0 } };
 }
 
-/** Corrects each kind of consumption by its share of the predicted fuel, or warns when the use can't be right. */
+/** Adjusts each kind of consumption by its share of the predicted fuel, or warns when the use can't be right. */
 function judge(learning: Learning, { pumped, km, predicted }: LearningInterval) {
   const total = predicted.city + predicted.highway;
   const ratio = pumped / total; // Infinity without km
@@ -73,10 +73,10 @@ function judge(learning: Learning, { pumped, km, predicted }: LearningInterval) 
   }
 
   const { consumption, learnedIntervals } = learning;
-  const weight = learnedIntervals === 0 ? 1 : LATER_CORRECTION;
+  const weight = learnedIntervals === 0 ? 1 : LATER_ADJUSTMENT;
   const city = predicted.city / total;
   const highway = predicted.highway / total;
-  // Dividing by the squares makes a correction in full exact for this interval.
+  // Dividing by the squares makes a full adjustment exact for this interval.
   const step = (weight * (ratio - 1)) / (city ** 2 + highway ** 2);
   learning.consumption = {
     city: consumption.city * (1 + step * city),

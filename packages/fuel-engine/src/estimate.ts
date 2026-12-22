@@ -41,19 +41,27 @@ export function estimate(history: FuelHistory): Estimate {
   let lastCorrection: Correction | null = null;
   let litres: number | null = null;
   let margin = 0;
-  let usedSince = 0; // litres since the margin was last set
-  let since = -Infinity;
+  let litresUsed = 0; // since the level was last set
+  let drivenUntil = -Infinity;
 
   const driveUntil = (time: number) => {
     for (const trip of driven) {
       if (litres === null) break;
-      const part = { ...trip, distanceKm: kmBetween(trip, since, time) };
+      const part = { ...trip, distanceKm: kmBetween(trip, drivenUntil, time) };
       const used = tripFuel(part, learning.consumption);
       litres = Math.max(0, litres - used);
-      usedSince += used;
+      litresUsed += used;
       learnFromDriving(learning, part);
     }
-    since = time;
+    drivenUntil = time;
+  };
+
+  /** Sets the level and how far it could be off, both as a share of the tank. */
+  const setLevel = (level: number, marginShare: number, correction: Correction) => {
+    litres = level * car.tankLitres;
+    margin = marginShare * car.tankLitres;
+    litresUsed = 0;
+    lastCorrection = correction;
   };
 
   for (const entry of entries) {
@@ -64,19 +72,13 @@ export function estimate(history: FuelHistory): Estimate {
         lastCorrection = { time: entry.time, kind: 'odometerReading' };
       }
     } else if (entry.kind === 'levelReading') {
-      litres = entry.level * car.tankLitres;
-      margin = LEVEL_READING_MARGIN * car.tankLitres;
-      usedSince = 0;
-      lastCorrection = { time: entry.time, kind: 'levelReading' };
+      setLevel(entry.level, LEVEL_READING_MARGIN, { time: entry.time, kind: 'levelReading' });
     } else if (entry.full) {
       if (litres !== null) {
         const error = Math.abs(litres + entry.litres - car.tankLitres) / car.tankLitres;
         pumpErrors.push({ time: entry.time, error });
       }
-      litres = car.tankLitres;
-      margin = FULL_FILL_UP_MARGIN * car.tankLitres;
-      usedSince = 0;
-      lastCorrection = { time: entry.time, kind: 'fullFillUp' };
+      setLevel(1, FULL_FILL_UP_MARGIN, { time: entry.time, kind: 'fullFillUp' });
     } else if (litres !== null) {
       litres = Math.min(car.tankLitres, litres + entry.litres);
     }
@@ -86,7 +88,7 @@ export function estimate(history: FuelHistory): Estimate {
 
   const { consumption } = learning;
   const doubt = consumptionDoubt(learning);
-  margin += doubt * usedSince;
+  margin += doubt * litresUsed;
   const { tankLitres } = car;
   const fuel =
     litres === null ? null : fuelLeft({ litres, margin, tankLitres, consumption, doubt, trips });
