@@ -728,9 +728,13 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
       logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
     });
     recorder.resume(state.isMoving, Date.now());
-    BackgroundGeolocation.onLocation((location) => {
-      if (!location.sample) recorder.point(toPoint(location));
-    });
+    BackgroundGeolocation.onLocation(
+      (location) => {
+        if (!location.sample) recorder.point(toPoint(location));
+      },
+      // Without this, the library passes errors such as "no position" to the handler above.
+      (error) => console.warn('Location error', error),
+    );
     BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
       recorder.motion(isMoving, toPoint(location));
     });
