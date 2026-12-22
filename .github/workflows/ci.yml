@@ -1,0 +1,39 @@
+name: API
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DJANGO_SECRET_KEY: ephemeral-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --noinput
+      - run: python manage.py test
+  delivery:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t benzin-api:${{ github.sha }} .
+      - name: Smoke test
+        run: |
+          docker run -d --name api -e DJANGO_SECRET_KEY=smoke-test-only -p 127.0.0.1:8000:8000 benzin-api:${{ github.sha }}
+          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/health/ || { docker logs api; exit 1; }
+      - run: docker save benzin-api:${{ github.sha }} | gzip > benzin-api.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benzin-api-${{ github.sha }}
+          path: benzin-api.tar.gz
+          retention-days: 7

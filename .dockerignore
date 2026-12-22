@@ -1,0 +1,6 @@
+*
+!core/
+!core/**
+!requirements.txt
+!manage.py
+**/__pycache__
