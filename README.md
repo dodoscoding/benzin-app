@@ -1,5 +1,7 @@
 # Benzin
 
+<img src="docs/brand/benzin-logo.png" alt="Benzin logo" width="200" />
+
 [![App checks](https://github.com/dodoscoding/benzin-app/actions/workflows/ci.yml/badge.svg)](https://github.com/dodoscoding/benzin-app/actions/workflows/ci.yml)
 
 **Benzin records your drives in the background and puts your last trip distance on your iPhone Home Screen.**
