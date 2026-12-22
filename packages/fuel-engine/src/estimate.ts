@@ -1,4 +1,6 @@
-import { CITY_SHARE, HIGHWAY_KMH, HIGHWAY_SHARE } from './constants';
+import { CITY_SHARE, HIGHWAY_SHARE } from './constants';
+import { checkOdometer, type OdometerCheck } from './odometer';
+import { isHighway, kmBetween } from './trips';
 import type {
   Consumption,
   Correction,
@@ -8,27 +10,29 @@ import type {
   LevelReading,
   PumpError,
   Trip,
+  Warning,
 } from './types';
 
-type Entry = ({ kind: 'fillUp' } & FillUp) | ({ kind: 'levelReading' } & LevelReading);
-
-/** The part of a trip driven between two moments, assuming a constant speed. */
-function kmBetween(trip: Trip, from: number, to: number): number {
-  const overlap = Math.min(trip.endedAt, to) - Math.max(trip.startedAt, from);
-  return overlap <= 0 ? 0 : (trip.distanceKm * overlap) / (trip.endedAt - trip.startedAt);
-}
+type Entry =
+  | ({ kind: 'odometerCheck' } & OdometerCheck)
+  | ({ kind: 'fillUp' } & FillUp)
+  | ({ kind: 'levelReading' } & LevelReading);
 
 /** The litres one trip used, which is none for a trip in another car. */
 export function tripFuel(trip: Trip, consumption: Consumption): number {
   if (trip.notMyCar) return 0;
-  const isHighway = trip.averageMovingKmh >= HIGHWAY_KMH;
-  return (trip.distanceKm * (isHighway ? consumption.highway : consumption.city)) / 100;
+  return (trip.distanceKm * (isHighway(trip) ? consumption.highway : consumption.city)) / 100;
 }
 
 /** Calculates the fuel left now from everything that happened to the car. */
-export function estimate({ car, trips, fillUps, levelReadings }: FuelHistory): Estimate {
+export function estimate(history: FuelHistory): Estimate {
+  const { car, trips, fillUps, odometerReadings, levelReadings } = history;
+  const checks = checkOdometer(odometerReadings, trips);
+  const driven = [...trips, ...checks.flatMap((check) => check.missing)];
+  const warnings: Warning[] = checks.at(-1)?.otherCar ? [{ kind: 'otherCar' }] : [];
   // The sort is stable, so this is also the order for entries at the same moment.
   const entries: Entry[] = [
+    ...checks.map((check) => ({ kind: 'odometerCheck' as const, ...check })),
     ...fillUps.map((fillUp) => ({ kind: 'fillUp' as const, ...fillUp })),
     ...levelReadings.map((reading) => ({ kind: 'levelReading' as const, ...reading })),
   ].sort((a, b) => a.time - b.time);
@@ -42,7 +46,7 @@ export function estimate({ car, trips, fillUps, levelReadings }: FuelHistory): E
   let since = -Infinity;
 
   const driveUntil = (time: number) => {
-    for (const trip of trips) {
+    for (const trip of driven) {
       if (litres === null) break;
       const part = { ...trip, distanceKm: kmBetween(trip, since, time) };
       litres = Math.max(0, litres - tripFuel(part, consumption));
@@ -52,7 +56,11 @@ export function estimate({ car, trips, fillUps, levelReadings }: FuelHistory): E
 
   for (const entry of entries) {
     driveUntil(entry.time);
-    if (entry.kind === 'levelReading') {
+    if (entry.kind === 'odometerCheck') {
+      if (litres !== null && !entry.otherCar) {
+        lastCorrection = { time: entry.time, kind: 'odometerReading' };
+      }
+    } else if (entry.kind === 'levelReading') {
       litres = entry.level * car.tankLitres;
       lastCorrection = { time: entry.time, kind: 'levelReading' };
     } else if (entry.full) {
@@ -68,5 +76,5 @@ export function estimate({ car, trips, fillUps, levelReadings }: FuelHistory): E
   }
   driveUntil(Infinity);
 
-  return { fuel: litres === null ? null : { litres }, consumption, lastCorrection, pumpErrors };
+  return { fuel: litres === null ? null : { litres }, consumption, lastCorrection, pumpErrors, warnings };
 }

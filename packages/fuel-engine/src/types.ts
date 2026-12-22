@@ -19,6 +19,11 @@ export type FillUp = {
   full: boolean;
 };
 
+export type OdometerReading = {
+  time: number;
+  km: number; // the car's total
+};
+
 export type LevelReading = {
   time: number;
   level: number; // 0 (empty) to 1 (full)
@@ -29,6 +34,7 @@ export type FuelHistory = {
   car: Car;
   trips: readonly Trip[];
   fillUps: readonly FillUp[];
+  odometerReadings: readonly OdometerReading[];
   levelReadings: readonly LevelReading[];
 };
 
@@ -40,7 +46,7 @@ export type Consumption = {
 /** The latest entry that checked the estimate against the real car. */
 export type Correction = {
   time: number;
-  kind: 'fullFillUp' | 'levelReading';
+  kind: 'fullFillUp' | 'levelReading' | 'odometerReading';
 };
 
 /** How far the expected level was off at a full fill-up. */
@@ -49,9 +55,13 @@ export type PumpError = {
   error: number; // share of the tank size, 0 when exact
 };
 
+/** A sign that the latest entries don't add up. */
+export type Warning = { kind: 'otherCar' }; // trips longer than the odometer shows
+
 export type Estimate = {
   fuel: { litres: number } | null; // null until the level is known
   consumption: Consumption;
   lastCorrection: Correction | null;
   pumpErrors: PumpError[]; // oldest first; none for a fill-up with no known level before it
+  warnings: Warning[]; // about the latest entries only
 };

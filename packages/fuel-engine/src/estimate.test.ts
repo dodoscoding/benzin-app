@@ -9,6 +9,7 @@ function history(entries: Partial<FuelHistory> = {}): FuelHistory {
     car: { tankLitres: 50, averageConsumption: 7 },
     trips: [],
     fillUps: [],
+    odometerReadings: [],
     levelReadings: [],
     ...entries,
   };
@@ -146,6 +147,197 @@ describe('fuel level', () => {
   });
 });
 
+describe('odometer readings', () => {
+  it('take off missing km at the entered average when there were no trips', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1100 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(43);
+  });
+
+  it('take off only the km that no trip recorded', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip()],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1300 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(32.15); // 300 km, all on the highway like the trip
+  });
+
+  it('leave trips in another car out of the comparison and the mix', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip({ distanceKm: 60, notMyCar: true })],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1100 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(43); // as if there were no trips
+  });
+
+  it('give missing km the city and highway mix of their own period', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [
+          trip({ distanceKm: 30, averageMovingKmh: 30 }),
+          trip({ startedAt: 4 * HOUR, distanceKm: 70 }),
+          trip({ startedAt: 11 * HOUR, distanceKm: 100, averageMovingKmh: 30 }), // after the period
+        ],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1200 },
+        ],
+      }),
+    );
+    // 60 km city and 140 km highway in the period, then 100 km city.
+    expect(fuel?.litres).toBeCloseTo(28.23);
+  });
+
+  it('split a trip by time where the odometer was read', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip()],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 2 * HOUR, km: 1150 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(35.125); // 100 of the 200 km were before it, so 50 are missing
+  });
+
+  it('spread missing km over the time between them, so a fill-up in between counts from its moment', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(6 * HOUR)],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1100 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(47.2); // 40 of the 100 km came after it
+  });
+
+  it('are compared in the order they happened, however they are listed', () => {
+    const { fuel } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        odometerReadings: [
+          { time: 10 * HOUR, km: 1100 },
+          { time: 0, km: 1000 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(43);
+  });
+});
+
+describe('odometer readings at the same moment', () => {
+  it('count as one, the highest', () => {
+    const { fuel, warnings } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1100 },
+          { time: 10 * HOUR, km: 1090 },
+        ],
+      }),
+    );
+    expect(fuel?.litres).toBeCloseTo(43);
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe('trips longer than the odometer shows', () => {
+  /** Trips of so many km recorded in a period where the odometer shows so many. */
+  const compare = (recordedKm: number, shownKm: number) =>
+    estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip({ distanceKm: recordedKm })],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1000 + shownKm },
+        ],
+      }),
+    );
+
+  it('change nothing and warn about another car when over 3% and over 2 km', () => {
+    const { fuel, warnings } = compare(200, 190);
+    expect(fuel?.litres).toBeCloseTo(38.1);
+    expect(warnings).toEqual([{ kind: 'otherCar' }]);
+  });
+
+  it('are ignored up to 3%, and warned about just over it', () => {
+    const { fuel, warnings } = compare(200, 194);
+    expect(fuel?.litres).toBeCloseTo(38.1);
+    expect(warnings).toEqual([]);
+    expect(compare(200, 193.9).warnings).toEqual([{ kind: 'otherCar' }]);
+  });
+
+  it('are ignored up to 2 km, and warned about just over it', () => {
+    expect(compare(20, 18).warnings).toEqual([]);
+    expect(compare(20, 17.9).warnings).toEqual([{ kind: 'otherCar' }]);
+  });
+
+  it('are ignored at exactly the limits when the km are not round', () => {
+    expect(compare(20.3, 18.3).warnings).toEqual([]); // 2 km
+    expect(compare(130, 126.1).warnings).toEqual([]); // 3%
+  });
+
+  it('stop causing a warning once the trip is marked as not my car', () => {
+    const bus = trip({ startedAt: 4 * HOUR, distanceKm: 30, averageMovingKmh: 30 });
+    const withBus = (notMyCar: boolean) =>
+      estimate(
+        history({
+          fillUps: [fullAt(0)],
+          trips: [trip(), { ...bus, notMyCar }],
+          odometerReadings: [
+            { time: 0, km: 1000 },
+            { time: 10 * HOUR, km: 1200 },
+          ],
+        }),
+      );
+    expect(withBus(false).warnings).toEqual([{ kind: 'otherCar' }]);
+    expect(withBus(true).warnings).toEqual([]);
+    expect(withBus(true).fuel?.litres).toBeCloseTo(38.1);
+  });
+
+  it('only cause a warning at the latest reading, which is compared with the one that warned', () => {
+    const { fuel, warnings } = estimate(
+      history({
+        fillUps: [fullAt(0)],
+        trips: [trip()],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: 1100 },
+          { time: 20 * HOUR, km: 1200 },
+        ],
+      }),
+    );
+    expect(warnings).toEqual([]);
+    expect(fuel?.litres).toBeCloseTo(31.1); // 11.9 L for the trip, 7 L for 100 missing km
+  });
+});
+
 describe('consumption', () => {
   it('starts from the entered average, higher in the city and lower on the highway', () => {
     const { consumption } = estimate(history());
@@ -184,6 +376,44 @@ describe('last correction', () => {
     expect(
       estimate(history({ levelReadings, fillUps: [fullAt(2 * HOUR), partial] })).lastCorrection,
     ).toEqual({ time: 2 * HOUR, kind: 'fullFillUp' });
+  });
+});
+
+describe('last correction by odometer', () => {
+  const lastCorrection = (lastKm: number, entries: Partial<FuelHistory> = {}) =>
+    estimate(
+      history({
+        fillUps: [fullAt(HOUR)],
+        odometerReadings: [
+          { time: 0, km: 1000 },
+          { time: 10 * HOUR, km: lastKm },
+        ],
+        ...entries,
+      }),
+    ).lastCorrection;
+
+  it('is an accepted reading', () => {
+    expect(lastCorrection(1100)).toEqual({ time: 10 * HOUR, kind: 'odometerReading' });
+  });
+
+  it('is not a reading that causes a warning', () => {
+    expect(lastCorrection(1100, { trips: [trip()] })).toEqual({ time: HOUR, kind: 'fullFillUp' });
+  });
+
+  it('is still missing while the level is unknown', () => {
+    expect(lastCorrection(1100, { fillUps: [] })).toBeNull();
+  });
+
+  it('is not the first reading, which has nothing to compare with', () => {
+    const odometerReadings = [{ time: 10 * HOUR, km: 1100 }];
+    expect(lastCorrection(1100, { odometerReadings })).toEqual({ time: HOUR, kind: 'fullFillUp' });
+  });
+
+  it('is the fill-up or level reading entered at the same moment', () => {
+    const fillUps = [fullAt(10 * HOUR)];
+    const levelReadings = [{ time: 10 * HOUR, level: 0.5 }];
+    expect(lastCorrection(1100, { fillUps })?.kind).toBe('fullFillUp');
+    expect(lastCorrection(1100, { levelReadings })?.kind).toBe('levelReading');
   });
 });
 
