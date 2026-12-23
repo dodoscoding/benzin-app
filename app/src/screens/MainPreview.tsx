@@ -1,22 +1,13 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { MainScreen, EntryButtons, Icon } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { sampleTrips } from './sampleTrips';
-import { number, setTripExcluded } from './trips';
+import { EntrySheet } from './EntrySheet';
+import type { Reading, Fill } from './entries';
+import { date, number, setTripExcluded } from './trips';
 import { latestTrip, rangeDisplay } from './main';
 import { useColors } from './colors';
 
@@ -25,12 +16,17 @@ const capacity = 50,
   average = 7.2;
 const km = (level: number) => (level * 100) / average;
 type Entry = 'fill' | 'reading';
-type Fill = { day: string; litres: number; full: boolean };
+function daysAgo(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.setHours(0, 0, 0, 0);
+}
 const history: Fill[] = [
-  { day: '18 Aralık', litres: 41.2, full: true },
-  { day: '6 Aralık', litres: 38.5, full: true },
-  { day: '27 Kasım', litres: 20, full: false },
+  { time: daysAgo(4), litres: 41.2, full: true },
+  { time: daysAgo(16), litres: 38.5, full: true },
+  { time: daysAgo(25), litres: 20, full: false },
 ];
+const dayLabel = (time: number) => (date(time) === date(Date.now()) ? 'Bugün' : date(time));
 
 export function MainPreview({
   initialLevel = 34,
@@ -43,13 +39,13 @@ export function MainPreview({
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<Entry>();
   const [level, setLevel] = useState(initialLevel);
-  const [odo, setOdo] = useState(48210);
+  const [readings, setReadings] = useState<Reading[]>(() => [{ time: daysAgo(2), km: 48210 }]);
   const [updated, setUpdated] = useState(() => new Date().setHours(8, 46, 0, 0));
   const [fills, setFills] = useState<Fill[]>(() =>
     initialLevel === 6
       ? history.slice(1)
       : initialLevel === capacity
-        ? [{ day: 'Bugün', litres: 21.4, full: true }, ...history]
+        ? [{ time: daysAgo(0), litres: 21.4, full: true }, ...history]
         : history,
   );
   const [trips, setTrips] = useState(sampleTrips);
@@ -91,17 +87,22 @@ export function MainPreview({
         />
       )}
       {entry && (
-        <EntryPreview
+        <EntrySheet
           kind={entry}
-          odo={odo}
+          history={readings}
+          capacity={capacity}
           close={() => setEntry(undefined)}
-          save={(amount, full) => {
-            if (entry === 'fill') {
-              change(full ? capacity - level : amount);
-              setFills([{ day: 'Bugün', litres: amount, full }, ...fills]);
+          save={(record) => {
+            if ('litres' in record) {
+              const correction = fills.find((f) => f.full);
+              if (!correction || record.time >= correction.time) {
+                change(record.full ? capacity - level : record.litres);
+              }
+              setFills([record, ...fills].sort((a, b) => b.time - a.time));
             } else {
-              change((-(amount - odo) * average) / 100);
-              setOdo(amount);
+              const last = readings[0];
+              if (last && record.time > last.time) change((-(record.km - last.km) * average) / 100);
+              setReadings([record, ...readings].sort((a, b) => b.time - a.time));
             }
             setEntry(undefined);
           }}
@@ -111,7 +112,7 @@ export function MainPreview({
   );
 }
 
-// Temporary destinations until the shared dial and forms are available (#12–14).
+// Temporary fuel page until the shared dial is available (#13–14).
 function FuelPreview({
   level,
   fills,
@@ -131,7 +132,8 @@ function FuelPreview({
   const margin = 1 + (capacity - level) * 0.1;
   const lo = Math.max(0, level - margin),
     hi = Math.min(capacity, level + margin);
-  const corrected = fills.find((fill) => fill.full)?.day;
+  const latestFull = fills.find((f) => f.full);
+  const corrected = latestFull ? dayLabel(latestFull.time) : '—';
   const arc = 'M43 235 A134 134 0 1 1 257 235';
   const length = 134 * (2 * Math.PI - 2 * Math.asin(107 / 134));
   return (
@@ -226,7 +228,7 @@ function FuelPreview({
       {fills.map((f, i) => (
         <View key={i} style={[s.row, s.fact, { borderColor: c.line }]}>
           <View>
-            <Text style={{ color: c.text }}>{f.day}</Text>
+            <Text style={{ color: c.text }}>{dayLabel(f.time)}</Text>
             <Text style={{ color: c.muted, fontSize: 13 }}>
               {f.full ? 'Depo doldu' : 'Kısmi alım'}
             </Text>
@@ -236,96 +238,6 @@ function FuelPreview({
       ))}
       <EntryButtons low={range.low} onFill={onFill} onReading={onReading} />
     </ScrollView>
-  );
-}
-
-function EntryPreview({
-  kind,
-  odo,
-  close,
-  save,
-}: {
-  kind: Entry;
-  odo: number;
-  close: () => void;
-  save: (value: number, full: boolean) => void;
-}) {
-  const c = useColors(),
-    fuel = kind === 'fill';
-  const [raw, setRaw] = useState('');
-  const [full, setFull] = useState(false);
-  const [error, setError] = useState('');
-  const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
-  function submit() {
-    const amount = Number(raw.trim().replace(',', '.'));
-    if (fuel && (!/^\d+([.,]\d+)?$/.test(raw.trim()) || amount <= 0 || amount > capacity))
-      return setError("0'dan büyük, en fazla 50 litre gir.");
-    if (!fuel && (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(amount) || amount < odo))
-      return setError('Son kayıttan düşük olmayan bir tam sayı gir.');
-    save(amount, full);
-  }
-  return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#05090fb8' }}
-      >
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-        <View
-          accessibilityViewIsModal
-          onAccessibilityEscape={close}
-          style={[s.sheet, { backgroundColor: c.panel }]}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled">
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={[s.title, { color: c.text }]}>{fuel ? 'Yakıt ekle' : 'Km gir'}</Text>
-              <Pressable
-                accessibilityLabel="Kapat"
-                accessibilityRole="button"
-                onPress={close}
-                style={s.icon}
-              >
-                <Icon name="close" color={c.text} />
-              </Pressable>
-            </View>
-            {!fuel && <Text style={{ color: c.muted }}>Son kayıt {number(odo)} km</Text>}
-            <Text style={{ color: c.text, marginTop: 12 }}>{label}</Text>
-            <TextInput
-              accessibilityLabel={label}
-              value={raw}
-              onChangeText={(v) => {
-                setRaw(v);
-                setError('');
-              }}
-              keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
-              style={[s.input, { backgroundColor: c.bg, color: c.text, borderColor: c.muted }]}
-            />
-            {fuel && (
-              <View style={[s.row, { gap: 8, marginTop: 12 }]}>
-                <Switch
-                  accessibilityLabel="Depoyu doldurdum"
-                  value={full}
-                  onValueChange={setFull}
-                />
-                <Text style={{ color: c.text }}>Depoyu doldurdum</Text>
-              </View>
-            )}
-            {!!error && (
-              <Text accessibilityRole="alert" style={{ color: c.amber, marginTop: 8 }}>
-                {error}
-              </Text>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={submit}
-              style={[s.save, { backgroundColor: c.accent }]}
-            >
-              <Text style={{ fontWeight: '600', color: c.onAccent }}>Kaydet</Text>
-            </Pressable>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
   );
 }
 
@@ -339,28 +251,4 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  sheet: {
-    maxHeight: '90%',
-    paddingTop: 16,
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-  },
-  input: {
-    fontSize: 26,
-    fontWeight: '600',
-    paddingVertical: 11,
-    paddingHorizontal: 15,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginTop: 6,
-  },
-  save: {
-    marginTop: 18,
-    borderRadius: 26,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
