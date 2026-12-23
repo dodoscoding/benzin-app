@@ -1,10 +1,6 @@
 import type { FillUp, OdometerReading } from 'fuel-engine';
-import {
-  fillUpProblem,
-  odometerProblem,
-  type FillUpProblem,
-  type OdometerProblem,
-} from '../db/rules';
+import { fillUpProblem, odometerProblem } from '../db/rules';
+import type { EntryProblem } from '../fuel/historySource';
 
 export type Reading = OdometerReading;
 export type Fill = FillUp;
@@ -15,7 +11,8 @@ export type Draft = { raw: string; fields: Fields | null } & (
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
-const MESSAGES: Record<FillUpProblem | OdometerProblem, string> = {
+export const MESSAGES: Record<EntryProblem, string> = {
+  noCar: 'Önce araç bilgilerini kaydet.',
   invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
   futureTime: 'Gelecekte bir tarih seçemezsin.',
   invalidLitres: 'Sıfırdan büyük bir litre değeri gir.',
@@ -26,16 +23,21 @@ const MESSAGES: Record<FillUpProblem | OdometerProblem, string> = {
   higherThanNext: 'Kilometre sonraki kayıttan yüksek olamaz.',
 };
 
+/** A typed amount with a decimal comma or point, or NaN when it is anything else. */
+export function decimal(text: string) {
+  const raw = text.trim();
+  return /^\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+}
+
 /** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {
   const time = entryTime(draft.fields, now);
-  const raw = draft.raw.trim();
   if (draft.kind === 'fill') {
-    const litres = /^\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
-    const entry = { time, litres, full: draft.full };
+    const entry = { time, litres: decimal(draft.raw), full: draft.full };
     const problem = fillUpProblem(entry, draft.capacity, now);
     return problem ? { error: MESSAGES[problem] } : { entry };
   }
+  const raw = draft.raw.trim();
   const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };
   const problem = odometerProblem(entry, draft.history, now);
   return problem ? { error: MESSAGES[problem] } : { entry };

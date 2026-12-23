@@ -14,14 +14,14 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 
 ## What works today
 
-**FueLLog is an iPhone prototype for road testing.** It records real trips. Fuel estimates are still being tested separately.
+**FueLLog is an iPhone prototype for road testing.** It records real trips and estimates the fuel left from them and from what the driver enters.
 
 | Feature | Current status |
 | --- | --- |
 | Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
-| Fuel and trip previews | Testers can log fill-ups, enter odometer readings and exclude trips taken in another car. These changes apply only to sample data and disappear when the preview closes. |
-| Fuel and range estimates | The calculation is implemented but has yet to be connected to recorded drives and the widget. |
+| Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
+| Fuel and range estimates | Calculated from recorded drives and saved entries. The widget doesn't show them yet. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
 
@@ -56,13 +56,19 @@ npx expo run:ios --device
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
+### Use your own car
+
+Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. The fuel level is unknown until you add a full fill-up, so the fuel page stands in for the main screen until then. Hold the car name to go back. **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+
+Entries are saved on the phone. They can't be changed or deleted in the app yet, so check them before you save.
+
 ### Preview the main screen
 
 Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
-Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The history itself is still a sample kept in memory until storage (#11) replaces it, and the dial is temporary until #13 is finished. Changes last until you leave the preview. No sample entries are written to the drive database.
+Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The preview's history is a sample kept in memory, and the dial is temporary until #13 is finished. Changes last until you leave the preview. No sample entries are written to the drive database.
 
 ### Preview the trips screen
 
@@ -84,10 +90,10 @@ FueLLog uses React Native, Expo, and TypeScript.
 | --- | --- |
 | [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events |
 | [Recorder](app/src/tracking/recorder.ts) and [store](app/src/tracking/store.ts) | Save points and recover unfinished drives after a relaunch |
-| [Storage](app/src/db/history.ts) and [its rules](app/src/db/rules.ts) | Keep the car, fill-ups, odometer and level readings on the phone, and refuse invalid entries; not connected to the screens yet |
+| [Storage](app/src/db/history.ts) and [its rules](app/src/db/rules.ts) | Keep the car, fill-ups, odometer and level readings on the phone, and refuse invalid entries |
 | [Trip calculations](app/src/tracking/trip.ts) | Filter GPS points and calculate distance and moving speed |
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left and the range from trips, fill-ups, odometer and level readings, and learns the car's consumption |
-| [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from |
+| [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from: [the phone's storage](app/src/fuel/storedSource.ts), or memory for the previews |
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
 | [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection; not used by the app yet. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |

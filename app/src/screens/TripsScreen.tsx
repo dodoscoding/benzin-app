@@ -119,7 +119,7 @@ export function TripsScreen({
   back: () => void;
 }) {
   const c = useColors();
-  const [selectedId, setSelectedId] = useState<number>();
+  const [selectedId, setSelectedId] = useState<number | null>();
   const selected = selectedId === undefined ? undefined : trips.find((t) => t.id === selectedId);
   const now = useLocalDay();
   const sections = useMemo(() => groupTrips(trips, now), [trips, now]);
@@ -163,7 +163,7 @@ export function TripsScreen({
           trip={selected}
           back={() => setSelectedId(undefined)}
           onExclude={(excluded) => {
-            onSetExcluded(selected.id, excluded);
+            if (selected.id !== null) onSetExcluded(selected.id, excluded);
             setSelectedId(undefined);
           }}
         />
@@ -233,15 +233,21 @@ export function TripDetailsScreen({
                 Bu yolculuk yakıt hesabına dahil edilmiyor.
               </Txt>
             )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onExclude(!trip.excluded)}
-              style={(p) => [styles.action, { backgroundColor: c.bg }, pressed(p)]}
-            >
-              <Txt kind="button" color={c.text} style={{ textAlign: 'center', flexShrink: 1 }}>
-                {trip.excluded ? 'Bu benim aracım' : 'Bu benim aracım değil'}
+            {trip.id === null ? (
+              <Txt color={c.muted}>
+                Yolculuk sürüyor. Başka araçtaysan bittiğinde buradan işaretleyebilirsin.
               </Txt>
-            </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => onExclude(!trip.excluded)}
+                style={(p) => [styles.action, { backgroundColor: c.bg }, pressed(p)]}
+              >
+                <Txt kind="button" color={c.text} style={{ textAlign: 'center', flexShrink: 1 }}>
+                  {trip.excluded ? 'Bu benim aracım' : 'Bu benim aracım değil'}
+                </Txt>
+              </Pressable>
+            )}
           </ScrollView>
         </View>
       </View>
