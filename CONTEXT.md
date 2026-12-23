@@ -40,6 +40,10 @@ _Avoid_: Range view, menzil screen, variant B
 The picture that stands for the user's car. Version one uses a side view for each body type. The longer-term goal is a picture of the exact model.
 _Avoid_: Avatar, vehicle photo
 
+**Close-up** (Yakından görünüm):
+The enlarged car image on the main screen. The rear runs off the screen, but the roof and wheels are never cut.
+_Avoid_: Zoom, crop
+
 **Body type**:
 The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
 _Avoid_: Category, segment, class
