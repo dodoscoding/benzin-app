@@ -17,7 +17,7 @@ These are roadmap thresholds to be checked with real drives, not guarantees.
 
 In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface; "Benzin" is a working name.
 
-Out: Android, server, accounts, backup, vehicle catalogue, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
+Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
 The Django API, Docker files, Python CI and old README are removed. Nothing is ported.
 
@@ -31,7 +31,8 @@ npm workspaces, all TypeScript:
 | `app/src/db` | SQLite schema and queries (expo-sqlite, Drizzle) | SQLite |
 | `app/src/tracking` | `TripTracker` interface and its GPS implementation | GPS library |
 | `app/src/estimate` | Loads history, runs the engine, publishes the result | The three above, widget |
-| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db` |
+| `packages/car-data` | List of cars common in Turkey, and the setup values for a chosen one | Nothing |
+| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db`, `car-data` |
 | `app/widgets` | Widget layout; displays values, calculates nothing | expo-widgets |
 
 The app needs a development build; it does not run in Expo Go.
@@ -53,24 +54,14 @@ Raw GPS points never leave the phone automatically. The user can export them thr
 
 ## Fuel Engine
 
-Events are processed in time order.
+The rules, their constants and worked examples are in [the fuel calculation spec (#22)](https://github.com/dodoscoding/benzin-app/issues/22), which replaces what this section first said. In short:
 
-    level after = level before + litres added − km × consumption ÷ 100
-
-- **Limits:** the level stays between 0 and tank capacity.
-- **Trip type:** highway if average moving speed is 60 km/h or more, otherwise city.
-- **Starting consumption:** city is 1.2 × and highway 0.85 × the entered average.
-- **Full fill-up:** the level becomes tank capacity. The pump error is |level before + litres added − capacity| ÷ capacity.
-- **Partial fill-up:** litres are added; no learning happens.
-- **Level reading:** replaces the current level. Learning skips any full-to-full interval that contains one.
-- **Odometer:** if two readings show more km than the tracked trips between them, the missing km are added at the second reading, using the city/highway mix of that period, or the entered average if there were no trips. If they show over 3% fewer, the app asks the user to check for trips in another car and changes nothing.
-- **"Not my car" trips** are ignored.
-
-**Learning** happens between two full fill-ups. Fuel really used is the sum of litres added after the first, up to and including the second. The ratio of real to predicted use corrects consumption: the whole correction the first time, half of it afterwards, split between city and highway by their share of predicted fuel. A ratio outside 0.7–1.4 is not learned from; the app asks the user to check the entries, because missed trips are the likely cause.
-
-**Confidence range:** 5% of capacity after a gauge reading or 2% after a full fill-up, plus a share of the fuel used since: 20% before any learning, 10% after one learned interval, 7% after two or more.
-
-**Remaining km** is the level divided by the consumption of the last 10 trips' city/highway mix, or by the entered average when there are no trips.
+- `packages/fuel-engine` turns the car and its history into one estimate. Nothing it calculates is stored.
+- Trips lower the fuel level, using separate city and highway consumption. Partial fill-ups raise it. A full fill-up or a level reading sets it, and until the first of those it is unknown.
+- Entries are used in the order they happened, and a trip with an entry inside it is split there by time.
+- Odometer readings add missing km, spread over the time between two readings.
+- Learning compares two full fill-ups, and waits for a later one when too little fuel was used. A level reading between them does not stop it. A result that can't be right teaches nothing and returns a warning with the measured consumption.
+- The range is rounded to 10 km. The span around it covers doubt about both the fuel level and the consumption.
 
 All constants live in one file. They are starting values to be tuned with recorded trips.
 
@@ -83,10 +74,10 @@ All constants live in one file. They are starting values to be tuned with record
 
 ## Screens and widget
 
-- **Setup:** tank capacity, average consumption, gauge level, then an explanation of location use before the iOS permission prompts.
-- **Main:** level with its confidence range, remaining km, last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
-- **Settings:** correct the gauge level, export trip data, delete all data.
-- **Widget:** fuel %, remaining km, last update time. It shows a prompt to open the app before setup is finished.
+- **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the fuel level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
+- **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
+- **Settings:** enter a level reading, export trip data, delete all data.
+- **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished.
 
 The widget is refreshed after every trip and entry, and at most every 10 minutes during a trip.
 
