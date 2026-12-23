@@ -1,5 +1,13 @@
-export type Reading = { time: number; km: number };
-export type Fill = { time: number; litres: number; full: boolean };
+import type { FillUp, OdometerReading } from 'fuel-engine';
+import {
+  fillUpProblem,
+  odometerProblem,
+  type FillUpProblem,
+  type OdometerProblem,
+} from '../db/rules';
+
+export type Reading = OdometerReading;
+export type Fill = FillUp;
 export type Entry = Fill | Reading;
 export type Fields = { day: string; hour: string };
 export type Draft = { raw: string; fields: Fields | null } & (
@@ -7,29 +15,30 @@ export type Draft = { raw: string; fields: Fields | null } & (
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
+const MESSAGES: Record<FillUpProblem | OdometerProblem, string> = {
+  invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
+  futureTime: 'Gelecekte bir tarih seçemezsin.',
+  invalidLitres: 'Sıfırdan büyük bir litre değeri gir.',
+  moreThanTank: 'Yakıt miktarı depo kapasitesini aşamaz.',
+  invalidKm: 'Kilometreyi negatif olmayan bir tam sayı olarak gir.',
+  differentKmAtSameTime: 'Bu saatte farklı bir kilometre kaydı var.',
+  lowerThanPrevious: 'Kilometre önceki kayıttan düşük olamaz.',
+  higherThanNext: 'Kilometre sonraki kayıttan yüksek olamaz.',
+};
+
+/** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {
-  const { time, error } = entryTime(draft.fields, now);
-  if (error) return { error };
+  const time = entryTime(draft.fields, now);
   const raw = draft.raw.trim();
   if (draft.kind === 'fill') {
-    const litres = Number(raw.replace(',', '.'));
-    if (!/^\d+([.,]\d+)?$/.test(raw) || !Number.isFinite(litres) || litres <= 0)
-      return { error: 'Sıfırdan büyük bir litre değeri gir.' };
-    if (litres > draft.capacity) return { error: 'Yakıt miktarı depo kapasitesini aşamaz.' };
-    return { entry: { time, litres, full: draft.full } };
+    const litres = /^\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+    const entry = { time, litres, full: draft.full };
+    const problem = fillUpProblem(entry, draft.capacity, now);
+    return problem ? { error: MESSAGES[problem] } : { entry };
   }
-  const km = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(km))
-    return { error: 'Kilometreyi negatif olmayan bir tam sayı olarak gir.' };
-  for (const reading of draft.history) {
-    if (reading.time === time && reading.km !== km)
-      return { error: 'Bu saatte farklı bir kilometre kaydı var.' };
-    if (reading.time < time && reading.km > km)
-      return { error: 'Kilometre önceki kayıttan düşük olamaz.' };
-    if (reading.time > time && reading.km < km)
-      return { error: 'Kilometre sonraki kayıttan yüksek olamaz.' };
-  }
-  return { entry: { time, km } };
+  const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };
+  const problem = odometerProblem(entry, draft.history, now);
+  return problem ? { error: MESSAGES[problem] } : { entry };
 }
 
 export function mask(raw: string, sep: '.' | ':') {
@@ -45,19 +54,13 @@ export function dateFields(d: Date) {
   };
 }
 
+/** The typed local time, or NaN when there is no such date or time. */
 function entryTime(fields: Fields | null, now: number) {
-  if (!fields) return { time: now, error: '' };
+  if (!fields) return now;
   const [day, month, year] = fields.day.split('.').map(Number);
   const [hour, minute] = fields.hour.split(':').map(Number);
   const value = new Date(year, month - 1, day, hour, minute);
   const formatted = dateFields(value);
-  if (
-    !Number.isFinite(value.getTime()) ||
-    formatted.day !== fields.day ||
-    formatted.hour !== fields.hour
-  ) {
-    return { time: NaN, error: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.' };
-  }
-  const time = value.getTime();
-  return { time, error: time > now ? 'Gelecekte bir tarih seçemezsin.' : '' };
+  const exists = formatted.day === fields.day && formatted.hour === fields.hour;
+  return exists ? value.getTime() : NaN;
 }

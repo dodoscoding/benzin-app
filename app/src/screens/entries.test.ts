@@ -18,9 +18,11 @@ it('saves at submit time, accepts Turkish and dot decimals, and preserves full o
   expect(parseEntry({ ...fill, raw: '50.0', full: true }, now)).toEqual({
     entry: { time: now, litres: 50, full: true },
   });
+  // The filler neck holds fuel too.
+  expect(parseEntry({ ...fill, raw: '55' }, now)).toHaveProperty('entry');
 });
 it('rejects malformed amounts and amounts beyond the tank', () => {
-  for (const raw of ['', '0', '-1', '1.2.3', '2,', '3L', '50.01', '1e1'])
+  for (const raw of ['', '0', '-1', '1.2.3', '2,', '3L', '55.01', '1e1'])
     expect(parseEntry({ ...fill, raw }, now)).toHaveProperty('error');
 });
 it('checks both adjacent odometer readings in an unsorted history', () => {
