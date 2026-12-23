@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import type { TripPoint } from '../tracking/trip';
 
 // The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
@@ -86,15 +86,20 @@ async function launch({ moving = true, car = true } = {}) {
   };
 }
 
+let log: MockInstance;
 const clock = (seconds: number) => vi.setSystemTime(STOP + seconds * 1000);
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   clock(-50);
+  log = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.useRealTimers();
+  // Failures are only logged, so a test must not pass by accident because of one.
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
 });
 
 it('asks about a 5-minute stop, 3 minutes after it began', async () => {
@@ -252,22 +257,50 @@ it('is not misled by points that arrive out of order', async () => {
   clock(5 * MINUTE);
   expect(app.asked()).toEqual([0]);
 
+  // Also when a new trip starts there and circles the station.
+  app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+  app.recorder.motion(true, at(5.1 * MINUTE, 20));
+  app.play(at(5.2 * MINUTE, 100), at(5.3 * MINUTE, 140), at(5.4 * MINUTE, 10, 2));
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+});
+
+it('starts no second stop with points that arrive after the car left', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
   // Points of the stop that arrive after the car left it don't start another one.
   app.play(at(6 * MINUTE, 400), at(40, 25, 1), at(-2, -10, 5));
   clock(20 * MINUTE);
   expect(app.asked()).toEqual([0]);
 
-  // The point that shows the car leaving arrives before the one that begins the stop.
-  sqlite = new DatabaseSync(':memory:');
-  clock(-50);
-  const early = await launch();
-  early.play(...ARRIVE, at(2 * MINUTE, 200), PARK);
+});
+
+it.each([
+  ['before 3 minutes', 2 * MINUTE, []],
+  ['later', 4 * MINUTE, [0]],
+])('knows the car left %s when that point arrives before the stop', async (_, left, asked) => {
+  const app = await launch();
+  app.play(...ARRIVE, at(left, 200), PARK);
   clock(5 * MINUTE);
-  expect(early.asked()).toEqual([]);
+  expect(app.asked()).toEqual(asked);
   // The stop is over, so the next one there counts.
-  early.play(at(6 * MINUTE, 10, 3));
+  app.play(at(6 * MINUTE, 10, 3));
   clock(10 * MINUTE);
-  expect(early.asked()).toEqual([6 * MINUTE]);
+  expect(app.asked()).toEqual([...asked, 6 * MINUTE]);
+});
+
+it('asks when the driving before the stop arrives after it', async () => {
+  const app = await launch();
+  app.play(PARK, ...ARRIVE, at(20, 20, 1));
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+});
+
+it('takes the time of the stop from an accurate point', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, at(-5, 10, 3, 60), PARK);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([0]);
 });
 
 it('asks only while a trip is recorded and with a car saved', async () => {
@@ -285,7 +318,6 @@ it('asks only while a trip is recorded and with a car saved', async () => {
 });
 
 it('keeps recording when station questions fail', async () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const app = await launch();
   app.lookup.mockImplementation(() => {
     throw new Error('broken lookup');
@@ -293,7 +325,7 @@ it('keeps recording when station questions fail', async () => {
   app.play(...ARRIVE, PARK, at(20, 20, 1));
   expect(app.tripStore.openPoints()).toHaveLength(7);
   expect(log).toHaveBeenCalledTimes(2); // one for each slow point
-  log.mockRestore();
+  log.mockClear();
 });
 
 /** Two open questions: about the first stop, and about another one 20 minutes later. */

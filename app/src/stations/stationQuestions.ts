@@ -64,26 +64,30 @@ export function createStationQuestions(nearestStation: NearestStation) {
   }
 
   /**
-   * The stop that this point begins, and when the car left it. Null when it begins none, or when
-   * later points of the same stop arrived first, because they have been dealt with.
+   * The stop to ask about now that this point was recorded: the one the car is still at, or one it
+   * has left since if this point shows it for the first time. Reads all points in order of time,
+   * because they can arrive in another one.
    */
-  function stopFrom(point: TripPoint): (Stop & { leftAt?: number }) | null {
+  function stopShownBy(point: TripPoint): (Stop & { leftAt?: number }) | null {
     const points = tripStore.openPoints().filter(isAccurate);
     let stop: Stop | null = null;
+    let slowPoints: TripPoint[] = [];
     for (const [i, p] of points.entries()) {
       if (stop && hasLeft(p, stop)) {
-        if (stop.stoppedAt === point.time) return { ...stop, leftAt: p.time };
+        if (slowPoints.length === 1 && slowPoints[0].id === point.id) {
+          return { ...stop, leftAt: p.time };
+        }
         stop = null;
+        slowPoints = [];
       }
-      if (!isSlow(p)) continue;
-      const station = atStation(p);
+      const station = isSlow(p) && atStation(p);
       if (!station) continue;
-      if (stop?.stoppedAt === point.time && p.time > point.time) return null;
       if (!stop && hasDriving(points.slice(0, i + 1))) {
         stop = { stoppedAt: p.time, latitude: station.latitude, longitude: station.longitude };
       }
+      if (stop) slowPoints.push(p);
     }
-    return stop?.stoppedAt === point.time ? stop : null;
+    return stop;
   }
 
   function noticeLeaving(point: TripPoint) {
@@ -103,7 +107,7 @@ export function createStationQuestions(nearestStation: NearestStation) {
     // The points of a trip can be thousands, so they are read only when all else fits.
     if (stored().latest || !isSlow(point) || !atStation(point)) return;
     if (!db.getFirstSync('SELECT id FROM car')) return;
-    const stop = stopFrom(point);
+    const stop = stopShownBy(point);
     if (!stop) return;
     const { stoppedAt, latitude, longitude, leftAt } = stop;
     const dueAt = stoppedAt + DUE_AFTER_MS;
