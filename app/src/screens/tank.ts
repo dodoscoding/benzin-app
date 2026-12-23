@@ -50,16 +50,28 @@ export function step(liquid: Liquid, target: number, time: number) {
   });
 }
 
-export function wave(liquid: Liquid, width: number, time: number, back = false) {
+// True once nothing a touch started is visibly moving any more.
+export function settled({ displacement, velocity, drops }: Liquid) {
+  const calm = (n: number) => Math.abs(n) < 0.05;
+  return drops.length === 0 && displacement.every(calm) && velocity.every(calm);
+}
+
+export function wave(liquid: Liquid, width: number, time: number, back = false, idle = true) {
   const shift = back ? 1.9 : 0;
   const x = liquid.fraction * width;
-  if (x === 0 || liquid.fraction === 1) return 'M0 0 H' + x + ' V' + HEIGHT + ' H0 Z';
+  // A full tank has no idle waves, only the ones a touch makes.
+  const full = liquid.fraction >= 0.995;
+  if (x === 0 || (liquid.fraction === 1 && settled(liquid)))
+    return 'M0 0 H' + x + ' V' + HEIGHT + ' H0 Z';
   const edge = (i: number) => {
     const y = yAt(i);
     const ripple =
-      Math.sin(time * 1.7 + y * 0.055 + shift) * 2.6 +
-      Math.sin(time * 1.1 - y * 0.09 + shift * 2) * 1.5;
-    return Math.max(0, x + liquid.displacement[i] * (back ? 0.6 : 1) + ripple + (back ? 6 : 0));
+      full || !idle
+        ? 0
+        : Math.sin(time * 1.7 + y * 0.055 + shift) * 2.6 +
+          Math.sin(time * 1.1 - y * 0.09 + shift * 2) * 1.5;
+    const gap = back && !full ? 6 : 0;
+    return Math.max(0, x + liquid.displacement[i] * (back ? 0.6 : 1) + ripple + gap);
   };
   let last = edge(0);
   let path = 'M0 0 H' + last;
