@@ -1,8 +1,9 @@
 import { it, expect } from 'vitest';
-import { fuelPageData, fuelDate, type FuelPageEstimate } from './fuelPage';
+import type { Estimate } from 'fuel-engine';
+import { fuelPageData, fuelDate } from './fuelPage';
 
 const now = new Date(2026, 11, 22, 12).getTime();
-const estimate: FuelPageEstimate = {
+const estimate: Estimate = {
   fuel: {
     litres: 34,
     lowest: 31.4,
@@ -12,7 +13,9 @@ const estimate: FuelPageEstimate = {
     lowFuel: false,
   },
   consumption: { city: 8.4, highway: 6 },
-  lastCorrection: { time: now },
+  lastCorrection: { time: now, kind: 'fullFillUp' },
+  pumpErrors: [],
+  warnings: [],
 };
 it('uses the supplied span and consumption independently of the tank readings', () => {
   expect(fuelPageData(estimate, [], now)).toMatchObject({
@@ -60,7 +63,10 @@ it('keeps backdated and partial fills in order without changing the correction',
   const newer = { time: now, full: false, litres: 5 };
   const source = [older, newer];
   const result = fuelPageData(
-    { ...estimate, lastCorrection: { time: new Date(2026, 11, 20).getTime() } },
+    {
+      ...estimate,
+      lastCorrection: { time: new Date(2026, 11, 20).getTime(), kind: 'fullFillUp' },
+    },
     source,
     now,
   );
@@ -68,4 +74,16 @@ it('keeps backdated and partial fills in order without changing the correction',
   expect(source).toEqual([older, newer]);
   expect(result.correction).toBe('20 Aralık');
   expect(fuelDate(new Date(2025, 11, 20).getTime(), now)).toBe('20 Aralık 2025');
+});
+it('explains the warnings, with the measured consumption when there is one', () => {
+  const texts = (...warnings: Estimate['warnings']) =>
+    fuelPageData({ ...estimate, warnings }, [], now).warnings;
+  expect(texts()).toEqual([]);
+  expect(texts({ kind: 'otherCar' }, { kind: 'checkEntries', measuredConsumption: 14 })).toEqual([
+    expect.stringContaining('Başka araçla'),
+    expect.stringContaining('14,0 L/100 km'),
+  ]);
+  expect(texts({ kind: 'checkEntries', measuredConsumption: null })).toEqual([
+    expect.stringContaining('kayıtlı yol yok'),
+  ]);
 });
