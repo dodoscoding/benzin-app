@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rangeDisplay, latestTrip } from './main';
-import { createLiquid, splash, step, wave } from './tank';
+import { createLiquid, settled, splash, step, wave } from './tank';
 import { setTripExcluded } from './trips';
 
 describe('Combined main screen', () => {
@@ -48,7 +48,7 @@ describe('Combined main screen', () => {
   it('fills monotonically and settles at the new level without a residual wave at empty or full', () => {
     const liquid = createLiquid();
     for (const target of [0.68, 0.88, 1, 0]) {
-      for (let i = 0; i < 180; i++) {
+      for (let i = 0; i < 360; i++) {
         const previous = liquid.fraction;
         step(liquid, target, i / 60);
         expect(Math.abs(target - liquid.fraction)).toBeLessThanOrEqual(Math.abs(target - previous));
@@ -57,5 +57,30 @@ describe('Combined main screen', () => {
       if (target === 1 || target === 0)
         expect(wave(liquid, 346, 2)).toBe(wave(liquid, 346, 3, true));
     }
+  });
+  it('splashes a full tank and lets it settle back to full', () => {
+    const liquid = createLiquid();
+    liquid.fraction = 1;
+    expect(settled(liquid)).toBe(true);
+    const resting = wave(liquid, 346, 0);
+    expect(wave(liquid, 346, 5, true)).toBe(resting);
+    splash(liquid, 346, 300, 60, 5);
+    expect(settled(liquid)).toBe(false);
+    step(liquid, 1, 0);
+    expect(wave(liquid, 346, 0)).not.toBe(resting);
+    for (let i = 0; i < 600; i++) step(liquid, 1, i / 60);
+    expect(settled(liquid)).toBe(true);
+    expect(liquid.fraction).toBe(1);
+  });
+  it('rests without idle waves for Reduce Motion but still reacts to a touch', () => {
+    const liquid = createLiquid();
+    liquid.fraction = 0.68;
+    const still = (time: number) => wave(liquid, 346, time, false, false);
+    expect(still(1)).toBe(still(2));
+    expect(wave(liquid, 346, 1)).not.toBe(wave(liquid, 346, 2));
+    const resting = still(1);
+    splash(liquid, 346, 70, 60, 5);
+    step(liquid, 0.68, 0);
+    expect(still(1)).not.toBe(resting);
   });
 });

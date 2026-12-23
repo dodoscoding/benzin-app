@@ -198,6 +198,7 @@ export function MainScreen({
 }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
+  const [slosh, setSlosh] = useState(false);
   const { low, km } = rangeDisplay(rangeKm);
   const now = useLocalDay();
   const yesterday = new Date(now);
@@ -209,6 +210,7 @@ export function MainScreen({
       contentContainerStyle={s.page}
       style={{ backgroundColor: c.bg }}
       showsVerticalScrollIndicator={false}
+      scrollEnabled={!slosh}
       onAccessibilityEscape={onExitPreview}
     >
       <Pressable
@@ -231,7 +233,13 @@ export function MainScreen({
         <Text style={[s.small, { color: c.muted }]}>Güncelleme {clock(updatedAt)}</Text>
       </Pressable>
       <CarSlides image={image} reduced={reduced} />
-      <TankBar level={level} capacity={capacity} low={low} reduced={reduced} />
+      <TankBar
+        level={level}
+        capacity={capacity}
+        low={low}
+        reduced={reduced}
+        onSideways={setSlosh}
+      />
       <View style={s.amounts}>
         <Text style={[s.strong, { color: c.text }]}>{number(level, 1)} L kaldı</Text>
         <Text style={[s.text, { color: c.muted }]}>{number(capacity - level, 1)} L boş</Text>

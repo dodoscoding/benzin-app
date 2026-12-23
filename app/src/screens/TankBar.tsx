@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
 import { number } from './trips';
-import { createLiquid, HEIGHT, splash, step, wave } from './tank';
+import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState<boolean>();
@@ -26,11 +26,14 @@ export function TankBar({
   capacity,
   low,
   reduced,
+  onSideways,
 }: {
   level: number;
   capacity: number;
   low: boolean;
   reduced?: boolean;
+  /** Tells the page to stop scrolling while a sideways drag moves the liquid. */
+  onSideways?: (active: boolean) => void;
 }) {
   const c = useColors();
   const fill = low ? c.amber : c.accent,
@@ -39,10 +42,18 @@ export function TankBar({
   const percent = Math.round(target * 100);
   const [width, setWidth] = useState(0);
   const [liquid] = useState(createLiquid);
-  const lastX = useRef<number | null>(null);
+  const touch = useRef<{
+    id: number | string;
+    x: number;
+    from: { x: number; y: number };
+    sideways: boolean;
+  } | null>(null);
+  const play = useRef<(() => void) | null>(null);
   const [frame, setFrame] = useState({ front: '', back: '', bubbles: liquid.drops });
   useEffect(() => {
-    if (!width || reduced !== false) return;
+    if (!width || reduced === undefined) return;
+    // With Reduce Motion the liquid rests until it is touched.
+    const idle = !reduced && target > 0 && target < FULL;
     let last = 0,
       raf = 0;
     const animate = (ms: number) => {
@@ -51,21 +62,41 @@ export function TankBar({
       if (steps > 0) {
         last = steps === 6 ? ms : last + steps / 0.06;
         const t = ms / 1000;
+        if (reduced) liquid.fraction = target;
         for (let i = steps - 1; i >= 0; i--) step(liquid, target, t - i / 60);
         setFrame({
-          front: wave(liquid, width, t),
-          back: wave(liquid, width, t, true),
+          front: wave(liquid, width, t, false, !reduced),
+          back: wave(liquid, width, t, true, !reduced),
           bubbles: liquid.drops.map(({ x, y, r }) => ({ x: x + Math.sin(y * 0.12) * 2, y, r })),
         });
       }
-      if (liquid.fraction !== target || (target > 0 && target < 1))
-        raf = requestAnimationFrame(animate);
+      const moving = idle || liquid.fraction !== target || !settled(liquid);
+      raf = moving ? requestAnimationFrame(animate) : 0;
     };
-    raf = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(raf);
+    const start = () => {
+      if (raf) return;
+      last = 0;
+      raf = requestAnimationFrame(animate);
+    };
+    play.current = start;
+    start();
+    return () => {
+      play.current = null;
+      cancelAnimationFrame(raf);
+    };
   }, [target, width, reduced, liquid]);
 
-  const still = reduced !== false;
+  const push = (x: number, y: number, force: number) => {
+    splash(liquid, width, x, y, force);
+    play.current?.();
+  };
+  const release = () => {
+    if (touch.current?.sideways) onSideways?.(false);
+    touch.current = null;
+  };
+  // Another finger may be on the bar too, so look for the one that holds the liquid.
+  const heldIn = ({ nativeEvent }: GestureResponderEvent) =>
+    nativeEvent.changedTouches.find((t) => t.identifier === touch.current?.id);
   const labelX = target < 0.3 ? width * target + 20 : 22;
   const marks = (color: string) => (
     <G fill={color}>
@@ -96,51 +127,51 @@ export function TankBar({
       accessibilityLabel={'Depo yüzde ' + percent + ' dolu, ' + number(level, 1) + ' litre'}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height: HEIGHT, borderRadius: 38, overflow: 'hidden', backgroundColor: c.panel }}
-      onPointerDown={({ nativeEvent: e }) => {
-        if (still || target === 0 || target === 1) return;
-        lastX.current = e.offsetX;
-        splash(liquid, width, e.offsetX, e.offsetY, e.offsetX < liquid.fraction * width ? 5 : -5);
+      // Touch events, because React Native does not send pointer events on iOS.
+      onTouchStart={({ nativeEvent: e }) => {
+        if (target === 0) return;
+        release();
+        const from = { x: e.pageX, y: e.pageY };
+        touch.current = { id: e.identifier, x: e.locationX, from, sideways: false };
+        push(e.locationX, e.locationY, e.locationX < liquid.fraction * width ? 5 : -5);
       }}
-      onPointerMove={({ nativeEvent: e }) => {
-        if (lastX.current === null || still) return;
-        splash(
-          liquid,
-          width,
-          e.offsetX,
-          e.offsetY,
-          Math.max(-7, Math.min(7, (e.offsetX - lastX.current) * 0.42)),
-        );
-        lastX.current = e.offsetX;
+      onTouchMove={(event) => {
+        const held = touch.current,
+          e = heldIn(event);
+        if (!held || !e) return;
+        if (!held.sideways) {
+          // Decide once, before the page starts scrolling, which iOS does after about 10 points.
+          const across = Math.abs(e.pageX - held.from.x),
+            along = Math.abs(e.pageY - held.from.y);
+          if (along > 4 && along >= across) return release();
+          if (across > 4) {
+            held.sideways = true;
+            onSideways?.(true);
+          }
+        }
+        const force = (e.locationX - held.x) * 0.42;
+        held.x = e.locationX;
+        push(e.locationX, e.locationY, Math.max(-7, Math.min(7, force)));
       }}
-      onPointerLeave={() => {
-        lastX.current = null;
+      onTouchEnd={(event) => {
+        if (heldIn(event)) release();
       }}
-      onPointerUp={() => {
-        lastX.current = null;
-      }}
-      onPointerCancel={() => {
-        lastX.current = null;
-      }}
+      onTouchCancel={release}
     >
       {width > 0 && (
         <Svg width={width} height={HEIGHT} pointerEvents="none">
           <Defs>
             <ClipPath id="liquid">
-              {still ? (
-                <Rect width={width * target} height={HEIGHT} />
-              ) : (
-                <Path d={frame.front || 'M0 0Z'} />
-              )}
+              <Path d={frame.front || 'M0 0Z'} />
             </ClipPath>
           </Defs>
           {marks(c.text)}
-          {!still && !!frame.back && <Path d={frame.back} fill={fill} opacity={0.4} />}
+          {!!frame.back && <Path d={frame.back} fill={fill} opacity={0.4} />}
           <G clipPath="url(#liquid)">
             <Rect width={width} height={HEIGHT} fill={fill} />
-            {!still &&
-              frame.bubbles.map((b, i) => (
-                <Circle key={i} cx={b.x} cy={b.y} r={b.r} opacity={0.28} fill={onFill} />
-              ))}
+            {frame.bubbles.map((b, i) => (
+              <Circle key={i} cx={b.x} cy={b.y} r={b.r} opacity={0.28} fill={onFill} />
+            ))}
             {marks(onFill)}
           </G>
         </Svg>
