@@ -1,0 +1,148 @@
+import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
+import { tripStore } from '../tracking/store';
+import { summariseTrip } from '../tracking/trip';
+import { changed, subscribe } from './changes';
+import { db } from './database';
+import {
+  carProblem,
+  fillUpProblem,
+  levelProblem,
+  odometerProblem,
+  unusualValues,
+  type CarProblem,
+  type FillUpProblem,
+  type LevelProblem,
+  type OdometerProblem,
+  type SavedCar,
+} from './rules';
+
+export { subscribe };
+
+type Saved<T> = T & { id: number };
+
+/** Everything stored about the car. It can be passed to the fuel engine as it is. */
+export type SavedHistory = {
+  car: SavedCar;
+  trips: readonly (Trip & { id: number | null })[]; // null for the trip in progress
+  fillUps: readonly Saved<FillUp>[];
+  odometerReadings: readonly Saved<OdometerReading>[];
+  levelReadings: readonly Saved<LevelReading>[];
+};
+
+let cached: SavedHistory | null | undefined;
+// Screens import `subscribe` from here, so this runs first and they always read the new history.
+subscribe(() => {
+  cached = undefined;
+});
+
+/** The stored history, or null before a car is saved. The same object until something changes. */
+export function readHistory(): SavedHistory | null {
+  if (cached === undefined) cached = loadHistory();
+  return cached;
+}
+
+function loadHistory(): SavedHistory | null {
+  const car = db.getFirstSync<SavedCar>(
+    'SELECT name, bodyType, tankLitres, averageConsumption FROM car',
+  );
+  if (!car) return null;
+  const trips = db
+    .getAllSync<Saved<Trip>>(
+      `SELECT id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar
+       FROM trip ORDER BY startedAt`,
+    )
+    .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
+  const current = summariseTrip(tripStore.openPoints());
+  return {
+    car,
+    trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,
+    fillUps: db
+      .getAllSync<Saved<FillUp>>('SELECT id, time, litres, full FROM fill_up ORDER BY time')
+      .map((fillUp) => ({ ...fillUp, full: Boolean(fillUp.full) })),
+    odometerReadings: db.getAllSync('SELECT id, time, km FROM odometer_reading ORDER BY time'),
+    levelReadings: db.getAllSync('SELECT id, time, level FROM level_reading ORDER BY time'),
+  };
+}
+
+/**
+ * Saves the car, or changes it and keeps its history. Returns why it was refused, or null when
+ * saved. For 'unusualValues', ask the driver about `unusualValues(car)` and pass `confirmed`.
+ */
+export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusualValues' | null {
+  const problem = carProblem(car, readHistory()?.fillUps ?? []);
+  if (problem) return problem;
+  if (!confirmed && unusualValues(car).length > 0) return 'unusualValues';
+  db.runSync(
+    `INSERT OR REPLACE INTO car (id, name, bodyType, tankLitres, averageConsumption)
+     VALUES (1, ?, ?, ?, ?)`,
+    [car.name.trim(), car.bodyType, car.tankLitres, car.averageConsumption],
+  );
+  changed();
+  return null;
+}
+
+/** Marks a finished trip as made in another car, or takes that back. */
+export function setNotMyCar(tripId: number, notMyCar: boolean): void {
+  db.runSync('UPDATE trip SET notMyCar = ? WHERE id = ?', [Number(notMyCar), tripId]);
+  changed();
+}
+
+/** Adding and changing return why the entry was refused, or null when it was saved. */
+function entries<T extends { time: number }, Problem extends string>(
+  table: string,
+  columns: (keyof T & string)[],
+  findProblem: (entry: T, history: SavedHistory, id: number | null) => Problem | null,
+) {
+  const values = (entry: T) => columns.map((name) => Number(entry[name]));
+  const refuse = (entry: T, id: number | null) => {
+    const history = readHistory();
+    return history ? findProblem(entry, history, id) : ('noCar' as const);
+  };
+  return {
+    add(entry: T): Problem | 'noCar' | null {
+      const problem = refuse(entry, null);
+      if (problem) return problem;
+      const marks = columns.map(() => '?').join(', ');
+      db.runSync(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`, values(entry));
+      changed();
+      return null;
+    },
+    change(id: number, entry: T): Problem | 'noCar' | 'notFound' | null {
+      const problem = refuse(entry, id);
+      if (problem) return problem;
+      const { changes } = db.runSync(
+        `UPDATE ${table} SET ${columns.map((name) => `${name} = ?`).join(', ')} WHERE id = ?`,
+        [...values(entry), id],
+      );
+      if (changes === 0) return 'notFound';
+      changed();
+      return null;
+    },
+    /** Permanent, so ask the driver first. */
+    remove(id: number): void {
+      db.runSync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+      changed();
+    },
+  };
+}
+
+export const fillUps = entries<FillUp, FillUpProblem>(
+  'fill_up',
+  ['time', 'litres', 'full'],
+  (fillUp, { car }) => fillUpProblem(fillUp, car.tankLitres, Date.now()),
+);
+
+export const odometerReadings = entries<OdometerReading, OdometerProblem>(
+  'odometer_reading',
+  ['time', 'km'],
+  (reading, history, id) => {
+    const others = history.odometerReadings.filter((other) => other.id !== id);
+    return odometerProblem(reading, others, Date.now());
+  },
+);
+
+export const levelReadings = entries<LevelReading, LevelProblem>(
+  'level_reading',
+  ['time', 'level'],
+  (reading) => levelProblem(reading, Date.now()),
+);

@@ -1,0 +1,290 @@
+/// <reference types="node" />
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { estimate } from 'fuel-engine';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { TripPoint } from '../tracking/trip';
+import type { SavedCar } from './rules';
+
+// The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
+let sqlite: DatabaseSync;
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync: (sql: string) => sqlite.exec(sql),
+    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    runSync(sql: string, params: SQLInputValue[] = []) {
+      const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
+      return { changes, lastInsertRowId: lastInsertRowid };
+    },
+    withTransactionSync(task: () => void) {
+      sqlite.exec('BEGIN');
+      try {
+        task();
+        sqlite.exec('COMMIT');
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  }),
+}));
+
+const now = new Date(2026, 11, 23, 12).getTime();
+const HOUR = 3_600_000;
+const car: SavedCar = {
+  name: 'C 200',
+  bodyType: 'sedan',
+  tankLitres: 50,
+  averageConsumption: 7.2,
+};
+
+/** Loads the storage as an app launch does, on the database as it is. */
+async function launch() {
+  vi.resetModules();
+  const storage = await import('./history');
+  const tracking = await import('../tracking/store');
+  return { ...storage, ...tracking };
+}
+
+/** One point every 10 s at 72 km/h, which is 0.2 km a point. */
+function drive(startedAt: number, points: number): TripPoint[] {
+  return Array.from({ length: points }, (_, i) => ({
+    id: `${startedAt}-${i}`,
+    time: startedAt + i * 10_000,
+    latitude: 41 + (i * 0.2) / 111.195,
+    longitude: 29,
+    accuracy: 5,
+    speed: 20,
+  }));
+}
+
+beforeEach(() => {
+  sqlite = new DatabaseSync(':memory:');
+  vi.useFakeTimers({ now, toFake: ['Date'] });
+});
+
+it('keeps the trips and points of the drive test app, as trips in your car', async () => {
+  // The tables exactly as the drive test app created them.
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS trip (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      startedAt INTEGER NOT NULL,
+      endedAt INTEGER NOT NULL,
+      distanceKm REAL NOT NULL,
+      averageMovingKmh REAL NOT NULL,
+      widgetSentAt INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS trip_point (
+      id TEXT PRIMARY KEY,
+      tripId INTEGER REFERENCES trip(id),
+      time INTEGER NOT NULL,
+      latitude REAL NOT NULL,
+      longitude REAL NOT NULL,
+      accuracy REAL NOT NULL,
+      speed REAL NOT NULL
+    );
+    INSERT INTO trip VALUES (7, 1000, 2000, 12.5, 48, 2500), (8, 500, 600, 3, 30, NULL);
+    INSERT INTO trip_point VALUES ('filed', 7, 1000, 41, 29, 5, 20), ('open', NULL, 3000, 41, 29, 5, 20);
+  `);
+  const first = await launch();
+  expect(first.saveCar(car)).toBeNull();
+  const trip = { id: 7, startedAt: 1000, endedAt: 2000, distanceKm: 12.5, averageMovingKmh: 48 };
+  expect(first.readHistory()?.trips).toEqual([
+    { id: 8, startedAt: 500, endedAt: 600, distanceKm: 3, averageMovingKmh: 30, notMyCar: false },
+    { ...trip, notMyCar: false },
+  ]);
+  expect(first.listTrips()).toMatchObject([{ id: 8 }, { ...trip, widgetSentAt: 2500 }]);
+  expect(first.tripStore.openPoints().map((p) => p.id)).toEqual(['open']);
+  expect(sqlite.prepare('SELECT count(*) AS n FROM trip_point').get()).toEqual({ n: 2 });
+
+  // The next launch changes nothing.
+  const second = await launch();
+  expect(second.readHistory()).toEqual(first.readHistory());
+});
+
+it('undoes an upgrade that fails halfway', async () => {
+  sqlite.exec('CREATE TABLE level_reading (id INTEGER)');
+  await expect(launch()).rejects.toThrow();
+  expect(sqlite.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
+  sqlite.exec('DROP TABLE level_reading');
+  expect((await launch()).saveCar(car)).toBeNull();
+});
+
+it('has no history before a car is saved, and refuses entries until then', async () => {
+  const s = await launch();
+  expect(s.readHistory()).toBeNull();
+  expect(s.fillUps.add({ time: now, litres: 20, full: true })).toBe('noCar');
+  expect(s.odometerReadings.add({ time: now, km: 100 })).toBe('noCar');
+  expect(s.levelReadings.add({ time: now, level: 0.5 })).toBe('noCar');
+});
+
+it('keeps everything for the next launch, ready for the fuel engine', async () => {
+  const s = await launch();
+  s.saveCar({ ...car, name: ' C 200 ' });
+  expect(s.fillUps.add({ time: now, litres: 41.2, full: true })).toBeNull();
+  expect(s.fillUps.add({ time: now - HOUR, litres: 10, full: false })).toBeNull();
+  expect(s.odometerReadings.add({ time: now, km: 48_210 })).toBeNull();
+  expect(s.levelReadings.add({ time: now - 2 * HOUR, level: 0.25 })).toBeNull();
+
+  const history = (await launch()).readHistory()!;
+  expect(history).toEqual({
+    car,
+    trips: [],
+    fillUps: [
+      { id: 2, time: now - HOUR, litres: 10, full: false },
+      { id: 1, time: now, litres: 41.2, full: true },
+    ],
+    odometerReadings: [{ id: 1, time: now, km: 48_210 }],
+    levelReadings: [{ id: 1, time: now - 2 * HOUR, level: 0.25 }],
+  });
+  expect(estimate(history).fuel?.litres).toBe(50);
+});
+
+it('asks to confirm unusual car values and refuses impossible ones', async () => {
+  const s = await launch();
+  expect(s.saveCar({ ...car, name: ' ' })).toBe('missingName');
+  for (const tankLitres of [0, -1, NaN, Infinity])
+    expect(s.saveCar({ ...car, tankLitres }, true)).toBe('invalidTank');
+  expect(s.saveCar({ ...car, averageConsumption: 0 }, true)).toBe('invalidAverage');
+  for (const unusual of [
+    { tankLitres: 19.9 },
+    { tankLitres: 150.1 },
+    { averageConsumption: 1.9 },
+    { averageConsumption: 72 },
+  ])
+    expect(s.saveCar({ ...car, ...unusual })).toBe('unusualValues');
+  expect(s.readHistory()).toBeNull();
+  expect(s.saveCar({ ...car, averageConsumption: 72 }, true)).toBeNull();
+  for (const limits of [
+    { tankLitres: 20, averageConsumption: 2 },
+    { tankLitres: 150, averageConsumption: 30 },
+  ])
+    expect(s.saveCar({ ...car, ...limits })).toBeNull();
+});
+
+it('changes the car without losing history, but not to a tank too small for a fill-up', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.fillUps.add({ time: now, litres: 48, full: true });
+  expect(s.saveCar({ ...car, tankLitres: 40 })).toBe('smallerThanFillUp');
+  expect(s.readHistory()?.car).toEqual(car);
+  expect(s.saveCar({ ...car, tankLitres: 45 })).toBeNull();
+  expect(s.readHistory()).toMatchObject({ car: { tankLitres: 45 }, fillUps: [{ litres: 48 }] });
+});
+
+it('refuses invalid entries with a reason and saves nothing', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const fillUp = { time: now, litres: 20, full: false };
+  for (const litres of [0, -5, NaN])
+    expect(s.fillUps.add({ ...fillUp, litres })).toBe('invalidLitres');
+  expect(s.fillUps.add({ ...fillUp, litres: 55.1 })).toBe('moreThanTank');
+  expect(s.fillUps.add({ ...fillUp, time: now + 1 })).toBe('futureTime');
+  expect(s.fillUps.add({ ...fillUp, time: NaN })).toBe('invalidTime');
+  for (const level of [-0.1, 1.1, NaN])
+    expect(s.levelReadings.add({ time: now, level })).toBe('invalidLevel');
+  expect(s.levelReadings.add({ time: now + 1, level: 1 })).toBe('futureTime');
+  expect(s.odometerReadings.add({ time: now + 1, km: 1 })).toBe('futureTime');
+  expect(s.odometerReadings.add({ time: now, km: 1.5 })).toBe('invalidKm');
+  expect(s.readHistory()).toMatchObject({ fillUps: [], odometerReadings: [], levelReadings: [] });
+
+  expect(s.fillUps.add({ ...fillUp, litres: 55 })).toBeNull(); // 10% over the tank size
+  for (const level of [0, 1]) expect(s.levelReadings.add({ time: now, level })).toBeNull();
+});
+
+it('fits a km reading between its neighbours, and lets a typing mistake be fixed', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.odometerReadings.add({ time: now - 3 * HOUR, km: 48_000 });
+  s.odometerReadings.add({ time: now - HOUR, km: 482_100 }); // meant 48210
+  expect(s.odometerReadings.add({ time: now, km: 48_300 })).toBe('lowerThanPrevious');
+  expect(s.odometerReadings.add({ time: now - 4 * HOUR, km: 48_001 })).toBe('higherThanNext');
+  expect(s.odometerReadings.add({ time: now - HOUR, km: 48_210 })).toBe('differentKmAtSameTime');
+
+  // A changed reading is compared with the others, not with itself.
+  expect(s.odometerReadings.change(2, { time: now - HOUR, km: 47_999 })).toBe('lowerThanPrevious');
+  expect(s.odometerReadings.change(2, { time: now - HOUR, km: 48_210 })).toBeNull();
+  expect(s.odometerReadings.add({ time: now, km: 48_300 })).toBeNull();
+  expect(s.readHistory()?.odometerReadings.map(({ km }) => km)).toEqual([48_000, 48_210, 48_300]);
+});
+
+it('changes and deletes only the chosen entry', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.fillUps.add({ time: now - HOUR, litres: 10, full: false });
+  s.fillUps.add({ time: now, litres: 20, full: false });
+  const changedFillUp = { time: now - 2 * HOUR, litres: 30, full: true };
+  expect(s.fillUps.change(1, { ...changedFillUp, litres: 412 })).toBe('moreThanTank');
+  expect(s.fillUps.change(9, changedFillUp)).toBe('notFound');
+  expect(s.fillUps.change(1, changedFillUp)).toBeNull();
+  expect(s.readHistory()?.fillUps).toEqual([
+    { id: 1, ...changedFillUp },
+    { id: 2, time: now, litres: 20, full: false },
+  ]);
+  s.fillUps.remove(1);
+  expect(s.readHistory()?.fillUps.map(({ id }) => id)).toEqual([2]);
+});
+
+it('counts the trip in progress, then the finished one, which can be "not my car"', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const points = drive(now - HOUR, 51);
+  points.forEach(s.tripStore.addPoint);
+  const s2 = await launch();
+  expect(s2.readHistory()?.trips).toMatchObject([{ id: null, notMyCar: false }]);
+  expect(s2.readHistory()?.trips[0].distanceKm).toBeCloseTo(10, 1);
+
+  s2.tripStore.closeOpenPoints({ ...s2.readHistory()!.trips[0] });
+  expect(s2.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+  s2.setNotMyCar(1, true);
+  expect(s2.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: true }]);
+  expect((await launch()).readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: true }]);
+  s2.setNotMyCar(1, false);
+  expect(s2.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+});
+
+it('returns the same history until something changes, then tells listeners', async () => {
+  const s = await launch();
+  const seen: unknown[] = [];
+  const stop = s.subscribe(() => seen.push(s.readHistory()));
+  s.saveCar(car);
+  expect(seen).toHaveLength(1);
+  expect(s.readHistory()).toBe(seen[0]);
+  s.fillUps.add({ time: now, litres: 0, full: false }); // refused
+  expect(s.readHistory()).toBe(seen[0]);
+  s.fillUps.add({ time: now, litres: 5, full: false });
+  expect(seen[1]).toMatchObject({ fillUps: [{ litres: 5 }] });
+
+  // While driving, at most once a minute.
+  const [first, second, third] = drive(now, 3);
+  s.tripStore.addPoint(first);
+  vi.setSystemTime(now + 59_000);
+  s.tripStore.addPoint(second);
+  expect(seen).toHaveLength(3);
+  vi.setSystemTime(now + 60_000);
+  s.tripStore.addPoint(third);
+  expect(seen).toHaveLength(4);
+  // Also when the phone's clock was moved back.
+  vi.setSystemTime(now - HOUR);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  expect(seen).toHaveLength(5);
+  s.tripStore.closeOpenPoints(null);
+  expect(seen).toHaveLength(6);
+  stop();
+  s.fillUps.remove(1);
+  expect(seen).toHaveLength(6);
+});
+
+it('keeps saving trips and telling the others when a listener fails', async () => {
+  const s = await launch();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const other = vi.fn();
+  s.subscribe(() => {
+    throw new Error('broken screen');
+  });
+  s.subscribe(other);
+  expect(() => s.tripStore.closeOpenPoints(null)).not.toThrow();
+  expect(other).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledOnce();
+  log.mockRestore();
+});

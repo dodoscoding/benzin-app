@@ -84,6 +84,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | --- | --- |
 | [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events |
 | [Recorder](app/src/tracking/recorder.ts) and [store](app/src/tracking/store.ts) | Save points and recover unfinished drives after a relaunch |
+| [Storage](app/src/db/history.ts) and [its rules](app/src/db/rules.ts) | Keep the car, fill-ups, odometer and level readings on the phone, and refuse invalid entries; not connected to the screens yet |
 | [Trip calculations](app/src/tracking/trip.ts) | Filter GPS points and calculate distance and moving speed |
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left and the range from trips, fill-ups, odometer and level readings, and learns the car's consumption |
 | [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from |

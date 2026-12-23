@@ -1,31 +1,13 @@
-import { openDatabaseSync } from 'expo-sqlite';
+import { changed } from '../db/changes';
+import { db } from '../db/database';
 import type { TripStore } from './recorder';
 import type { Trip, TripPoint } from './trip';
 
 export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 
-const db = openDatabaseSync('drive-test.db');
-
-db.execSync(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS trip (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    startedAt INTEGER NOT NULL,
-    endedAt INTEGER NOT NULL,
-    distanceKm REAL NOT NULL,
-    averageMovingKmh REAL NOT NULL,
-    widgetSentAt INTEGER
-  );
-  CREATE TABLE IF NOT EXISTS trip_point (
-    id TEXT PRIMARY KEY,
-    tripId INTEGER REFERENCES trip(id),
-    time INTEGER NOT NULL,
-    latitude REAL NOT NULL,
-    longitude REAL NOT NULL,
-    accuracy REAL NOT NULL,
-    speed REAL NOT NULL
-  );
-`);
+/** During a trip, the history changes at most this often. */
+const POINT_CHANGE_MS = 60_000;
+let lastPointChange = -Infinity;
 
 export const tripStore: TripStore = {
   addPoint(p) {
@@ -34,6 +16,10 @@ export const tripStore: TripStore = {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [p.id, p.time, p.latitude, p.longitude, p.accuracy, p.speed],
     );
+    const now = Date.now();
+    if (Math.abs(now - lastPointChange) < POINT_CHANGE_MS) return;
+    lastPointChange = now;
+    changed();
   },
   openPoints() {
     return db.getAllSync<TripPoint>(
@@ -54,6 +40,7 @@ export const tripStore: TripStore = {
       );
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);
     });
+    changed();
   },
 };
 

@@ -1,0 +1,60 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+/**
+ * Each step runs once on every phone, in order. Never change a step that has been released:
+ * add a new one at the end.
+ */
+const STEPS = [
+  // The drive test created these tables without counting steps, so they may already exist.
+  `CREATE TABLE IF NOT EXISTS trip (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     startedAt INTEGER NOT NULL,
+     endedAt INTEGER NOT NULL,
+     distanceKm REAL NOT NULL,
+     averageMovingKmh REAL NOT NULL,
+     widgetSentAt INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS trip_point (
+     id TEXT PRIMARY KEY,
+     tripId INTEGER REFERENCES trip(id),
+     time INTEGER NOT NULL,
+     latitude REAL NOT NULL,
+     longitude REAL NOT NULL,
+     accuracy REAL NOT NULL,
+     speed REAL NOT NULL
+   );`,
+  `ALTER TABLE trip ADD COLUMN notMyCar INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE car (
+     id INTEGER PRIMARY KEY CHECK (id = 1), -- one car
+     name TEXT NOT NULL,
+     bodyType TEXT NOT NULL,
+     tankLitres REAL NOT NULL,
+     averageConsumption REAL NOT NULL
+   );
+   CREATE TABLE fill_up (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     time INTEGER NOT NULL,
+     litres REAL NOT NULL,
+     full INTEGER NOT NULL
+   );
+   CREATE TABLE odometer_reading (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     time INTEGER NOT NULL,
+     km INTEGER NOT NULL
+   );
+   CREATE TABLE level_reading (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     time INTEGER NOT NULL,
+     level REAL NOT NULL
+   );`,
+];
+
+export function migrate(db: SQLiteDatabase): void {
+  const done = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+  STEPS.slice(done).forEach((step, i) => {
+    db.withTransactionSync(() => {
+      db.execSync(step);
+      db.execSync(`PRAGMA user_version = ${done + i + 1}`);
+    });
+  });
+}

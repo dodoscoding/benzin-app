@@ -19,6 +19,8 @@ In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-
 
 Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
+Later: less typing. First, the phone notices a stop at a petrol station and asks for the litres. Reading them from a photo of the receipt is an optional extra.
+
 The Django API, Docker files, Python CI and old README are removed. Nothing is ported.
 
 ## Structure
@@ -28,7 +30,7 @@ npm workspaces, all TypeScript:
 | Part | Responsibility | Depends on |
 |---|---|---|
 | `packages/fuel-engine` | Pure functions: history in, estimate out | Nothing |
-| `app/src/db` | SQLite schema and queries (expo-sqlite, Drizzle) | SQLite |
+| `app/src/db` | SQLite schema, queries and the rules for valid entries (expo-sqlite, plain SQL) | SQLite |
 | `app/src/tracking` | `TripTracker` interface and its GPS implementation | GPS library |
 | `app/src/estimate` | Loads history, runs the engine, publishes the result | The three above, widget |
 | `packages/car-data` | List of cars common in Turkey, and the setup values for a chosen one | Nothing |
@@ -43,12 +45,16 @@ The app needs a development build; it does not run in Expo Go.
 
 History is the source of truth. The current level is always recalculated from it and never edited directly.
 
-- **vehicle**: name, tank capacity (L), entered average consumption (L/100 km)
+- **car**: name, body type, tank capacity (L), entered average consumption (L/100 km)
 - **trip**: start, end, distance, average moving speed, "not my car" flag
 - **trip_point**: time, position, speed, accuracy
 - **fill_up**: time, litres, full or partial
 - **odometer_reading**: time, km
 - **level_reading**: time, level; the first one comes from setup
+
+There is one car, and nothing can be entered before it is saved. Changing its tank size or entered average keeps the history. Entries of every kind can have an earlier date, be changed, and be deleted permanently. A trip in progress counts towards the estimate, and can be marked "not my car" once it has finished.
+
+The database keeps its drive test name, `drive-test.db`, so the trips recorded with it are kept. Its structure is upgraded in numbered steps, each run once.
 
 Raw GPS points never leave the phone automatically. The user can export them through the share sheet, with a warning that the file contains locations, and can delete all data.
 
@@ -84,7 +90,9 @@ The widget is refreshed after every trip and entry, and at most every 10 minutes
 ## When something goes wrong
 
 - **Location denied or "While Using" only:** the main screen says automatic tracking is off and links to iOS Settings. Fill-ups and odometer readings still work.
-- **Invalid entry:** rejected with a reason: non-positive litres, more litres than the tank holds, an odometer lower than the previous reading, or a future date.
+- **Invalid entry:** rejected with a reason: non-positive litres, over 10% more litres than the tank size (the filler neck holds fuel too), an odometer reading that doesn't fit between the ones before and after it, a level outside empty to full, or a future date. The forms and storage share these rules, and storage always applies them.
+- **Tank size too small for a saved fill-up:** the change is rejected with a reason.
+- **Unusual car values:** a tank outside 20–150 L or an average outside 2–30 L/100 km is saved only after the driver confirms it.
 - **Widget refresh fails:** the app is unaffected; the widget keeps its last value and time, and is refreshed on next launch.
 
 ## First step: prove the risky part
