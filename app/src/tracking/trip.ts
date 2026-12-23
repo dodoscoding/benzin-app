@@ -24,7 +24,9 @@ const EARTH_RADIUS_KM = 6371;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
-export function distanceKm(a: TripPoint, b: TripPoint): number {
+export type Position = Pick<TripPoint, 'latitude' | 'longitude'>;
+
+export function distanceKm(a: Position, b: Position): number {
   const dLat = radians(b.latitude - a.latitude);
   const dLon = radians(b.longitude - a.longitude);
   const h =

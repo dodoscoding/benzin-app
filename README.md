@@ -34,7 +34,7 @@ The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md)
 
 ## License
 
-FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The instructions below are for authorized developers and testers.
+FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The instructions below are for authorized developers and testers.
 
 ## Development and testing
 
@@ -89,6 +89,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left and the range from trips, fill-ups, odometer and level readings, and learns the car's consumption |
 | [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from |
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
+| [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection; not used by the app yet. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 
 ### Run the checks

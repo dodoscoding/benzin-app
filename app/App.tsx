@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
 import type { Sample } from './src/fuel/sampleHistory';
+import { MapCredit } from './src/stations/MapCredit';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
@@ -93,6 +94,7 @@ export default function App() {
           </Text>
         )}
       />
+      <MapCredit />
     </View>
   );
 }
