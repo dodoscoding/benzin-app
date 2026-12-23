@@ -1,0 +1,334 @@
+import { type ComponentRef, useRef, useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useColors } from './colors';
+import { TankBar, useReducedMotion } from './TankBar';
+import { clock, date, number, type Drive, isHighway } from './trips';
+import { useLocalDay } from './useLocalDay';
+import { rangeDisplay } from './main';
+
+const paths = {
+  pump: 'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',
+  meter: 'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',
+  next: 'm9 6 6 6-6 6',
+  back: 'm15 5-7 7 7 7',
+  close: 'M6 6l12 12M18 6 6 18',
+};
+export function Icon({
+  name,
+  color,
+  size = 21,
+}: {
+  name: keyof typeof paths;
+  color: string;
+  size?: number;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d={paths[name]}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+const slides = ['Soldan görünüm', 'Sağdan görünüm', 'Yakından görünüm'];
+function CarSlides({ image, reduced }: { image: ImageSourcePropType; reduced?: boolean }) {
+  const c = useColors();
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const source = Image.resolveAssetSource(image);
+  const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
+  const height = 256;
+  const whole = Math.min(width * 0.97, (height - 26) / ratio);
+
+  return (
+    <>
+      <View
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          setWidth(w);
+          scroll.current?.scrollTo({ x: page * w, animated: false });
+        }}
+        style={{ height, marginHorizontal: -22, marginTop: 10 }}
+      >
+        <ScrollView
+          horizontal
+          ref={scroll}
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          directionalLockEnabled
+          onScroll={(e) => {
+            if (width)
+              setPage(Math.max(0, Math.min(2, Math.round(e.nativeEvent.contentOffset.x / width))));
+          }}
+          scrollEventThrottle={32}
+        >
+          {width > 0 &&
+            slides.map((label, i) => {
+              const zoom = (width * 800) / 390;
+              return (
+                <View key={label} style={{ width, height, overflow: 'hidden' }}>
+                  <Image
+                    source={image}
+                    accessibilityLabel={label}
+                    resizeMode="contain"
+                    style={[
+                      { position: 'absolute' },
+                      i === 2
+                        ? { width: zoom, height: zoom * ratio, left: -8, top: -52 }
+                        : {
+                            width: whole,
+                            height: whole * ratio,
+                            left: (width - whole) / 2,
+                            bottom: 26,
+                            transform: [{ scaleX: i === 1 ? -1 : 1 }],
+                          },
+                    ]}
+                  />
+                </View>
+              );
+            })}
+        </ScrollView>
+      </View>
+      <View style={s.dots}>
+        {slides.map((label, i) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: page === i }}
+            style={s.dotButton}
+            onPress={() => {
+              setPage(i);
+              scroll.current?.scrollTo({ x: i * width, animated: !reduced });
+            }}
+          >
+            <View
+              style={{
+                width: page === i ? 22 : 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: page === i ? c.text : c.line,
+              }}
+            />
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+type Entries = { onFill: () => void; onReading: () => void };
+export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolean }) {
+  const c = useColors();
+  const ink = low ? c.onAmber : c.text;
+  return (
+    <View style={s.actions}>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          s.action,
+          {
+            flex: low ? 1.7 : 1,
+            backgroundColor: low ? c.amber : c.panel,
+            opacity: pressed ? 0.65 : 1,
+          },
+        ]}
+        onPress={onFill}
+      >
+        <Icon name="pump" color={ink} />
+        <Text style={[s.strong, { color: ink }]}>Yakıt ekle</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          s.action,
+          { flex: 1, backgroundColor: c.panel, opacity: pressed ? 0.65 : 1 },
+        ]}
+        onPress={onReading}
+      >
+        <Icon name="meter" color={c.text} />
+        <Text style={[s.strong, { color: c.text }]}>Km gir</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+type Props = Entries & {
+  name: string;
+  image: ImageSourcePropType;
+  updatedAt: number;
+  level: number;
+  capacity: number;
+  rangeKm: number;
+  lastTrip?: Drive;
+  onTrips: () => void;
+  onFuel: () => void;
+  onExitPreview?: () => void;
+};
+export function MainScreen({
+  name,
+  image,
+  updatedAt,
+  level,
+  capacity,
+  rangeKm,
+  lastTrip,
+  onTrips,
+  onFuel,
+  onFill,
+  onReading,
+  onExitPreview,
+}: Props) {
+  const c = useColors();
+  const reduced = useReducedMotion();
+  const { low, km } = rangeDisplay(rangeKm);
+  const now = useLocalDay();
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = lastTrip && date(lastTrip.startedAt);
+  const when = day === date(now) ? 'bugün' : day === date(yesterday.getTime()) ? 'dün' : day;
+  return (
+    <ScrollView
+      contentContainerStyle={s.page}
+      style={{ backgroundColor: c.bg }}
+      showsVerticalScrollIndicator={false}
+      onAccessibilityEscape={onExitPreview}
+    >
+      <Pressable
+        onLongPress={onExitPreview}
+        disabled={!onExitPreview}
+        accessibilityHint={onExitPreview ? 'Sürüş testine dönmek için basılı tut' : undefined}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontSize: 20,
+            lineHeight: 28,
+            fontWeight: '600',
+            letterSpacing: -0.2,
+            color: c.text,
+          }}
+        >
+          {name}
+        </Text>
+        <Text style={[s.small, { color: c.muted }]}>Güncelleme {clock(updatedAt)}</Text>
+      </Pressable>
+      <CarSlides image={image} reduced={reduced} />
+      <TankBar level={level} capacity={capacity} low={low} reduced={reduced} />
+      <View style={s.amounts}>
+        <Text style={[s.strong, { color: c.text }]}>{number(level, 1)} L kaldı</Text>
+        <Text style={[s.text, { color: c.muted }]}>{number(capacity - level, 1)} L boş</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'Tahmini menzil yaklaşık ' + km + ' km'}
+        accessibilityHint="Yakıt ayrıntısını açar"
+        onPress={onFuel}
+        style={({ pressed }) => [s.go, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={[s.text, { flex: 1, color: c.text }]}>Tahmini menzil</Text>
+        <Text
+          style={{
+            color: low ? c.amber : c.text,
+            fontSize: 25,
+            fontWeight: '600',
+            letterSpacing: -0.75,
+            fontVariant: ['tabular-nums'],
+            transform: [{ scaleX: 1.2 }],
+            marginHorizontal: 10,
+          }}
+        >
+          ~{number(km)}
+          <Text style={{ fontSize: 14, fontWeight: '500', letterSpacing: 0 }}> km</Text>
+        </Text>
+        <Icon name="next" size={17} color={c.muted} />
+      </Pressable>
+      <View style={s.last}>
+        {lastTrip ? (
+          <>
+            <Image
+              accessible={false}
+              source={
+                isHighway(lastTrip) ? require('./icons/road.png') : require('./icons/city.png')
+              }
+              style={{ width: 22, height: 22, tintColor: c.accent }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.strong, { color: c.text }]}>{number(lastTrip.distanceKm, 1)} km</Text>
+              <Text style={[s.small, { color: c.muted }]}>
+                Son yolculuk, {when} {clock(lastTrip.startedAt)}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Text style={[s.text, { color: c.text, flex: 1 }]}>Henüz yolculuk yok</Text>
+        )}
+        <Pressable accessibilityRole="button" onPress={onTrips} style={s.all}>
+          <Text style={[s.strong, { color: c.accent }]}>Tümü</Text>
+        </Pressable>
+      </View>
+      <EntryButtons low={low} onFill={onFill} onReading={onReading} />
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  page: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8, paddingBottom: 4 },
+  text: { fontSize: 15, lineHeight: 21 },
+  strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', flexShrink: 1 },
+  small: { fontSize: 13, lineHeight: 20 },
+  dots: { flexDirection: 'row', justifyContent: 'center', marginBottom: 8 },
+  dotButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  amounts: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: 10,
+    marginHorizontal: 4,
+    marginBottom: 14,
+  },
+  go: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 56,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+  },
+  last: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 9,
+    marginBottom: 'auto',
+  },
+  all: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  actions: { flexDirection: 'row', gap: 10, paddingTop: 10 },
+  action: {
+    minHeight: 52,
+    borderRadius: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+});

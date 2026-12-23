@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
@@ -11,6 +12,7 @@ const STATUS_TEXT = {
 };
 
 export default function App() {
+  const [preview, setPreview] = useState<'trips' | number>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
   const [error, setError] = useState('');
@@ -38,14 +40,41 @@ export default function App() {
     };
   }, [refresh]);
 
+  if (__DEV__ && typeof preview === 'number') {
+    const { MainPreview } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- preview only
+      require('./src/screens/MainPreview') as typeof import('./src/screens/MainPreview');
+    return <MainPreview initialLevel={preview} onExit={() => setPreview(undefined)} />;
+  }
+
+  if (__DEV__ && preview === 'trips') {
+    const { TripsPreview } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- keep demo assets out of release builds
+      require('./src/screens/TripsPreview') as typeof import('./src/screens/TripsPreview');
+    return <TripsPreview onExit={() => setPreview(undefined)} />;
+  }
+
   return (
     <View style={styles.screen}>
+      <StatusBar style="dark" />
       <Text style={styles.title}>Sürüş testi</Text>
       <Text>{STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <Button title="Takibi başlat" onPress={run(startTracking)} />
       {__DEV__ && (
         <>
+          <Button
+            title="Ana ekranı dene"
+            onPress={() =>
+              Alert.alert('Örnek veriler', 'Çıkmak için araç adına basılı tut.', [
+                { text: 'Normal', onPress: () => setPreview(34) },
+                { text: 'Az yakıt', onPress: () => setPreview(6) },
+                { text: 'Dolu depo', onPress: () => setPreview(50) },
+                { text: 'Vazgeç', style: 'cancel' },
+              ])
+            }
+          />
+          <Button title="Yolculukları dene" onPress={() => setPreview('trips')} />
           <Button title="Test: yolculuğu başlat" onPress={run(() => forceMoving(true))} />
           <Button title="Test: yolculuğu bitir" onPress={run(() => forceMoving(false))} />
         </>
