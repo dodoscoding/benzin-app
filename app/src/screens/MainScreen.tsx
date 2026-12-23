@@ -53,8 +53,11 @@ function CarSlides({ image, reduced }: { image: ImageSourcePropType; reduced?: b
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const source = Image.resolveAssetSource(image);
   const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
-  const height = 256;
-  const whole = Math.min(width * 0.97, (height - 26) / ratio);
+  const height = 256,
+    ground = 26;
+  // The largest size that still shows the roof and the wheels.
+  const close = (height - ground) / ratio;
+  const whole = Math.min(width * 0.97, close);
 
   return (
     <>
@@ -80,7 +83,7 @@ function CarSlides({ image, reduced }: { image: ImageSourcePropType; reduced?: b
         >
           {width > 0 &&
             slides.map((label, i) => {
-              const zoom = (width * 800) / 390;
+              const size = i === 2 ? close : whole;
               return (
                 <View key={label} style={{ width, height, overflow: 'hidden' }}>
                   <Image
@@ -88,14 +91,12 @@ function CarSlides({ image, reduced }: { image: ImageSourcePropType; reduced?: b
                     accessibilityLabel={label}
                     resizeMode="contain"
                     style={[
-                      { position: 'absolute' },
+                      { position: 'absolute', width: size, height: size * ratio, bottom: ground },
+                      // The close-up starts at the page margin and runs off the right edge.
                       i === 2
-                        ? { width: zoom, height: zoom * ratio, left: -8, top: -52 }
+                        ? { left: 22 }
                         : {
-                            width: whole,
-                            height: whole * ratio,
                             left: (width - whole) / 2,
-                            bottom: 26,
                             transform: [{ scaleX: i === 1 ? -1 : 1 }],
                           },
                     ]}
