@@ -17,7 +17,7 @@ const trip = (id: number, startedAt: number): RecordedTrip => ({
 
 /** A 50 L car with an entered average of 7, filled up at 0 and then driven 200 km. */
 const history = (entries: Partial<CarHistory> = {}): CarHistory => ({
-  car: { tankLitres: 50, averageConsumption: 7 },
+  car: { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 },
   trips: [trip(1, HOUR)],
   fillUps: [{ time: 0, litres: 30, full: true }],
   odometerReadings: [{ time: 0, km: 1000 }],

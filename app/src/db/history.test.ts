@@ -2,6 +2,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { estimate } from 'fuel-engine';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { fuelState } from '../fuel/fuelState';
 import type { TripPoint } from '../tracking/trip';
 import type { SavedCar } from './rules';
 
@@ -43,7 +44,8 @@ async function launch() {
   vi.resetModules();
   const storage = await import('./history');
   const tracking = await import('../tracking/store');
-  return { ...storage, ...tracking };
+  const { storedSource } = await import('../fuel/storedSource');
+  return { ...storage, ...tracking, storedSource };
 }
 
 /** One point every 10 s at 72 km/h, which is 0.2 km a point. */
@@ -287,4 +289,36 @@ it('keeps saving trips and telling the others when a listener fails', async () =
   expect(other).toHaveBeenCalledOnce();
   expect(log).toHaveBeenCalledOnce();
   log.mockRestore();
+});
+
+it('gives the screens an estimate that follows every change and survives a restart', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const source = s.storedSource;
+  const litres = () => fuelState(source.read()).estimate.fuel?.litres;
+  const listener = vi.fn();
+  const stop = source.subscribe(listener);
+  expect(litres()).toBeUndefined();
+
+  expect(source.addFillUp({ time: now - HOUR, litres: 56, full: true })).toBe('moreThanTank');
+  expect(listener).not.toHaveBeenCalled();
+  expect(source.addFillUp({ time: now - HOUR, litres: 40, full: true })).toBeNull();
+  expect(source.addOdometerReading({ time: now - HOUR, km: 1000 })).toBeNull();
+  expect(listener).toHaveBeenCalledTimes(2);
+  expect(litres()).toBe(50);
+
+  // A trip counts while it is in progress, and gets its id when it finishes.
+  drive(now - HOUR / 2, 51).forEach((p) => s.tripStore.addPoint(p));
+  const { trips } = fuelState(source.read());
+  expect(trips).toMatchObject([{ id: null, distanceKm: expect.closeTo(10), excluded: false }]);
+  s.tripStore.closeOpenPoints({ ...trips[0] });
+  const driven = litres()!;
+  expect(driven).toBeLessThan(50);
+  source.setNotMyCar(1, true);
+  expect(litres()).toBe(50);
+  source.setNotMyCar(1, false);
+  stop();
+
+  const next = (await launch()).storedSource;
+  expect(fuelState(next.read()).estimate.fuel?.litres).toBe(driven);
 });

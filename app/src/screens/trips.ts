@@ -1,6 +1,7 @@
 import type { Trip } from '../tracking/trip';
 
-export type Drive = Trip & { id: number; fuelLitres: number; excluded: boolean };
+/** The trip in progress has no id until it finishes. */
+export type Drive = Trip & { id: number | null; fuelLitres: number; excluded: boolean };
 
 export const number = (n: number, digits = 0) =>
   n.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
