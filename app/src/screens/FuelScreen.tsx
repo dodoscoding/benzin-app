@@ -1,15 +1,16 @@
 import { useMemo, type ComponentType } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Estimate, Fuel } from 'fuel-engine';
 import { EntryButtons, Icon } from './MainScreen';
 import { useColors } from './colors';
 import { useLocalDay } from './useLocalDay';
-import { fuelDate, fuelPageData, type Fuel, type FuelPageEstimate } from './fuelPage';
+import { fuelDate, fuelPageData } from './fuelPage';
 import type { Fill } from './entries';
 import { number } from './trips';
 
 export type DialProps = { fuel: Fuel; tankLitres: number };
 type Props = {
-  estimate: FuelPageEstimate;
+  estimate: Estimate;
   tankLitres: number;
   fillUps: readonly Fill[];
   Dial: ComponentType<DialProps>;
@@ -77,6 +78,15 @@ export function FuelScreen({
                   ? 'Gerçek menzil bu aralıkta olabilir'
                   : 'Menzili görmek için depoyu doldurduğunda yakıt ekle.'}
               </Text>
+              {data.warnings.map((warning) => (
+                <Text
+                  key={warning}
+                  accessibilityRole="alert"
+                  style={[s.small, { color: c.amber, textAlign: 'center' }]}
+                >
+                  {warning}
+                </Text>
+              ))}
             </View>
             <View style={{ borderTopColor: c.line, borderTopWidth: 1 }}>
               {[

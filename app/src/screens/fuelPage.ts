@@ -1,20 +1,6 @@
+import type { Estimate, Warning } from 'fuel-engine';
 import type { Fill } from './entries';
 import { date, number } from './trips';
-
-// Subset of the fuel-engine output in #28 used by this screen.
-export type Fuel = {
-  litres: number;
-  lowest: number;
-  highest: number;
-  rangeKm: number;
-  span: { lowest: number; highest: number };
-  lowFuel: boolean;
-};
-export type FuelPageEstimate = {
-  fuel: Fuel | null;
-  consumption: { city: number; highway: number };
-  lastCorrection: { time: number } | null;
-};
 
 export function fuelDate(time: number, now: number) {
   if (date(time) === date(now)) return 'Bugün';
@@ -23,8 +9,20 @@ export function fuelDate(time: number, now: number) {
   return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
 }
 
-export function fuelPageData(estimate: FuelPageEstimate, fillUps: readonly Fill[], now: number) {
-  const { fuel, consumption, lastCorrection } = estimate;
+function warningText(warning: Warning) {
+  if (warning.kind === 'otherCar') {
+    return 'Yolculuklar kilometre sayacından uzun. Başka araçla yaptıklarını Yolculuklar’da işaretle.';
+  }
+  const { measuredConsumption } = warning;
+  return measuredConsumption === null
+    ? 'Depo doldurmaları arasında kayıtlı yol yok. Yakıt ve kilometre kayıtlarını kontrol et.'
+    : 'Depo doldurmaları arasında ölçülen tüketim ' +
+        number(measuredConsumption, 1) +
+        ' L/100 km, beklenenden çok farklı. Kayıtlarını kontrol et. Doğruysa girilen ortalama tüketim yanlış olabilir.';
+}
+
+export function fuelPageData(estimate: Estimate, fillUps: readonly Fill[], now: number) {
+  const { fuel, consumption, lastCorrection, warnings } = estimate;
   return {
     span: fuel
       ? number(Math.round(fuel.span.lowest)) + '–' + number(Math.round(fuel.span.highest)) + ' km'
@@ -33,5 +31,6 @@ export function fuelPageData(estimate: FuelPageEstimate, fillUps: readonly Fill[
     highway: number(consumption.highway, 1) + ' L/100 km',
     correction: lastCorrection ? fuelDate(lastCorrection.time, now) : 'Henüz yok',
     fills: [...fillUps].sort((a, b) => b.time - a.time),
+    warnings: warnings.map(warningText),
   };
 }
