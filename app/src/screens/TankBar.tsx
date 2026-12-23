@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
 import { number } from './trips';
-import { createLiquid, HEIGHT, settled, splash, step, wave } from './tank';
+import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState<boolean>();
@@ -53,7 +53,7 @@ export function TankBar({
   useEffect(() => {
     if (!width || reduced === undefined) return;
     // With Reduce Motion the liquid rests until it is touched.
-    const idle = !reduced && target > 0 && target < 1;
+    const idle = !reduced && target > 0 && target < FULL;
     let last = 0,
       raf = 0;
     const animate = (ms: number) => {
@@ -94,6 +94,9 @@ export function TankBar({
     if (touch.current?.sideways) onSideways?.(false);
     touch.current = null;
   };
+  // Another finger may be on the bar too, so look for the one that holds the liquid.
+  const heldIn = ({ nativeEvent }: GestureResponderEvent) =>
+    nativeEvent.changedTouches.find((t) => t.identifier === touch.current?.id);
   const labelX = target < 0.3 ? width * target + 20 : 22;
   const marks = (color: string) => (
     <G fill={color}>
@@ -132,20 +135,27 @@ export function TankBar({
         touch.current = { id: e.identifier, x: e.locationX, from, sideways: false };
         push(e.locationX, e.locationY, e.locationX < liquid.fraction * width ? 5 : -5);
       }}
-      onTouchMove={({ nativeEvent: e }) => {
-        const held = touch.current;
-        if (held?.id !== e.identifier) return;
-        // Decide before the page starts scrolling, which iOS does after about 10 points.
-        const across = Math.abs(e.pageX - held.from.x);
-        if (!held.sideways && across > 4 && across > Math.abs(e.pageY - held.from.y)) {
-          held.sideways = true;
-          onSideways?.(true);
+      onTouchMove={(event) => {
+        const held = touch.current,
+          e = heldIn(event);
+        if (!held || !e) return;
+        if (!held.sideways) {
+          // Decide once, before the page starts scrolling, which iOS does after about 10 points.
+          const across = Math.abs(e.pageX - held.from.x),
+            along = Math.abs(e.pageY - held.from.y);
+          if (along > 4 && along >= across) return release();
+          if (across > 4) {
+            held.sideways = true;
+            onSideways?.(true);
+          }
         }
         const force = (e.locationX - held.x) * 0.42;
         held.x = e.locationX;
         push(e.locationX, e.locationY, Math.max(-7, Math.min(7, force)));
       }}
-      onTouchEnd={release}
+      onTouchEnd={(event) => {
+        if (heldIn(event)) release();
+      }}
       onTouchCancel={release}
     >
       {width > 0 && (

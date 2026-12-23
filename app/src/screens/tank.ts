@@ -1,5 +1,7 @@
 // Spring model from the approved combined prototype, integrated at a fixed 60 Hz.
 export const HEIGHT = 136;
+// From here up there is no room for idle waves.
+export const FULL = 0.995;
 const COUNT = 30;
 const yAt = (i: number) => (i * HEIGHT) / (COUNT - 1);
 function center(values: Float32Array) {
@@ -59,8 +61,7 @@ export function settled({ displacement, velocity, drops }: Liquid) {
 export function wave(liquid: Liquid, width: number, time: number, back = false, idle = true) {
   const shift = back ? 1.9 : 0;
   const x = liquid.fraction * width;
-  // A full tank has no idle waves, only the ones a touch makes.
-  const full = liquid.fraction >= 0.995;
+  const full = liquid.fraction >= FULL;
   if (x === 0 || (liquid.fraction === 1 && settled(liquid)))
     return 'M0 0 H' + x + ' V' + HEIGHT + ' H0 Z';
   const edge = (i: number) => {
