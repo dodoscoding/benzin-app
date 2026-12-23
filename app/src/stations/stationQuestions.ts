@@ -1,28 +1,19 @@
 import type { FillUp } from 'fuel-engine';
 import { subscribe as onStorageChange } from '../db/changes';
 import { db } from '../db/database';
-import { fillUps } from '../db/history';
+import { addAnswer, hasTypedFillUp } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
 import type { TripStore } from '../tracking/recorder';
 import { tripStore } from '../tracking/store';
+import { isAccurate, type Position, type TripPoint } from '../tracking/trip';
 import {
-  distanceKm,
-  hasDriving,
-  isAccurate,
-  type Position,
-  type TripPoint,
-} from '../tracking/trip';
-
-// Starting values, to be tuned with real drives.
-const SLOW_MPS = 20 / 3.6; // a stop begins below this speed
-const AT_STATION_M = 75;
-const LEFT_STATION_M = 150;
-const DUE_AFTER_MS = 3 * 60_000;
-// Points can arrive late, several at once. The wait lets one of them still cancel the notification.
-const NOTIFY_AHEAD_MS = 5000;
-const NOTIFY_LATE_MS = 3 * 60_000; // after this, the driver is no longer at the pump
-const TYPED_WITHIN_MS = 30 * 60_000; // before or after the stop
-const EXPIRES_AFTER_MS = 7 * 24 * 60 * 60_000;
+  DUE_AFTER_MS,
+  EXPIRES_AFTER_MS,
+  NOTIFY_AHEAD_MS,
+  NOTIFY_LATE_MS,
+  TYPED_WITHIN_MS,
+} from './limits';
+import { hasLeft, slowAtStation, stopShownBy, type StationLookup, type Stop } from './stationStop';
 
 /** An open question about one stop at a petrol station. */
 export type StationQuestion = {
@@ -31,11 +22,8 @@ export type StationQuestion = {
   dueAt: number;
 };
 
-/** The place is that of the station. */
-type Stop = Position & { stoppedAt: number };
 /** Why an answer was refused. */
 export type AnswerProblem = FillUpProblem | 'noCar' | 'questionClosed';
-type NearestStation = (point: Position) => (Position & { distanceM: number }) | null;
 
 /** Asks a question in a notification. Neither call may throw or wait: the card doesn't need them. */
 export type StationNotifier = {
@@ -45,23 +33,22 @@ export type StationNotifier = {
   cancel(id: number): void;
 };
 
-const hasLeft = (point: Position, station: Position) =>
-  distanceKm(point, station) * 1000 > LEFT_STATION_M;
 const isExpired = ({ stoppedAt }: { stoppedAt: number }) =>
   Date.now() - stoppedAt >= EXPIRES_AFTER_MS;
-const isSlow = ({ speed }: TripPoint) => speed >= 0 && speed < SLOW_MPS; // negative is unknown
 
-export function createStationQuestions(nearestStation: NearestStation, notifier: StationNotifier) {
+export function createStationQuestions(lookup: StationLookup, notifier: StationNotifier) {
   const listeners = new Set<() => void>();
   let due: readonly StationQuestion[] = [];
   let cached: { questions: (StationQuestion & Position)[]; latest: Stop | null } | undefined;
+  // The latest notification and when it is shown. Forgotten at a restart: at worst, one comes late.
+  let scheduled: { id: number; at: number } | undefined;
 
   /**
-   * All open questions, also those not due yet, and the stop that the car has not left yet.
-   * Everything asks here first, so this is where expired questions are deleted. It tells no
-   * listener, because a screen may be reading while it draws; the timer in `subscribe` does.
+   * Deletes expired questions, then returns all open ones, also those not due yet, and the stop
+   * that the car has not left yet. Everything asks here first. Deleting tells no listener, because
+   * a screen may be reading while it draws; the timer in `subscribe` does.
    */
-  function stored() {
+  function expireAndRead() {
     cached ??= {
       questions: db.getAllSync('SELECT * FROM station_question ORDER BY stoppedAt'),
       latest: db.getFirstSync('SELECT stoppedAt, latitude, longitude FROM latest_stop'),
@@ -101,15 +88,8 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
       .catch((error) => console.error('Station notification not cancelled', error));
   }
   const find = (id: number): StationQuestion | undefined =>
-    stored().questions.find((question) => question.id === id);
+    expireAndRead().questions.find((question) => question.id === id);
   const isOpen = (id: number) => find(id) !== undefined;
-
-  /** Whether the driver typed a fill-up at about this time. An answer to a question is not one. */
-  const isTyped = (stoppedAt: number) =>
-    db.getFirstSync(
-      'SELECT id FROM fill_up WHERE answersQuestion = 0 AND time BETWEEN ? AND ?',
-      [stoppedAt - TYPED_WITHIN_MS, stoppedAt + TYPED_WITHIN_MS],
-    ) !== null;
 
   /** Whether the stop was in a trip marked "Başka araç". It can lie after the trip's `endedAt`. */
   const isOtherCar = (stoppedAt: number) =>
@@ -121,63 +101,41 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
 
   /** Whether a question about this stop needs no answer. */
   const isSettled = (stoppedAt: number) =>
-    isExpired({ stoppedAt }) || isTyped(stoppedAt) || isOtherCar(stoppedAt);
+    isExpired({ stoppedAt }) ||
+    hasTypedFillUp(stoppedAt - TYPED_WITHIN_MS, stoppedAt + TYPED_WITHIN_MS) ||
+    isOtherCar(stoppedAt);
 
   function closeSettled() {
-    const settled = stored().questions.filter(({ stoppedAt }) => isSettled(stoppedAt));
+    const settled = expireAndRead().questions.filter(({ stoppedAt }) => isSettled(stoppedAt));
     if (settled.length > 0) write(() => settled.forEach(({ id }) => remove(id)));
   }
 
-  function atStation(point: Position) {
-    const station = nearestStation(point);
-    return station && station.distanceM <= AT_STATION_M ? station : null;
-  }
-
-  /**
-   * The stop to ask about now that this point was recorded: the one the car is still at, or one it
-   * has left since if this point shows it for the first time. Reads all points in order of time,
-   * because they can arrive in another one.
-   */
-  function stopShownBy(point: TripPoint): (Stop & { leftAt?: number }) | null {
-    const points = tripStore.openPoints().filter(isAccurate);
-    let stop: Stop | null = null;
-    let slowPoints: TripPoint[] = [];
-    for (const [i, p] of points.entries()) {
-      if (stop && hasLeft(p, stop)) {
-        if (slowPoints.length === 1 && slowPoints[0].id === point.id) {
-          return { ...stop, leftAt: p.time };
-        }
-        stop = null;
-        slowPoints = [];
-      }
-      const station = isSlow(p) && atStation(p);
-      if (!station) continue;
-      if (!stop && hasDriving(points.slice(0, i + 1))) {
-        stop = { stoppedAt: p.time, latitude: station.latitude, longitude: station.longitude };
-      }
-      if (stop) slowPoints.push(p);
-    }
-    return stop;
-  }
-
   function noticeLeaving(point: TripPoint) {
-    const { questions, latest } = stored();
+    const { questions, latest } = expireAndRead();
     const early = questions.filter(
       (q) => point.time > q.stoppedAt && point.time < q.dueAt && hasLeft(point, q),
     );
-    const left = latest !== null && point.time > latest.stoppedAt && hasLeft(point, latest);
+    // A stop in the future is from before the phone's clock was corrected. Any point can end it.
+    const left =
+      latest !== null &&
+      (point.time > latest.stoppedAt || latest.stoppedAt > Date.now()) &&
+      hasLeft(point, latest);
     if (early.length === 0 && !left) return;
     write(() => {
       early.forEach(({ id }) => remove(id));
       if (left) db.runSync('DELETE FROM latest_stop');
     });
+    // Points that arrive late can show this after 3 minutes, but before the notification is shown.
+    if (left && scheduled && Date.now() < scheduled.at && isOpen(scheduled.id)) {
+      notifier.cancel(scheduled.id);
+    }
   }
 
   function noticeStop(point: TripPoint) {
     // The points of a trip can be thousands, so they are read only when all else fits.
-    if (stored().latest || !isSlow(point) || !atStation(point)) return;
+    if (expireAndRead().latest || !slowAtStation(point, lookup)) return;
     if (!db.getFirstSync('SELECT id FROM car')) return;
-    const stop = stopShownBy(point);
+    const stop = stopShownBy(point, tripStore.openPoints(), lookup);
     if (!stop) return;
     const { stoppedAt, latitude, longitude, leftAt } = stop;
     const dueAt = stoppedAt + DUE_AFTER_MS;
@@ -200,10 +158,15 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
     if (id === undefined) return;
     const now = Date.now();
     if (leftAt !== undefined || now - dueAt > NOTIFY_LATE_MS) return; // only the card
-    notifier.schedule({ id, stoppedAt, dueAt }, Math.max(dueAt, now + NOTIFY_AHEAD_MS));
+    scheduled = { id, at: Math.max(dueAt, now + NOTIFY_AHEAD_MS) };
+    notifier.schedule({ id, stoppedAt, dueAt }, scheduled.at);
   }
 
-  stored(); // deletes expired questions at launch
+  try {
+    expireAndRead(); // deletes expired questions at launch
+  } catch (error) {
+    console.error('Station questions not read at launch', error); // tracking has to start anyway
+  }
   onStorageChange(closeSettled);
 
   return {
@@ -215,7 +178,7 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
     },
     /** The questions that are due, oldest first. The same object until these change. */
     read(): readonly StationQuestion[] {
-      const next = stored().questions.filter(({ dueAt }) => dueAt <= Date.now());
+      const next = expireAndRead().questions.filter(({ dueAt }) => dueAt <= Date.now());
       const same = next.length === due.length && next.every(({ id }, i) => id === due[i].id);
       if (!same) due = next;
       return due;
@@ -236,7 +199,7 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
       const waitForNext = () => {
         clearTimeout(timer);
         const now = Date.now();
-        const next = stored()
+        const next = expireAndRead()
           .questions.flatMap(({ stoppedAt, dueAt }) => [dueAt, stoppedAt + EXPIRES_AFTER_MS])
           .filter((time) => time > now);
         if (next.length > 0) timer = setTimeout(update, Math.min(...next) - now);
@@ -254,10 +217,7 @@ export function createStationQuestions(nearestStation: NearestStation, notifier:
      */
     addFillUp(id: number, fillUp: FillUp): AnswerProblem | null {
       if (!isOpen(id)) return 'questionClosed';
-      const problem = fillUps.add(fillUp, (fillUpId) => {
-        db.runSync('UPDATE fill_up SET answersQuestion = 1 WHERE id = ?', [fillUpId]);
-        remove(id);
-      });
+      const problem = addAnswer(fillUp, () => remove(id));
       if (!problem) announce();
       return problem;
     },

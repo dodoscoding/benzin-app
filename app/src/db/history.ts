@@ -139,6 +139,23 @@ export const fillUps = entries<FillUp, FillUpProblem>(
   (fillUp, { car }) => fillUpProblem(fillUp, car.tankLitres, Date.now()),
 );
 
+/**
+ * Saves a fill-up that answers a station question. `closeQuestion` runs together with it: both or
+ * neither. Returns why the fill-up was refused, or null when saved.
+ */
+export function addAnswer(fillUp: FillUp, closeQuestion: () => void) {
+  return fillUps.add(fillUp, (id) => {
+    db.runSync('UPDATE fill_up SET answersQuestion = 1 WHERE id = ?', [id]);
+    closeQuestion();
+  });
+}
+
+/** Whether a fill-up from this period was typed by hand. An answer to a station question was not. */
+export function hasTypedFillUp(from: number, to: number): boolean {
+  const typed = 'SELECT id FROM fill_up WHERE answersQuestion = 0 AND time BETWEEN ? AND ?';
+  return db.getFirstSync(typed, [from, to]) !== null;
+}
+
 export const odometerReadings = entries<OdometerReading, OdometerProblem>(
   'odometer_reading',
   ['time', 'km'],

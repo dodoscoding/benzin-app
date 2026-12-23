@@ -19,7 +19,9 @@ In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-
 
 Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
-Later: less typing. First, the phone notices a stop at a petrol station and asks for the litres. Reading them from a photo of the receipt is an optional extra.
+Less typing: the phone notices a stop at a petrol station and asks whether the driver bought fuel, in a notification and on a card. The rules are in [the station question spec (#38)](https://github.com/dodoscoding/benzin-app/issues/38).
+
+Later: answering in the notification itself (#44) and a switch for station questions in the settings (#45). Reading the litres from a photo of the receipt is an optional extra.
 
 The Django API, Docker files, Python CI and old README are removed. Nothing is ported.
 
@@ -32,9 +34,10 @@ npm workspaces, all TypeScript:
 | `packages/fuel-engine` | Pure functions: history in, estimate out | Nothing |
 | `app/src/db` | SQLite schema, queries and the rules for valid entries (expo-sqlite, plain SQL) | SQLite |
 | `app/src/tracking` | `TripTracker` interface and its GPS implementation | GPS library |
+| `app/src/stations` | Bundled station list, station questions and their notifications | `db`, `tracking`, expo-notifications |
 | `app/src/estimate` | Loads history, runs the engine, publishes the result | The three above, widget |
 | `packages/car-data` | List of cars common in Turkey, and the setup values for a chosen one | Nothing |
-| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db`, `car-data` |
+| `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db`, `stations`, `car-data` |
 | `app/widgets` | Widget layout; displays values, calculates nothing | expo-widgets |
 
 The app needs a development build; it does not run in Expo Go.
@@ -48,9 +51,12 @@ History is the source of truth. The current level is always recalculated from it
 - **car**: name, body type, tank capacity (L), entered average consumption (L/100 km)
 - **trip**: start, end, distance, average moving speed, "not my car" flag
 - **trip_point**: time, position, speed, accuracy
-- **fill_up**: time, litres, full or partial
+- **fill_up**: time, litres, full or partial, whether it answers a station question
 - **odometer_reading**: time, km
 - **level_reading**: time, level; the first one comes from setup
+- **station_question**: time of the stop, time it is due, position of the station; deleted when the question closes
+- **latest_stop**: time and position of the station, until the car has left it; prevents a second question
+- **notification_offer**: whether the driver has answered the question about notifications
 
 There is one car, and nothing can be entered before it is saved. Changing its tank size or entered average keeps the history. Entries of every kind can have an earlier date, be changed, and be deleted permanently. A trip in progress counts towards the estimate, and can be marked "not my car" once it has finished.
 
@@ -81,7 +87,7 @@ All constants live in one file. They are starting values to be tuned with record
 ## Screens and widget
 
 - **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the fuel level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
-- **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading. Each trip can be marked "not my car".
+- **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading, a card for each open station question. Each trip can be marked "not my car".
 - **Settings:** enter a level reading, export trip data, delete all data.
 - **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished.
 

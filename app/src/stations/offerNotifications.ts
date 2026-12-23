@@ -4,12 +4,12 @@ import { requestNotifications } from './notifications';
 
 const logFailure = (error: unknown) => console.error('Offering notifications failed', error);
 
-function answered() {
+function rememberAnswer() {
   db.runSync('INSERT OR IGNORE INTO notification_offer (id) VALUES (1)');
 }
 
 function accept() {
-  answered();
+  rememberAnswer();
   requestNotifications().catch(logFailure);
 }
 
@@ -22,7 +22,7 @@ export function offerNotifications(): void {
     if (db.getFirstSync('SELECT id FROM notification_offer')) return;
     // React Native shows an alert in a window of its own, so the closing form can't take it along.
     Alert.alert('İstasyonda durduğunda sana soralım mı?', undefined, [
-      { text: 'Hayır', style: 'cancel', onPress: answered },
+      { text: 'Hayır', style: 'cancel', onPress: rememberAnswer },
       { text: 'Evet', onPress: accept },
     ]);
   } catch (error) {

@@ -258,6 +258,20 @@ it('schedules nothing that stays when points delivered together show that the ca
   expect(await app.cancelled()).toEqual([0]);
 });
 
+it.each([
+  ['cancels a notification that is not shown yet', 5 * MINUTE + 44.999, [0]],
+  ['leaves one that was already shown', 5 * MINUTE + 45, []],
+])('%s when a point shows that the car left after 3 minutes', async (_, arrives, cancelled) => {
+  const app = await launch();
+  clock(5 * MINUTE + 40);
+  app.play(...ARRIVE, PARK);
+  expect(app.scheduled()).toEqual([[0, 5 * MINUTE + 45]]);
+  clock(arrives);
+  app.play(at(3 * MINUTE + 10, 400));
+  expect(await app.cancelled()).toEqual(cancelled);
+  expect(app.asked()).toEqual([0]);
+});
+
 it('shows only the card when the car is known to have left already', async () => {
   const app = await launch();
   app.play(...ARRIVE, at(4 * MINUTE, 200), PARK);
@@ -735,7 +749,7 @@ it('keeps the question of a trip that was not kept when another trip is marked',
   expect(app.asked()).toEqual([0]);
 });
 
-/** Questions on the phone, also those that no screen shows: no history of visits may remain. */
+/** Questions on the phone, also those that no screen shows: no history of stops may remain. */
 const kept = () => sqlite.prepare('SELECT id FROM station_question').all().length;
 
 it('closes a question 7 days after the stop, also while the app is open', async () => {
@@ -804,4 +818,42 @@ it('hides an old question, and still opens, when deleting it fails', async () =>
   repair();
   await launch();
   expect(kept()).toBe(0);
+});
+
+it('asks about a new stop after the clock was corrected backwards, but not again about the old one', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+  const back = -24 * HOUR;
+  clock(back);
+  app.recorder.motion(true, at(back, 10));
+  app.play(at(back + 10, 20, 1)); // still at the station
+  expect(kept()).toBe(1);
+  app.play(...[200, 400, 600].map((metres, i) => at(back + 20 + i * 10, metres)));
+  app.play(at(back + 5 * MINUTE, 4990, 3));
+  clock(back + 10 * MINUTE);
+  expect(app.asked()).toEqual([back + 5 * MINUTE]);
+  expect(kept()).toBe(2);
+});
+
+it('asks once about each stop when the clock is corrected backwards during a trip', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  const back = -24 * HOUR;
+  clock(back);
+  app.play(...[200, 400, 600].map((metres, i) => at(back + i * 10, metres)));
+  app.play(...[0, 20, 40].map((s) => at(back + 5 * MINUTE + s, 4990 + s / 10, 3)));
+  clock(back + 10 * MINUTE);
+  expect(app.asked()).toEqual([back + 5 * MINUTE]);
+  expect(kept()).toBe(2);
+});
+
+it('starts and keeps recording when the questions cannot be read at launch', async () => {
+  await launch();
+  sqlite.exec('DROP TABLE station_question');
+  const app = await launch();
+  app.play(...ARRIVE);
+  expect(app.tripStore.openPoints()).toHaveLength(ARRIVE.length);
+  expect(log).toHaveBeenCalled();
+  log.mockClear();
 });
