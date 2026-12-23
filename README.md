@@ -2,20 +2,45 @@
 
 <img src="docs/brand/benzin-logo.png" alt="Benzin logo" width="200" />
 
+**Benzin aims to help drivers decide when to refuel before they get in the car.** The goal is to show how much fuel is left and how far it should take them, right on their iPhone Home Screen.
+
+The first version is designed for drivers in Turkey who use one car. It has a Turkish interface and uses data for cars common in Turkey. It requires no connection to the vehicle or extra hardware.
+
+## How it will work
+
+Drivers will choose their car and log fuel purchases, including partial fill-ups. Benzin will record distance automatically so drivers can skip keeping a mileage log. Over time, full fill-ups will help Benzin learn how much fuel the car uses in city and highway driving.
+
+For example, a driver might see **~470 km** on the Home Screen. In the app, they could check a wider estimate of **436–508 km** to see how much the range could vary.
+
+## What works today
+
+**Benzin is an iPhone prototype for road testing.** It records real trips. Fuel estimates are still being tested separately.
+
+| Feature | Current status |
+| --- | --- |
+| Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
+| Home Screen widget | Shows the latest trip distance, trip count and update time. |
+| Fuel and trip previews | Testers can log fill-ups, enter odometer readings and exclude trips taken in another car. These changes apply only to sample data and disappear when the preview closes. |
+| Fuel and range estimates | The calculation is implemented but has yet to be connected to recorded drives and the widget. |
+
+GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
+
+## How we’ll measure success
+
+The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md) sets two targets for road tests across three cars. Results are still pending.
+
+- **Trip coverage** — Capture at least 90% of drives automatically.
+- **Fuel accuracy** — After the second full fill-up, keep the difference between estimated and actual fuel at the pump below 10% of tank capacity. For a 50-litre tank, that means an error of less than 5 litres.
+
+## License
+
+Benzin is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The instructions below are for authorized developers and testers.
+
+## Development and testing
+
 [![App checks](https://github.com/dodoscoding/benzin-app/actions/workflows/ci.yml/badge.svg)](https://github.com/dodoscoding/benzin-app/actions/workflows/ci.yml)
 
-**Benzin records your drives in the background and puts your last trip distance on your iPhone Home Screen.**
-
-The goal is to estimate how much fuel is left in the tank using the distance you drive and the fuel you add. The current build tests the first part of that idea. Can an iPhone capture a drive from start to finish while it stays in your pocket?
-
-| After you park | What you can see |
-| --- | --- |
-| In the app | Start and end times, distance in kilometres, and average moving speed |
-| On the widget | Trip count, last trip distance, and the time the app sent the update |
-
-**Project status** · Drive-test prototype for iPhone. The interface is in Turkish. Fill-up logging and fuel estimates are [planned](docs/superpowers/specs/2026-12-22-mobile-app-design.md).
-
-## Try it on an iPhone
+### Try it on an iPhone
 
 Use macOS with Xcode, Node.js 24, and npm. The background tracker and widget need a native iOS build. Run these commands from the repository root with your iPhone connected.
 
@@ -31,7 +56,7 @@ npx expo run:ios --device
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
-## Preview the main screen
+### Preview the main screen
 
 Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt** or **Dolu depo**. The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
@@ -39,19 +64,19 @@ Swipe the car or tap the dots to switch views. As in the [approved prototype](ap
 
 Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. The screen takes its range span, consumption and last correction from the supplied estimate. The preview still uses sample data and a temporary dial until #13 is available. Changes last until you leave the preview. No sample entries are written to the drive database.
 
-## Preview the trips screen
+### Preview the trips screen
 
 In a development build, open **Sürüş testi → Yolculukları dene**. Tap a trip to see its distance, duration, average speed and estimated fuel use. Choose **Bu benim aracım değil** to exclude it, then reopen **Başka araç** and select **Bu benim aracım** to undo. **Boş listeyi göster** previews the empty state.
 
 The preview uses sample trips and follows the system theme. Pressing the back arrow discards the preview changes. Recorded drives stay untouched.
 
-## What counts as a drive?
+### What counts as a drive?
 
 Benzin uses motion events to start and stop recording. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.
 
-The app stores GPS points and trip summaries in SQLite on the phone. The widget receives only the trip count, latest distance, and update time. You can revoke background location access in iPhone Settings.
+The app stores GPS points and trip summaries in SQLite. The widget receives only the trip count, latest distance and update time.
 
-## Explore the code
+### Explore the code
 
 Benzin uses React Native, Expo, and TypeScript.
 
@@ -64,7 +89,7 @@ Benzin uses React Native, Expo, and TypeScript.
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 
-## Run the checks
+### Run the checks
 
 From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml).
 
