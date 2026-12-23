@@ -62,6 +62,8 @@ const STEPS = [
      latitude REAL NOT NULL,
      longitude REAL NOT NULL
    );`,
+  // Tells answers to station questions from fill-ups typed by hand, which also close questions.
+  `ALTER TABLE fill_up ADD COLUMN answersQuestion INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

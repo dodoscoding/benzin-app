@@ -1,4 +1,5 @@
 import type { FillUp } from 'fuel-engine';
+import { subscribe as onStorageChange } from '../db/changes';
 import { db } from '../db/database';
 import { fillUps } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
@@ -17,6 +18,8 @@ const SLOW_MPS = 20 / 3.6; // a stop begins below this speed
 const AT_STATION_M = 75;
 const LEFT_STATION_M = 150;
 const DUE_AFTER_MS = 3 * 60_000;
+const TYPED_WITHIN_MS = 30 * 60_000; // before or after the stop
+const EXPIRES_AFTER_MS = 7 * 24 * 60 * 60_000;
 
 /** An open question about one stop at a petrol station. */
 export type StationQuestion = {
@@ -33,6 +36,8 @@ type NearestStation = (point: Position) => (Position & { distanceM: number }) | 
 
 const hasLeft = (point: Position, station: Position) =>
   distanceKm(point, station) * 1000 > LEFT_STATION_M;
+const isExpired = ({ stoppedAt }: { stoppedAt: number }) =>
+  Date.now() - stoppedAt >= EXPIRES_AFTER_MS;
 const isSlow = ({ speed }: TripPoint) => speed >= 0 && speed < SLOW_MPS; // negative is unknown
 
 export function createStationQuestions(nearestStation: NearestStation) {
@@ -40,23 +45,67 @@ export function createStationQuestions(nearestStation: NearestStation) {
   let due: readonly StationQuestion[] = [];
   let cached: { questions: (StationQuestion & Position)[]; latest: Stop | null } | undefined;
 
-  /** All open questions, also those not due yet, and the stop that the car has not left yet. */
+  /**
+   * All open questions, also those not due yet, and the stop that the car has not left yet.
+   * Everything asks here first, so this is where expired questions are deleted. It tells no
+   * listener, because a screen may be reading while it draws; the timer in `subscribe` does.
+   */
   function stored() {
     cached ??= {
       questions: db.getAllSync('SELECT * FROM station_question ORDER BY stoppedAt'),
       latest: db.getFirstSync('SELECT stoppedAt, latitude, longitude FROM latest_stop'),
     };
+    const expired = cached.questions.filter(isExpired);
+    if (expired.length === 0) return cached;
+    const rest = { ...cached, questions: cached.questions.filter((q) => !expired.includes(q)) };
+    try {
+      expired.forEach(({ id }) => remove(id));
+    } catch (error) {
+      console.error('Expired station question not deleted', error); // the next launch tries again
+    }
+    cached = rest;
     return cached;
   }
 
-  function write(task: () => void) {
-    db.withTransactionSync(task);
+  function announce() {
     cached = undefined;
     listeners.forEach((listener) => listener());
   }
 
-  const remove = (id: number) => db.runSync('DELETE FROM station_question WHERE id = ?', [id]);
+  function write(task: () => void) {
+    db.withTransactionSync(task);
+    announce();
+  }
+
+  function remove(id: number) {
+    db.runSync('DELETE FROM station_question WHERE id = ?', [id]);
+    cached = undefined;
+  }
   const isOpen = (id: number) => stored().questions.some((question) => question.id === id);
+
+  /** Whether the driver typed a fill-up at about this time. An answer to a question is not one. */
+  const isTyped = (stoppedAt: number) =>
+    db.getFirstSync(
+      'SELECT id FROM fill_up WHERE answersQuestion = 0 AND time BETWEEN ? AND ?',
+      [stoppedAt - TYPED_WITHIN_MS, stoppedAt + TYPED_WITHIN_MS],
+    ) !== null;
+
+  /** Whether the stop was in a trip marked "Başka araç". It can lie after the trip's `endedAt`. */
+  const isOtherCar = (stoppedAt: number) =>
+    db.getFirstSync(
+      `SELECT trip.id FROM trip_point JOIN trip ON trip.id = tripId
+       WHERE trip_point.time = ? AND notMyCar = 1`,
+      [stoppedAt],
+    ) !== null;
+
+  /** Whether a question about this stop needs no answer. */
+  const isSettled = (stoppedAt: number) =>
+    isExpired({ stoppedAt }) || isTyped(stoppedAt) || isOtherCar(stoppedAt);
+
+  function closeSettled() {
+    const settled = stored().questions.filter(({ stoppedAt }) => isSettled(stoppedAt));
+    if (settled.length > 0) write(() => settled.forEach(({ id }) => remove(id)));
+  }
 
   function atStation(point: Position) {
     const station = nearestStation(point);
@@ -113,11 +162,13 @@ export function createStationQuestions(nearestStation: NearestStation) {
     const dueAt = stoppedAt + DUE_AFTER_MS;
     if (leftAt !== undefined && leftAt < dueAt) return;
     write(() => {
-      db.runSync(
-        `INSERT INTO station_question (stoppedAt, dueAt, latitude, longitude)
-         VALUES (?, ?, ?, ?)`,
-        [stoppedAt, dueAt, latitude, longitude],
-      );
+      if (!isSettled(stoppedAt)) {
+        db.runSync(
+          `INSERT INTO station_question (stoppedAt, dueAt, latitude, longitude)
+           VALUES (?, ?, ?, ?)`,
+          [stoppedAt, dueAt, latitude, longitude],
+        );
+      }
       if (leftAt !== undefined) return;
       db.runSync(
         'INSERT INTO latest_stop (id, stoppedAt, latitude, longitude) VALUES (1, ?, ?, ?)',
@@ -125,6 +176,9 @@ export function createStationQuestions(nearestStation: NearestStation) {
       );
     });
   }
+
+  stored(); // deletes expired questions at launch
+  onStorageChange(closeSettled);
 
   return {
     /** Takes a point of the trip in progress, after it was recorded. Its own time decides. */
@@ -141,8 +195,9 @@ export function createStationQuestions(nearestStation: NearestStation) {
       return due;
     },
     /**
-     * Calls the listener after every change, and when a question becomes due. Timers stand still
-     * while the phone sleeps, so read again when the app is opened. Returns a function that stops this.
+     * Calls the listener after every change, and when a question becomes due or expires. Timers stand
+     * still while the phone sleeps, so read again when the app is opened. Returns a function that
+     * stops this.
      */
     subscribe(listener: () => void): () => void {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -153,8 +208,10 @@ export function createStationQuestions(nearestStation: NearestStation) {
       const waitForNext = () => {
         clearTimeout(timer);
         const now = Date.now();
-        const next = stored().questions.find(({ dueAt }) => dueAt > now);
-        if (next) timer = setTimeout(update, next.dueAt - now);
+        const next = stored()
+          .questions.flatMap(({ stoppedAt, dueAt }) => [dueAt, stoppedAt + EXPIRES_AFTER_MS])
+          .filter((time) => time > now);
+        if (next.length > 0) timer = setTimeout(update, Math.min(...next) - now);
       };
       listeners.add(update);
       waitForNext();
@@ -169,8 +226,11 @@ export function createStationQuestions(nearestStation: NearestStation) {
      */
     addFillUp(id: number, fillUp: FillUp): AnswerProblem | null {
       if (!isOpen(id)) return 'questionClosed';
-      const problem = fillUps.add(fillUp);
-      if (!problem) write(() => remove(id));
+      const problem = fillUps.add(fillUp, (fillUpId) => {
+        db.runSync('UPDATE fill_up SET answersQuestion = 1 WHERE id = ?', [fillUpId]);
+        remove(id);
+      });
+      if (!problem) announce();
       return problem;
     },
     /** Closes the question without a fill-up ("Almadım"). */
