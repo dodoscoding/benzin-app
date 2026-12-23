@@ -62,6 +62,10 @@ const STEPS = [
      latitude REAL NOT NULL,
      longitude REAL NOT NULL
    );`,
+  // Has a row once the driver has said whether station questions may come as notifications.
+  `CREATE TABLE notification_offer (
+     id INTEGER PRIMARY KEY CHECK (id = 1)
+   );`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

@@ -7,9 +7,12 @@ export type Reading = OdometerReading;
 export type Fill = FillUp;
 export type Entry = Fill | Reading;
 export type Fields = { day: string; hour: string };
-/** `start` is the time the form was opened with. The fields show it without its seconds. */
+/**
+ * `start` is the time the form was opened with. The fields show it without its seconds.
+ * `full` is null while the driver still has to choose.
+ */
 export type Draft = { raw: string; fields: Fields | null; start?: number } & (
-  | { kind: 'fill'; full: boolean; capacity: number }
+  | { kind: 'fill'; full: boolean | null; capacity: number }
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
@@ -38,9 +41,11 @@ export function parseEntry(draft: Draft, now: number): { entry: Entry } | { erro
   const unchanged = fields && start !== undefined && isSameMinute(fields, start);
   const time = unchanged ? start : entryTime(fields, now);
   if (draft.kind === 'fill') {
-    const entry = { time, litres: decimal(draft.raw), full: draft.full };
+    const { full } = draft;
+    const entry = { time, litres: decimal(draft.raw), full: full ?? false };
     const problem = fillUpProblem(entry, draft.capacity, now);
-    return problem ? { error: MESSAGES[problem] } : { entry };
+    if (problem) return { error: MESSAGES[problem] };
+    return full === null ? { error: 'Depo doldu mu, kısmi alım mı? Birini seç.' } : { entry };
   }
   const raw = draft.raw.trim();
   const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };

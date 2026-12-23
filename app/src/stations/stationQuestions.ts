@@ -17,6 +17,9 @@ const SLOW_MPS = 20 / 3.6; // a stop begins below this speed
 const AT_STATION_M = 75;
 const LEFT_STATION_M = 150;
 const DUE_AFTER_MS = 3 * 60_000;
+// Points can arrive late, several at once. The wait lets one of them still cancel the notification.
+const NOTIFY_AHEAD_MS = 5000;
+const NOTIFY_LATE_MS = 3 * 60_000; // after this, the driver is no longer at the pump
 
 /** An open question about one stop at a petrol station. */
 export type StationQuestion = {
@@ -31,11 +34,19 @@ type Stop = Position & { stoppedAt: number };
 export type AnswerProblem = FillUpProblem | 'noCar' | 'questionClosed';
 type NearestStation = (point: Position) => (Position & { distanceM: number }) | null;
 
+/** Asks a question in a notification. Neither call may throw or wait: the card doesn't need them. */
+export type StationNotifier = {
+  /** Shows the notification at this time. */
+  schedule(question: StationQuestion, at: number): void;
+  /** Takes back a waiting notification and removes one that was shown. */
+  cancel(id: number): void;
+};
+
 const hasLeft = (point: Position, station: Position) =>
   distanceKm(point, station) * 1000 > LEFT_STATION_M;
 const isSlow = ({ speed }: TripPoint) => speed >= 0 && speed < SLOW_MPS; // negative is unknown
 
-export function createStationQuestions(nearestStation: NearestStation) {
+export function createStationQuestions(nearestStation: NearestStation, notifier: StationNotifier) {
   const listeners = new Set<() => void>();
   let due: readonly StationQuestion[] = [];
   let cached: { questions: (StationQuestion & Position)[]; latest: Stop | null } | undefined;
@@ -55,8 +66,14 @@ export function createStationQuestions(nearestStation: NearestStation) {
     listeners.forEach((listener) => listener());
   }
 
-  const remove = (id: number) => db.runSync('DELETE FROM station_question WHERE id = ?', [id]);
-  const isOpen = (id: number) => stored().questions.some((question) => question.id === id);
+  /** Every way of closing a question goes through here. */
+  function remove(id: number) {
+    db.runSync('DELETE FROM station_question WHERE id = ?', [id]);
+    notifier.cancel(id);
+  }
+  const find = (id: number): StationQuestion | undefined =>
+    stored().questions.find((question) => question.id === id);
+  const isOpen = (id: number) => find(id) !== undefined;
 
   function atStation(point: Position) {
     const station = nearestStation(point);
@@ -112,18 +129,22 @@ export function createStationQuestions(nearestStation: NearestStation) {
     const { stoppedAt, latitude, longitude, leftAt } = stop;
     const dueAt = stoppedAt + DUE_AFTER_MS;
     if (leftAt !== undefined && leftAt < dueAt) return;
+    let id = 0;
     write(() => {
-      db.runSync(
+      id = db.runSync(
         `INSERT INTO station_question (stoppedAt, dueAt, latitude, longitude)
          VALUES (?, ?, ?, ?)`,
         [stoppedAt, dueAt, latitude, longitude],
-      );
+      ).lastInsertRowId;
       if (leftAt !== undefined) return;
       db.runSync(
         'INSERT INTO latest_stop (id, stoppedAt, latitude, longitude) VALUES (1, ?, ?, ?)',
         [stoppedAt, latitude, longitude],
       );
     });
+    const now = Date.now();
+    if (leftAt !== undefined || now - dueAt > NOTIFY_LATE_MS) return; // only the card
+    notifier.schedule({ id, stoppedAt, dueAt }, Math.max(dueAt, now + NOTIFY_AHEAD_MS));
   }
 
   return {
@@ -140,6 +161,8 @@ export function createStationQuestions(nearestStation: NearestStation) {
       if (!same) due = next;
       return due;
     },
+    /** An open question, also just before it is due: iOS can show its notification a second early. */
+    find,
     /**
      * Calls the listener after every change, and when a question becomes due. Timers stand still
      * while the phone sleeps, so read again when the app is opened. Returns a function that stops this.

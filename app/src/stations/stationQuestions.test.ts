@@ -2,6 +2,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import type { TripPoint } from '../tracking/trip';
+import type { StationNotifier } from './stationQuestions';
 
 // The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
 let sqlite: DatabaseSync;
@@ -65,13 +66,15 @@ async function launch({ moving = true, car = true } = {}) {
   const lookup = vi.fn((point: TripPoint | { latitude: number; longitude: number }) =>
     nearestStation(point, STATIONS),
   );
-  const questions = createStationQuestions(lookup);
+  const notifier = { schedule: vi.fn<StationNotifier['schedule']>(), cancel: vi.fn() };
+  const questions = createStationQuestions(lookup, notifier);
   const recorder = new TripRecorder(withStationQuestions(tripStore, questions), () => {});
   recorder.resume(moving, Date.now());
   return {
     ...history,
     tripStore,
     questions,
+    notifier,
     lookup,
     recorder,
     /** Each point arrives at its own time, unless the clock is already past it. */
@@ -83,6 +86,17 @@ async function launch({ moving = true, car = true } = {}) {
     },
     /** When the car stopped, in seconds, for each question the driver sees. */
     asked: () => questions.read().map(({ stoppedAt }) => (stoppedAt - STOP) / 1000),
+    /** For each scheduled notification: when the car stopped and when it is shown, in seconds. */
+    scheduled: () =>
+      notifier.schedule.mock.calls.map(([{ stoppedAt }, at]) =>
+        [stoppedAt, at].map((time) => (time - STOP) / 1000),
+      ),
+    /** When the car stopped, for each notification that was scheduled and then cancelled. */
+    cancelled: () =>
+      notifier.cancel.mock.calls.map(([id]) => {
+        const call = notifier.schedule.mock.calls.find(([question]) => question.id === id);
+        return call && (call[0].stoppedAt - STOP) / 1000;
+      }),
   };
 }
 
@@ -113,6 +127,28 @@ it('asks about a 5-minute stop, 3 minutes after it began', async () => {
   expect(app.asked()).toEqual([0]);
 });
 
+it('schedules one notification when the stop begins, for 3 minutes later', async () => {
+  const app = await launch();
+  app.play(...ARRIVE);
+  expect(app.scheduled()).toEqual([]);
+  app.play(PARK);
+  expect(app.scheduled()).toEqual([[0, 3 * MINUTE]]);
+  app.play(at(20, 20, 1));
+  clock(3 * MINUTE);
+  const { id, stoppedAt, dueAt } = app.questions.read()[0];
+  expect(app.notifier.schedule).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id, stoppedAt, dueAt }),
+    dueAt,
+  );
+  // Ignoring it, leaving and a restart bring no second one, and the card stays.
+  app.play(at(5 * MINUTE, 400));
+  clock(HOUR);
+  expect(app.asked()).toEqual([0]);
+  expect(app.scheduled()).toHaveLength(1);
+  expect(app.cancelled()).toEqual([]);
+  expect((await launch()).scheduled()).toEqual([]);
+});
+
 it('does not ask when the car passes, waits at a red light, or leaves within 3 minutes', async () => {
   const passing = await launch();
   passing.play(...ARRIVE, at(0, 10), at(10, 210));
@@ -125,6 +161,66 @@ it('does not ask when the car passes, waits at a red light, or leaves within 3 m
   light.play(...[...ARRIVE, PARK, at(45, 30, 5), at(60, 200)].map(later));
   clock(60 * MINUTE);
   expect(light.asked()).toEqual([]);
+});
+
+it('cancels the notification when the car leaves within 3 minutes', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(60, 140, 5));
+  expect(app.cancelled()).toEqual([]);
+  app.play(at(70, 200));
+  expect(app.cancelled()).toEqual([0]);
+});
+
+it('cancels the notification of a question that is answered, and only that one', async () => {
+  const { app, ids } = await twoQuestions();
+  app.questions.addFillUp(ids[1], { time: STOP, litres: 90, full: true });
+  expect(app.cancelled()).toEqual([]); // refused, so the question is still open
+  app.questions.addFillUp(ids[1], { time: STOP, litres: 20, full: true });
+  expect(app.cancelled()).toEqual([20 * MINUTE]);
+  app.questions.decline(ids[0]);
+  expect(app.cancelled()).toEqual([20 * MINUTE, 0]);
+});
+
+it.each([
+  ['on time', 0, 3 * MINUTE],
+  ['5 seconds before it is due', 3 * MINUTE - 5, 3 * MINUTE],
+  ['just before it is due', 3 * MINUTE - 1, 3 * MINUTE + 4],
+  ['when it is due', 3 * MINUTE, 3 * MINUTE + 5],
+  ['3 minutes after it was due', 6 * MINUTE, 6 * MINUTE + 5],
+  ['later than that', 6 * MINUTE + 0.001, null],
+])('schedules a stop that arrives %s', async (_, arrives, shown) => {
+  const app = await launch();
+  app.play(...ARRIVE);
+  clock(arrives);
+  app.play(PARK);
+  expect(app.scheduled()).toEqual(shown === null ? [] : [[0, shown]]);
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+});
+
+it('schedules nothing that stays when points delivered together show that the car left', async () => {
+  const app = await launch();
+  clock(4 * MINUTE);
+  app.play(...ARRIVE, PARK, at(2 * MINUTE, 200));
+  expect(app.scheduled()).toEqual([[0, 4 * MINUTE + 5]]);
+  expect(app.cancelled()).toEqual([0]);
+});
+
+it('shows only the card when the car is known to have left already', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, at(4 * MINUTE, 200), PARK);
+  expect(app.asked()).toEqual([0]);
+  expect(app.scheduled()).toEqual([]);
+});
+
+it('finds a question by its id while it is open, also just before it is due', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(3 * MINUTE - 1); // iOS can show the notification up to a second early
+  const [question] = app.notifier.schedule.mock.calls[0];
+  expect(app.questions.find(question.id)).toMatchObject(question);
+  app.questions.decline(question.id);
+  expect(app.questions.find(question.id)).toBeUndefined();
 });
 
 it.each([

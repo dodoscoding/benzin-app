@@ -60,3 +60,6 @@ it('keeps the exact time the form was opened with until the driver changes it', 
   ] as const)
     expect(parseEntry(draft, now)).toMatchObject({ entry: { time } });
 });
+it('asks for a choice between full and partial when the form opened without one', () => {
+  expect(parseEntry({ ...fill, full: null }, now)).toHaveProperty('error');
+});

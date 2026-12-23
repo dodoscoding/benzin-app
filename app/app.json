@@ -30,6 +30,12 @@
     "plugins": [
       "./plugins/withEmbeddedJs",
       "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
       "react-native-background-geolocation",
       [
         "expo-build-properties",

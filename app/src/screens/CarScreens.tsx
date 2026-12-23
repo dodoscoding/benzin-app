@@ -20,22 +20,37 @@ const images = {
 };
 
 type OpenEntry =
-  { kind: 'reading' } | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean } };
+  | { kind: 'reading' }
+  | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
+
+/** A tapped notification. Without a question when that is closed already. A new object each time. */
+export type Tap = { question?: StationQuestion };
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
   source,
   questions,
+  tap,
+  onFillUpTyped,
   onExit,
 }: {
   source: HistorySource;
   /** Without these, as in the previews, no station question is shown. */
   questions?: StationQuestions;
+  tap?: Tap;
+  /** Called after a fill-up was saved that doesn't answer a station question. */
+  onFillUpTyped?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
+  const [handledTap, setHandledTap] = useState<Tap>();
+  if (tap !== handledTap) {
+    setHandledTap(tap);
+    if (tap) setPage('main');
+    if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
+  }
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
@@ -95,7 +110,9 @@ export function CarScreens({
           save={(record) => {
             if (!('litres' in record)) return source.addOdometerReading(record);
             if (questions && answers) return questions.addFillUp(answers.question.id, record);
-            return source.addFillUp(record);
+            const problem = source.addFillUp(record);
+            if (!problem) onFillUpTyped?.();
+            return problem;
           }}
         />
       )}
