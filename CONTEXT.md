@@ -2,6 +2,14 @@
 
 Benzin estimates the fuel left in a car, and how far it can still go, without connecting to the car.
 
+## Car images for version one
+
+The three transparent PNGs were generated for Benzin with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
+
+| Sedan | Hatchback | SUV |
+| --- | --- | --- |
+| ![Sedan](app/src/screens/cars/sedan.png) | ![Hatchback](app/src/screens/cars/hatchback.png) | ![SUV](app/src/screens/cars/suv.png) |
+
 ## Language
 
 **Range** (Menzil):
@@ -35,11 +43,3 @@ _Avoid_: Avatar, vehicle photo
 **Body type**:
 The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
 _Avoid_: Category, segment, class
-
-## Car images for version one
-
-The three transparent PNGs were generated for Benzin with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
-
-| Sedan | Hatchback | SUV |
-| --- | --- | --- |
-| ![Sedan](app/src/screens/cars/sedan.png) | ![Hatchback](app/src/screens/cars/hatchback.png) | ![SUV](app/src/screens/cars/suv.png) |
