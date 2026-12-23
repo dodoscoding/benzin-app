@@ -10,7 +10,8 @@ vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     getAllSync: (sql: string) => sqlite.prepare(sql).all(),
-    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
       const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
       return { changes, lastInsertRowId: lastInsertRowid };
@@ -32,6 +33,7 @@ vi.mock('expo-sqlite', () => ({
 const STOP = new Date(2026, 11, 23, 14, 20).getTime();
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const WEEK = 7 * 24 * HOUR;
 const M_PER_DEGREE = 111_195;
 const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
 
@@ -92,11 +94,13 @@ async function launch({ moving = true, car = true } = {}) {
         [stoppedAt, at].map((time) => (time - STOP) / 1000),
       ),
     /** When the car stopped, for each notification that was scheduled and then cancelled. */
-    cancelled: () =>
-      notifier.cancel.mock.calls.map(([id]) => {
+    async cancelled() {
+      await Promise.resolve();
+      return notifier.cancel.mock.calls.map(([id]) => {
         const call = notifier.schedule.mock.calls.find(([question]) => question.id === id);
         return call && (call[0].stoppedAt - STOP) / 1000;
-      }),
+      });
+    },
   };
 }
 
@@ -145,7 +149,7 @@ it('schedules one notification when the stop begins, for 3 minutes later', async
   clock(HOUR);
   expect(app.asked()).toEqual([0]);
   expect(app.scheduled()).toHaveLength(1);
-  expect(app.cancelled()).toEqual([]);
+  expect(await app.cancelled()).toEqual([]);
   expect((await launch()).scheduled()).toEqual([]);
 });
 
@@ -166,19 +170,67 @@ it('does not ask when the car passes, waits at a red light, or leaves within 3 m
 it('cancels the notification when the car leaves within 3 minutes', async () => {
   const app = await launch();
   app.play(...ARRIVE, PARK, at(60, 140, 5));
-  expect(app.cancelled()).toEqual([]);
+  expect(await app.cancelled()).toEqual([]);
   app.play(at(70, 200));
-  expect(app.cancelled()).toEqual([0]);
+  expect(await app.cancelled()).toEqual([0]);
 });
 
 it('cancels the notification of a question that is answered, and only that one', async () => {
   const { app, ids } = await twoQuestions();
   app.questions.addFillUp(ids[1], { time: STOP, litres: 90, full: true });
-  expect(app.cancelled()).toEqual([]); // refused, so the question is still open
+  expect(await app.cancelled()).toEqual([]); // refused, so the question is still open
   app.questions.addFillUp(ids[1], { time: STOP, litres: 20, full: true });
-  expect(app.cancelled()).toEqual([20 * MINUTE]);
+  expect(await app.cancelled()).toEqual([20 * MINUTE]);
   app.questions.decline(ids[0]);
-  expect(app.cancelled()).toEqual([20 * MINUTE, 0]);
+  expect(await app.cancelled()).toEqual([20 * MINUTE, 0]);
+});
+
+it('cancels the notification when a fill-up is typed by hand, and schedules none after one', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(MINUTE);
+  app.fillUps.add({ time: Date.now(), litres: 20, full: true });
+  expect(await app.cancelled()).toEqual([0]);
+  app.play(at(2 * MINUTE, 400), at(4 * MINUTE, 4990, 3)); // a stop within 30 minutes of that fill-up
+  expect(app.scheduled()).toEqual([[0, 3 * MINUTE]]);
+});
+
+it('cancels the notification when the trip is marked "Başka araç"', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(MINUTE);
+  app.recorder.motion(false, at(MINUTE, 10, 0));
+  app.setNotMyCar(app.readHistory()!.trips[0].id!, true);
+  expect(await app.cancelled()).toEqual([0]);
+});
+
+it('removes the notification after 7 days, also at launch', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(6 * MINUTE, 400), at(20 * MINUTE, 4990, 3));
+  clock(WEEK);
+  app.questions.read();
+  expect(await app.cancelled()).toEqual([0]);
+  const [, [second]] = app.notifier.schedule.mock.calls;
+  clock(WEEK + 20 * MINUTE);
+  const next = await launch();
+  await next.cancelled();
+  expect(next.notifier.cancel).toHaveBeenCalledExactlyOnceWith(second.id);
+});
+
+it('keeps the notification when closing its question fails', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  // Deleting the question succeeds, but the rest of the same transaction doesn't.
+  sqlite.exec(`CREATE TRIGGER broken BEFORE DELETE ON latest_stop
+               BEGIN SELECT RAISE(ABORT, 'broken'); END`);
+  app.play(at(70, 200));
+  expect(log).toHaveBeenCalledOnce();
+  log.mockClear();
+  expect(await app.cancelled()).toEqual([]);
+  sqlite.exec('DROP TRIGGER broken');
+  app.play(at(80, 300));
+  expect(await app.cancelled()).toEqual([0]);
+  expect(app.asked()).toEqual([]);
 });
 
 it.each([
@@ -203,7 +255,7 @@ it('schedules nothing that stays when points delivered together show that the ca
   clock(4 * MINUTE);
   app.play(...ARRIVE, PARK, at(2 * MINUTE, 200));
   expect(app.scheduled()).toEqual([[0, 4 * MINUTE + 5]]);
-  expect(app.cancelled()).toEqual([0]);
+  expect(await app.cancelled()).toEqual([0]);
 });
 
 it('shows only the card when the car is known to have left already', async () => {
@@ -537,4 +589,219 @@ it('asks again at the next stop after "Almadım", but not during the same one', 
   app.play(at(11 * MINUTE, 400), at(12 * MINUTE, 10, 3));
   clock(15 * MINUTE);
   expect(app.asked()).toEqual([12 * MINUTE]);
+});
+
+it.each([
+  ['30 minutes before', -30 * MINUTE, []],
+  ['30 minutes after', 30 * MINUTE, []],
+  ['more than 30 minutes before', -30 * MINUTE - 0.001, [0]],
+  ['more than 30 minutes after', 30 * MINUTE + 0.001, [0]],
+])('closes a question when a fill-up is typed by hand for %s the stop', async (_, time, asked) => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(HOUR);
+  expect(app.asked()).toEqual([0]);
+  const listener = vi.fn();
+  app.questions.subscribe(listener);
+  expect(app.fillUps.add({ time: STOP + time * 1000, litres: 20, full: true })).toBeNull();
+  expect(app.asked()).toEqual(asked);
+  expect(listener).toHaveBeenCalledTimes(1 - asked.length);
+  expect((await launch()).asked()).toEqual(asked);
+});
+
+it('closes no other question with a fill-up that answers one', async () => {
+  const { app, ids } = await twoQuestions();
+  app.questions.addFillUp(ids[0], { time: STOP, litres: 20, full: true });
+  expect(app.asked()).toEqual([20 * MINUTE]);
+  // Nor when the storage changes later, or the driver corrects the answer.
+  const [answer] = app.readHistory()!.fillUps;
+  app.fillUps.change(answer.id, { time: STOP + 10 * MINUTE * 1000, litres: 21, full: true });
+  expect(app.asked()).toEqual([20 * MINUTE]);
+
+  // Nor does it prevent the next question.
+  app.questions.decline(ids[1]);
+  app.play(at(HOUR, 4000), at(HOUR + 60, 4990, 3));
+  clock(HOUR + 5 * MINUTE);
+  app.questions.addFillUp(app.questions.read()[0].id, { time: Date.now(), litres: 5, full: false });
+  app.play(at(HOUR + 10 * MINUTE, 4000), at(HOUR + 20 * MINUTE, 10, 3));
+  clock(HOUR + 23 * MINUTE);
+  expect(app.asked()).toEqual([HOUR + 20 * MINUTE]);
+});
+
+/** Makes closing a question fail, as on a full disk, until the returned function is called. */
+function breakClosing() {
+  sqlite.exec(`CREATE TRIGGER broken BEFORE DELETE ON station_question
+               BEGIN SELECT RAISE(ABORT, 'broken'); END`);
+  return () => sqlite.exec('DROP TRIGGER broken');
+}
+
+it('saves an answer and closes its question together, or neither', async () => {
+  const { app, ids } = await twoQuestions();
+  const fillUp = { time: STOP, litres: 20, full: true };
+  const repair = breakClosing();
+  expect(() => app.questions.addFillUp(ids[0], fillUp)).toThrow('broken');
+  expect(app.readHistory()?.fillUps).toEqual([]);
+  expect(app.asked()).toEqual([0, 20 * MINUTE]);
+  repair();
+  expect(app.questions.addFillUp(ids[0], fillUp)).toBeNull();
+  expect(app.readHistory()?.fillUps).toHaveLength(1);
+  expect(app.asked()).toEqual([20 * MINUTE]);
+});
+
+it.each([
+  ['30 minutes before', -30 * MINUTE, []],
+  ['30 minutes after', 30 * MINUTE, []],
+  ['more than 30 minutes before', -30 * MINUTE - 0.001, [0]],
+  ['more than 30 minutes after', 30 * MINUTE + 0.001, [0]],
+])('asks nothing when a fill-up was already typed for %s the stop', async (_, time, asked) => {
+  const app = await launch();
+  clock(HOUR); // the points of the stop are delivered after the fill-up was typed
+  app.fillUps.add({ time: STOP + time * 1000, litres: 20, full: true });
+  app.play(...ARRIVE, PARK);
+  expect(app.asked()).toEqual(asked);
+  // The stop is remembered, so it is not asked about later either.
+  app.fillUps.remove(app.readHistory()!.fillUps[0].id);
+  app.play(at(HOUR, 20, 1));
+  clock(2 * HOUR);
+  expect(app.asked()).toEqual(asked);
+  app.play(at(2 * HOUR, 400), at(2 * HOUR + 60, 10, 3));
+  clock(3 * HOUR);
+  expect(app.asked()).toEqual([...asked, 2 * HOUR + 60]);
+});
+
+it('closes a question that is not due yet, and does not ask about that stop again', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(MINUTE);
+  app.fillUps.add({ time: Date.now(), litres: 20, full: true });
+  app.play(at(2 * MINUTE, 20, 1));
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([]);
+});
+
+it('saves a typed fill-up also when closing the question fails, and closes it later', async () => {
+  const { app } = await twoQuestions();
+  const repair = breakClosing();
+  expect(app.fillUps.add({ time: STOP, litres: 20, full: true })).toBeNull();
+  expect(app.readHistory()?.fillUps).toHaveLength(1);
+  expect(log).toHaveBeenCalledOnce();
+  log.mockClear();
+  repair();
+  app.odometerReadings.add({ time: Date.now(), km: 1000 });
+  expect(app.asked()).toEqual([]);
+});
+
+it('closes the questions of a trip marked "Başka araç", also when the stop ended it', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(2 * MINUTE);
+  app.recorder.motion(false, at(2 * MINUTE, 10, 0)); // the question is not due yet
+  // The next trip starts there and leads to another question.
+  app.recorder.motion(true, at(10 * MINUTE, 10));
+  app.play(at(10 * MINUTE + 10, 400), at(10 * MINUTE + 60, 2000), at(15 * MINUTE, 4990, 3));
+  clock(20 * MINUTE);
+  app.recorder.motion(false, at(20 * MINUTE, 4990, 0));
+  expect(app.asked()).toEqual([0, 15 * MINUTE]);
+
+  const [first, second] = app.readHistory()!.trips;
+  expect(first.endedAt).toBeLessThan(STOP);
+  app.setNotMyCar(first.id!, true);
+  expect(app.asked()).toEqual([15 * MINUTE]);
+  app.setNotMyCar(first.id!, false);
+  expect(app.asked()).toEqual([15 * MINUTE]);
+  app.setNotMyCar(second.id!, true);
+  expect(app.asked()).toEqual([]);
+});
+
+it('closes a question that is not due yet when its trip is marked "Başka araç"', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(MINUTE);
+  app.recorder.motion(false, at(MINUTE, 10, 0));
+  app.setNotMyCar(app.readHistory()!.trips[0].id!, true);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([]);
+});
+
+it('keeps the question of a trip that was not kept when another trip is marked', async () => {
+  const app = await launch();
+  app.play(...ARRIVE.slice(-3), PARK); // under 500 m
+  clock(5 * MINUTE);
+  app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+  app.recorder.motion(true, at(10 * MINUTE, 10));
+  app.play(at(10 * MINUTE + 30, 500), at(11 * MINUTE, 1100), at(11 * MINUTE + 30, 1700));
+  app.recorder.motion(false, at(12 * MINUTE, 1700, 0));
+  app.setNotMyCar(app.readHistory()!.trips[0].id!, true);
+  expect(app.asked()).toEqual([0]);
+});
+
+/** Questions on the phone, also those that no screen shows: no history of visits may remain. */
+const kept = () => sqlite.prepare('SELECT id FROM station_question').all().length;
+
+it('closes a question 7 days after the stop, also while the app is open', async () => {
+  const { app, ids } = await twoQuestions();
+  const listener = vi.fn();
+  app.questions.subscribe(listener);
+  clock(WEEK - 0.001);
+  expect(app.asked()).toEqual([0, 20 * MINUTE]);
+  clock(WEEK);
+  const left = app.questions.read();
+  expect(app.asked()).toEqual([20 * MINUTE]);
+  expect(app.questions.read()).toBe(left);
+  // Screens read while they draw, so reading must not announce a change.
+  expect(listener).not.toHaveBeenCalled();
+  expect(kept()).toBe(1);
+  expect(app.questions.addFillUp(ids[0], { time: STOP, litres: 20, full: true })).toBe(
+    'questionClosed',
+  );
+  expect(app.readHistory()?.fillUps).toEqual([]);
+});
+
+it('tells listeners when a question closes after 7 days, although nothing was stored', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(HOUR);
+  const listener = vi.fn();
+  app.questions.subscribe(listener);
+  expect(app.asked()).toEqual([0]);
+  vi.advanceTimersByTime((WEEK - HOUR) * 1000 - 1);
+  expect(listener).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(listener).toHaveBeenCalledOnce();
+  expect(app.asked()).toEqual([]);
+});
+
+it.each([
+  ['at launch', () => launch({ moving: false })],
+  ['when a point arrives', (app: Awaited<ReturnType<typeof launch>>) => app.play(at(WEEK, 9000))],
+])('deletes a question after 7 days %s, when nobody opens the card', async (_, event) => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(WEEK - 0.001);
+  await launch();
+  expect(kept()).toBe(1);
+  clock(WEEK);
+  await event(app);
+  expect(kept()).toBe(0);
+});
+
+it('never asks about a stop whose points arrive after 7 days', async () => {
+  const app = await launch();
+  clock(WEEK);
+  app.play(...ARRIVE, PARK);
+  expect(app.asked()).toEqual([]);
+  expect(kept()).toBe(0);
+});
+
+it('hides an old question, and still opens, when deleting it fails', async () => {
+  (await launch()).play(...ARRIVE, PARK);
+  clock(WEEK);
+  const repair = breakClosing();
+  const app = await launch();
+  expect(app.asked()).toEqual([]);
+  expect(log).toHaveBeenCalled();
+  log.mockClear();
+  repair();
+  await launch();
+  expect(kept()).toBe(0);
 });

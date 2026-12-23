@@ -99,11 +99,18 @@ function entries<T extends { time: number }, Problem extends string>(
     return history ? findProblem(entry, history, id) : ('noCar' as const);
   };
   return {
-    add(entry: T): Problem | 'noCar' | null {
+    /** `alongside` gets the new id and is saved together with the entry: both or neither. */
+    add(entry: T, alongside?: (id: number) => void): Problem | 'noCar' | null {
       const problem = refuse(entry, null);
       if (problem) return problem;
       const marks = columns.map(() => '?').join(', ');
-      db.runSync(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`, values(entry));
+      db.withTransactionSync(() => {
+        const { lastInsertRowId } = db.runSync(
+          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`,
+          values(entry),
+        );
+        alongside?.(lastInsertRowId);
+      });
       changed();
       return null;
     },

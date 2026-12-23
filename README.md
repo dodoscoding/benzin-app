@@ -99,7 +99,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from: [the phone's storage](app/src/fuel/storedSource.ts), or memory for the previews |
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
 | [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
-| [Station questions](app/src/stations/stationQuestions.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers its card |
+| [Station questions](app/src/stations/stationQuestions.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 

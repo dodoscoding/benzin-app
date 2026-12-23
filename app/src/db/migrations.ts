@@ -62,6 +62,8 @@ const STEPS = [
      latitude REAL NOT NULL,
      longitude REAL NOT NULL
    );`,
+  // Tells answers to station questions from fill-ups typed by hand, which also close questions.
+  `ALTER TABLE fill_up ADD COLUMN answersQuestion INTEGER NOT NULL DEFAULT 0;`,
   // Has a row once the driver has said whether station questions may come as notifications.
   `CREATE TABLE notification_offer (
      id INTEGER PRIMARY KEY CHECK (id = 1)
