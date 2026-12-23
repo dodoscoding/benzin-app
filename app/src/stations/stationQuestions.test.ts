@@ -1,0 +1,412 @@
+/// <reference types="node" />
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { TripPoint } from '../tracking/trip';
+
+// The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
+let sqlite: DatabaseSync;
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync: (sql: string) => sqlite.exec(sql),
+    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    runSync(sql: string, params: SQLInputValue[] = []) {
+      const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
+      return { changes, lastInsertRowId: lastInsertRowid };
+    },
+    withTransactionSync(task: () => void) {
+      sqlite.exec('BEGIN');
+      try {
+        task();
+        sqlite.exec('COMMIT');
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  }),
+}));
+
+/** The moment of the first stop in every drive. Drives give their times in seconds from here. */
+const STOP = new Date(2026, 11, 23, 14, 20).getTime();
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const M_PER_DEGREE = 111_195;
+const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
+
+// Made-up stations on one straight road: the second is next door, the third is 5 km further on.
+const STATIONS = [0, 100, 5000].map((metres) => [35 + metres / M_PER_DEGREE, 33] as const);
+
+/** A point `metres` along the road from the first station. */
+function at(seconds: number, metres: number, speed = 20, accuracy = 5): TripPoint {
+  return {
+    id: `${seconds}/${metres}`,
+    time: STOP + seconds * 1000,
+    latitude: 35 + metres / M_PER_DEGREE,
+    longitude: 33,
+    accuracy,
+    speed,
+  };
+}
+
+/** Real driving towards the first station: 1 km at 72 km/h. */
+const ARRIVE = [-50, -40, -30, -20, -10].map((seconds) => at(seconds, seconds * 20));
+const PARK = at(0, 10, 3);
+
+/** Loads the app as a launch does, on the database as it is. */
+async function launch({ moving = true, car = true } = {}) {
+  vi.resetModules();
+  const history = await import('../db/history');
+  const { tripStore } = await import('../tracking/store');
+  const { TripRecorder } = await import('../tracking/recorder');
+  const { nearestStation } = await import('./nearestStation');
+  const { createStationQuestions, withStationQuestions } = await import('./stationQuestions');
+  if (car && !history.readHistory()) history.saveCar(CAR);
+  const lookup = vi.fn((point: TripPoint | { latitude: number; longitude: number }) =>
+    nearestStation(point, STATIONS),
+  );
+  const questions = createStationQuestions(lookup);
+  const recorder = new TripRecorder(withStationQuestions(tripStore, questions), () => {});
+  recorder.resume(moving, Date.now());
+  return {
+    ...history,
+    tripStore,
+    questions,
+    lookup,
+    recorder,
+    /** Each point arrives at its own time, unless the clock is already past it. */
+    play(...points: TripPoint[]) {
+      for (const point of points) {
+        vi.setSystemTime(Math.max(Date.now(), point.time));
+        recorder.point(point);
+      }
+    },
+    /** When the car stopped, in seconds, for each question the driver sees. */
+    asked: () => questions.read().map(({ stoppedAt }) => (stoppedAt - STOP) / 1000),
+  };
+}
+
+const clock = (seconds: number) => vi.setSystemTime(STOP + seconds * 1000);
+
+beforeEach(() => {
+  sqlite = new DatabaseSync(':memory:');
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  clock(-50);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it('asks about a 5-minute stop, 3 minutes after it began', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(20, 20, 1));
+  clock(3 * MINUTE - 0.001);
+  expect(app.asked()).toEqual([]);
+  clock(3 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+  app.play(at(5 * MINUTE, 40, 5), at(5 * MINUTE + 20, 400));
+  expect(app.asked()).toEqual([0]);
+});
+
+it('does not ask when the car passes, waits at a red light, or leaves within 3 minutes', async () => {
+  const passing = await launch();
+  passing.play(...ARRIVE, at(0, 10), at(10, 210));
+  clock(10 * MINUTE);
+  expect(passing.asked()).toEqual([]);
+
+  clock(30 * MINUTE);
+  const light = await launch();
+  const later = (p: TripPoint) => ({ ...p, id: `2-${p.id}`, time: p.time + 40 * MINUTE * 1000 });
+  light.play(...[...ARRIVE, PARK, at(45, 30, 5), at(60, 200)].map(later));
+  clock(60 * MINUTE);
+  expect(light.asked()).toEqual([]);
+});
+
+it.each([
+  ['slower than 20 km/h', at(0, 10, 19.9 / 3.6), [0]],
+  ['at 20 km/h', at(0, 10, 20 / 3.6), []],
+  ['at an unknown speed', at(0, 10, -1), []],
+  ['within 75 m', at(0, -74.9, 3), [0]],
+  ['beyond 75 m', at(0, -75.1, 3), []],
+  ['known to 50 m', at(0, 10, 3, 50), [0]],
+  ['known to more than 50 m', at(0, 10, 3, 51), []],
+])('begins a stop with a point %s: %j', async (_, point, asked) => {
+  const app = await launch();
+  app.play(...ARRIVE, point);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual(asked);
+});
+
+it.each([
+  ['150 m away', at(100, 149.9), [0]],
+  ['more than 150 m away', at(100, 150.1), []],
+  ['more than 150 m away, but inaccurate', at(100, 150.1, 20, 51), [0]],
+  ['away just before 3 minutes', at(3 * MINUTE - 0.001, 200), []],
+  ['away at 3 minutes', at(3 * MINUTE, 200), [0]],
+])('decides by a point %s', async (_, point, asked) => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, point);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual(asked);
+});
+
+it('asks once in a slow queue, and not about a second station next door', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  for (let i = 1; i <= 40; i++) app.play(at(i * 20, 10 + i * 3, 1)); // 13 minutes, up to 130 m on
+  expect(app.asked()).toEqual([0]);
+});
+
+it('keeps the question when the stop ends the trip, also when that trip is not kept', async () => {
+  for (const [approach, trips] of [
+    [ARRIVE, 1],
+    [ARRIVE.slice(-3), 0], // under 500 m, so the trip and its points are deleted
+  ] as const) {
+    sqlite = new DatabaseSync(':memory:');
+    vi.setSystemTime(approach[0].time);
+    const app = await launch();
+    app.play(...approach, PARK);
+    clock(5 * MINUTE);
+    app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+    expect(app.readHistory()?.trips).toHaveLength(trips);
+    expect(app.tripStore.openPoints()).toEqual([]);
+    expect(app.asked()).toEqual([0]);
+  }
+});
+
+it('asks nothing new at the station until the car has left it, also in the next trip', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(5 * MINUTE);
+  app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+  // The next trip circles the station, then waits there again.
+  clock(20 * MINUTE);
+  app.recorder.motion(true, at(20 * MINUTE, 20));
+  app.play(at(20.2 * MINUTE, 100), at(20.4 * MINUTE, 140), at(20.6 * MINUTE, 10, 2));
+  clock(30 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+
+  app.play(at(31 * MINUTE, 160), at(32 * MINUTE, 10, 2));
+  clock(40 * MINUTE);
+  expect(app.asked()).toEqual([0, 32 * MINUTE]);
+});
+
+it('asks about two stops in one trip', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(6 * MINUTE, 400), at(10 * MINUTE, 4990, 3));
+  expect(app.asked()).toEqual([0]);
+  clock(13 * MINUTE);
+  expect(app.asked()).toEqual([0, 10 * MINUTE]);
+});
+
+it('survives a restart during the stop', async () => {
+  (await launch()).play(...ARRIVE, PARK);
+  clock(2 * MINUTE);
+  const next = await launch();
+  next.play(at(2 * MINUTE, 20, 1));
+  expect(next.asked()).toEqual([]);
+  clock(3 * MINUTE);
+  expect(next.asked()).toEqual([0]);
+  expect((await launch()).asked()).toEqual([0]);
+
+  // Leaving is noticed after a restart too.
+  clock(30 * MINUTE);
+  const last = await launch();
+  last.play(at(170, 200));
+  expect(last.asked()).toEqual([]);
+});
+
+it('ignores a walk past a station, and walking to the till changes nothing', async () => {
+  const app = await launch();
+  app.play(...[-60, -40, -20, 0, 20, 40].map((metres, i) => at(i * 14, metres, 1.4)));
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([]);
+  app.recorder.motion(false, at(10 * MINUTE, 40, 0));
+
+  const drive = [...ARRIVE, PARK, at(60, 30, 1.4), at(90, 45, 1.2), at(150, 15, 1.4)];
+  app.recorder.motion(true, at(15 * MINUTE, -1200));
+  app.play(...drive.map((p) => ({ ...p, id: `2-${p.id}`, time: p.time + 20 * MINUTE * 1000 })));
+  clock(30 * MINUTE);
+  expect(app.asked()).toEqual([20 * MINUTE]);
+});
+
+it('gives the same result when points are delivered late', async () => {
+  const stay = [...ARRIVE, PARK, at(20, 20, 1), at(6 * MINUTE, 400)];
+  const leave = [...ARRIVE, PARK, at(20, 20, 1), at(2 * MINUTE, 200)];
+  for (const [drive, asked] of [
+    [stay, [0]],
+    [leave, []],
+  ] as const) {
+    sqlite = new DatabaseSync(':memory:');
+    vi.setSystemTime(STOP + 7 * MINUTE * 1000);
+    const app = await launch();
+    app.play(...drive);
+    expect(app.asked()).toEqual(asked);
+  }
+});
+
+it('is not misled by points that arrive out of order', async () => {
+  // A point from before the stop neither removes the question nor forgets the stop.
+  const app = await launch();
+  app.play(...ARRIVE.slice(1), PARK, ARRIVE[0], at(20, 20, 1));
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+
+  // Points of the stop that arrive after the car left it don't start another one.
+  app.play(at(6 * MINUTE, 400), at(40, 25, 1), at(-2, -10, 5));
+  clock(20 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+
+  // The point that shows the car leaving arrives before the one that begins the stop.
+  sqlite = new DatabaseSync(':memory:');
+  clock(-50);
+  const early = await launch();
+  early.play(...ARRIVE, at(2 * MINUTE, 200), PARK);
+  clock(5 * MINUTE);
+  expect(early.asked()).toEqual([]);
+  // The stop is over, so the next one there counts.
+  early.play(at(6 * MINUTE, 10, 3));
+  clock(10 * MINUTE);
+  expect(early.asked()).toEqual([6 * MINUTE]);
+});
+
+it('asks only while a trip is recorded and with a car saved', async () => {
+  const app = await launch({ car: false });
+  app.play(...ARRIVE, PARK);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([]);
+
+  sqlite = new DatabaseSync(':memory:');
+  clock(-50);
+  const parked = await launch({ moving: false });
+  parked.play(...ARRIVE, PARK);
+  clock(5 * MINUTE);
+  expect(parked.asked()).toEqual([]);
+});
+
+it('keeps recording when station questions fail', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launch();
+  app.lookup.mockImplementation(() => {
+    throw new Error('broken lookup');
+  });
+  app.play(...ARRIVE, PARK, at(20, 20, 1));
+  expect(app.tripStore.openPoints()).toHaveLength(7);
+  expect(log).toHaveBeenCalledTimes(2); // one for each slow point
+  log.mockRestore();
+});
+
+/** Two open questions: about the first stop, and about another one 20 minutes later. */
+async function twoQuestions() {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(6 * MINUTE, 400), at(20 * MINUTE, 4990, 3));
+  clock(HOUR);
+  expect(app.asked()).toEqual([0, 20 * MINUTE]);
+  return { app, ids: app.questions.read().map(({ id }) => id) };
+}
+
+it('returns the same questions until something changes, then tells listeners', async () => {
+  const { app, ids } = await twoQuestions();
+  const listener = vi.fn();
+  const stop = app.questions.subscribe(listener);
+  const before = app.questions.read();
+  app.play(at(HOUR, 4995, 1));
+  expect(app.questions.read()).toBe(before);
+  expect(listener).not.toHaveBeenCalled();
+
+  app.questions.decline(ids[0]);
+  expect(listener).toHaveBeenCalledOnce();
+  expect(app.asked()).toEqual([20 * MINUTE]);
+  app.questions.decline(ids[0]); // already closed
+  expect(listener).toHaveBeenCalledOnce();
+  stop();
+  app.questions.decline(ids[1]);
+  expect(listener).toHaveBeenCalledOnce();
+});
+
+it('tells listeners when a question becomes due, although nothing was stored', async () => {
+  const app = await launch();
+  const listener = vi.fn();
+  const stop = app.questions.subscribe(listener);
+  app.play(...ARRIVE, PARK);
+  const empty = app.questions.read();
+  listener.mockClear();
+  vi.advanceTimersByTime(3 * MINUTE * 1000 - 1);
+  expect(listener).not.toHaveBeenCalled();
+  expect(app.questions.read()).toBe(empty);
+  vi.advanceTimersByTime(1);
+  expect(listener).toHaveBeenCalledOnce();
+  expect(app.asked()).toEqual([0]);
+  stop();
+
+  // A screen that opens during the stop waits too, and stops waiting when it closes.
+  clock(MINUTE);
+  const next = await launch();
+  const other = vi.fn();
+  const stopOther = next.questions.subscribe(other);
+  stopOther();
+  next.questions.subscribe(listener);
+  vi.advanceTimersByTime(2 * MINUTE * 1000);
+  expect(listener).toHaveBeenCalledTimes(2);
+  expect(other).not.toHaveBeenCalled();
+});
+
+it('shows a due question after the phone was asleep, when no timer ran', async () => {
+  const app = await launch();
+  app.questions.subscribe(() => {});
+  app.play(...ARRIVE, PARK);
+  expect(app.asked()).toEqual([]);
+  clock(HOUR); // the clock moves on, but timers stand still
+  expect(app.asked()).toEqual([0]);
+});
+
+it('saves a fill-up with the time of the stop, and closes only that question', async () => {
+  const { app, ids } = await twoQuestions();
+  const fillUp = { time: STOP, litres: 20.5, full: true };
+  expect(app.questions.addFillUp(ids[0], fillUp)).toBeNull();
+  expect(app.asked()).toEqual([20 * MINUTE]);
+  // It is a fill-up like any other.
+  const [saved] = app.readHistory()!.fillUps;
+  expect(saved).toEqual({ id: saved.id, ...fillUp });
+  expect(app.fillUps.change(saved.id, { ...fillUp, litres: 21 })).toBeNull();
+  app.fillUps.remove(saved.id);
+
+  // The driver may change the time in the form. The question closes all the same.
+  const moved = { time: STOP - HOUR * 1000, litres: 10, full: false };
+  expect(app.questions.addFillUp(ids[1], moved)).toBeNull();
+  expect(app.asked()).toEqual([]);
+  expect(app.readHistory()?.fillUps).toMatchObject([moved]);
+  expect((await launch()).asked()).toEqual([]);
+});
+
+it('keeps the question when storage refuses the fill-up', async () => {
+  const { app, ids } = await twoQuestions();
+  const fillUp = { time: STOP, litres: 90, full: true };
+  expect(app.questions.addFillUp(ids[0], fillUp)).toBe('moreThanTank');
+  expect(app.questions.addFillUp(ids[0], { ...fillUp, litres: 0 })).toBe('invalidLitres');
+  expect(app.asked()).toEqual([0, 20 * MINUTE]);
+  expect(app.readHistory()?.fillUps).toEqual([]);
+});
+
+it('does nothing for a second answer', async () => {
+  const { app, ids } = await twoQuestions();
+  const fillUp = { time: STOP, litres: 20, full: true };
+  app.questions.addFillUp(ids[0], fillUp);
+  expect(app.questions.addFillUp(ids[0], fillUp)).toBe('questionClosed');
+  app.questions.decline(ids[1]);
+  expect(app.questions.addFillUp(ids[1], fillUp)).toBe('questionClosed');
+  expect(app.readHistory()?.fillUps).toHaveLength(1);
+});
+
+it('asks again at the next stop after "Almadım", but not during the same one', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK);
+  clock(4 * MINUTE);
+  app.questions.decline(app.questions.read()[0].id);
+  app.play(at(5 * MINUTE, 20, 1));
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([]);
+  app.play(at(11 * MINUTE, 400), at(12 * MINUTE, 10, 3));
+  clock(15 * MINUTE);
+  expect(app.asked()).toEqual([12 * MINUTE]);
+});

@@ -21,39 +21,45 @@ import {
   type Fields,
   type Reading,
 } from './entries';
-import type { EntryProblem } from '../fuel/historySource';
 import { number, date, clock } from './trips';
 
 export function EntrySheet({
   kind,
   history,
   capacity,
+  time,
+  full: startFull = false,
   close,
   save,
 }: {
   kind: 'fill' | 'reading';
   history: readonly Reading[];
   capacity: number;
+  /** The time to start with, instead of the moment of saving. */
+  time?: number;
+  full?: boolean;
   close: () => void;
   /** Returns why the entry was refused, or null when it was saved. */
-  save: (entry: Entry) => EntryProblem | null;
+  save: (entry: Entry) => keyof typeof MESSAGES | null;
 }) {
   const last = history.reduce<Reading | undefined>(
     (latest, r) => (!latest || r.time > latest.time ? r : latest),
     undefined,
   );
-  const [fields, setFields] = useState<Fields | null>(null);
+  const [fields, setFields] = useState<Fields | null>(
+    time === undefined ? null : dateFields(new Date(time)),
+  );
   const c = useColors(),
     fuel = kind === 'fill';
   const [raw, setRaw] = useState('');
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(startFull);
   const [error, setError] = useState('');
   const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
   function submit() {
     const result = parseEntry(
       fuel
-        ? { kind: 'fill', raw, full, fields, capacity }
-        : { kind: 'reading', raw, history, fields },
+        ? { kind: 'fill', raw, full, fields, start: time, capacity }
+        : { kind: 'reading', raw, history, fields, start: time },
       Date.now(),
     );
     if ('error' in result) return setError(result.error);
@@ -127,7 +133,7 @@ export function EntrySheet({
               accessibilityRole="button"
               accessibilityState={{ expanded: !!fields }}
               onPress={() => {
-                setFields(fields ? null : dateFields(new Date()));
+                setFields(fields ? null : dateFields(new Date(time ?? Date.now())));
                 setError('');
               }}
               style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}

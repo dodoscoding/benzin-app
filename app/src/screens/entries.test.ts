@@ -50,3 +50,13 @@ it('rejects impossible or future local dates on either form and supports leap da
     entry: { time: new Date(2024, 1, 29, 23, 59).getTime(), litres: 12.5, full: false },
   });
 });
+it('keeps the exact time the form was opened with until the driver changes it', () => {
+  const start = now - 90_500; // 11:58:29.500, which the fields show as 11:58
+  const fields = dateFields(new Date(start));
+  expect(parseEntry({ ...fill, start, fields }, now)).toMatchObject({ entry: { time: start } });
+  for (const [draft, time] of [
+    [{ ...fill, start, fields: { ...fields, hour: '11:57' } }, now - 180_000],
+    [{ ...fill, start, fields: null }, now],
+  ] as const)
+    expect(parseEntry(draft, now)).toMatchObject({ entry: { time } });
+});

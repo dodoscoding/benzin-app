@@ -47,6 +47,21 @@ const STEPS = [
      time INTEGER NOT NULL,
      level REAL NOT NULL
    );`,
+  // The places are those of the stations. A question is deleted when it closes, and the latest stop
+  // when the car has left, so no history of visits is kept.
+  `CREATE TABLE station_question (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     stoppedAt INTEGER NOT NULL,
+     dueAt INTEGER NOT NULL,
+     latitude REAL NOT NULL,
+     longitude REAL NOT NULL
+   );
+   CREATE TABLE latest_stop (
+     id INTEGER PRIMARY KEY CHECK (id = 1), -- only one is remembered
+     stoppedAt INTEGER NOT NULL,
+     latitude REAL NOT NULL,
+     longitude REAL NOT NULL
+   );`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

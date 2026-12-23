@@ -21,6 +21,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
+| Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, a card asks whether the driver bought fuel. The station is recognised on the phone, without a connection. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries. The widget doesn't show them yet. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
@@ -95,7 +96,8 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left and the range from trips, fill-ups, odometer and level readings, and learns the car's consumption |
 | [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from: [the phone's storage](app/src/fuel/storedSource.ts), or memory for the previews |
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
-| [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection; not used by the app yet. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
+| [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
+| [Station questions](app/src/stations/stationQuestions.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers its card |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 
 ### Run the checks

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { clock, onTripsChanged } from './src/driveTest';
+import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
 import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
@@ -48,7 +48,9 @@ export default function App() {
   }, [refresh]);
 
   const leave = () => setPage(undefined);
-  if (page === 'car') return <CarScreens source={storedSource} onExit={leave} />;
+  if (page === 'car') {
+    return <CarScreens source={storedSource} questions={stationQuestions} onExit={leave} />;
+  }
   if (page === 'carForm') return <CarForm onSaved={() => setPage('car')} onExit={leave} />;
 
   if (__DEV__ && preview && preview !== 'trips') {
