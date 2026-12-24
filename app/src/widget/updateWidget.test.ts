@@ -45,12 +45,12 @@ vi.mock('react-native-background-geolocation', () => ({
   },
 }));
 const stored = new Map<string, string>();
-vi.mock('expo-sqlite/kv-store', () => ({
-  default: {
-    getItemSync: (key: string) => stored.get(key) ?? null,
-    setItemSync: (key: string, value: string) => void stored.set(key, value),
-  },
-}));
+const kvStore = {
+  getItemSync: vi.fn((key: string) => stored.get(key) ?? null),
+  setItemSync: vi.fn((key: string, value: string) => void stored.set(key, value)),
+  removeItemSync: vi.fn((key: string) => void stored.delete(key)),
+};
+vi.mock('expo-sqlite/kv-store', () => ({ default: kvStore }));
 const copyCarPictures = vi.fn(async (body: string) => ({ low: body + '.png' }));
 vi.mock('./pictures', () => ({ copyCarPictures }));
 
@@ -115,6 +115,9 @@ beforeEach(() => {
   copyCarPictures.mockClear();
   Object.assign(provider, ALLOWED);
   stored.clear();
+  kvStore.getItemSync.mockReset().mockImplementation((key) => stored.get(key) ?? null);
+  kvStore.setItemSync.mockReset().mockImplementation((key, value) => void stored.set(key, value));
+  kvStore.removeItemSync.mockReset().mockImplementation((key) => void stored.delete(key));
 });
 
 it('asks for a car while there is none, also in place of an earlier car', async () => {
@@ -332,5 +335,50 @@ it('only logs a widget that cannot take the warning, and tells the other listene
   await iosSays(app, DENIED);
   expect(app.currentLocationProblem()).toBe('refused');
   expect(log).toHaveBeenCalledWith('Widget not updated', expect.any(Error));
+  log.mockRestore();
+});
+
+it('forgets the warning without a car, so that the next one starts without it', async () => {
+  const app = await launchWithCar();
+  await iosSays(app, DENIED);
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  app.setNotMyCar(1, false); // any change
+  expect(stored.size).toBe(0);
+
+  const next = await launch();
+  updateTimeline.mockClear();
+  next.saveCar(CAR);
+  next.levelReadings.add({ time: NOW, level: 0.5 });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%50' }));
+  expect(updateTimeline.mock.calls.flatMap(([entries]) => entries[0].props.stamp)).not.toContain(
+    'Konum kapalı',
+  );
+});
+
+it('sends the widget and notes when, although the warning cannot be kept', async () => {
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const broken = () => {
+    throw new Error('no store');
+  };
+  const app = await launchWithCar();
+  await iosSays(app, DENIED);
+  kvStore.getItemSync.mockImplementation(broken);
+  kvStore.setItemSync.mockImplementation(broken);
+  kvStore.removeItemSync.mockImplementation(broken);
+
+  finishTrip(app);
+  expect(sent()).toMatchObject({ updated: 'Konum kapalı', percent: '%88' });
+  expect(app.listTrips()[0].widgetSentAt).toBe(Date.now());
+  // What was sent is remembered: a point right after it is held back.
+  updateTimeline.mockClear();
+  addPoint(app);
+  expect(updateTimeline).not.toHaveBeenCalled();
+
+  const next = await launch(); // the read fails too, before iOS has answered
+  await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%88' }));
+  sqlite.exec('DELETE FROM car');
+  next.setNotMyCar(1, false);
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
+  expect(log).toHaveBeenCalled();
   log.mockRestore();
 });

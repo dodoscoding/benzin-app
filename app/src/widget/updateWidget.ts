@@ -19,6 +19,25 @@ const WARNING_KEY = 'widgetWarning';
 
 const report = (error: unknown) => console.error('Widget not updated', error);
 
+// Keeping the warning is only a convenience, so a store that fails is never in the widget's way.
+function keptWarning(): string | undefined {
+  try {
+    return Storage.getItemSync(WARNING_KEY) ?? undefined;
+  } catch (error) {
+    console.warn('Widget warning not read', error);
+  }
+}
+
+function keepWarning(warning: string | undefined) {
+  if (warning === keptWarning()) return;
+  try {
+    if (warning) Storage.setItemSync(WARNING_KEY, warning);
+    else Storage.removeItemSync(WARNING_KEY);
+  } catch (error) {
+    console.warn('Widget warning not kept', error);
+  }
+}
+
 /**
  * Sends the widget what it shows now. It is sent before this returns, so that iOS can't suspend
  * the app in between, except the first time a car's pictures have to be copied. A failure is only
@@ -37,6 +56,7 @@ function update(): void | Promise<void> {
       // In place of everything an earlier car left there, later texts included. The next car is
       // sent at once, even when it looks like the last one.
       last = undefined;
+      keepWarning(undefined);
       return FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
     }
     const body = history.car.bodyType;
@@ -49,10 +69,7 @@ function update(): void | Promise<void> {
       }, report);
     }
     const problem = currentLocationProblem();
-    const warning =
-      problem === undefined
-        ? Storage.getItemSync(WARNING_KEY) || undefined
-        : locationWarning(problem);
+    const warning = problem === undefined ? keptWarning() : locationWarning(problem);
     const now = Date.now();
     const finished = JSON.stringify({
       ...history,
@@ -69,8 +86,8 @@ function update(): void | Promise<void> {
       })),
     );
     last = { at: now, finished };
-    Storage.setItemSync(WARNING_KEY, warning ?? '');
     markWidgetSent(now);
+    keepWarning(warning);
   } catch (error) {
     report(error);
   }
