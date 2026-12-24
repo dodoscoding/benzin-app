@@ -67,3 +67,14 @@ describe('Garaj', () => {
     expect(() => paint('aaaa', red)).toThrow();
   });
 });
+
+it('renders saved white as neutral white with depth, preserving trim and alpha', () => {
+  const data = new Uint8Array(600 * 400 * 4);
+  data.set([180, 30, 25, 255, 100, 12, 11, 255, 25, 25, 25, 255, 210, 30, 24, 0]);
+  const src = fromByteArray(encode({ width: 600, height: 400, channels: 4, data }));
+  const out = decode(toByteArray(paint(src, '#f6f5ef'))).data;
+  expect(out[0]).toBeGreaterThan(230);
+  expect(Math.abs(out[0] - out[2])).toBeLessThan(4);
+  expect(out[4]).toBeLessThan(out[0] - 20);
+  expect(Array.from(out.slice(7, 16))).toEqual(Array.from(data.slice(7, 16)));
+});

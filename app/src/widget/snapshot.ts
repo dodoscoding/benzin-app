@@ -1,14 +1,33 @@
 import type { CarHistory } from '../fuel/historySource';
 import { fuelState } from '../fuel/fuelState';
-import { fuelDisplay, latestTrip } from '../screens/main';
+import { fuelDisplay, latestTrip, tankDisplay } from '../screens/main';
 import { number } from '../screens/trips';
 
-export function snapshot(history: CarHistory | null) {
-  if (!history) return { name: 'Benzin', range: 'Aracını ekle', remaining: '', last: '' };
+import { artworkFor } from './artwork';
+import type { Finish } from '../garage/garage';
+export function snapshot(history: CarHistory | null, finish?: Finish) {
+  if (!history)
+    return {
+      ...artworkFor(),
+      body: '',
+      fraction: '',
+      percent: '',
+      low: '',
+      name: 'Benzin',
+      range: 'Aracını ekle',
+      remaining: '',
+      last: '',
+    };
   const { estimate, trips } = fuelState(history);
   const display = fuelDisplay(estimate.fuel, history.car.tankLitres);
+  const tank = tankDisplay(estimate.fuel?.litres ?? null, history.car.tankLitres);
   const trip = latestTrip(trips);
   return {
+    ...artworkFor(finish),
+    body: history.car.bodyType,
+    fraction: tank.percent === null ? '' : String(tank.target),
+    percent: tank.percent ?? '',
+    low: display.low ? 'yes' : '',
     name: history.car.name,
     range: display.km === null ? 'Seviye gir' : '~' + display.km + ' km',
     remaining: display.litres?.left ?? '',

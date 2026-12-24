@@ -1,6 +1,6 @@
 import SwiftUI
 import WidgetKit
-import Security
+import UIKit
 
 struct Entry: TimelineEntry {
   let date = Date()
@@ -8,26 +8,130 @@ struct Entry: TimelineEntry {
   var range = "Aracını ekle"
   var remaining = ""
   var last = ""
+  var fraction: Double?
+  var percent = ""
+  var low = false
+  var car: UIImage?
 }
+
 struct Provider: TimelineProvider {
   func placeholder(in context: Context) -> Entry {
-    Entry(name: "Benzin", range: "~420 km", remaining: "29,5 L kaldı", last: "Son sürüş 12 km")
+    Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
+          fraction:0.59,percent:"%59",car:UIImage(named:"sedan"))
   }
   func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-    completion(context.isPreview ? placeholder(in: context) : read())
+    let entry = read()
+    completion(context.isPreview && entry.car == nil ? placeholder(in: context) : entry)
   }
   func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-    completion(Timeline(entries: [read()], policy: .after(Date().addingTimeInterval(1800))))
+    completion(Timeline(entries:[read()], policy:.after(Date().addingTimeInterval(1800))))
   }
   func read() -> Entry {
-    var result: CFTypeRef?
-    var query = FuelSnapshot.query
-    query[kSecReturnData as String] = true
-    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-          let data = result as? Data,
-          let d = try? JSONDecoder().decode([String:String].self, from: data)
+    guard let data = FuelSnapshot.read("current"),
+          let d = try? JSONDecoder().decode([String:String].self, from:data)
       else { return Entry() }
-    return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "", last:d["last"] ?? "")
+    var car: UIImage?
+    if let key = d["artKey"], !key.isEmpty {
+      let prefix = Data((key+"\n").utf8)
+      if let art = FuelSnapshot.read("art"), art.starts(with:prefix) {
+        car = UIImage(data:Data(art.dropFirst(prefix.count)))
+      }
+    } else if let body = d["body"], !body.isEmpty {
+      car = UIImage(named:body)
+    }
+    return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
+                 last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
+                 low:d["low"] == "yes",car:car)
+  }
+}
+
+struct Liquid: Shape {
+  let fraction: Double
+  let back: Bool
+  func path(in r: CGRect) -> Path {
+    let w = r.width, h = r.height
+    if fraction <= 0 { return Path() }
+    if fraction >= 1 { return Path(r) }
+    let x = w * fraction + (back ? 4 : 0)
+    let amplitude = min(7, w * fraction, w * (1-fraction)) * (back ? -1 : 1)
+    var p = Path()
+    p.move(to:.zero)
+    p.addLine(to:CGPoint(x:x,y:0))
+    p.addCurve(to:CGPoint(x:x,y:h),control1:CGPoint(x:x+amplitude*2,y:h*0.32),
+               control2:CGPoint(x:x-amplitude*2,y:h*0.65))
+    p.addLine(to:CGPoint(x:0,y:h))
+    p.closeSubpath()
+    return p
+  }
+}
+
+struct Tank: View {
+  let entry: Entry
+  var body: some View {
+    let level = entry.fraction ?? 0
+    let tint = entry.low ? Color(red:0.96,green:0.67,blue:0.24) : Color(red:0.25,green:0.64,blue:1)
+    ZStack {
+      Color(red:0.13,green:0.17,blue:0.23)
+      Liquid(fraction:level,back:true).fill(tint.opacity(0.38))
+      Liquid(fraction:level,back:false).fill(LinearGradient(colors:[tint.opacity(0.86),tint],startPoint:.bottomLeading,endPoint:.topTrailing))
+      GeometryReader { g in
+        ForEach(1...3,id:\.self) { n in
+          Capsule().fill(Color.white.opacity(0.55)).frame(width:1.5,height:n == 2 ? 8 : 5)
+            .position(x:g.size.width*CGFloat(n)/4,y:g.size.height-(n == 2 ? 4 : 2.5))
+        }
+      }
+      HStack {
+        if level < 0.5 { Spacer() }
+        Text(entry.percent.isEmpty ? "—" : entry.percent)
+          .font(.system(size:17,weight:.bold,design:.rounded))
+          .foregroundStyle(level >= 0.5 ? Color.black.opacity(0.82) : .white)
+        if level >= 0.5 { Spacer() }
+      }.padding(.horizontal,11).padding(.bottom,3)
+    }.clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
+     .accessibilityLabel(entry.percent.isEmpty ? "Yakıt seviyesi bilinmiyor" : "Yakıt "+entry.percent)
+  }
+}
+
+struct FuelView: View {
+  @Environment(\.widgetFamily) var family
+  let entry: Entry
+  var body: some View {
+    let small = family == .systemSmall
+    VStack(spacing:4) {
+      HStack(spacing:6) {
+        Image(systemName:"fuelpump.fill").foregroundStyle(entry.low ? Color.orange : .cyan)
+        Text(entry.name).font(.system(size:small ? 13 : 15,weight:.semibold))
+        Spacer(minLength:0)
+      }
+      HStack(spacing:6) {
+        ZStack {
+          if let image = entry.car {
+            Image(uiImage:image).resizable().scaledToFit().shadow(color:.black.opacity(0.4),radius:3,y:3)
+          } else {
+            Image(systemName:"car.side.fill").resizable().scaledToFit().padding(10).foregroundStyle(.secondary)
+          }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        if !small {
+          VStack(alignment:.trailing,spacing:3) {
+            Text(entry.range).font(.system(size:25,weight:.bold,design:.rounded))
+            if !entry.remaining.isEmpty { Text(entry.remaining).font(.system(size:14,weight:.medium)) }
+            if !entry.last.isEmpty { Text(entry.last).font(.caption2).foregroundStyle(.secondary) }
+          }.frame(maxWidth:.infinity,alignment:.trailing)
+        }
+      }
+      Tank(entry:entry).frame(height:small ? 31 : 37)
+      if small {
+        HStack(spacing:3) {
+          Text(entry.range).font(.system(size:14,weight:.bold,design:.rounded))
+          Spacer(minLength:1)
+          Text(entry.remaining.replacingOccurrences(of:" kaldı",with:"")).font(.system(size:12)).foregroundStyle(.secondary)
+        }
+      }
+    }.lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.white)
+     .padding(.horizontal,small ? 12 : 16).padding(.vertical,11)
+     .containerBackground(for:.widget) {
+       LinearGradient(colors:[Color(red:0.12,green:0.16,blue:0.22),Color(red:0.06,green:0.08,blue:0.11)],startPoint:.topLeading,endPoint:.bottomTrailing)
+     }
   }
 }
 
@@ -35,15 +139,8 @@ struct Provider: TimelineProvider {
 struct TestWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind:"FuelWidget", provider:Provider()) { entry in
-      VStack(alignment:.leading, spacing:6) {
-        Label(entry.name,systemImage:"fuelpump.fill").font(.subheadline.bold()).foregroundStyle(.cyan)
-        Text(entry.range).font(.system(size:26,weight:.bold,design:.rounded)).minimumScaleFactor(0.54)
-        if !entry.remaining.isEmpty { Text(entry.remaining).font(.subheadline) }
-        if !entry.last.isEmpty { Text(entry.last).font(.caption).foregroundStyle(.secondary) }
-      }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(.white)
-        .frame(maxWidth:.infinity,alignment:.leading)
-        .containerBackground(Color(red:0.07,green:0.09,blue:0.12),for:.widget)
-    }.configurationDisplayName("Benzin").description("Tahmini menzil, kalan yakıt ve son yolculuk.")
-      .supportedFamilies([.systemSmall,.systemMedium])
+      FuelView(entry:entry)
+    }.configurationDisplayName("Benzin").description("Aracın, depo seviyesi ve tahmini menzil.")
+      .supportedFamilies([.systemSmall,.systemMedium]).contentMarginsDisabled()
   }
 }

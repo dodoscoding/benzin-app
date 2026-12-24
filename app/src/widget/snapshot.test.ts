@@ -18,3 +18,12 @@ it('uses the custom name and ignores excluded trips', () => {
   expect(data.last).toBe('');
   expect(data.remaining).toContain('L kaldı');
 });
+
+it('matches the tank at half, unknown and full and flags a short range', () => {
+  const h = sampleHistory('new');
+  const at = (level: number) => snapshot({ ...h, levelReadings: [{ level, time: Date.now() }] });
+  expect(snapshot(h).fraction).toBe('');
+  expect(at(0.5)).toMatchObject({ fraction: '0.5', percent: '%50', low: '' });
+  expect(at(0.1)).toMatchObject({ percent: '%10', low: 'yes' });
+  expect(at(1)).toMatchObject({ fraction: '1', percent: '%100' });
+});

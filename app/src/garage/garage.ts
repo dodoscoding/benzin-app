@@ -48,7 +48,12 @@ export function paint(source: string, color: string) {
   const png = decode(bytes, { checkCrc: true });
   if (png.channels !== 4 || png.depth !== 8) throw Error('Expected RGBA');
   if (color === red) return source;
-  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
+  // Keep existing saved white finishes compatible with the neutral white swatch.
+  const pigment = color.toLowerCase() === '#f6f5ef' ? '#fafbfc' : color;
+  const rgb = [1, 3, 5].map((i) => parseInt(pigment.slice(i, i + 2), 16) / 255);
+  // A white panel reflects much more diffuse light than the red reference.
+  // Compress only bright neutral paints, keeping deep creases and specular detail.
+  const white = Math.max(0, Math.min(1, (Math.min(...rgb) - 0.72) / 0.21));
   const a = png.data;
   for (let i = 0; i < a.length; i += 4) {
     if (a[i + 3] < 200) continue;
@@ -63,8 +68,12 @@ export function paint(source: string, color: string) {
       Math.max(0, 1.4 - (Math.abs(g - b) / Math.max(chroma, 1)) * 2),
     );
     if (!strength) continue;
-    for (let k = 0; k < 3; k++)
-      a[i + k] = Math.round(a[i + k] + strength * (lo + chroma * rgb[k] - a[i + k]));
+    const mask = strength + white * (Math.sqrt(strength) - strength);
+    const lift = white * (255 - r) * (1 - Math.exp(-r / 105)) * Math.min(1, r / 80);
+    for (let k = 0; k < 3; k++) {
+      const target = lo + chroma * rgb[k] + lift * rgb[k];
+      a[i + k] = Math.round(a[i + k] + mask * (target - a[i + k]));
+    }
   }
   return fromByteArray(encode(png, { zlib: { level: 1 } }));
 }

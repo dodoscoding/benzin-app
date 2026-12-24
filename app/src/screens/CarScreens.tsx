@@ -101,7 +101,7 @@ export function CarScreens({
       ) : (
         <MainScreen
           name={name}
-          garageImage={finish && <GarageImage finish={finish} />}
+          garageImage={finish && <GarageImage finish={finish} shareWithWidget />}
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}

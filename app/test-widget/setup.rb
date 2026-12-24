@@ -31,4 +31,8 @@ end
 ext.build_configurations.each do |cfg|
  cfg.build_settings.merge!({'PRODUCT_NAME'=>'BenzinWidget','PRODUCT_BUNDLE_IDENTIFIER'=>id+'.fuel','CODE_SIGN_STYLE'=>'Automatic','CODE_SIGN_ENTITLEMENTS'=>'Widget.entitlements','INFOPLIST_FILE'=>'WidgetInfo.plist','GENERATE_INFOPLIST_FILE'=>'YES','SKIP_INSTALL'=>'YES','APPLICATION_EXTENSION_API_ONLY'=>'YES','SWIFT_VERSION'=>'5.0','SWIFT_ACTIVE_COMPILATION_CONDITIONS'=>'$(inherited) WIDGET_EXTENSION','TARGETED_DEVICE_FAMILY'=>'1','CURRENT_PROJECT_VERSION'=>'1','MARKETING_VERSION'=>'0.1.0'})
 end
+cars = p.main_group.new_group('WidgetCars','../src/screens/cars')
+%w[sedan hatchback suv].each do |body|
+ ext.resources_build_phase.add_file_reference(cars.new_file(body+'.png'))
+end
 p.save

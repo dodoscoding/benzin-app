@@ -7,6 +7,8 @@ import { prepareTracking } from './tracking/tracker';
 import { NativeModules } from 'react-native';
 import { readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
+import { savedFinish } from './garage/GarageScreen';
+import { onArtwork } from './widget/artwork';
 import FuelWidget from './widget/FuelWidget';
 
 const listeners = new Set<() => void>();
@@ -21,15 +23,20 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
+let sentPhoto = '';
 let published = '';
 function publishWidget() {
   try {
-    const data = snapshot(readHistory());
+    const data = snapshot(readHistory(), savedFinish());
+    const signature = JSON.stringify({ ...data, photo: !!data.photo });
+    if (signature === published) return;
+    if (NativeModules.FuelBridge && sentPhoto === data.artKey) data.photo = '';
     const encoded = JSON.stringify(data);
-    if (encoded === published) return;
+
     if (NativeModules.FuelBridge) NativeModules.FuelBridge.publish(encoded);
     else FuelWidget.updateSnapshot(data);
-    published = encoded;
+    sentPhoto = data.photo ? data.artKey : data.artKey === sentPhoto ? sentPhoto : '';
+    published = signature;
   } catch (error) {
     console.warn('Widget update failed', error);
   }
@@ -41,6 +48,7 @@ const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestio
 
 export const prepareDriveTest = () => {
   subscribe(publishWidget);
+  onArtwork(publishWidget);
   publishWidget();
   return prepareTracking(recorder);
 };

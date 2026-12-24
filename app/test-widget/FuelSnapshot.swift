@@ -1,31 +1,59 @@
 import Foundation
 import Security
 import WidgetKit
+import UIKit
 
 enum FuelSnapshot {
-  static let query: [String: Any] = [
-    kSecClass as String: kSecClassGenericPassword,
-    kSecAttrService as String: "BenzinFuelWidget",
-    kSecAttrAccount as String: "current",
-    kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "FuelKeyGroup") as? String ?? ""
-  ]
+  static func query(_ account: String) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "BenzinFuelWidget",
+      kSecAttrAccount as String: account,
+      kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "FuelKeyGroup") as? String ?? ""
+    ]
+  }
+  static func read(_ account: String) -> Data? {
+    var result: CFTypeRef?
+    var q = query(account)
+    q[kSecReturnData as String] = true
+    guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess else { return nil }
+    return result as? Data
+  }
 }
-
 #if !WIDGET_EXTENSION
 @objc(FuelSnapshotWriter)
 class FuelSnapshotWriter: NSObject {
-  @objc static func save(_ text: String) {
-    let data = Data(text.utf8)
+  private static let queue = DispatchQueue(label: "Benzin.widget")
+  private static func write(_ data: Data, to account: String) -> Bool {
+    let q = FuelSnapshot.query(account)
     let fields: [String: Any] = [kSecValueData as String: data,
       kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-    var result = SecItemUpdate(FuelSnapshot.query as CFDictionary, fields as CFDictionary)
-    if result == errSecItemNotFound {
-      result = SecItemAdd(FuelSnapshot.query.merging(fields) { _, new in new } as CFDictionary, nil)
+    var status = SecItemUpdate(q as CFDictionary, fields as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(q.merging(fields) { _, new in new } as CFDictionary, nil)
     }
-    if result == errSecSuccess {
-      WidgetCenter.shared.reloadTimelines(ofKind: "FuelWidget")
-    } else {
-      NSLog("Fuel snapshot write failed: %d", result)
+    if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
+    return status == errSecSuccess
+  }
+  @objc static func save(_ text: String) {
+    queue.async {
+      guard var fields = try? JSONDecoder().decode([String:String].self, from: Data(text.utf8)) else { return }
+      let key = fields["artKey"] ?? ""
+      let uri = fields.removeValue(forKey:"photo") ?? ""
+      if key.isEmpty {
+        SecItemDelete(FuelSnapshot.query("art") as CFDictionary)
+      } else if let comma = uri.firstIndex(of: ","),
+                let png = Data(base64Encoded: String(uri[uri.index(after:comma)...])),
+                let image = UIImage(data: png) {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let rect = CGRect(x:0,y:0,width:450,height:300)
+        let thumbnail = UIGraphicsImageRenderer(size:rect.size,format:format).pngData { _ in image.draw(in:rect) }
+        _ = write(Data((key+"\n").utf8) + thumbnail, to:"art")
+      }
+      if let data = try? JSONEncoder().encode(fields), write(data,to:"current") {
+        WidgetCenter.shared.reloadTimelines(ofKind:"FuelWidget")
+      }
     }
   }
 }

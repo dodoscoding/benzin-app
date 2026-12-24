@@ -24,6 +24,9 @@ import {
   type Finish,
 } from './garage';
 
+import { changed } from '../db/changes';
+import { setArtwork } from '../widget/artwork';
+
 const selectedKey = 'garage.v1.selection';
 const colorKey = (id: string) => 'garage.v1.color.' + id;
 const cacheKey = 'garage.v1.base';
@@ -52,7 +55,13 @@ const colors = [
   ['Yeşil', '#145646'],
   ['Mor', '#7927da'],
 ];
-export function GarageImage({ finish }: { finish: Finish }) {
+export function GarageImage({
+  finish,
+  shareWithWidget = false,
+}: {
+  finish: Finish;
+  shareWithWidget?: boolean;
+}) {
   const { id, color } = finish;
   const [base, setBase] = useState<{ id: string; png: string }>();
   const [image, setImage] = useState<{ id: string; color: string; uri: string }>();
@@ -89,14 +98,16 @@ export function GarageImage({ finish }: { finish: Finish }) {
     const timer = setTimeout(() => {
       try {
         const png = paint(base.png, color);
-        setImage({ id, color, uri: 'data:image/png;base64,' + png });
+        const uri = 'data:image/png;base64,' + png;
+        setImage({ id, color, uri });
+        if (shareWithWidget) setArtwork({ id, color }, uri);
         fail(false);
       } catch {
         fail(true);
       }
     }, 60);
     return () => clearTimeout(timer);
-  }, [base, id, color]);
+  }, [base, id, color, shareWithWidget]);
   useEffect(() => {
     if (base && image?.id === base.id)
       void storage.setItemAsync(cacheKey, base.id + ':' + base.png).catch(() => {});
@@ -128,10 +139,12 @@ export function GarageImage({ finish }: { finish: Finish }) {
 export function saveFinish(finish?: Finish) {
   if (!finish) {
     storage.removeItemSync(selectedKey);
+    changed();
     return;
   }
   storage.setItemSync(colorKey(finish.id), finish.color);
   storage.setItemSync(selectedKey, JSON.stringify(finish));
+  changed();
 }
 
 export function Garage({
