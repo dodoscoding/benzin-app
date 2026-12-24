@@ -1,5 +1,15 @@
 import { useEffect, useReducer } from 'react';
-import { Alert, AppState, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import {
+  Alert,
+  AppState,
+  NativeModules,
+  NativeEventEmitter,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { subscribe } from '../db/changes';
 import {
   assignTrip,
@@ -29,9 +39,14 @@ export function FleetScreen({
   const [, refresh] = useReducer((v: number) => v + 1, 0);
   useEffect(() => {
     const stop = subscribe(refresh);
+    const bridge = NativeModules.FuelBridge;
+    const listener = bridge?.addListener
+      ? new NativeEventEmitter(bridge).addListener('BenzinAudioRoute', () => refresh())
+      : undefined;
     const state = AppState.addEventListener('change', refresh);
     return () => {
       state.remove();
+      listener?.remove();
       stop();
     };
   }, []);

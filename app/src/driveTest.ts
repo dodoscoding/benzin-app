@@ -24,6 +24,7 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
+let lastActive: number | undefined;
 const sent = new Map<number, { signature: string; photo: string }>();
 function publishWidget() {
   try {
@@ -47,6 +48,10 @@ function publishWidget() {
         signature,
         photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
       });
+    }
+    if (active !== lastActive && vehicles.length) {
+      bridge.activate?.(String(active));
+      lastActive = active;
     }
   } catch (error) {
     console.warn('Widget update failed', error);

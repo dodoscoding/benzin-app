@@ -1,5 +1,6 @@
 import { fromByteArray, toByteArray } from 'base64-js';
 import { decode, encode } from 'fast-png';
+import { indexLabel, vehicleQuery } from './match';
 import catalog from './catalog.json';
 
 export { catalog };
@@ -16,25 +17,12 @@ export function readFinish(raw: string | null): Finish | undefined {
   }
 }
 
-function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/[^a-z0-9]/g, '');
-}
 export function search(query: string) {
-  const words = query.trim().split(/\s+/).map(normalize);
+  const q = vehicleQuery(query);
   return catalog.filter(({ name, year }) => {
-    const alias = name
-      .replace('Volkswagen', 'VW')
-      .replace('3 Series', '3 Serisi')
-      .replace('A-Class', 'A Serisi')
-      .replace('Mercedes-Benz', 'Mercedes');
-    return words.every(
-      (word) => normalize(name + year).includes(word) || normalize(alias + year).includes(word),
-    );
+    if (q.year && q.year !== year) return false;
+    const alias = name.replace('A-Class', 'A Serisi').replace('Mercedes-Benz', 'Mercedes');
+    return q.matches(indexLabel(name)) || q.matches(indexLabel(alias));
   });
 }
 

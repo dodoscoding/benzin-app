@@ -1,3 +1,4 @@
+import { searchModels } from './models';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fromByteArray, toByteArray } from 'base64-js';
 import { encode, decode } from 'fast-png';
@@ -8,10 +9,16 @@ afterEach(() => {
 });
 describe('Garaj', () => {
   it('maps one stable id to each model and year', () => {
-    expect(new Set(catalog.map((c) => c.id)).size).toBe(26);
+    expect(new Set(catalog.map((c) => c.id)).size).toBeGreaterThanOrEqual(28);
+    expect(new Set(catalog.map((c) => c.id)).size).toBe(catalog.length);
     expect(search('C180 2012')[0]?.name).toContain('Coupé');
     expect(search('C180 2013')).toHaveLength(0);
-    for (const term of ['BMW 3 Serisi', 'Mercedes A serisi', 'VW golf', 'Škoda'])
+    expect(
+      search('BMW 3 Serisi')
+        .map((x) => x.year)
+        .sort(),
+    ).toEqual([2008, 2023]);
+    for (const term of ['Mercedes A serisi', 'VW golf', 'Škoda'])
       expect(search(term)).toHaveLength(1);
   });
   it('rejects stale, corrupt and invalid preferences', () => {
@@ -77,4 +84,21 @@ it('renders saved white as neutral white with depth, preserving trim and alpha',
   expect(Math.abs(out[0] - out[2])).toBeLessThan(4);
   expect(out[4]).toBeLessThan(out[0] - 20);
   expect(Array.from(out.slice(7, 16))).toEqual(Array.from(data.slice(7, 16)));
+});
+
+it('matches exact years, series and chassis aliases in the garage', () => {
+  for (const q of ['BMW 3 Serie 2008', 'BMW 3 2008', 'E90', '2008 model BMW 3 serisi'])
+    expect(search(q).map((x) => x.id)).toEqual(['bmw-3-series-e90-2008']);
+  for (const q of ['bmw 18i 2020', 'BMW 118i', 'bmw 1 2020', 'F40'])
+    expect(search(q).map((x) => x.year)).toEqual([2020]);
+  expect(search('bmw 3').every((x) => x.name.includes('3 Series'))).toBe(true);
+});
+
+it('matches series in the full model list, with the same filter as the image list', () => {
+  for (const q of ['BMW 3', 'bmw 3 serie', 'BMW 3 Serisi', 'BMW3']) {
+    const hits = searchModels(q);
+    expect(hits.length).toBeGreaterThan(5);
+    expect(hits.every((m) => /^BMW 3[ -]Series/i.test(m.name))).toBe(true);
+  }
+  expect(searchModels('BMW 3 2008').some((m) => m.name.includes('E90'))).toBe(true);
 });

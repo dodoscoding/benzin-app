@@ -60,13 +60,14 @@ struct Vehicles: EntityQuery {
     Vehicle.all().filter { identifiers.contains($0.id) }
   }
   func suggestedEntities() async throws -> [Vehicle] { Vehicle.all() }
-  func defaultResult() async -> Vehicle? { Vehicle.all().first }
+
 }
 struct PickVehicle: WidgetConfigurationIntent {
   static var title: LocalizedStringResource = "Araç seç"
   @Parameter(title:"Araç") var vehicle: Vehicle?
 }
 struct Provider: AppIntentTimelineProvider {
+  var fallbackIndex = 0
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
           fraction:0.59,percent:"%59",car:UIImage(named:"sedan").map(centeredCar))
@@ -79,10 +80,17 @@ struct Provider: AppIntentTimelineProvider {
     Timeline(entries:[read(configuration)], policy:.after(Date().addingTimeInterval(1800)))
   }
   func read(_ configuration: PickVehicle) -> Entry {
-    let id = configuration.vehicle?.id ?? Vehicle.all().first?.id ?? "1"
+    let cars = Vehicle.all()
+    let fallback = cars.indices.contains(fallbackIndex) ? cars[fallbackIndex].id : nil
+    guard let id = configuration.vehicle?.id ?? fallback else {
+      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle")
+    }
+    return readVehicle(id, name:configuration.vehicle?.name)
+  }
+  func readVehicle(_ id:String, name:String?) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry(name:configuration.vehicle?.name ?? "Benzin",range:"Uygulamayı aç") }
+      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç") }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
@@ -216,12 +224,43 @@ struct WidgetContent: View {
     } else { FuelView(entry:entry) }
   }
 }
-@main
 struct TestWidget: Widget {
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
-    }.configurationDisplayName("Benzin").description("Aracın, depo seviyesi ve tahmini menzil.")
+    }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan ilk araç görünür.")
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
   }
+}
+
+struct SecondWidget: Widget {
+  var body: some WidgetConfiguration {
+    AppIntentConfiguration(kind:"SecondFuelWidget",intent:PickVehicle.self,provider:Provider(fallbackIndex:1)) { entry in
+      WidgetContent(entry:entry)
+    }.configurationDisplayName("İkinci aracım").description("İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.")
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+  }
+}
+struct ActiveProvider: TimelineProvider {
+  func placeholder(in context:Context) -> Entry { Provider().placeholder(in:context) }
+  func getSnapshot(in context:Context,completion:@escaping (Entry)->Void) { completion(entry()) }
+  func getTimeline(in context:Context,completion:@escaping (Timeline<Entry>)->Void) {
+    completion(Timeline(entries:[entry()],policy:.after(Date().addingTimeInterval(1800))))
+  }
+  func entry()->Entry {
+    guard let data=FuelSnapshot.read("active"),let id=String(data:data,encoding:.utf8) else {return Entry(range:"Uygulamayı aç")}
+    return Provider().readVehicle(id,name:nil)
+  }
+}
+struct ActiveWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind:"ActiveFuelWidget",provider:ActiveProvider()) { entry in
+      WidgetContent(entry:entry)
+    }.configurationDisplayName("Aktif araç").description("Uygulamada açık olan aracı takip eder.")
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+  }
+}
+@main
+struct BenzinWidgets: WidgetBundle {
+  var body: some Widget { TestWidget(); SecondWidget(); ActiveWidget() }
 }

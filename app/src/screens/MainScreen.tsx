@@ -1,5 +1,6 @@
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -180,6 +181,9 @@ type Props = Entries & {
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
+  vehicles?: { id: number; name: string }[];
+  activeId?: number;
+  onSwitch?: (id: number) => void;
   onFleet?: () => void;
   fleetNotice?: string;
   onRename?: () => void;
@@ -205,6 +209,9 @@ export function MainScreen({
   onRecords,
   tracking,
   onFleet,
+  vehicles,
+  activeId,
+  onSwitch,
   fleetNotice,
   onRename,
   onEditCar,
@@ -223,6 +230,27 @@ export function MainScreen({
 }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
+  const [expanded, expand] = useState(false);
+  const [progress] = useState(() => new Animated.Value(1));
+  const previous = useRef(activeId);
+  useLayoutEffect(() => {
+    if (previous.current === activeId) return;
+    previous.current = activeId;
+    expand(false);
+    if (reduced !== false) return;
+    progress.setValue(0);
+    const transition = Animated.timing(progress, {
+      toValue: 1,
+      duration: 270,
+      useNativeDriver: true,
+    });
+    transition.start();
+    return () => {
+      transition.stop();
+      progress.setValue(1);
+    };
+  }, [activeId, progress, reduced]);
+  const switchable = !!onSwitch && !!vehicles && vehicles.length > 1;
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
@@ -240,7 +268,9 @@ export function MainScreen({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable
           style={{ flex: 1 }}
-          onPress={onEditCar}
+          onPress={switchable ? () => expand(!expanded) : onEditCar}
+          accessibilityState={switchable ? { expanded } : undefined}
+          accessibilityLabel={switchable ? name + ' · Araç değiştir' : undefined}
           accessibilityRole={onEditCar ? 'button' : undefined}
           onLongPress={onExitPreview}
           disabled={!onExitPreview && !onEditCar}
@@ -257,9 +287,31 @@ export function MainScreen({
             }}
           >
             {name}
+            {switchable ? (expanded ? '  ⌃' : '  ⌄') : ''}
           </Text>
           {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
         </Pressable>
+        {switchable && (
+          <Pressable
+            accessibilityLabel="Sonraki araç"
+            accessibilityRole="button"
+            onPress={() =>
+              onSwitch(
+                vehicles[(vehicles.findIndex((v) => v.id === activeId) + 1) % vehicles.length].id,
+              )
+            }
+            style={{
+              height: 44,
+              width: 44,
+              backgroundColor: c.panel,
+              borderRadius: 22,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="next" color={c.accent} />
+          </Pressable>
+        )}
         {onSettings && (
           <Pressable
             accessibilityLabel="Ayarlar"
@@ -271,6 +323,37 @@ export function MainScreen({
           </Pressable>
         )}
       </View>
+      {expanded && switchable && (
+        <View
+          style={{
+            backgroundColor: c.panel,
+            borderRadius: 18,
+            paddingHorizontal: 16,
+            marginTop: 6,
+          }}
+        >
+          {vehicles.map((v) => (
+            <Pressable
+              key={v.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: v.id === activeId }}
+              onPress={() => {
+                expand(false);
+                onSwitch(v.id);
+              }}
+              style={s.all}
+            >
+              <Text style={[s.strong, { color: v.id === activeId ? c.accent : c.text }]}>
+                {v.name} · #{v.id}
+                {v.id === activeId ? '  ✓' : ''}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable accessibilityRole="button" onPress={onEditCar} style={s.all}>
+            <Text style={[s.strong, { color: c.accent }]}>Araç bilgilerini düzenle ›</Text>
+          </Pressable>
+        </View>
+      )}
       <View
         style={{
           flexDirection: 'row',
@@ -312,7 +395,16 @@ export function MainScreen({
           <Text style={[s.strong, { color: c.amber }]}>{fleetNotice} ›</Text>
         </Pressable>
       )}
-      {garageImage ?? <CarSlides image={image} reduced={reduced} />}
+      <Animated.View
+        style={{
+          opacity: progress,
+          transform: [
+            { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
+          ],
+        }}
+      >
+        {garageImage ?? <CarSlides image={image} reduced={reduced} />}
+      </Animated.View>
       <View
         pointerEvents="none"
         style={{

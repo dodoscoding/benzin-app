@@ -1,5 +1,5 @@
 import { savedFinish, GarageImage } from '../garage/GarageScreen';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, SafeAreaView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
@@ -40,6 +40,9 @@ export function CarScreens({
   waiting,
   riding,
   vehicles,
+  activeId,
+  onSwitch,
+  connected,
   onRename,
   onEditCar,
   onExit,
@@ -58,13 +61,16 @@ export function CarScreens({
   onMove?: (id: number) => void;
   waiting?: number;
   riding?: number | null;
+  activeId?: number;
+  onSwitch?: (id: number) => void;
+  connected?: number;
   vehicles?: { id: number; name: string }[];
   onRename?: () => void;
   onEditCar?: () => void;
   onExit?: () => void;
 }) {
   const c = useColors();
-  const [finish] = useState(() => (onEditCar ? savedFinish() : undefined));
+  const finish = useMemo(() => (activeId ? savedFinish(activeId) : undefined), [activeId]);
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const [handledTap, setHandledTap] = useState<TappedQuestion>();
@@ -73,6 +79,9 @@ export function CarScreens({
     if (tap) setPage('main');
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
+  useEffect(() => {
+    if (connected && !entry && page === 'main') onSwitch?.(connected);
+  }, [connected, entry, page, onSwitch]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
@@ -111,8 +120,11 @@ export function CarScreens({
         />
       ) : (
         <MainScreen
+          activeId={activeId}
+          vehicles={vehicles}
+          onSwitch={onSwitch}
           name={name}
-          garageImage={finish && <GarageImage finish={finish} shareWithWidget />}
+          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget />}
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}

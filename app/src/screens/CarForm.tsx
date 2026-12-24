@@ -48,6 +48,7 @@ export function CarForm({
   const [picker, setPicker] = useState(false);
   const [spec, setSpec] = useState<Spec>();
 
+  const [modelHint, setModelHint] = useState('');
   const [garage, openGarage] = useState(false);
   const [finish, select] = useState(() => (!adding && readHistory() ? savedFinish() : undefined));
   const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
@@ -92,7 +93,7 @@ export function CarForm({
   if (picker)
     return (
       <SpecPicker
-        initial={model ? queryFor(model.name, model.year) : queryFor(fields.name)}
+        initial={model ? queryFor(model.name, model.year) : modelHint || queryFor(fields.name)}
         close={() => setPicker(false)}
         choose={(item) => {
           change({
@@ -110,9 +111,33 @@ export function CarForm({
       <Garage
         initial={finish}
         onExit={() => openGarage(false)}
+        onModel={(item) => {
+          const name = queryFor(item.name, item.year);
+          setModelHint(name);
+          setSpec(undefined);
+          select(undefined);
+          change({
+            name:
+              fields.name && fields.name !== model?.name && fields.name !== modelHint
+                ? fields.name
+                : name,
+            bodyType: /hatchback/i.test(item.name)
+              ? 'hatchback'
+              : /suv|crossover/i.test(item.name)
+                ? 'suv'
+                : fields.bodyType,
+          });
+          openGarage(false);
+        }}
         onSave={(choice) => {
           const car = findCar(choice.id);
-          if (car && (!fields.name.trim() || (finish && fields.name === findCar(finish.id)?.name)))
+          setModelHint('');
+          if (
+            car &&
+            (!fields.name.trim() ||
+              fields.name === modelHint ||
+              (finish && fields.name === findCar(finish.id)?.name))
+          )
             change({ name: car.name });
           if (choice.id !== finish?.id) setSpec(undefined);
           select(choice);
@@ -140,7 +165,7 @@ export function CarForm({
             onPress={() => openGarage(true)}
           >
             <Text style={{ color: c.accent, fontWeight: '600' }}>
-              {finish ? 'Garaj · Görseli değiştir  ›' : 'Garajdan görsel seç (isteğe bağlı)  ›'}
+              {finish ? 'Garaj · Görseli değiştir  ›' : 'Garajdan marka ve model seç  ›'}
             </Text>
           </Pressable>
           {finish && (
@@ -174,7 +199,7 @@ export function CarForm({
                         ? spec.label + ' · Katalog tahmini'
                         : model
                           ? model.name + ' · ' + model.year
-                          : 'Marka, model ve motor seç'}
+                          : modelHint || 'Marka, model ve motor seç'}
                     </Text>
                   </Pressable>
                 </>

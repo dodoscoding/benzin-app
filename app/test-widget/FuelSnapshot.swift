@@ -35,6 +35,13 @@ class FuelSnapshotWriter: NSObject {
     if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
     return status == errSecSuccess
   }
+  @objc static func activate(_ id:String) {
+    queue.async {
+      if write(Data(id.utf8),to:"active") {
+        WidgetCenter.shared.reloadTimelines(ofKind:"ActiveFuelWidget")
+      }
+    }
+  }
   @objc static func save(_ text: String) {
     queue.async {
       guard var fields = try? JSONDecoder().decode([String:String].self, from: Data(text.utf8)) else { return }
@@ -58,7 +65,7 @@ class FuelSnapshotWriter: NSObject {
         _ = write(Data((key+"\n").utf8) + thumbnail, to:art)
       }
       if let data = try? JSONEncoder().encode(fields), write(data,to:"current."+id) {
-        WidgetCenter.shared.reloadTimelines(ofKind:"FuelWidget")
+        WidgetCenter.shared.reloadAllTimelines()
       }
     }
   }

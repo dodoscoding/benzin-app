@@ -1,9 +1,25 @@
 #import <React/RCTBridgeModule.h>
 #import <AVFAudio/AVFAudio.h>
-@interface FuelBridge : NSObject <RCTBridgeModule>
+#import <React/RCTEventEmitter.h>
+@interface FuelBridge : RCTEventEmitter <RCTBridgeModule>
 @end
 @implementation FuelBridge
 RCT_EXPORT_MODULE()
++ (BOOL)requiresMainQueueSetup { return NO; }
+- (NSArray<NSString *> *)supportedEvents { return @[@"BenzinAudioRoute"]; }
+- (void)startObserving {
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(routeChanged:) name:AVAudioSessionRouteChangeNotification object:nil];
+}
+- (void)stopObserving {
+  [NSNotificationCenter.defaultCenter removeObserver:self name:AVAudioSessionRouteChangeNotification object:nil];
+}
+- (void)routeChanged:(NSNotification *)note {
+  [self sendEventWithName:@"BenzinAudioRoute" body:nil];
+}
+RCT_EXPORT_METHOD(activate:(NSString *)value) {
+  Class writer = NSClassFromString(@"FuelSnapshotWriter");
+  if (writer) [writer performSelectorOnMainThread:@selector(activate:) withObject:value waitUntilDone:NO];
+}
 // Observe the system's active output only. Never activate audio or request a microphone.
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(route) {
   for (AVAudioSessionPortDescription *port in AVAudioSession.sharedInstance.currentRoute.outputs) {

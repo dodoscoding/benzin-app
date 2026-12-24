@@ -154,5 +154,17 @@
     "name": "Mercedes-Benz C 180 Coupé",
     "year": 2012,
     "png": "https://api.carimageryapi.com/img/6b/6b9e3c13cad27e00676b2c088ca2aaa73fcf3f21.png"
+  },
+  {
+    "id": "bmw-118i-f40-2020",
+    "name": "BMW 118i Hatchback (F40)",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/e1/e118e2cb2bcb8f6eaf6738a4bdd3429628f62868.png"
+  },
+  {
+    "id": "bmw-3-series-e90-2008",
+    "name": "BMW 3 Series Sedan (E90)",
+    "year": 2008,
+    "png": "https://api.carimageryapi.com/img/0b/0bb6f7391a720e01030f2295cebb6fca002fc7eb.png"
   }
 ]

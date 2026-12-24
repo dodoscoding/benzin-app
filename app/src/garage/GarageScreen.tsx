@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -24,6 +24,7 @@ import {
   type Finish,
 } from './garage';
 
+import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
 import { setArtwork } from '../widget/artwork';
 
@@ -32,6 +33,7 @@ const selectedKey = (id: number) =>
   id === 1 ? 'garage.v1.selection' : 'garage.v1.selection.' + id;
 const colorKey = (id: string) => 'garage.v1.color.' + id;
 const cacheKey = 'garage.v1.base';
+const recent = new Map<string, string>();
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -65,8 +67,16 @@ export function GarageImage({
   shareWithWidget?: boolean;
 }) {
   const { id, color } = finish;
+  const renderedKey = id + ':' + color;
   const [base, setBase] = useState<{ id: string; png: string }>();
-  const [image, setImage] = useState<{ id: string; color: string; uri: string }>();
+  const [image, setImage] = useState<{ id: string; color: string; uri: string } | undefined>(() => {
+    const uri = recent.get(renderedKey);
+    return uri ? { id, color, uri } : undefined;
+  });
+  useEffect(() => {
+    if (shareWithWidget && image?.id === id && image.color === color)
+      setArtwork({ id, color }, image.uri);
+  }, [image, shareWithWidget, id, color]);
   const [failed, fail] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -75,7 +85,9 @@ export function GarageImage({
     const timer = setTimeout(() => controller.abort(), 15000);
     async function run() {
       if (!retry) {
-        const value = await storage.getItemAsync(cacheKey).catch(() => null);
+        const value =
+          (await storage.getItemAsync(cacheKey + '.' + id).catch(() => null)) ??
+          (await storage.getItemAsync(cacheKey).catch(() => null));
         if (value?.startsWith(id + ':')) {
           if (active) setBase({ id, png: value.slice(id.length + 1) });
           return;
@@ -102,7 +114,8 @@ export function GarageImage({
         const png = paint(base.png, color);
         const uri = 'data:image/png;base64,' + png;
         setImage({ id, color, uri });
-        if (shareWithWidget) setArtwork({ id, color }, uri);
+        recent.set(id + ':' + color, uri);
+        if (recent.size > 5) recent.delete(recent.keys().next().value!);
         fail(false);
       } catch {
         fail(true);
@@ -112,7 +125,7 @@ export function GarageImage({
   }, [base, id, color, shareWithWidget]);
   useEffect(() => {
     if (base && image?.id === base.id)
-      void storage.setItemAsync(cacheKey, base.id + ':' + base.png).catch(() => {});
+      void storage.setItemAsync(cacheKey + '.' + base.id, base.id + ':' + base.png).catch(() => {});
   }, [base, image?.id]);
   if (failed)
     return (
@@ -153,7 +166,9 @@ export function Garage({
   initial,
   onExit,
   onSave,
+  onModel,
 }: {
+  onModel?: (model: Model) => void;
   initial?: Finish;
   onExit: () => void;
   onSave: (choice: Finish) => void;
@@ -163,7 +178,18 @@ export function Garage({
   const [id, choose] = useState(initial?.id);
   const [color, setColor] = useState(initial?.color ?? red);
   const car = findCar(id);
-  const results = search(query);
+  const results = useMemo(() => search(query), [query]);
+  const [limit, setLimit] = useState(20);
+  const models = useMemo(
+    () =>
+      onModel
+        ? searchModels(query).filter(
+            (m) => !results.some((r) => m.name === r.name && m.year === r.year),
+          )
+        : [],
+    [query, results, onModel],
+  );
+
   const input = {
     color: c.text,
     backgroundColor: c.panel,
@@ -262,9 +288,14 @@ export function Garage({
               placeholderTextColor={c.muted}
               style={input}
               value={query}
-              onChangeText={setQuery}
+              autoCorrect={false}
+              clearButtonMode="always"
+              onChangeText={(v) => {
+                setQuery(v);
+                setLimit(20);
+              }}
             />
-            {!results.length && (
+            {!results.length && !models.length && (
               <Text style={{ color: c.muted }}>Bu aramayla eşleşen araç yok.</Text>
             )}
             {results.map((item) => (
@@ -293,6 +324,28 @@ export function Garage({
                 <Text style={{ color: c.muted }}>{item.year}</Text>
               </Pressable>
             ))}
+            {!!models.length && (
+              <>
+                <Text style={{ color: c.muted, fontWeight: '600' }}>
+                  Diğer modeller · {models.length}
+                </Text>
+                <Text style={{ color: c.muted }}>Bu modellerde genel kasa görseli kullanılır.</Text>
+                {models.slice(0, limit).map((m) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={m.name}
+                    onPress={() => onModel?.(m)}
+                    style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                  >
+                    <Text style={{ flex: 1, color: c.text, fontSize: 16 }}>{m.name}</Text>
+                    <Text style={{ color: c.muted }}>{m.year ?? 'Seç'} ›</Text>
+                  </Pressable>
+                ))}
+                {limit < models.length && (
+                  <Button title="Daha fazla göster" onPress={() => setLimit(limit + 30)} />
+                )}
+              </>
+            )}
           </>
         )}
       </ScrollView>

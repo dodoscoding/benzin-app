@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
@@ -16,7 +16,8 @@ import { RecordsScreen } from './src/screens/RecordsScreen';
 import { stopTracking, forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 import { FleetScreen } from './src/screens/FleetScreen';
-import { cars, pending, fleet } from './src/db/fleet';
+import { observeVehicle } from './src/tracking/autoVehicle';
+import { cars, pending, fleet, selectCar } from './src/db/fleet';
 const STATUS_TEXT = {
   off: 'Takip kapalı',
   limited: 'Konum izni "Her Zaman" olmalı',
@@ -47,8 +48,19 @@ export default function App() {
   const [move, setMove] = useState<number>();
   const [, redraw] = useState(0);
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
-  const [busy, setBusy] = useState(false);
   const [tap, setTap] = useState<TappedQuestion>();
+  const [connected, setConnected] = useState<number>();
+  const switchTo = useCallback((id: number) => {
+    setTap(undefined);
+    setConnected(undefined);
+    if (fleet().active !== id) selectCar(id);
+  }, []);
+  const handleConnection = useEffectEvent((id?: number) => {
+    if (id && ((page === 'fleet' && !move) || page === 'settings')) switchTo(id);
+    else setConnected(id);
+  });
+  useEffect(() => observeVehicle((id) => handleConnection(id)), []);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>();
@@ -97,6 +109,9 @@ export default function App() {
     return (
       <CarScreens
         source={storedSource}
+        activeId={fleet().active}
+        onSwitch={switchTo}
+        connected={connected}
         onFleet={() => {
           setTap(undefined);
           setMove(undefined);
@@ -114,6 +129,7 @@ export default function App() {
         tap={tap}
         onFillUpTyped={offerNotifications}
         onRename={() => {
+          const id = fleet().active;
           const current = readHistory()?.car;
           if (!current) return;
           Alert.prompt(
@@ -124,6 +140,8 @@ export default function App() {
               {
                 text: 'Kaydet',
                 onPress: (value?: string) => {
+                  if (id !== fleet().active)
+                    return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
                   if (!value?.trim()) return Alert.alert('Araç adı boş olamaz.');
                   try {
                     if (saveCar({ ...current, name: value.trim() }, true))
