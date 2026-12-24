@@ -19,6 +19,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Feature | Current status |
 | --- | --- |
 | Automatic trip recording | After the driver allows location access, the app records distance, start and end times, and average moving speed in the background. |
+| When tracking can't work | A card on the main screen names the problem (location not allowed, location services off, not "Always", Precise Location off, or motion access off) and leads to where it can be fixed. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
@@ -96,7 +97,8 @@ FueLLog uses React Native, Expo, and TypeScript.
 
 | Source | Responsibility |
 | --- | --- |
-| [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events |
+| [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events, and keeps what stops tracking from working |
+| [Location problem](app/src/tracking/locationProblem.ts) | Turns what iOS reports into the one problem to show |
 | [Recorder](app/src/tracking/recorder.ts) and [store](app/src/tracking/store.ts) | Save points and recover unfinished drives after a relaunch |
 | [Storage](app/src/db/history.ts) and [its rules](app/src/db/rules.ts) | Keep the car, fill-ups, odometer and level readings on the phone, and refuse invalid entries |
 | [Trip calculations](app/src/tracking/trip.ts) | Filter GPS points and calculate distance and moving speed |

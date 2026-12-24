@@ -9,6 +9,7 @@ import { MainScreen } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
 import { StationCards } from './StationCards';
+import { TrackingCard } from './TrackingCard';
 import { latestTrip } from './main';
 import { useColors } from './colors';
 
@@ -32,6 +33,7 @@ export function CarScreens({
   tap,
   onFillUpTyped,
   onEnterLevel,
+  onAllowLocation,
   onExit,
 }: {
   source: HistorySource;
@@ -42,6 +44,8 @@ export function CarScreens({
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
   onEnterLevel?: () => void;
+  /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
+  onAllowLocation?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
@@ -63,11 +67,16 @@ export function CarScreens({
     onReading: () => setEntry({ kind: 'reading' }),
   };
   const answers = entry?.kind === 'fill' ? entry.answers : undefined;
-  const cards = questions && (
-    <StationCards
-      questions={questions}
-      onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
-    />
+  const cards = (
+    <>
+      {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
+      {questions && (
+        <StationCards
+          questions={questions}
+          onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
+        />
+      )}
+    </>
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>

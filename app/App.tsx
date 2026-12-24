@@ -22,7 +22,7 @@ import {
 
 const STATUS_TEXT = {
   off: 'Takip kapalı',
-  limited: 'Konum izni "Her Zaman" olmalı',
+  limited: 'Konum izni "Her Zaman" ve "Kesin Konum" açık olmalı',
   on: 'Takip açık',
 };
 
@@ -92,6 +92,10 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
+        onAllowLocation={() => {
+          setTap(undefined); // as below
+          setPage('locationIntro');
+        }}
         onEnterLevel={() => {
           setTap(undefined); // else it opens its form again on the way back
           setPage('levelForm');
