@@ -12,6 +12,7 @@ import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   forceMoving,
   startTracking,
@@ -38,7 +39,7 @@ export default function App() {
   const [first] = useState(firstPage);
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
   const [page, setPage] = useState<
-    'car' | 'carForm' | 'levelForm' | 'locationIntro' | undefined
+    'car' | 'carForm' | 'levelForm' | 'locationIntro' | 'settings' | undefined
   >(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
@@ -109,6 +110,8 @@ export default function App() {
   }
   if (page === 'locationIntro') return <LocationIntro onDone={() => setPage('car')} />;
 
+  if (page === 'settings') return <SettingsScreen onExit={leave} />;
+
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- preview only
@@ -132,6 +135,7 @@ export default function App() {
       <Button title="Takibi başlat" onPress={run(startTracking)} />
       <Button title="Aracım" onPress={openCar} />
       <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
+      <Button title="Ayarlar" onPress={() => setPage('settings')} />
       {__DEV__ && (
         <>
           <Button
