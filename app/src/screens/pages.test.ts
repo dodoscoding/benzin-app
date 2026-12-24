@@ -8,6 +8,10 @@ import {
   tutorialButtons,
 } from './pages';
 
+const broken = () => {
+  throw new Error('broken');
+};
+
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
     expect(openingPage(() => ({ car: {} }))).toEqual({ page: 'car', error: '' });
@@ -18,10 +22,7 @@ describe('where the app opens', () => {
   });
 
   it('is the test page with the error when the read fails', () => {
-    const read = () => {
-      throw new Error('broken');
-    };
-    expect(openingPage(read)).toEqual({ page: undefined, error: 'Error: broken' });
+    expect(openingPage(broken)).toEqual({ page: undefined, error: 'Error: broken' });
   });
 });
 
@@ -46,8 +47,12 @@ describe('where a tap on the widget leads', () => {
 
 describe('the tutorial', () => {
   it('leads to the car form without a car, and to the main screen with one', () => {
-    expect(pageAfterTutorial(null)).toBe('carForm');
-    expect(pageAfterTutorial({})).toBe('car');
+    expect(pageAfterTutorial(() => null)).toEqual({ page: 'carForm', error: '' });
+    expect(pageAfterTutorial(() => ({}))).toEqual({ page: 'car', error: '' });
+  });
+
+  it('is left for the test page with the error when the read fails', () => {
+    expect(pageAfterTutorial(broken)).toEqual({ page: undefined, error: 'Error: broken' });
   });
 
   it('stays through a tap on the widget', () => {
@@ -73,12 +78,22 @@ describe('the tutorial', () => {
 
 describe('where leaving the car form leads', () => {
   it('is the welcome screen without a car', () => {
-    expect(pageAfterCarForm('carForm', null)).toBe('welcome');
+    expect(pageAfterCarForm('carForm', () => null)).toEqual({ page: 'welcome', error: '' });
   });
 
-  it('is the test page with a car, or the main screen for the level form', () => {
-    expect(pageAfterCarForm('carForm', {})).toBeUndefined();
-    expect(pageAfterCarForm('levelForm', {})).toBe('car');
+  it('is the test page with a car', () => {
+    expect(pageAfterCarForm('carForm', () => ({}))).toEqual({ page: undefined, error: '' });
+  });
+
+  it('is the test page with the error when the read fails', () => {
+    expect(pageAfterCarForm('carForm', broken)).toEqual({
+      page: undefined,
+      error: 'Error: broken',
+    });
+  });
+
+  it('is the main screen for the level form, which needs no read', () => {
+    expect(pageAfterCarForm('levelForm', broken)).toEqual({ page: 'car', error: '' });
   });
 });
 

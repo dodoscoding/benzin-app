@@ -10,11 +10,14 @@ import { WelcomeScreen } from './WelcomeScreen';
 /** The welcome screen and the tutorial, with the liquid that leads from one into the other. */
 export function Intro({
   page,
+  reopened,
   onStart,
   onLeave,
   onTestPage,
 }: {
   page: 'welcome' | 'tutorial';
+  /** The tutorial was opened from the main screen. */
+  reopened: boolean;
   /** Shows the tutorial. */
   onStart: () => void;
   onLeave: () => void;
@@ -31,7 +34,7 @@ export function Intro({
           onTestPage={onTestPage}
         />
       ) : (
-        <Tutorial covered={rising} onLeave={onLeave} />
+        <Tutorial reopened={reopened} covered={rising} onLeave={onLeave} />
       )}
       {rising && <Curtain onCovered={onStart} onDone={() => setRising(false)} />}
     </View>

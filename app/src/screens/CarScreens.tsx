@@ -37,6 +37,7 @@ export function CarScreens({
   onFillUpTyped,
   onEnterLevel,
   onAllowLocation,
+  onHelp,
   onExit,
 }: {
   source: HistorySource;
@@ -49,6 +50,8 @@ export function CarScreens({
   onEnterLevel?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
+  /** Opens the tutorial. Without it, as in the previews, there is no question mark. */
+  onHelp?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
@@ -107,6 +110,7 @@ export function CarScreens({
           onFuel={() => setPage('fuel')}
           onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
+          onHelp={onHelp}
           {...buttons}
         />
       )}

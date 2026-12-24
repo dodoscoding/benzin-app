@@ -9,16 +9,20 @@ export type Page =
   | 'settings'
   | undefined;
 
-/**
- * Where the app opens: the main screen, or the welcome screen while there is no car. A failed read
- * opens the test page, which shows the error.
- */
-export function openingPage(readCar: () => unknown): { page: Page; error: string } {
+type Destination = { page: Page; error: string };
+
+/** A failed read of the history opens the test page, which shows the error. */
+function pageByCar(readCar: () => unknown, choose: (car: unknown) => Page): Destination {
   try {
-    return { page: readCar() ? 'car' : 'welcome', error: '' };
+    return { page: choose(readCar()), error: '' };
   } catch (e) {
     return { page: undefined, error: String(e) };
   }
+}
+
+/** Where the app opens: the main screen, or the welcome screen while there is no car. */
+export function openingPage(readCar: () => unknown): Destination {
+  return pageByCar(readCar, (car) => (car ? 'car' : 'welcome'));
 }
 
 /**
@@ -31,8 +35,8 @@ export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean)
 }
 
 /** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
-export function pageAfterTutorial(car: unknown): Page {
-  return car ? 'car' : 'carForm';
+export function pageAfterTutorial(readCar: () => unknown): Destination {
+  return pageByCar(readCar, (car) => (car ? 'car' : 'carForm'));
 }
 
 /**
@@ -53,9 +57,12 @@ export function tutorialButtons(
  * Where "Vazgeç" leads. The level form returns to the main screen, the car form to the test page it
  * was opened from, and without a car to the welcome screen.
  */
-export function pageAfterCarForm(form: 'carForm' | 'levelForm', car: unknown): Page {
-  if (form === 'levelForm') return 'car';
-  return car ? undefined : 'welcome';
+export function pageAfterCarForm(
+  form: 'carForm' | 'levelForm',
+  readCar: () => unknown,
+): Destination {
+  if (form === 'levelForm') return { page: 'car', error: '' };
+  return pageByCar(readCar, (car) => (car ? undefined : 'welcome'));
 }
 
 /**
