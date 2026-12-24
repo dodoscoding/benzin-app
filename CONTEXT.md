@@ -1,10 +1,10 @@
-# Benzin
+# FueLLog
 
-Benzin estimates the fuel left in a car, and how far it can still go, without connecting to the car.
+FueLLog estimates the fuel left in a car, and how far it can still go, without connecting to the car.
 
 ## Car images for version one
 
-The three transparent PNGs were generated for Benzin with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
+The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
 
 | Sedan | Hatchback | SUV |
 | --- | --- | --- |
