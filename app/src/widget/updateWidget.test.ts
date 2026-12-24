@@ -1,0 +1,174 @@
+/// <reference types="node" />
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { TripPoint } from '../tracking/trip';
+
+// The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
+let sqlite: DatabaseSync;
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync: (sql: string) => sqlite.exec(sql),
+    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
+    runSync(sql: string, params: SQLInputValue[] = []) {
+      const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
+      return { changes, lastInsertRowId: lastInsertRowid };
+    },
+    withTransactionSync(task: () => void) {
+      sqlite.exec('BEGIN');
+      try {
+        task();
+        sqlite.exec('COMMIT');
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  }),
+}));
+
+const updateSnapshot = vi.fn();
+/** The real widget keeps its content in UserDefaults, which refuses a null anywhere in it. */
+const store = (content: object) => {
+  if (JSON.stringify(content).includes(':null')) throw new Error('Exception in HostFunction');
+};
+vi.mock('./FuelWidget', () => ({ default: { updateSnapshot } }));
+const copyCarPictures = vi.fn(async (body: string) => ({ low: body + '.png' }));
+vi.mock('./pictures', () => ({ copyCarPictures }));
+
+const NOW = new Date(2026, 11, 24, 12, 0).getTime();
+const HOUR = 3_600_000;
+const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 } as const;
+
+/** 2 km of driving at 72 km/h. */
+const drive = (startedAt: number): TripPoint[] =>
+  Array.from({ length: 11 }, (_, i) => ({
+    id: `${startedAt}-${i}`,
+    time: startedAt + i * 10_000,
+    latitude: 41 + (i * 0.2) / 111.195,
+    longitude: 29,
+    accuracy: 5,
+    speed: 20,
+  }));
+
+/** Loads the app as a launch does, on the database as it is. */
+async function launch() {
+  vi.resetModules();
+  const history = await import('../db/history');
+  const store = await import('../tracking/store');
+  const { startWidgetUpdates } = await import('./updateWidget');
+  await startWidgetUpdates();
+  return { ...history, ...store };
+}
+type App = Awaited<ReturnType<typeof launch>>;
+
+/** The car, filled up to the top yesterday. */
+async function launchWithCar() {
+  const app = await launch();
+  app.saveCar(CAR);
+  app.fillUps.add({ time: NOW - 24 * HOUR, litres: 30, full: true });
+  await vi.waitFor(() => expect(sent()).toBeDefined());
+  return app;
+}
+
+function finishTrip(app: App, startedAt = NOW - HOUR) {
+  drive(startedAt).forEach((point) => app.tripStore.addPoint(point));
+  app.tripStore.closeOpenPoints({
+    startedAt,
+    endedAt: startedAt + 100_000,
+    distanceKm: 100,
+    averageMovingKmh: 100,
+  });
+}
+
+/** What the widget was sent last. */
+const sent = () => updateSnapshot.mock.lastCall?.[0];
+
+beforeEach(() => {
+  sqlite = new DatabaseSync(':memory:');
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  updateSnapshot.mockReset().mockImplementation(store);
+  copyCarPictures.mockClear();
+});
+
+it('sends nothing before a car is saved', async () => {
+  const app = await launch();
+  finishTrip(app);
+  expect(updateSnapshot).not.toHaveBeenCalled();
+  expect(app.listTrips()[0].widgetSentAt).toBeNull();
+});
+
+it('sends the car and its pictures as soon as it is saved, and again when it changes', async () => {
+  const log = vi.spyOn(console, 'error');
+  const app = await launch();
+  app.saveCar(CAR);
+  await vi.waitFor(() => expect(sent()).toBeDefined());
+  expect(sent()).toMatchObject({ name: 'C 200', range: '', car: { low: 'sedan.png' } });
+  expect(log).not.toHaveBeenCalled();
+
+  app.saveCar({ ...CAR, name: 'Duster', bodyType: 'suv' });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ car: { low: 'suv.png' } }));
+  expect(sent()).toMatchObject({ name: 'Duster', bodyType: 'suv' });
+});
+
+it('sends what a fill-up, a level reading and an odometer reading changed', async () => {
+  const app = await launchWithCar();
+  expect(sent()).toMatchObject({ range: '~710', percent: '%100', low: false });
+
+  app.levelReadings.add({ time: NOW - 2 * HOUR, level: 0.125 });
+  expect(sent()).toMatchObject({ range: '~90', percent: '%13', low: true });
+
+  app.fillUps.add({ time: NOW - HOUR, litres: 10, full: false });
+  expect(sent()).toMatchObject({ range: '~230', percent: '%33' });
+
+  app.odometerReadings.add({ time: NOW - 3 * HOUR, km: 1000 });
+  app.odometerReadings.add({ time: NOW, km: 1100 });
+  expect(sent()).toMatchObject({ range: '~170', updated: 'Güncelleme 12:00' });
+});
+
+it('sends a finished trip at once, saves when, and sends a trip marked "Başka araç"', async () => {
+  const app = await launchWithCar();
+  finishTrip(app);
+  // 100 km on the highway took about 6 of the 50 L, and highway driving reaches further.
+  expect(sent()).toMatchObject({ range: '~740', percent: '%88' });
+  const sentAt = Date.now();
+  expect(app.listTrips()[0].widgetSentAt).toBe(sentAt);
+
+  vi.setSystemTime(NOW + HOUR);
+  app.setNotMyCar(app.listTrips()[0].id, true);
+  expect(sent()).toMatchObject({ range: '~710', percent: '%100' });
+  expect(app.listTrips()[0].widgetSentAt).toBe(sentAt); // when the trip was first sent
+});
+
+it('sends the current content when the app starts again', async () => {
+  finishTrip(await launchWithCar());
+  updateSnapshot.mockReset();
+  await launch();
+  await vi.waitFor(() => expect(sent()).toMatchObject({ range: '~740' }));
+});
+
+it('saves the trip when the widget cannot be updated, and only logs that', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithCar();
+  updateSnapshot.mockImplementation(() => {
+    throw new Error('no widget');
+  });
+  finishTrip(app);
+  expect(app.listTrips()).toMatchObject([{ distanceKm: 100, widgetSentAt: null }]);
+  expect(log).toHaveBeenCalledWith('Widget not updated', expect.any(Error));
+  log.mockRestore();
+});
+
+it('tries the pictures again after they could not be copied', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  copyCarPictures.mockRejectedValueOnce(new Error('disk full'));
+  const app = await launch();
+  app.saveCar(CAR);
+  await vi.waitFor(() => expect(log).toHaveBeenCalled());
+  expect(updateSnapshot).not.toHaveBeenCalled();
+
+  app.levelReadings.add({ time: NOW, level: 0.5 });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%50' }));
+  log.mockRestore();
+});

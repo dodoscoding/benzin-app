@@ -48,6 +48,10 @@ export function listTrips(): SavedTrip[] {
   return db.getAllSync<SavedTrip>('SELECT * FROM trip ORDER BY id DESC');
 }
 
+/** Notes when the latest finished trip first reached the widget. */
 export function markWidgetSent(at: number): void {
-  db.runSync('UPDATE trip SET widgetSentAt = ? WHERE id = (SELECT MAX(id) FROM trip)', [at]);
+  db.runSync(
+    'UPDATE trip SET widgetSentAt = ? WHERE id = (SELECT MAX(id) FROM trip) AND widgetSentAt IS NULL',
+    [at],
+  );
 }
