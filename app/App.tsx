@@ -15,6 +15,7 @@ import { LocationIntro } from './src/screens/LocationIntro';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   forceMoving,
+  needsLocationIntro,
   startTracking,
   startTrackingIfAllowed,
   trackingStatus,
@@ -107,8 +108,14 @@ export default function App() {
   if (page === 'carForm' || page === 'levelForm') {
     const onExit = page === 'levelForm' ? () => setPage('car') : leave;
     const onSaved = (firstCar: boolean) => {
-      setPage(firstCar ? 'locationIntro' : 'car');
       startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
+      if (!firstCar) return setPage('car');
+      needsLocationIntro()
+        .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
+        .catch((e) => {
+          console.error('Location access not read', e);
+          setPage('car');
+        });
     };
     return <CarForm onSaved={onSaved} onExit={onExit} />;
   }

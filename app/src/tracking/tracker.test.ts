@@ -30,6 +30,7 @@ const provider = (state: object = {}) => ({
 const library = {
   ready: vi.fn(async (_config: unknown) => ({ isMoving: false })),
   start: vi.fn(async () => {}),
+  stop: vi.fn(async () => {}),
   getState: vi.fn(async () => ({ enabled: false })),
   getProviderState: vi.fn(async () => provider()),
   requestPermission: vi.fn(async (_permission: string) => STATUS.Always),
@@ -105,6 +106,21 @@ it.each(['NotDetermined', 'Restricted', 'Denied', 'WhenInUse'] as const)(
     void app.prepare();
     await app.startTrackingIfAllowed();
     expect(library.start).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['NotDetermined', true],
+  ['Denied', true],
+  ['WhenInUse', true],
+  ['Always', false],
+] as const)(
+  'explains location after the first car while access is %s: %s',
+  async (status, explains) => {
+    const app = await launch();
+    await app.prepare();
+    library.getProviderState.mockResolvedValueOnce({ ...provider(), status: STATUS[status] });
+    expect(await app.needsLocationIntro()).toBe(explains);
   },
 );
 
@@ -232,4 +248,26 @@ it.each([
   library.getState.mockResolvedValue({ enabled: true });
   library.getProviderState.mockResolvedValue(provider(state));
   expect(await app.trackingStatus()).toBe(status);
+});
+
+it.each(['launch', 'Devam'] as const)(
+  'switches the library off before %s while iOS has no answer, or it would ask by itself',
+  async (when) => {
+    const app = await launch();
+    const next = when === 'launch' ? library.ready : library.start;
+    if (when === 'Devam') await app.prepare();
+    library.getProviderState.mockResolvedValueOnce({ ...provider(), status: STATUS.NotDetermined });
+    await (when === 'launch' ? app.prepare() : app.startTracking());
+    expect(library.stop).toHaveBeenCalledOnce();
+    expect(library.stop.mock.invocationCallOrder[0]).toBeLessThan(
+      next.mock.invocationCallOrder[0],
+    );
+  },
+);
+
+it('leaves the library on when iOS has an answer', async () => {
+  const app = await launch();
+  await app.prepare();
+  await app.startTracking();
+  expect(library.stop).not.toHaveBeenCalled();
 });
