@@ -2,6 +2,7 @@ import BackgroundGeolocation, {
   type Location,
   type ProviderChangeEvent,
 } from 'react-native-background-geolocation';
+import { readHistory } from '../db/history';
 import type { TripRecorder } from './recorder';
 import type { TripPoint } from './trip';
 
@@ -29,6 +30,7 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
         disableElasticity: true, // keep 20 m spacing at speed, so curves are measured
         stopTimeout: 5,
         locationAuthorizationRequest: 'Always',
+        disableLocationAuthorizationAlert: true, // the app says what is wrong itself
       },
       app: { stopOnTerminate: false, startOnBoot: true },
       logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
@@ -52,6 +54,20 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
 export async function startTracking(): Promise<void> {
   await ready;
   await BackgroundGeolocation.start();
+}
+
+/**
+ * Starts tracking by itself once a car is saved and access is "Always", so no iOS window can open.
+ * With anything less, only the driver starts it, on the page that explains why. Call at launch, also
+ * one without a screen, and when the app returns to the front.
+ */
+export async function startTrackingIfAllowed(): Promise<void> {
+  await ready;
+  if (!readHistory()) return;
+  const { status } = await BackgroundGeolocation.getProviderState();
+  if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
+  const { enabled } = await BackgroundGeolocation.getState();
+  if (!enabled) await BackgroundGeolocation.start();
 }
 
 /** Forces a trip to start or stop. Only for simulator checks. */

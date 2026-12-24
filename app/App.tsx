@@ -11,7 +11,13 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
-import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
+import { LocationIntro } from './src/screens/LocationIntro';
+import {
+  forceMoving,
+  startTracking,
+  startTrackingIfAllowed,
+  trackingStatus,
+} from './src/tracking/tracker';
 
 const STATUS_TEXT = {
   off: 'Takip kapalı',
@@ -31,7 +37,9 @@ function firstPage(): { page?: 'car'; error: string } {
 export default function App() {
   const [first] = useState(firstPage);
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | undefined>(first.page);
+  const [page, setPage] = useState<
+    'car' | 'carForm' | 'levelForm' | 'locationIntro' | undefined
+  >(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -93,8 +101,13 @@ export default function App() {
   }
   if (page === 'carForm' || page === 'levelForm') {
     const onExit = page === 'levelForm' ? () => setPage('car') : leave;
-    return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
+    const onSaved = (firstCar: boolean) => {
+      setPage(firstCar ? 'locationIntro' : 'car');
+      startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
+    };
+    return <CarForm onSaved={onSaved} onExit={onExit} />;
   }
+  if (page === 'locationIntro') return <LocationIntro onDone={() => setPage('car')} />;
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
