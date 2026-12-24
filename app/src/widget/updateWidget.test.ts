@@ -116,6 +116,29 @@ it('asks for a car while there is none, also in place of an earlier car', async 
   ]);
 });
 
+it('asks for a car once, not again for every point of a trip without one', async () => {
+  const app = await launch();
+  drive(NOW - HOUR).forEach((point) => app.tripStore.addPoint(point));
+  for (let minute = 1; minute <= 30; minute++) {
+    vi.setSystemTime(NOW + minute * MINUTE);
+    addPoint(app);
+  }
+  expect(updateTimeline).toHaveBeenCalledTimes(1);
+});
+
+it('asks for a car again after that could not be sent', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  updateTimeline.mockImplementationOnce(() => {
+    throw new Error('no widget');
+  });
+  const app = await launch();
+  addPoint(app);
+  addPoint(app);
+  expect(updateTimeline).toHaveBeenCalledTimes(2);
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
+  log.mockRestore();
+});
+
 it('sends a car saved again right after there was none', async () => {
   const app = await launch();
   app.saveCar(CAR);

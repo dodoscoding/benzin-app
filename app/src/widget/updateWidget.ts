@@ -11,6 +11,8 @@ const copied = new Map<BodyType, CarPictures>();
 const TRIP_UPDATE_MS = 10 * 60_000;
 /** When the widget was last sent, and the history without the trip in progress at that time. */
 let last: { at: number; finished: string } | undefined;
+/** Whether the widget was asked for a car, and there has been none since. */
+let askedForCar = false;
 
 const report = (error: unknown) => console.error('Widget not updated', error);
 
@@ -29,8 +31,14 @@ function update(): void | Promise<void> {
       // In place of everything an earlier car left there, later texts included. The next car is
       // sent at once, even when it looks like the last one.
       last = undefined;
-      return FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+      // Once is enough: points of a trip change the history without a car too, and iOS only
+      // allows so many updates a day.
+      if (askedForCar) return;
+      FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+      askedForCar = true;
+      return;
     }
+    askedForCar = false;
     const body = history.car.bodyType;
     const car = copied.get(body);
     if (!car) {
