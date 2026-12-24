@@ -163,6 +163,7 @@ export function CarScreens({
           // Starts afresh once the app is seen: with that moment's level, frames and time limit.
           key={opening}
           waiting={opening === 'waiting'}
+          returning={opening === 'returning'}
           bar={tankBar}
           litres={fuel?.litres ?? null}
           capacity={tankLitres}

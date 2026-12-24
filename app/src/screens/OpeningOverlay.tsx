@@ -29,6 +29,8 @@ type Props = {
   low: boolean;
   /** The app isn't on screen yet: the black screen stands and no time passes. */
   waiting: boolean;
+  /** The main screen is in view, so the black screen fades in instead of cutting to it. */
+  returning: boolean;
   /** Called once it has nothing more to show, also when it failed. */
   onDone: () => void;
 };
@@ -66,28 +68,35 @@ function blend(from: string, to: string, p: number) {
   return `rgb(${[1, 3, 5].map((i) => Math.round(channel(from, i) * (1 - p) + channel(to, i) * p))})`;
 }
 
-function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
+function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
   const { target, percent } = tankDisplay(litres, capacity);
-  // As it was at the start: a change underneath doesn't restart it.
-  const [start] = useState(() => ({
-    screen: { width: window.width, height: window.height },
-    level: litres === null ? null : target,
-    percent,
-  }));
+  const level = litres === null ? null : target;
+  // As it was at the start: a change doesn't restart it.
+  const [screen] = useState(() => ({ width: window.width, height: window.height }));
   const [shown, setShown] = useState(() => ({
-    pose: openingAt(0, { ...start, bar: null, reduced: true }),
+    pose: openingAt(0, { screen, level, bar: null, reduced: true }),
     front: '',
     back: '',
   }));
-  const [skip] = useState(() => new Animated.Value(1));
+  // The whole overlay's opacity: up from 0 on a return, down to 0 when it is skipped.
+  const [skip] = useState(() => new Animated.Value(returning ? 0 : 1));
   const felt = useRef(false);
   const done = useRef(onDone);
+  // Live, as the bar underneath is: a location point can change it while this plays.
+  const live = useRef(level);
   useEffect(() => {
     done.current = onDone;
+    live.current = level;
   });
+
+  useEffect(() => {
+    if (!returning) return;
+    // Also with Reduce Motion, as a fade is no movement. A tap's own fade takes over from it.
+    Animated.timing(skip, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  }, [returning, skip]);
 
   useEffect(() => {
     if (waiting) return;
@@ -112,27 +121,30 @@ function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
         if (!reduced && t < SHRINK_AT) {
           bar.current?.measureInWindow((x, y, width, height) => {
             const box = { x, y, width, height };
-            place = barInView(box, start.screen) ? box : null;
+            place = barInView(box, screen) ? box : null;
           });
         }
-        const pose = openingAt(t, { ...start, bar: place, reduced });
+        const pose = openingAt(t, { screen, level: live.current, bar: place, reduced });
         const steps = Math.min(6, Math.floor((ms - last) * 0.06));
         if (steps > 0) {
           last = steps === 6 ? ms : last + steps / 0.06;
           for (let i = steps - 1; i >= 0; i--) follow(liquid, pose.level, t - i / 60);
         }
-        liquid.fraction = pose.level;
-        const drawn = {
-          ...liquid,
-          displacement: liquid.displacement.map((d) => d * pose.swell),
-        };
-        // The bar's own clock, so that both ripple alike while one fades into the other.
-        const time = ms / 1000;
-        setShown({
-          pose,
-          front: wave(drawn, pose.along, time, false, true, pose.across),
-          back: wave(drawn, pose.along, time, true, true, pose.across),
-        });
+        // Only as often as the springs move, so that a 120 Hz screen doesn't draw twice.
+        if (steps > 0 || pose.done) {
+          liquid.fraction = pose.level;
+          const drawn = {
+            ...liquid,
+            displacement: liquid.displacement.map((d) => d * pose.swell),
+          };
+          // The bar's own clock, so that both ripple alike while one fades into the other.
+          const time = ms / 1000;
+          setShown({
+            pose,
+            front: wave(drawn, pose.along, time, false, true, pose.across),
+            back: wave(drawn, pose.along, time, true, true, pose.across),
+          });
+        }
         if (pose.rested && !felt.current) {
           felt.current = true;
           liquidRested();
@@ -146,7 +158,7 @@ function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
     };
     raf = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(raf);
-  }, [waiting, reduced, bar, start]);
+  }, [waiting, reduced, bar, screen]);
 
   const end = () => {
     felt.current = true; // no tap for an opening that was skipped
@@ -166,8 +178,8 @@ function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
     <TankMarks
       width={frame.width}
       height={frame.height}
-      level={start.level ?? 0}
-      percent={start.percent}
+      level={level ?? 0}
+      percent={percent}
       color={color}
     />
   );
@@ -202,7 +214,7 @@ function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
             style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: pose.black }]}
           />
           {!!front && (
-            <Svg width={start.screen.width} height={start.screen.height}>
+            <Svg width={screen.width} height={screen.height}>
               <Defs>
                 <ClipPath id="opening">
                   <Path d={front} transform={turned} />
