@@ -112,6 +112,8 @@ function update(): void | Promise<void> {
  * with the app. Throws when it can't, unlike an ordinary update, so that deleting can say so.
  */
 export function clearWidget(): void {
+  // A new car may be there already, when a deletion that was interrupted is finished at a launch.
+  if (readHistory()) return;
   // First the content, so that the widget never points at a picture that is gone.
   askForCar();
   copied.clear();

@@ -47,7 +47,8 @@ export async function locationNeverAsked(): Promise<boolean> {
 
 /**
  * Safe to call on every launch, including launches iOS makes in the background. A setup that failed
- * is tried again by the next call that needs it.
+ * is tried again by the next call that needs it, so that the listeners get attached. The library's
+ * own start is not repeated by that: it counts as ready after the first try, until the app restarts.
  */
 export function prepareTracking(tripRecorder: TripRecorder): Promise<unknown> {
   recorder = tripRecorder;

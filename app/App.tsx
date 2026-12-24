@@ -205,6 +205,7 @@ export default function App() {
   if (page === 'carForm' || page === 'levelForm') {
     const onExit = () => follow(pageAfterCarForm(page, readHistory));
     const onSaved = (firstCar: boolean) => {
+      setError(''); // such as the test page asking for a car
       startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
       if (!firstCar) return setPage('car');
       needsLocationIntro()

@@ -4,6 +4,8 @@ import TSLocationManager
 
 /// The location library empties its tables, but the text of old positions stays in the freed pages
 /// of its databases, and it keeps the distance driven and a few positions in the app's settings.
+/// The folder and the keys are the library's own names, which it may change without notice. So its
+/// version is fixed in package.json: check these names with every update.
 public class LocationTracesModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LocationTraces")
