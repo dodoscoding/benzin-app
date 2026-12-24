@@ -27,6 +27,8 @@ type Props = {
   litres: number | null;
   capacity: number;
   low: boolean;
+  /** The app isn't on screen yet: the black screen stands and no time passes. */
+  waiting: boolean;
   /** Called once it has nothing more to show, also when it failed. */
   onDone: () => void;
 };
@@ -64,7 +66,7 @@ function blend(from: string, to: string, p: number) {
   return `rgb(${[1, 3, 5].map((i) => Math.round(channel(from, i) * (1 - p) + channel(to, i) * p))})`;
 }
 
-function Overlay({ bar, litres, capacity, low, onDone }: Props) {
+function Overlay({ bar, litres, capacity, low, waiting, onDone }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
@@ -88,13 +90,14 @@ function Overlay({ bar, litres, capacity, low, onDone }: Props) {
   });
 
   useEffect(() => {
+    if (waiting) return;
     const limit = setTimeout(() => done.current(), LIMIT_SECONDS * 1000);
     return () => clearTimeout(limit);
-  }, []);
+  }, [waiting]);
 
   useEffect(() => {
     // Until it is known, the black screen with the star stands, which both versions start with.
-    if (reduced === undefined) return;
+    if (waiting || reduced === undefined) return;
     const liquid = createLiquid();
     kick(liquid, 4);
     let place: Box | null = null,
@@ -143,7 +146,7 @@ function Overlay({ bar, litres, capacity, low, onDone }: Props) {
     };
     raf = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(raf);
-  }, [reduced, bar, start]);
+  }, [waiting, reduced, bar, start]);
 
   const end = () => {
     felt.current = true; // no tap for an opening that was skipped

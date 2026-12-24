@@ -1,4 +1,11 @@
-import { type ComponentRef, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ComponentRef,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Alert, SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
@@ -12,6 +19,7 @@ import { EntrySheet } from './EntrySheet';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
+import type { Opening } from './pages';
 import { useColors } from './colors';
 
 const images = {
@@ -35,7 +43,9 @@ export function CarScreens({
   source,
   questions,
   tap,
+  opening,
   onOpened,
+  onBusy,
   onFillUpTyped,
   onEnterLevel,
   onAllowLocation,
@@ -46,8 +56,11 @@ export function CarScreens({
   /** Without these, as in the previews, no station question is shown. */
   questions?: StationQuestions;
   tap?: Tap;
-  /** With it the opening plays over the main screen, and calls it once it is gone. */
+  /** The opening over the main screen. It calls onOpened once it is gone. */
+  opening?: Opening;
   onOpened?: () => void;
+  /** Says whether a form or another page is open in front of the main screen. */
+  onBusy?: (busy: boolean) => void;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
@@ -68,6 +81,8 @@ export function CarScreens({
     if (tap) setPage('main');
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
+  const busy = page !== 'main' || entry !== undefined;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
@@ -115,7 +130,7 @@ export function CarScreens({
           onFuel={() => setPage('fuel')}
           onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
-          tankRef={onOpened ? tankBar : undefined}
+          tankRef={opening ? tankBar : undefined}
           onHelp={onHelp}
           {...buttons}
         />
@@ -143,8 +158,11 @@ export function CarScreens({
   return (
     <>
       {screens}
-      {onOpened && (
+      {opening && onOpened && (
         <OpeningOverlay
+          // Starts afresh once the app is seen: with that moment's level, frames and time limit.
+          key={opening}
+          waiting={opening === 'waiting'}
           bar={tankBar}
           litres={fuel?.litres ?? null}
           capacity={tankLitres}

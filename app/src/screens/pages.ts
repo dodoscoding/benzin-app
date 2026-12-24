@@ -20,11 +20,6 @@ function pageByCar(readCar: () => unknown, choose: (car: unknown) => Page): Dest
   }
 }
 
-/** Whether the opening plays at a start, which only the main screen has. */
-export function playsOpening(page: Page) {
-  return page === 'car';
-}
-
 /** Where the app opens: the main screen, or the welcome screen while there is no car. */
 export function openingPage(readCar: () => unknown): Destination {
   return pageByCar(readCar, (car) => (car ? 'car' : 'welcome'));
@@ -77,4 +72,39 @@ export function pageAfterCarForm(
 export function startStep(car: unknown, neverAsked: boolean): 'needsCar' | 'explain' | 'start' {
   if (!car) return 'needsCar';
   return neverAsked ? 'explain' : 'start';
+}
+
+/** The opening over the main screen. 'waiting' holds the black screen until the app is seen. */
+export type Opening = 'waiting' | 'playing' | undefined;
+
+/** From this long in the background on, a return is greeted like a start. */
+const AWAY_MS = 10 * 60 * 1000;
+
+/**
+ * Whether the opening plays: the first time the app is on screen, and on a later return after long
+ * enough away. Only over the main screen, and never in the way of a driver who is busy.
+ */
+export function openingNow({
+  page,
+  onScreen,
+  seen,
+  awayMs,
+  tapped,
+  busy,
+}: {
+  page: Page;
+  /** False while iOS runs the app in the background. */
+  onScreen: boolean;
+  /** Whether it was on screen before. */
+  seen: boolean;
+  /** How long it was in the background, once it was seen. */
+  awayMs: number;
+  /** A station question's notification was tapped, which opens its form. */
+  tapped: boolean;
+  /** A form or another page is open in front of the main screen. */
+  busy: boolean;
+}): Opening {
+  if (page !== 'car' || tapped || busy) return undefined;
+  if (!seen) return onScreen ? 'playing' : 'waiting';
+  return onScreen && awayMs >= AWAY_MS ? 'playing' : undefined;
 }

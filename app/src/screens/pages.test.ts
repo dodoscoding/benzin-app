@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  openingNow,
   openingPage,
   pageAfterCarForm,
   pageAfterTutorial,
   pageAfterWidgetTap,
-  playsOpening,
   startStep,
   tutorialButtons,
 } from './pages';
@@ -27,11 +27,47 @@ describe('where the app opens', () => {
   });
 });
 
-it('plays the opening at a start with a saved car only', () => {
-  expect(playsOpening('car')).toBe(true);
-  // Without a car, and on the test page, which a failed read opens.
-  expect(playsOpening('welcome')).toBe(false);
-  expect(playsOpening(undefined)).toBe(false);
+describe('when the opening plays', () => {
+  const start = {
+    page: 'car',
+    onScreen: true,
+    seen: false,
+    awayMs: 0,
+    tapped: false,
+    busy: false,
+  } as const;
+  const back = { ...start, seen: true, awayMs: 600_000 };
+
+  it('is the first time the app is on screen', () => {
+    expect(openingNow(start)).toBe('playing');
+  });
+
+  it('waits, when the app started in the background', () => {
+    expect(openingNow({ ...start, onScreen: false })).toBe('waiting');
+  });
+
+  it('is a return after 10 minutes away, not one just under', () => {
+    expect(openingNow(back)).toBe('playing');
+    expect(openingNow({ ...back, awayMs: 599_999 })).toBeUndefined();
+  });
+
+  it('is not after a tapped notification', () => {
+    expect(openingNow({ ...start, tapped: true })).toBeUndefined();
+    expect(openingNow({ ...start, onScreen: false, tapped: true })).toBeUndefined();
+    expect(openingNow({ ...back, tapped: true })).toBeUndefined();
+  });
+
+  it('is not over another page or an open form', () => {
+    expect(openingNow({ ...back, busy: true })).toBeUndefined();
+    for (const page of ['tutorial', 'settings', 'carForm', 'levelForm', 'locationIntro'] as const) {
+      expect(openingNow({ ...back, page })).toBeUndefined();
+    }
+  });
+
+  it('is not without a car, or on the test page, which a failed read opens', () => {
+    expect(openingNow({ ...start, page: openingPage(() => null).page })).toBeUndefined();
+    expect(openingNow({ ...start, page: openingPage(broken).page })).toBeUndefined();
+  });
 });
 
 describe('where a tap on the widget leads', () => {

@@ -3,7 +3,7 @@ import { AppState, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
 import { tankDisplay } from './main';
-import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
+import { createLiquid, FULL, HEIGHT, settled, splash, step, still, wave } from './tank';
 
 /** The quarter marks and the percentage, as drawn once on the bar and once on its liquid. */
 export function TankMarks({
@@ -70,7 +70,7 @@ export function TankBar({
     onFill = low ? c.onAmber : c.onAccent;
   const { target, percent, label } = tankDisplay(litres, capacity, estimated);
   const [width, setWidth] = useState(0);
-  const [liquid] = useState(() => ({ ...createLiquid(), fraction: ref ? target : 0 }));
+  const [liquid] = useState(createLiquid);
   const touch = useRef<{
     id: number | string;
     x: number;
@@ -81,6 +81,8 @@ export function TankBar({
   const [frame, setFrame] = useState({ front: '', back: '', bubbles: liquid.drops });
   useEffect(() => {
     if (!width || reduced === undefined) return;
+    // Under the opening the liquid already stands where the opening lands.
+    if (ref) still(liquid, target);
     // With Reduce Motion the liquid rests until it is touched.
     const idle = !reduced && target > 0 && target < FULL;
     let last = 0,
@@ -125,7 +127,7 @@ export function TankBar({
       appState.remove();
       stop();
     };
-  }, [target, width, reduced, liquid]);
+  }, [ref, target, width, reduced, liquid]);
 
   const push = (x: number, y: number, force: number) => {
     splash(liquid, width, x, y, force);
