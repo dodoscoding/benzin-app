@@ -73,3 +73,73 @@ export function startStep(car: unknown, neverAsked: boolean): 'needsCar' | 'expl
   if (!car) return 'needsCar';
   return neverAsked ? 'explain' : 'start';
 }
+
+/**
+ * The opening over the main screen. 'waiting' holds the black screen until the app is seen,
+ * 'returning' fades to it, as the main screen is in view by then.
+ */
+export type Opening = 'waiting' | 'playing' | 'returning' | undefined;
+
+/** From this long in the background on, a return is greeted like a start. */
+const AWAY_MS = 10 * 60 * 1000;
+
+/**
+ * Whether the opening plays: the first time the app is on screen, and on a later return after long
+ * enough away. Only over the main screen, and never in the way of a driver who is busy.
+ */
+export function openingNow({
+  page,
+  onScreen,
+  seen,
+  awayMs,
+  tapped,
+  busy,
+}: {
+  page: Page;
+  /** False while iOS runs the app in the background. */
+  onScreen: boolean;
+  /** Whether it was on screen before. */
+  seen: boolean;
+  /** How long it was in the background, once it was seen. */
+  awayMs: number;
+  /** A station question's notification was tapped, which opens its form. */
+  tapped: boolean;
+  /** A form or another page is open in front of the main screen. */
+  busy: boolean;
+}): Opening {
+  if (page !== 'car' || tapped || busy) return undefined;
+  if (!seen) return onScreen ? 'playing' : 'waiting';
+  return onScreen && awayMs >= AWAY_MS ? 'returning' : undefined;
+}
+
+/** The opening and what decides the next one. */
+export type OpeningMemory = {
+  opening: Opening;
+  /** Whether the app was on screen yet. */
+  seen: boolean;
+  /** When it went to the background, until it is back. */
+  leftAt?: number;
+  /** A notification was tapped since then. */
+  tapped: boolean;
+};
+
+/** The memory after the app reports a state, also the one it launches in. */
+export function openingAfter(
+  memory: OpeningMemory,
+  { state, now, page, busy }: { state: string; now: number; page: Page; busy: boolean },
+): OpeningMemory {
+  const { seen, leftAt, tapped } = memory;
+  if (seen && state === 'background') {
+    return { opening: undefined, seen, leftAt: now, tapped: false };
+  }
+  // 'inactive' is no leaving (Control Center, the app switcher), so there is no coming back either.
+  if (seen && (state !== 'active' || leftAt === undefined)) return memory;
+  // iOS starts the app in the background for a trip.
+  const onScreen = state !== 'background';
+  const awayMs = now - (leftAt ?? now);
+  return {
+    opening: openingNow({ page, onScreen, seen, awayMs, tapped, busy }),
+    seen: onScreen,
+    tapped,
+  };
+}

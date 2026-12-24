@@ -1,4 +1,4 @@
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -190,6 +190,8 @@ type Props = Entries & {
   /** Offered while the fuel level is unknown. */
   onEnterLevel: () => void;
   onExitPreview?: () => void;
+  /** Set while the opening plays, which lands on the tank bar. */
+  tankRef?: Ref<ComponentRef<typeof View>>;
   onHelp?: () => void;
 };
 export function MainScreen({
@@ -206,6 +208,7 @@ export function MainScreen({
   onFill,
   onReading,
   onExitPreview,
+  tankRef,
   onHelp,
 }: Props) {
   const c = useColors();
@@ -263,6 +266,7 @@ export function MainScreen({
       )}
       <CarSlides image={image} reduced={reduced} />
       <TankBar
+        ref={tankRef}
         litres={fuel?.litres ?? null}
         capacity={capacity}
         low={low}

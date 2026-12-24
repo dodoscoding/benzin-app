@@ -16,7 +16,7 @@ import { deleteAllData } from './src/deleteAllData';
 import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
-import { onQuestionTapped } from './src/stations/notifications';
+import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
@@ -31,6 +31,7 @@ import {
   startStep,
   type Page,
 } from './src/screens/pages';
+import { useOpening } from './src/screens/useOpening';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
 import { Intro } from './src/screens/Intro';
 import {
@@ -52,6 +53,7 @@ export default function App() {
   const [first] = useState(() => openingPage(readHistory));
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
   const [page, setPage] = useState<Page>(first.page);
+  const { opening, onOpened, onTapped, onBusy } = useOpening(page, questionTapWaiting);
   // The tutorial as opened from the main screen, not on the way to the first car.
   const [reopened, setReopened] = useState(false);
   const typed = useRef(false);
@@ -98,10 +100,11 @@ export default function App() {
   useEffect(
     () =>
       onQuestionTapped((id) => {
+        onTapped();
         setTap({ question: stationQuestions.find(id) });
         openCar();
       }),
-    [openCar],
+    [openCar, onTapped],
   );
 
   // The widget opens the app by its URL. The URL is not read, so one from elsewhere can only show
@@ -178,6 +181,9 @@ export default function App() {
         source={storedSource}
         questions={stationQuestions}
         tap={tap}
+        opening={opening}
+        onOpened={onOpened}
+        onBusy={onBusy}
         onFillUpTyped={offerNotifications}
         onAllowLocation={() => {
           setTap(undefined); // as below

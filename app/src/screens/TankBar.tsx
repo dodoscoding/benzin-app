@@ -1,11 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { AppState, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
 import { tankDisplay } from './main';
-import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
+import { createLiquid, FULL, HEIGHT, settled, splash, step, still, wave } from './tank';
+
+/** The quarter marks and the percentage, as drawn once on the bar and once on its liquid. */
+export function TankMarks({
+  width,
+  height = HEIGHT,
+  level,
+  percent,
+  color,
+}: {
+  width: number;
+  height?: number;
+  level: number;
+  percent: string | null;
+  color: string;
+}) {
+  const labelX = level < 0.3 ? width * level + 20 : 22;
+  return (
+    <G fill={color}>
+      {[0.25, 0.5, 0.75].map((q) => (
+        <Rect
+          key={q}
+          x={width * q - 1}
+          y={height - (q === 0.5 ? 22 : 14)}
+          width={2}
+          height={q === 0.5 ? 22 : 14}
+        />
+      ))}
+      <Text
+        x={0}
+        y={0}
+        transform={'translate(' + labelX + ' ' + (height - 52) + ') scale(1.22 1)'}
+        fontWeight="600"
+        fontSize={56}
+      >
+        {percent}
+      </Text>
+    </G>
+  );
+}
 
 export function TankBar({
+  ref,
   litres,
   capacity,
   low,
@@ -14,6 +54,8 @@ export function TankBar({
   reduced,
   onSideways,
 }: {
+  /** Set while the opening plays: it lands on this bar, so the liquid starts at its level. */
+  ref?: Ref<ComponentRef<typeof View>>;
   /** Null when unknown: the bar is empty, with no percentage. */
   litres: number | null;
   capacity: number;
@@ -42,6 +84,8 @@ export function TankBar({
   const [frame, setFrame] = useState({ front: '', back: '', bubbles: liquid.drops });
   useEffect(() => {
     if (!width || reduced === undefined) return;
+    // Under the opening the liquid already stands where the opening lands.
+    if (ref) still(liquid, target);
     // With Reduce Motion the liquid rests until it is touched.
     const idle = !reduced && target > 0 && target < FULL;
     let last = 0,
@@ -86,7 +130,7 @@ export function TankBar({
       appState.remove();
       stop();
     };
-  }, [target, width, reduced, liquid]);
+  }, [ref, target, width, reduced, liquid]);
 
   const push = (x: number, y: number, force: number) => {
     splash(liquid, width, x, y, force);
@@ -99,31 +143,12 @@ export function TankBar({
   // Another finger may be on the bar too, so look for the one that holds the liquid.
   const heldIn = ({ nativeEvent }: GestureResponderEvent) =>
     nativeEvent.changedTouches.find((t) => t.identifier === touch.current?.id);
-  const labelX = target < 0.3 ? width * target + 20 : 22;
   const marks = (color: string) => (
-    <G fill={color}>
-      {[0.25, 0.5, 0.75].map((q) => (
-        <Rect
-          key={q}
-          x={width * q - 1}
-          y={HEIGHT - (q === 0.5 ? 22 : 14)}
-          width={2}
-          height={q === 0.5 ? 22 : 14}
-        />
-      ))}
-      <Text
-        x={0}
-        y={0}
-        transform={'translate(' + labelX + ' 84) scale(1.22 1)'}
-        fontWeight="600"
-        fontSize={56}
-      >
-        {percent}
-      </Text>
-    </G>
+    <TankMarks width={width} level={target} percent={percent} color={color} />
   );
   return (
     <View
+      ref={ref}
       accessible
       accessibilityRole="image"
       accessibilityLabel={label}

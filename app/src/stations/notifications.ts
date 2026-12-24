@@ -86,6 +86,11 @@ export function prepareNotifications(): void {
   if (early) handleResponse(early);
 }
 
+/** Whether a tap is waiting for the screens: it launched the app, or came before they were there. */
+export function questionTapWaiting(): boolean {
+  return waitingTap !== undefined;
+}
+
 /**
  * Passes the question of a tapped notification to the screens, also one tapped before they were
  * there. The same tap can come twice. Returns a function that stops this.
