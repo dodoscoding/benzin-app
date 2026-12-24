@@ -72,15 +72,13 @@ export function CarScreens({
       <StatusBar style="auto" />
       {page === 'trips' ? (
         <TripsScreen trips={trips} back={back} onSetExcluded={source.setNotMyCar} />
-      ) : page === 'fuel' || !fuel || updatedAt === null ? (
-        // The main screen can't show an unknown level yet, so the fuel page stands in for it.
+      ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}
           tankLitres={tankLitres}
           fillUps={history.fillUps}
           Dial={PreviewDial}
-          cards={page === 'fuel' ? undefined : cards}
-          back={page === 'fuel' ? back : onExit}
+          back={back}
           {...buttons}
         />
       ) : (
@@ -88,9 +86,8 @@ export function CarScreens({
           name={name}
           image={images[bodyType]}
           updatedAt={updatedAt}
-          level={fuel.litres}
+          fuel={fuel}
           capacity={tankLitres}
-          rangeKm={fuel.rangeKm}
           lastTrip={latestTrip(trips)}
           cards={cards}
           onTrips={() => setPage('trips')}
