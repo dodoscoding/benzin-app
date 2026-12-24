@@ -14,7 +14,7 @@ const TEXT: Record<LocationProblem, string> = {
     'Konum izni yalnızca uygulamayı kullanırken açık, yolculukların kaydedilmeyebilir. Konum’u “Her Zaman” yap.',
   reducedAccuracy: '“Kesin Konum” kapalı, yolculukların kaydedilmiyor. Konum’a girip aç.',
   motionOff:
-    '“Hareket ve Fitness” kapalı, yolculukların geç kaydedilebilir ya da kaçabilir. Bu izni aç.',
+    '“Hareket ve Fitness” kapalı, yolculukların geç kaydedilebilir ya da hiç kaydedilmeyebilir. Bu izni aç.',
 };
 
 /** Names what stops tracking and leads to where it is fixed. Plain until #17, and not dismissable. */

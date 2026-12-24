@@ -53,7 +53,7 @@ cd app
 npx expo run:ios --device
 ```
 
-1. Open FueLLog. The first time, it opens on the car form: [save your car](#use-your-own-car). The page that follows explains why the app needs your location. Tap **Devam**, allow motion access and set location access to **Always**. **Şimdi değil** skips this: fill-ups and km entries still work, but no trips are recorded. If your car was saved before this page existed, tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page instead: the app opens on the main screen, where you hold the car name to get there. **Takip açık** there means tracking is on. Once a car is saved and access is **Always**, tracking also starts by itself when the app opens.
+1. Open FueLLog. The first time, it opens on the car form: [save your car](#use-your-own-car). The page that follows explains why the app needs your location. Tap **Devam**, allow motion access and set location access to **Always**. **Şimdi değil** skips this: fill-ups and km entries still work, but no trips are recorded. If your car was saved before this page existed, tap **İzin ver** on the card on the main screen instead: it opens that page. Hold the car name to reach **Sürüş testi**, where **Takip açık** means tracking is on. Once a car is saved and access is **Always**, tracking also starts by itself when the app opens.
 2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 

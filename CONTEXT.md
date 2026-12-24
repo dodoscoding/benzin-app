@@ -57,7 +57,7 @@ The car's general shape. The user chooses it during setup. It determines the car
 _Avoid_: Category, segment, class
 
 **Tracking**:
-The automatic recording of trips. It is "off" when no trip can be recorded, and "limited" when iOS allows too little for it to be reliable.
+The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
 _Avoid_: GPS, location service
 
 ### Fuel history

@@ -14,15 +14,33 @@ export function deleteExportFiles(): void {
   if (dir.exists) dir.delete();
 }
 
-let sharing = false;
+/** For a launch: the app may have been killed while the share sheet was open. */
+export function deleteLeftoverExports(): void {
+  try {
+    deleteExportFiles();
+  } catch (error) {
+    // The next launch or export tries again.
+    console.error('Export file not deleted', error);
+  }
+}
+
+/** Two taps this close together open one sheet. */
+const DOUBLE_TAP_MS = 1000;
+/**
+ * When the share that is under way began. Not a flag: React Native never answers when an activity is
+ * cancelled inside the sheet, and that share must not block every later one.
+ */
+let sharingSince: number | undefined;
 
 /**
  * Writes the history to a file, hands it to the iOS share sheet and deletes it, however that ends.
- * Does nothing while a sheet is already open. Resolves to 'noCar' when there is nothing to share.
+ * Does nothing right after another call whose sheet is still opening. Resolves to 'noCar' when there
+ * is nothing to share.
  */
 export async function shareExport(withLocations: boolean): Promise<'noCar' | void> {
-  if (sharing) return;
-  sharing = true;
+  const now = Date.now();
+  if (sharingSince !== undefined && Math.abs(now - sharingSince) < DOUBLE_TAP_MS) return;
+  sharingSince = now;
   try {
     deleteExportFiles();
     const data = exportData(withLocations);
@@ -32,12 +50,10 @@ export async function shareExport(withLocations: boolean): Promise<'noCar' | voi
     file.write(JSON.stringify(data));
     await Share.share({ url: file.uri });
   } finally {
-    sharing = false;
-    try {
-      deleteExportFiles();
-    } catch (e) {
-      // The next export removes it. The driver's sharing didn't fail.
-      console.error('Export file not deleted', e);
+    // An older share that answers late leaves the newer one's file alone.
+    if (sharingSince === now) {
+      sharingSince = undefined;
+      deleteLeftoverExports(); // the driver's sharing didn't fail
     }
   }
 }

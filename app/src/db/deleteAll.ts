@@ -2,8 +2,9 @@ import { db } from './database';
 
 /**
  * Empties every table, all or none. The list comes from the database, so that a table added later
- * can't be forgotten. `sqlite_sequence` stays, so that no station question's number is used again
- * and an old notification can't answer a new question.
+ * can't be forgotten. Of `sqlite_sequence`, which tells how many rows there were, only the station
+ * questions' count stays: their numbers are never used again, so that an old notification can't
+ * answer a new question.
  */
 export function emptyTables(): void {
   db.withTransactionSync(() => {
@@ -13,6 +14,7 @@ export function emptyTables(): void {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'",
     );
     for (const { name } of tables) db.execSync(`DELETE FROM "${name}"`);
+    db.execSync("DELETE FROM sqlite_sequence WHERE name <> 'station_question'");
   });
 }
 
