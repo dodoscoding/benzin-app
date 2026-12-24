@@ -23,8 +23,15 @@ import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
 import { MESSAGES } from './src/screens/entries';
-import { openingPage, pageAfterWidgetTap, startStep, type Page } from './src/screens/pages';
+import {
+  openingPage,
+  pageAfterCarForm,
+  pageAfterWidgetTap,
+  startStep,
+  type Page,
+} from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import {
   forceMoving,
   locationNeverAsked,
@@ -126,7 +133,7 @@ export default function App() {
         setError('');
         setTap(undefined);
         setPreview(undefined);
-        setPage('carForm');
+        setPage('welcome');
         return;
       }
       setPage('settings'); // to try again
@@ -142,6 +149,9 @@ export default function App() {
         <Text accessibilityRole="alert">Siliniyor…</Text>
       </View>
     );
+  }
+  if (page === 'welcome') {
+    return <WelcomeScreen onStart={() => setPage('carForm')} onTestPage={leave} />;
   }
   if (page === 'car') {
     return (
@@ -163,7 +173,11 @@ export default function App() {
     );
   }
   if (page === 'carForm' || page === 'levelForm') {
-    const onExit = page === 'levelForm' ? () => setPage('car') : leave;
+    const onExit = () => {
+      const next = pageAfterCarForm(page, readHistory());
+      if (next) setPage(next);
+      else leave();
+    };
     const onSaved = (firstCar: boolean) => {
       startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
       if (!firstCar) return setPage('car');

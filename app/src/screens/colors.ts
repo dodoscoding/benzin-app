@@ -13,7 +13,8 @@ const light = {
   amber: '#a85a00',
   onAmber: '#fff8ee',
 };
-const dark = {
+/** Also for the screens that are black in both themes. */
+export const dark = {
   bg: '#12171f',
   panel: '#1f2733',
   line: '#323d4c',

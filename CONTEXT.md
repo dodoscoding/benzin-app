@@ -33,7 +33,7 @@ The brief branded moment that repeats when the driver opens the app after being 
 _Avoid_: Front page, welcome screen (that is shown once), loading screen
 
 **Welcome screen** (Karşılama):
-The first screen a new driver sees, once, before adding a car.
+The first screen while no car is saved: at every start until one is, and again after all data was deleted.
 _Avoid_: Front page, home, landing page, main screen
 
 **Tutorial** (Nasıl çalışır?):

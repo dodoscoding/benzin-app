@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { openingPage, pageAfterWidgetTap, startStep } from './pages';
+import { openingPage, pageAfterCarForm, pageAfterWidgetTap, startStep } from './pages';
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
     expect(openingPage(() => ({ car: {} }))).toEqual({ page: 'car', error: '' });
   });
 
-  it('is the car form without a car', () => {
-    expect(openingPage(() => null)).toEqual({ page: 'carForm', error: '' });
+  it('is the welcome screen without a car', () => {
+    expect(openingPage(() => null)).toEqual({ page: 'welcome', error: '' });
   });
 
   it('is the test page with the error when the read fails', () => {
@@ -23,7 +23,9 @@ describe('where a tap on the widget leads', () => {
     expect(pageAfterWidgetTap(undefined, 'car', false)).toBe('car');
     expect(pageAfterWidgetTap('carForm', 'car', false)).toBe('car');
     expect(pageAfterWidgetTap('levelForm', 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap(undefined, 'carForm', false)).toBe('carForm');
+    expect(pageAfterWidgetTap(undefined, 'welcome', false)).toBe('welcome');
+    expect(pageAfterWidgetTap('welcome', 'welcome', false)).toBe('welcome');
+    expect(pageAfterWidgetTap('carForm', 'welcome', false)).toBe('welcome');
     expect(pageAfterWidgetTap('car', undefined, false)).toBeUndefined();
   });
 
@@ -31,6 +33,18 @@ describe('where a tap on the widget leads', () => {
     expect(pageAfterWidgetTap('carForm', 'car', true)).toBe('carForm');
     expect(pageAfterWidgetTap('levelForm', 'car', true)).toBe('levelForm');
     expect(pageAfterWidgetTap(undefined, 'car', true)).toBe('car');
+    expect(pageAfterWidgetTap('carForm', 'welcome', true)).toBe('carForm');
+  });
+});
+
+describe('where leaving the car form leads', () => {
+  it('is the welcome screen without a car', () => {
+    expect(pageAfterCarForm('carForm', null)).toBe('welcome');
+  });
+
+  it('is the test page with a car, or the main screen for the level form', () => {
+    expect(pageAfterCarForm('carForm', {})).toBeUndefined();
+    expect(pageAfterCarForm('levelForm', {})).toBe('car');
   });
 });
 

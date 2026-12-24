@@ -1,0 +1,15 @@
+import * as Haptics from 'expo-haptics';
+
+// The only file that uses expo-haptics. iOS itself respects the driver's haptics setting, and a
+// failure is nothing the driver needs to hear about.
+function impact(style: Haptics.ImpactFeedbackStyle) {
+  try {
+    Haptics.impactAsync(style).catch(() => {});
+  } catch {}
+}
+
+/** "Başla": one firm tap. */
+export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
+
+/** Liquid coming to rest: one very soft tap. */
+export const liquidRested = () => impact(Haptics.ImpactFeedbackStyle.Soft);
