@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -32,9 +32,19 @@ const BODY_TYPES: [BodyType, string][] = [
 ];
 
 /** Saves or changes the car. A plain stand-in until the setup screen (#17) replaces it. */
-export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () => void }) {
+export function CarForm({
+  onSaved,
+  onExit,
+  onTyped,
+}: {
+  onSaved: (firstCar: boolean) => void;
+  onExit: () => void;
+  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  onTyped: (typed: boolean) => void;
+}) {
   const c = useColors();
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
+  const [isFirstCar] = useState(() => !readHistory());
   // Decided once, so the question stays while a failed save is tried again.
   const [asksLevel] = useState(() => {
     const history = readHistory();
@@ -42,7 +52,9 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
   });
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => () => onTyped(false), [onTyped]);
   const change = (changed: Partial<CarFields>) => {
+    onTyped(true);
     setFields({ ...fields, ...changed });
     setError('');
   };
@@ -61,7 +73,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
       } else if (problem === 'levelNotSaved') {
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
       } else if (problem) setError(CAR_MESSAGES[problem]);
-      else onSaved();
+      else onSaved(isFirstCar);
     } catch (e) {
       console.error('Car not saved', e);
       setError('Kaydedilemedi. Tekrar dene.');
@@ -107,6 +119,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
             <LevelGauge
               level={level}
               onChange={(chosen) => {
+                onTyped(true);
                 setLevel(chosen);
                 setError('');
               }}

@@ -9,6 +9,7 @@ import { MainScreen } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
 import { StationCards } from './StationCards';
+import { TrackingCard } from './TrackingCard';
 import { latestTrip } from './main';
 import { useColors } from './colors';
 
@@ -22,8 +23,11 @@ type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
-/** A tapped notification. Without a question when that is closed already. A new object each time. */
-export type TappedQuestion = { question?: StationQuestion };
+/**
+ * A tapped notification or widget, which shows the main screen. Without a question for the widget,
+ * or when the notification's is closed already. A new object each time.
+ */
+export type Tap = { question?: StationQuestion };
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
@@ -32,22 +36,25 @@ export function CarScreens({
   tap,
   onFillUpTyped,
   onEnterLevel,
+  onAllowLocation,
   onExit,
 }: {
   source: HistorySource;
   /** Without these, as in the previews, no station question is shown. */
   questions?: StationQuestions;
-  tap?: TappedQuestion;
+  tap?: Tap;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
   onEnterLevel?: () => void;
+  /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
+  onAllowLocation?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
-  const [handledTap, setHandledTap] = useState<TappedQuestion>();
+  const [handledTap, setHandledTap] = useState<Tap>();
   if (tap !== handledTap) {
     setHandledTap(tap);
     if (tap) setPage('main');
@@ -63,11 +70,16 @@ export function CarScreens({
     onReading: () => setEntry({ kind: 'reading' }),
   };
   const answers = entry?.kind === 'fill' ? entry.answers : undefined;
-  const cards = questions && (
-    <StationCards
-      questions={questions}
-      onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
-    />
+  const cards = (
+    <>
+      {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
+      {questions && (
+        <StationCards
+          questions={questions}
+          onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
+        />
+      )}
+    </>
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>

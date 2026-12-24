@@ -1,10 +1,10 @@
-# Benzin
+# FueLLog
 
-Benzin estimates the fuel left in a car, and how far it can still go, without connecting to the car.
+FueLLog estimates the fuel left in a car, and how far it can still go, without connecting to the car.
 
 ## Car images for version one
 
-The three transparent PNGs were generated for Benzin with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
+The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
 
 | Sedan | Hatchback | SUV |
 | --- | --- | --- |
@@ -72,6 +72,10 @@ _Avoid_: Zoom, crop
 The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
 _Avoid_: Category, segment, class
 
+**Tracking**:
+The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
+_Avoid_: GPS, location service
+
 ### Fuel history
 
 **City trip / Highway trip** (Şehir içi / Şehir dışı):
@@ -121,3 +125,7 @@ _Avoid_: Cycle, period
 **Correction** (Düzeltme):
 An entry that checks the estimate against the real car: a full fill-up, a level reading or an accepted odometer reading. A partial fill-up is not one.
 _Avoid_: Update, sync
+
+**Export** (Verileri paylaş):
+The file with the driver's whole history, with or without GPS points. It never holds a station question.
+_Avoid_: Backup (it can't be imported), report
