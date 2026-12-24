@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   openingPage,
   pageAfterCarForm,
+  pageAfterTutorial,
   pageAfterWidgetTap,
   playsOpening,
   startStep,
+  tutorialButtons,
 } from './pages';
+
+const broken = () => {
+  throw new Error('broken');
+};
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
@@ -17,10 +23,7 @@ describe('where the app opens', () => {
   });
 
   it('is the test page with the error when the read fails', () => {
-    const read = () => {
-      throw new Error('broken');
-    };
-    expect(openingPage(read)).toEqual({ page: undefined, error: 'Error: broken' });
+    expect(openingPage(broken)).toEqual({ page: undefined, error: 'Error: broken' });
   });
 });
 
@@ -50,14 +53,55 @@ describe('where a tap on the widget leads', () => {
   });
 });
 
-describe('where leaving the car form leads', () => {
-  it('is the welcome screen without a car', () => {
-    expect(pageAfterCarForm('carForm', null)).toBe('welcome');
+describe('the tutorial', () => {
+  it('leads to the car form without a car, and to the main screen with one', () => {
+    expect(pageAfterTutorial(() => null)).toEqual({ page: 'carForm', error: '' });
+    expect(pageAfterTutorial(() => ({}))).toEqual({ page: 'car', error: '' });
   });
 
-  it('is the test page with a car, or the main screen for the level form', () => {
-    expect(pageAfterCarForm('carForm', {})).toBeUndefined();
-    expect(pageAfterCarForm('levelForm', {})).toBe('car');
+  it('is left for the test page with the error when the read fails', () => {
+    expect(pageAfterTutorial(broken)).toEqual({ page: undefined, error: 'Error: broken' });
+  });
+
+  it('stays through a tap on the widget', () => {
+    expect(pageAfterWidgetTap('tutorial', 'welcome', false)).toBe('tutorial');
+    expect(pageAfterWidgetTap('tutorial', 'car', false)).toBe('tutorial');
+  });
+
+  it('says "Geç" and "Sonraki", and "Aracını ekle" on the last of its pages', () => {
+    expect(tutorialButtons(0, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 1 });
+    expect(tutorialButtons(1, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 2 });
+    expect(tutorialButtons(2, 3, false)).toEqual({ skip: 'Geç', button: 'Aracını ekle' });
+  });
+
+  it('says "Kapat" and "Tamam" when it was reopened', () => {
+    expect(tutorialButtons(0, 3, true)).toEqual({ skip: 'Kapat', button: 'Sonraki', next: 1 });
+    expect(tutorialButtons(2, 3, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
+  });
+
+  it('keeps "Sonraki" while it has only one page', () => {
+    expect(tutorialButtons(0, 1, false)).toEqual({ skip: 'Geç', button: 'Sonraki' });
+  });
+});
+
+describe('where leaving the car form leads', () => {
+  it('is the welcome screen without a car', () => {
+    expect(pageAfterCarForm('carForm', () => null)).toEqual({ page: 'welcome', error: '' });
+  });
+
+  it('is the test page with a car', () => {
+    expect(pageAfterCarForm('carForm', () => ({}))).toEqual({ page: undefined, error: '' });
+  });
+
+  it('is the test page with the error when the read fails', () => {
+    expect(pageAfterCarForm('carForm', broken)).toEqual({
+      page: undefined,
+      error: 'Error: broken',
+    });
+  });
+
+  it('is the main screen for the level form, which needs no read', () => {
+    expect(pageAfterCarForm('levelForm', broken)).toEqual({ page: 'car', error: '' });
   });
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -28,6 +28,8 @@ export function WelcomeScreen({
 }) {
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  // A second tap, while the liquid rises, does nothing.
+  const started = useRef(false);
   // Where the space around the button starts, measured, as it grows with the text size.
   const [buttonSpace, setButtonSpace] = useState(0);
   const rest = buttonSpace ? restLevel(height, buttonSpace) : 0;
@@ -109,6 +111,8 @@ export function WelcomeScreen({
           <Pressable
             accessibilityRole="button"
             onPress={() => {
+              if (started.current) return;
+              started.current = true;
               startPressed();
               onStart();
             }}

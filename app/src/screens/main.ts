@@ -8,14 +8,14 @@ export function rangeDisplay(km: number) {
 }
 
 /** The tank bar. A null level is unknown, which is not the same as an empty tank. */
-export function tankDisplay(litres: number | null, capacity: number) {
+export function tankDisplay(litres: number | null, capacity: number, estimated = false) {
   if (litres === null) return { target: 0, percent: null, label: 'Yakıt seviyesi bilinmiyor' };
   const target = Math.min(1, Math.max(0, litres / capacity));
   const percent = tankPercent(litres, capacity);
   return {
     target,
-    percent: '%' + percent,
-    label: 'Depo yüzde ' + percent + ' dolu, ' + number(litres, 1) + ' litre',
+    percent: (estimated ? '~%' : '%') + percent,
+    label: `Depo ${estimated ? 'yaklaşık ' : ''}yüzde ${percent} dolu, ${number(litres, 1)} litre`,
   };
 }
 

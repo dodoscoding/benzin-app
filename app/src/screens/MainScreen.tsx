@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type ImageSourcePropType,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -18,11 +19,13 @@ import { useLocalDay } from './useLocalDay';
 import { fuelDisplay, updateText } from './main';
 
 const paths = {
+  ok: 'm5 13 4 4L19 7',
   pump: 'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',
   meter: 'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',
   next: 'm9 6 6 6-6 6',
   back: 'm15 5-7 7 7 7',
   close: 'M6 6l12 12M18 6 6 18',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3q-1 .5-1 1.7m0 3h.01',
 };
 export function Icon({
   name,
@@ -189,6 +192,7 @@ type Props = Entries & {
   onExitPreview?: () => void;
   /** Set while the opening plays, which lands on the tank bar. */
   tankRef?: Ref<ComponentRef<typeof View>>;
+  onHelp?: () => void;
 };
 export function MainScreen({
   name,
@@ -205,9 +209,11 @@ export function MainScreen({
   onReading,
   onExitPreview,
   tankRef,
+  onHelp,
 }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
@@ -225,6 +231,8 @@ export function MainScreen({
       <Pressable
         onLongPress={onExitPreview}
         disabled={!onExitPreview}
+        // Reaches the top of the page, so VoiceOver reads it before the question mark beside it.
+        style={s.name}
         accessibilityHint={onExitPreview ? 'Sürüş testine dönmek için basılı tut' : undefined}
       >
         <Text
@@ -235,12 +243,27 @@ export function MainScreen({
             fontWeight: '600',
             letterSpacing: -0.2,
             color: c.text,
+            paddingRight: onHelp ? 30 : 0, // clear of the question mark
           }}
         >
           {name}
         </Text>
         {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
       </Pressable>
+      {onHelp && (
+        // Lies over the page, so nothing below moves for it. Centred on the name's first line.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Nasıl çalışır?"
+          onPress={onHelp}
+          style={({ pressed }) => [
+            s.help,
+            { top: Math.max(0, 14 * fontScale - 14), opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Icon name="help" size={22} color={c.muted} />
+        </Pressable>
+      )}
       <CarSlides image={image} reduced={reduced} />
       <TankBar
         ref={tankRef}
@@ -332,6 +355,15 @@ export function MainScreen({
 
 const s = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8, paddingBottom: 4 },
+  name: { marginTop: -8, paddingTop: 8 },
+  help: {
+    position: 'absolute',
+    right: 11,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   text: { fontSize: 15, lineHeight: 21 },
   strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', flexShrink: 1 },
   small: { fontSize: 13, lineHeight: 20 },

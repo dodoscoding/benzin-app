@@ -26,13 +26,14 @@ import { MESSAGES } from './src/screens/entries';
 import {
   openingPage,
   pageAfterCarForm,
+  pageAfterTutorial,
   pageAfterWidgetTap,
   playsOpening,
   startStep,
   type Page,
 } from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
-import { WelcomeScreen } from './src/screens/WelcomeScreen';
+import { Intro } from './src/screens/Intro';
 import {
   forceMoving,
   locationNeverAsked,
@@ -55,6 +56,8 @@ export default function App() {
   // The one place that decides to play the opening. Leaving the main screen ends it for good.
   const [opening, setOpening] = useState(() => playsOpening(first.page));
   if (opening && page !== 'car') setOpening(false);
+  // The tutorial as opened from the main screen, not on the way to the first car.
+  const [reopened, setReopened] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
@@ -128,6 +131,11 @@ export default function App() {
     setPage(undefined);
     setTap(undefined);
   };
+  const follow = (to: ReturnType<typeof openingPage>) => {
+    if (to.error) setError(to.error);
+    if (to.page) setPage(to.page);
+    else leave();
+  };
   const deleteData = () => {
     setDeleting(true);
     void deleteAllData().then((result) => {
@@ -154,8 +162,19 @@ export default function App() {
       </View>
     );
   }
-  if (page === 'welcome') {
-    return <WelcomeScreen onStart={() => setPage('carForm')} onTestPage={leave} />;
+  if (page === 'welcome' || page === 'tutorial') {
+    return (
+      <Intro
+        page={page}
+        reopened={reopened}
+        onStart={() => {
+          setReopened(false);
+          setPage('tutorial');
+        }}
+        onLeave={() => follow(pageAfterTutorial(readHistory))}
+        onTestPage={leave}
+      />
+    );
   }
   if (page === 'car') {
     return (
@@ -173,16 +192,17 @@ export default function App() {
           setTap(undefined); // else it opens its form again on the way back
           setPage('levelForm');
         }}
+        onHelp={() => {
+          setTap(undefined); // as above
+          setReopened(true);
+          setPage('tutorial');
+        }}
         onExit={leave}
       />
     );
   }
   if (page === 'carForm' || page === 'levelForm') {
-    const onExit = () => {
-      const next = pageAfterCarForm(page, readHistory());
-      if (next) setPage(next);
-      else leave();
-    };
+    const onExit = () => follow(pageAfterCarForm(page, readHistory));
     const onSaved = (firstCar: boolean) => {
       startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
       if (!firstCar) return setPage('car');

@@ -13,6 +13,7 @@ export function ScreenLiquid({
   color,
   reduced,
   onRest,
+  onFrame,
 }: {
   /**
    * The share of the height covered, t seconds after the start; above 1 covers it all. A new function
@@ -26,6 +27,8 @@ export function ScreenLiquid({
   reduced: boolean | undefined;
   /** Called once, when the level has stopped changing. */
   onRest?: () => void;
+  /** Called after every frame of a movement, with the seconds since the start. */
+  onFrame?: (t: number) => void;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [liquid] = useState(() => {
@@ -37,8 +40,10 @@ export function ScreenLiquid({
   const time = useRef(0);
   const rested = useRef(false);
   const rest = useRef(onRest);
+  const framed = useRef(onFrame);
   useEffect(() => {
     rest.current = onRest;
+    framed.current = onFrame;
   });
 
   useEffect(() => {
@@ -73,6 +78,7 @@ export function ScreenLiquid({
           follow(liquid, level(time.current), time.current);
         }
         draw();
+        framed.current?.(time.current);
         if (time.current >= seconds) arrive();
       }
       raf = time.current < seconds || !settled(liquid) ? requestAnimationFrame(animate) : 0;
