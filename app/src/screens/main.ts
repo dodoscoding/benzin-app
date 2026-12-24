@@ -32,12 +32,17 @@ export function fuelDisplay(fuel: Pick<Fuel, 'litres' | 'rangeKm'> | null, capac
 }
 
 /** Names the day when it isn't today. Null without any history, as there is nothing to date. */
-export function updateText(updatedAt: number | null, now: number) {
+export function updateStamp(updatedAt: number | null, now: number) {
   if (updatedAt === null) return null;
   const day = date(updatedAt);
   const when =
     day === date(now) ? '' : day === date(dayBefore(now)) ? 'dün ' : fuelDate(updatedAt, now) + ' ';
-  return 'Güncelleme ' + when + clock(updatedAt);
+  return when + clock(updatedAt);
+}
+
+export function updateText(updatedAt: number | null, now: number) {
+  const stamp = updateStamp(updatedAt, now);
+  return stamp === null ? null : 'Güncelleme ' + stamp;
 }
 
 export function latestTrip(trips: readonly Drive[]) {
