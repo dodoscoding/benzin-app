@@ -69,7 +69,8 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
     widgetAccentedRenderingMode('accentedDesaturated'),
     frame({ width, height }),
   ];
-  const size = small ? (props.range.length > 4 ? 28 : 33) : 38;
+  // From 1.000 km the range has a dot and six characters, which the small widget must still hold.
+  const size = small ? (props.range.length > 5 ? 26 : props.range.length > 4 ? 28 : 33) : 38;
   // Stretched like the main screen's digits. Stretching takes no room by itself, so make it.
   const room = props.range.length * size * 0.06;
 
@@ -146,6 +147,7 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
               modifiers={[
                 font({ size: small ? 13 : 15, weight: 'medium' }),
                 foregroundStyle(props.low ? amber : ink),
+                fixedSize(),
               ]}>
               km
             </Text>
