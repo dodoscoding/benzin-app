@@ -5,7 +5,6 @@ import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
 import { FuelScreen } from './FuelScreen';
-import { PreviewDial } from './PreviewDial';
 import { MainScreen } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
@@ -78,7 +77,6 @@ export function CarScreens({
           estimate={estimate}
           tankLitres={tankLitres}
           fillUps={history.fillUps}
-          Dial={PreviewDial}
           cards={page === 'fuel' ? undefined : cards}
           back={page === 'fuel' ? back : onExit}
           {...buttons}
