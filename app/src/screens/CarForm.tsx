@@ -1,3 +1,5 @@
+import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
+import { findCar } from '../garage/garage';
 import { useState } from 'react';
 import {
   Alert,
@@ -34,6 +36,8 @@ const BODY_TYPES: [BodyType, string][] = [
 /** Saves or changes the car. A plain stand-in until the setup screen (#17) replaces it. */
 export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () => void }) {
   const c = useColors();
+  const [garage, openGarage] = useState(false);
+  const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
   // Decided once, so the question stays while a failed save is tried again.
   const [asksLevel] = useState(() => {
@@ -61,12 +65,35 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
       } else if (problem === 'levelNotSaved') {
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
       } else if (problem) setError(CAR_MESSAGES[problem]);
-      else onSaved();
+      else {
+        try {
+          saveFinish(finish);
+        } catch {
+          Alert.alert(
+            'Araç kaydedildi',
+            'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
+          );
+        }
+        onSaved();
+      }
     } catch (e) {
       console.error('Car not saved', e);
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
+  if (garage)
+    return (
+      <Garage
+        initial={finish}
+        onExit={() => openGarage(false)}
+        onSave={(choice) => {
+          const car = findCar(choice.id);
+          if (car && !fields.name.trim()) change({ name: car.name });
+          select(choice);
+          openGarage(false);
+        }}
+      />
+    );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
@@ -75,6 +102,12 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
           <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
             Araç bilgileri
           </Text>
+          {finish && <GarageImage finish={finish} />}
+          <Button
+            title={finish ? 'Garaj · Görseli değiştir' : 'Garajdan görsel seç'}
+            onPress={() => openGarage(true)}
+          />
+          {finish && <Button title="Genel kasa görseline dön" onPress={() => select(undefined)} />}
           {INPUTS.map(({ key, label, keyboard }) => (
             <View key={key} style={{ gap: 6 }}>
               <Text style={{ color: c.text }}>{label}</Text>

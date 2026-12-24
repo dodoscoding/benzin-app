@@ -1,0 +1,286 @@
+import { useState, useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  NativeModules,
+  Button,
+  Text,
+  TextInput,
+  ScrollView,
+  Pressable,
+  SafeAreaView,
+  View,
+} from 'react-native';
+import storage from 'expo-sqlite/kv-store';
+import { useColors } from '../screens/colors';
+import {
+  findCar,
+  loadBase,
+  paint,
+  readFinish,
+  red,
+  search,
+  validColor,
+  type Finish,
+} from './garage';
+
+const selectedKey = 'garage.v1.selection';
+const colorKey = (id: string) => 'garage.v1.color.' + id;
+const cacheKey = 'garage.v1.base';
+export function savedFinish() {
+  try {
+    return readFinish(storage.getItemSync(selectedKey));
+  } catch {
+    return undefined;
+  }
+}
+function root() {
+  const url = process.env.EXPO_PUBLIC_GARAGE_URL;
+  if (url?.startsWith('https://')) return url;
+  if (!__DEV__ || process.env.EXPO_PUBLIC_GARAGE_LOCAL !== '1') return '';
+  const source = NativeModules.SourceCode;
+  const bundle = source?.getConstants?.().scriptURL ?? source?.scriptURL ?? '';
+  const host = bundle.match(/^https?:\/\/[^/]+/i)?.[0];
+  return host ? host + '/garage/v1' : '';
+}
+const colors = [
+  ['Siyah', '#17191e'],
+  ['Beyaz', '#f6f5ef'],
+  ['Gümüş', '#a6b0bb'],
+  ['Kırmızı', red],
+  ['Mavi', '#225297'],
+  ['Yeşil', '#145646'],
+  ['Mor', '#7927da'],
+];
+export function GarageImage({ finish }: { finish: Finish }) {
+  const { id, color } = finish;
+  const [base, setBase] = useState<{ id: string; png: string }>();
+  const [image, setImage] = useState<{ id: string; color: string; uri: string }>();
+  const [failed, fail] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const timer = setTimeout(() => controller.abort(), 15000);
+    async function run() {
+      if (!retry) {
+        const value = await storage.getItemAsync(cacheKey).catch(() => null);
+        if (value?.startsWith(id + ':')) {
+          if (active) setBase({ id, png: value.slice(id.length + 1) });
+          return;
+        }
+      }
+      const png = await loadBase(id, root(), controller.signal);
+      if (active) setBase({ id, png });
+    }
+    run()
+      .catch(() => {
+        if (active) fail(true);
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [id, retry]);
+  useEffect(() => {
+    if (base?.id !== id) return;
+    const timer = setTimeout(() => {
+      try {
+        const png = paint(base.png, color);
+        setImage({ id, color, uri: 'data:image/png;base64,' + png });
+        fail(false);
+      } catch {
+        fail(true);
+      }
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [base, id, color]);
+  useEffect(() => {
+    if (base && image?.id === base.id)
+      void storage.setItemAsync(cacheKey, base.id + ':' + base.png).catch(() => {});
+  }, [base, image?.id]);
+  if (failed)
+    return (
+      <Button
+        title="Görsel yüklenemedi · Tekrar dene"
+        onPress={() => {
+          fail(false);
+          setBase(undefined);
+          setRetry((n) => n + 1);
+        }}
+      />
+    );
+  if (image?.id !== id || image.color !== color)
+    return <ActivityIndicator style={{ height: 160 }} />;
+  return (
+    <Image
+      accessibilityLabel={findCar(id)?.name}
+      source={{ uri: image.uri }}
+      resizeMode="contain"
+      style={{ width: '100%', aspectRatio: 1.5, maxHeight: 230 }}
+      onError={() => fail(true)}
+    />
+  );
+}
+
+export function saveFinish(finish?: Finish) {
+  if (!finish) {
+    storage.removeItemSync(selectedKey);
+    return;
+  }
+  storage.setItemSync(colorKey(finish.id), finish.color);
+  storage.setItemSync(selectedKey, JSON.stringify(finish));
+}
+
+export function Garage({
+  initial,
+  onExit,
+  onSave,
+}: {
+  initial?: Finish;
+  onExit: () => void;
+  onSave: (choice: Finish) => void;
+}) {
+  const c = useColors();
+  const [query, setQuery] = useState('');
+  const [id, choose] = useState(initial?.id);
+  const [color, setColor] = useState(initial?.color ?? red);
+  const car = findCar(id);
+  const results = search(query);
+  const input = {
+    color: c.text,
+    backgroundColor: c.panel,
+    padding: 14,
+    borderRadius: 14,
+    fontSize: 17,
+  };
+  const heading = { color: c.text, fontSize: 20, fontWeight: '600' as const };
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView
+        key={id ?? 'list'}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ gap: 16, padding: 22 }}
+      >
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <Text accessibilityRole="header" style={heading}>
+            Garaj
+          </Text>
+          <Button title="Vazgeç" onPress={onExit} />
+        </View>
+        {car ? (
+          <>
+            <Text style={heading}>
+              {car.name} · {car.year}
+            </Text>
+            <GarageImage key={id} finish={{ id: car.id, color: validColor(color) ? color : red }} />
+            {car.name === 'Ford Transit' && (
+              <Text style={{ color: c.muted }}>Bu aracın kasası doğrulanmadı.</Text>
+            )}
+            <Button title="Başka araç seç" onPress={() => choose(undefined)} />
+            <View
+              style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}
+            >
+              {colors.map(([name, hex]) => (
+                <Pressable
+                  key={hex}
+                  accessibilityRole="radio"
+                  accessibilityLabel={name}
+                  accessibilityState={{ checked: color === hex }}
+                  hitSlop={3}
+                  onPress={() => setColor(hex)}
+                  style={{
+                    padding: 4,
+                    borderRadius: 24,
+                    borderWidth: 2,
+                    borderColor: color === hex ? c.accent : 'transparent',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: hex,
+                      borderWidth: 1,
+                      borderColor: c.muted,
+                    }}
+                  />
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={{ color: c.text }}>Özel renk · HEX</Text>
+            <TextInput
+              style={input}
+              accessibilityLabel="Özel renk"
+              autoCapitalize="none"
+              autoCorrect={false}
+              selectTextOnFocus
+              maxLength={7}
+              value={color}
+              onChangeText={(v) => setColor(v.toLowerCase())}
+            />
+            <Text style={{ color: c.muted }}>
+              {!validColor(color)
+                ? 'Örnek renk kodu #225297'
+                : color === red
+                  ? 'CarImagery · Ön çapraz'
+                  : 'Yaklaşık renk · Telefonda oluşturuldu'}
+            </Text>
+            <Button
+              disabled={!validColor(color)}
+              title="Görseli seç"
+              onPress={() => onSave({ id: car.id, color })}
+            />
+          </>
+        ) : (
+          <>
+            <TextInput
+              accessibilityLabel="Araç ara"
+              placeholder="Marka, model veya yıl"
+              placeholderTextColor={c.muted}
+              style={input}
+              value={query}
+              onChangeText={setQuery}
+            />
+            {!results.length && (
+              <Text style={{ color: c.muted }}>Bu aramayla eşleşen araç yok.</Text>
+            )}
+            {results.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}
+                onPress={() => {
+                  let value: string | null;
+                  try {
+                    value = storage.getItemSync(colorKey(item.id));
+                  } catch {
+                    value = null;
+                  }
+                  setColor(
+                    item.id === initial?.id
+                      ? initial.color
+                      : value && validColor(value)
+                        ? value
+                        : red,
+                  );
+                  choose(item.id);
+                }}
+              >
+                <Text style={{ flex: 1, color: c.text, fontSize: 17 }}>{item.name}</Text>
+                <Text style={{ color: c.muted }}>{item.year}</Text>
+              </Pressable>
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

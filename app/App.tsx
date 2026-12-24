@@ -30,8 +30,8 @@ function firstPage(): { page?: 'car'; error: string } {
 
 export default function App() {
   const [first] = useState(firstPage);
-  // 'levelForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | undefined>(first.page);
+  // 'editForm' is the car form as opened from the main screen, which it returns to.
+  const [page, setPage] = useState<'car' | 'carForm' | 'editForm' | undefined>(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -83,16 +83,16 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
-        onEnterLevel={() => {
+        onEditCar={() => {
           setTap(undefined); // else it opens its form again on the way back
-          setPage('levelForm');
+          setPage('editForm');
         }}
         onExit={leave}
       />
     );
   }
-  if (page === 'carForm' || page === 'levelForm') {
-    const onExit = page === 'levelForm' ? () => setPage('car') : leave;
+  if (page === 'carForm' || page === 'editForm') {
+    const onExit = page === 'editForm' ? () => setPage('car') : leave;
     return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
   }
 

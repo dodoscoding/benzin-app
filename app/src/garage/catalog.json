@@ -1,0 +1,158 @@
+[
+  {
+    "id": "volkswagen-golf-2017",
+    "name": "Volkswagen Golf",
+    "year": 2017,
+    "png": "https://api.carimageryapi.com/img/a0/a06709d7477afb37f2a533cca1c5107dfef4f8fb.png"
+  },
+  {
+    "id": "toyota-corolla-2025",
+    "name": "Toyota Corolla",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/ea/eaa62b847bc09acd057b10a4611d22aa3dcc9d89.png"
+  },
+  {
+    "id": "honda-civic-si-2025",
+    "name": "Honda Civic Si",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/6a/6ab4bcdb5546a64095245ae51d6d826ad2aae1a5.png"
+  },
+  {
+    "id": "bmw-3-series-sedan-2023",
+    "name": "BMW 3 Series Sedan",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/57/5736102aba03c5e1ad0d9d6b5aff215da65d0338.png"
+  },
+  {
+    "id": "audi-a3-sportback-2025",
+    "name": "Audi A3 Sportback",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/bb/bb6e8e6e386d037bb9946fcb49bb1d6902fd2245.png"
+  },
+  {
+    "id": "mercedes-benz-a-class-2022",
+    "name": "Mercedes-Benz A-Class",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/c0/c0fa8c09bc663c941c2abd8dd2929c5f07511c9e.png"
+  },
+  {
+    "id": "volkswagen-polo-2021",
+    "name": "Volkswagen Polo",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/da/daaaacfc9b1a09ff55ea76b953c95ff20f71ae10.png"
+  },
+  {
+    "id": "ford-focus-2021",
+    "name": "Ford Focus",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/9f/9f0a580c6d020abd65b3328d794eb012ac143b19.png"
+  },
+  {
+    "id": "volkswagen-passat-2019",
+    "name": "Volkswagen Passat",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/b7/b72e4c55081e93af77abb2811913fa4c6ca29d84.png"
+  },
+  {
+    "id": "nissan-qashqai-2022",
+    "name": "Nissan Qashqai",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/03/03b7f18fdcc40e2a60a38a6d841100e8cea31112.png"
+  },
+  {
+    "id": "hyundai-tucson-2024",
+    "name": "Hyundai Tucson",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/58/588d8098ac0a08c6fff4feb182082541d04849cc.png"
+  },
+  {
+    "id": "kia-sportage-2025",
+    "name": "Kia Sportage",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/2b/2b865314033c916acf58deb328c0a485746b64ad.png"
+  },
+  {
+    "id": "skoda-octavia-2025",
+    "name": "Skoda Octavia",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/72/7201cc9052648f88ddcec917b6be08b89e0b1637.png"
+  },
+  {
+    "id": "renault-megane-sedan-2020",
+    "name": "Renault Megane Sedan",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/2e/2eff4e6fc1942127a2c8939fc13ac1c88bd28aaa.png"
+  },
+  {
+    "id": "peugeot-208-2020",
+    "name": "Peugeot 208",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/1e/1eb1b508c5e9de44163c7d2f11fd38d791b5f9aa.png"
+  },
+  {
+    "id": "toyota-rav4-2018",
+    "name": "Toyota RAV4",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/c1/c18cf491c032c3509b46c8f4291091c005e7845b.png"
+  },
+  {
+    "id": "tesla-model-3-2024",
+    "name": "Tesla Model 3",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/bb/bbd63b8f7b8dc42af663f795b580973edb0deb0b.png"
+  },
+  {
+    "id": "ford-fiesta-st-2018",
+    "name": "Ford Fiesta ST",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/ce/ceb45d88267b8c7530cd195b32e49289d120b8d9.png"
+  },
+  {
+    "id": "hyundai-i20-2024",
+    "name": "Hyundai i20",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/7f/7f4e94527a2088c00aec4f9e8d26ba5e337bd16a.png"
+  },
+  {
+    "id": "dacia-sandero-2020",
+    "name": "Dacia Sandero",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/e8/e89ab9f979b65af2fca6257480b2580fa2cea234.png"
+  },
+  {
+    "id": "toyota-yaris-2014",
+    "name": "Toyota Yaris",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/79/795e94d973549d8dfc74790d4358ca260d413b80.png"
+  },
+  {
+    "id": "renault-clio-rs-2013",
+    "name": "Renault Clio RS",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/1f/1fd439ae30e5bd90f7a279c1577a0ce4fa30f101.png"
+  },
+  {
+    "id": "jeep-cherokee-kl-2014",
+    "name": "Jeep Cherokee KL",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/9f/9f0f2a6e8ced58870aacb60bb7e3a8cc7107b195.png"
+  },
+  {
+    "id": "honda-jazz-fit-2013",
+    "name": "Honda Jazz / Fit",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/57/5714f2da309e8e3763905293079167ee841c007f.png"
+  },
+  {
+    "id": "ford-transit-2018",
+    "name": "Ford Transit",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/64/64529df0daaba3350e898080e17b3f2fb6fe6d1b.png"
+  },
+  {
+    "id": "mercedes-benz-c-180-coup-2012",
+    "name": "Mercedes-Benz C 180 Coupé",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/6b/6b9e3c13cad27e00676b2c088ca2aaa73fcf3f21.png"
+  }
+]

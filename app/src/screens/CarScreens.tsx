@@ -1,3 +1,4 @@
+import { savedFinish, GarageImage } from '../garage/GarageScreen';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, SafeAreaView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -31,7 +32,7 @@ export function CarScreens({
   questions,
   tap,
   onFillUpTyped,
-  onEnterLevel,
+  onEditCar,
   onExit,
 }: {
   source: HistorySource;
@@ -41,10 +42,11 @@ export function CarScreens({
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
-  onEnterLevel?: () => void;
+  onEditCar?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
+  const [finish] = useState(() => (onEditCar ? savedFinish() : undefined));
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const [handledTap, setHandledTap] = useState<TappedQuestion>();
@@ -85,6 +87,8 @@ export function CarScreens({
       ) : (
         <MainScreen
           name={name}
+          garageImage={finish && <GarageImage finish={finish} />}
+          onEditCar={onEditCar}
           image={images[bodyType]}
           updatedAt={updatedAt}
           fuel={fuel}
@@ -93,7 +97,7 @@ export function CarScreens({
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
-          onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
+          onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
           {...buttons}
         />

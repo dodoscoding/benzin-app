@@ -174,6 +174,8 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 
 type Props = Entries & {
   name: string;
+  garageImage?: ReactNode;
+  onEditCar?: () => void;
   image: ImageSourcePropType;
   updatedAt: number | null;
   /** Null when the fuel level is unknown. */
@@ -190,6 +192,8 @@ type Props = Entries & {
 };
 export function MainScreen({
   name,
+  garageImage,
+  onEditCar,
   image,
   updatedAt,
   fuel,
@@ -238,7 +242,16 @@ export function MainScreen({
         </Text>
         {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
       </Pressable>
-      <CarSlides image={image} reduced={reduced} />
+      {onEditCar && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEditCar}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <Text style={{ color: c.accent, fontWeight: '600' }}>Araç bilgileri · Garaj</Text>
+        </Pressable>
+      )}
+      {garageImage ?? <CarSlides image={image} reduced={reduced} />}
       <TankBar
         litres={fuel?.litres ?? null}
         capacity={capacity}
