@@ -19,7 +19,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Feature | Current status |
 | --- | --- |
 | Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
-| Home Screen widget | Small and medium. Shows the car filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The medium size adds the car's name. It is updated after every trip and entry. |
+| Home Screen widget | Small and medium. Shows the car filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The medium size adds the car's name. The numbers and the time need a known fuel level. It is updated after every trip and entry, and during a trip at most every 10 minutes. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
@@ -51,9 +51,9 @@ cd app
 npx expo run:ios --device
 ```
 
-1. Open FueLLog and tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page. If a car is already saved, the app opens on the main screen, so hold the car name to get there. Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
+1. Open FueLLog. The first time, it opens on the car form: [save your car](#use-your-own-car), which leads to the main screen. With a saved car the app opens there right away. Hold the car name to reach the **Sürüş testi** page and tap **Takibi başlat** (Start tracking). Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
 2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
-3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (the range needs a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
+3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
@@ -104,7 +104,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
-| [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history. Every text is calculated in the app |
+| [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |
 | [Widget](app/src/widget/FuelWidget.tsx) and [its pictures](app/src/widget/pictures.ts) | Lay out the widget and copy the car pictures to where it can read them. [A script](app/scripts/widget-cars.mjs) makes the small, coloured copies from the main screen's pictures |
 
 ### Run the checks

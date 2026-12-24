@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "stations": "node scripts/stations.mjs",
+    "widget-cars": "node scripts/widget-cars.mjs",
     "prototype": "python3 -m http.server 4187 --bind 127.0.0.1 --directory prototype"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "jimp-compact": "0.16.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

@@ -1,6 +1,7 @@
 import { useColorScheme } from 'react-native';
 
 // Local to the previews until the shared theme lands in #7.
+// The widget (widget/FuelWidget.tsx) can't import these and has copies of them: change both.
 const light = {
   bg: '#e8edf3',
   panel: '#fafcfe',
