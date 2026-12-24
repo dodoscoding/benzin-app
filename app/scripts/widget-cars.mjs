@@ -1,6 +1,6 @@
 // Makes the widget's car pictures from the main screen's: small enough for a widget, and coloured
 // with the CSS filters of the approved prototype, which the widget can't apply itself.
-// Run it again after a car picture changes. jimp-compact comes with expo.
+// Run `npm run widget-cars -w app` again after a car picture changes.
 import { fileURLToPath } from 'node:url';
 import Jimp from 'jimp-compact';
 

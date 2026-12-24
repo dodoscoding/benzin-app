@@ -75,7 +75,6 @@ const content = (level: number | null) => ({
     new Date(2027, 0, 1).getTime(),
   ),
   images: { aspect: 0.4 },
-  car: { aspect: 0.4 },
 });
 
 it.each([

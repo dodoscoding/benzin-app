@@ -28,22 +28,23 @@ const pictures = {
   },
 };
 
-export type CarPictures = Record<keyof (typeof pictures)['sedan'], string> & {
+export type CarImages = Record<keyof (typeof pictures)['sedan'], string> & {
   /** Height divided by width. */
   aspect: number;
 };
 
-/** Copies a car's pictures to the folder the widget can read, and returns where they are. */
-export async function copyCarPictures(body: BodyType): Promise<CarPictures> {
+/** Copies a body type's car images to the folder the widget can read, and returns where they are. */
+export async function copyCarImages(body: BodyType): Promise<CarImages> {
   const copied: Record<string, string> = {};
   let aspect = 0;
   for (const [look, module] of Object.entries(pictures[body])) {
     const asset = await Asset.fromModule(module).downloadAsync();
-    // Named by its content, so that a new app version's picture replaces the old one.
+    // Named by its content, so that a picture changed by a new app version gets a new file. The
+    // old one stays, as the widget may still point at it.
     const file = new File(widgetsDirectory, `car-${asset.hash}.png`);
     if (!file.exists) new File(asset.localUri!).copySync(file);
     copied[look] = file.uri;
     aspect = asset.height! / asset.width!;
   }
-  return { ...(copied as Omit<CarPictures, 'aspect'>), aspect };
+  return { ...(copied as Omit<CarImages, 'aspect'>), aspect };
 }

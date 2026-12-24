@@ -20,12 +20,12 @@ import {
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
-import type { CarPictures } from './pictures';
+import type { CarImages } from './pictures';
 import { NO_CAR, type WidgetContent } from './widgetContent';
 
-/** Without pictures there is no car. */
+/** Without images there is no car. */
 export type FuelWidgetProps =
-  (WidgetContent & { car: CarPictures }) | (typeof NO_CAR & { car?: never });
+  (WidgetContent & { images: CarImages }) | (typeof NO_CAR & { images?: never });
 
 /**
  * The widget of the approved prototype: the car is the gauge. It runs outside the app, so it can
@@ -35,6 +35,7 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
   const small = environment.widgetFamily === 'systemSmall';
+  // Copies of the colours in screens/colors.ts, which can't be imported here. Change both.
   const ink = dark ? '#f1f5fa' : '#121a24';
   const muted = dark ? '#a3b0c1' : '#4e5c6d';
   const amber = dark ? '#f5ab3d' : '#a85a00';
@@ -46,7 +47,7 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
 
   // No car, nothing was sent yet, or what is stored is from an older version of the app.
   // iOS can also draw its placeholder without any props.
-  if (!props?.car) {
+  if (!props?.images) {
     return (
       <Text
         modifiers={[
@@ -56,14 +57,15 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
           background,
           tap,
         ]}>
-        Aracını eklemek için aç
+        {/* NO_CAR's text, which is here again for when there are no props. */}
+        {props?.label || 'Aracını eklemek için aç'}
       </Text>
     );
   }
 
   const fill = { maxWidth: 1000, maxHeight: 1000 };
   const width = small ? 128 : 158;
-  const height = width * props.car.aspect;
+  const height = width * props.images.aspect;
   // On a tinted home screen grey and colour look alike, so only the strength tells them apart.
   const faint = environment.widgetRenderingMode === 'accented' ? 0.35 : 1;
   // The pictures stay pictures on a tinted home screen, instead of turning into flat shapes.
@@ -105,12 +107,14 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
       <VStack modifiers={[padding({ top: small ? 0 : 28 })]}>
         <ZStack alignment="bottom">
           <Image
-            uiImage={dark ? props.car.emptyDark : props.car.emptyLight}
+            uiImage={dark ? props.images.emptyDark : props.images.emptyLight}
             modifiers={[...picture, opacity(faint)]}
           />
           {props.level > 0 ? (
             <Image
-              uiImage={props.low ? props.car.low : dark ? props.car.fullDark : props.car.fullLight}
+              uiImage={
+                props.low ? props.images.low : props.images[dark ? 'fullDark' : 'fullLight']
+              }
               modifiers={[
                 ...picture,
                 frame({ height: height * props.level, alignment: 'bottom' }),
