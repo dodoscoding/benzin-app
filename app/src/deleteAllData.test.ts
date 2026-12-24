@@ -549,6 +549,17 @@ it('keeps a car that is saved while an unfinished deletion is about to run', asy
   expect(next.readHistory()?.car.name).toBe('C 200');
 });
 
+it('leaves the widget with a car that is saved while a deletion is being finished', async () => {
+  await killedWhileDeleting();
+  const next = await launch();
+  library.destroyLocations.mockImplementationOnce(async () => {
+    next.saveCar(CAR);
+    await vi.waitFor(() => expect(widget()?.[0]).toHaveProperty('images'));
+  });
+  await next.finishDeletion();
+  expect(widget()?.[0]).toHaveProperty('images');
+});
+
 it('deletes although it cannot note that a deletion is under way', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   const app = await launchWithHistory();
