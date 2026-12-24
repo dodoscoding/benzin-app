@@ -2,8 +2,8 @@ Pod::Spec.new do |s|
   s.name           = 'LocationTraces'
   s.version        = '1.0.0'
   s.summary        = "Removes old positions from the location library's files"
-  s.license        = 'MIT'
-  s.author         = 'Benzin'
+  s.license        = { :type => 'Proprietary', :file => '../../../../LICENSE' }
+  s.author         = 'FueLLog'
   s.homepage       = 'https://github.com/dodoscoding/benzin-app'
   s.source         = { :path => '.' }
   s.platform       = :ios, '15.1'
