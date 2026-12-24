@@ -20,9 +20,9 @@ export class TripRecorder {
 
   /** Call once at launch, before any events. */
   resume(isMoving: boolean, now: number): void {
+    this.moving = isMoving; // first, so that it holds also when closing fails
     const newest = Math.max(0, ...this.store.openPoints().map((p) => p.time));
     if (!isMoving || now - newest > STALE_AFTER_MS) this.close();
-    this.moving = isMoving;
   }
 
   /** Forgets the trip in progress, after its points were deleted or are about to be. */
@@ -44,7 +44,8 @@ export class TripRecorder {
     }
   }
 
-  private close(): void {
+  /** Files the open points as a finished trip, or drops them when they make none. */
+  close(): void {
     const points = this.store.openPoints();
     if (points.length === 0) return;
     const trip = summariseTrip(points);

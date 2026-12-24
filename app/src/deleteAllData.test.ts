@@ -141,7 +141,7 @@ async function launch() {
   const tracker = await import('./tracking/tracker');
   const driveTest = await import('./driveTest');
   const { startWidgetUpdates } = await import('./widget/updateWidget');
-  const { deleteAllData } = await import('./deleteAllData');
+  const { deleteAllData, finishDeletion } = await import('./deleteAllData');
   await startWidgetUpdates();
   await driveTest.prepareDriveTest();
   return {
@@ -150,6 +150,7 @@ async function launch() {
     tripStore,
     listTrips,
     deleteAllData,
+    finishDeletion,
     questions: driveTest.stationQuestions,
   };
 }
@@ -457,4 +458,122 @@ it('does not send the old car again when location changes while deleting', async
   updateTimeline.mock.calls.slice(before).forEach(([entries]) => {
     expect(entries.map(({ props }) => props)).toEqual([NO_CAR]);
   });
+});
+
+it('does not say that nothing was deleted when a station card fails', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  app.questions.subscribe(() => {
+    throw new Error('broken card');
+  });
+  calls = [];
+  expect(await app.deleteAllData()).toBe('incomplete');
+  expect(isEmpty()).toBe(true);
+  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog']);
+});
+
+it('leaves only the numbers of station questions behind', async () => {
+  const app = await launchWithHistory();
+  await app.deleteAllData();
+  expect(sqlite.prepare('SELECT name FROM sqlite_sequence').all()).toEqual([
+    { name: 'station_question' },
+  ]);
+});
+
+/** A deletion that the app is killed in, once the tables are empty. */
+async function killedWhileDeleting() {
+  const app = await launchWithHistory();
+  library.destroyLocations.mockImplementationOnce(() => new Promise(() => {}));
+  void app.deleteAllData();
+  await vi.waitFor(() => expect(library.destroyLocations).toHaveBeenCalled());
+  vi.clearAllMocks();
+  calls = [];
+}
+
+const DONE = ['stop', 'destroyLocations', 'destroyLog'];
+
+it('finishes at the next launch a deletion the app was killed in', async () => {
+  await killedWhileDeleting();
+  const next = await launch();
+  const finished = next.finishDeletion();
+  await Promise.all([finished, next.startTrackingIfAllowed()]);
+  expect(calls).toEqual(DONE);
+  expect(notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
+  expect(deleteExportFiles).toHaveBeenCalled();
+  expect(deleteCarImages).toHaveBeenCalled();
+
+  calls = [];
+  await (await launch()).finishDeletion(); // done, so not again
+  expect(calls).toEqual([]);
+});
+
+it('tries again at later launches until every part has worked', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await killedWhileDeleting();
+  library.destroyLocations.mockRejectedValueOnce(new Error('no'));
+  await (await launch()).finishDeletion();
+  calls = [];
+  await (await launch()).finishDeletion();
+  expect(calls).toEqual(DONE);
+});
+
+it('never deletes a car that was saved after an incomplete deletion', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  library.destroyLocations.mockRejectedValueOnce(new Error('no'));
+  expect(await app.deleteAllData()).toBe('incomplete');
+  app.saveCar(CAR);
+  calls = [];
+  const next = await launch();
+  await next.finishDeletion();
+  expect(calls).toEqual([]);
+  expect(next.readHistory()?.car.name).toBe('C 200');
+
+  sqlite.exec('DELETE FROM car'); // the mark is gone, also should there be no car again
+  await (await launch()).finishDeletion();
+  expect(calls).toEqual([]);
+});
+
+it('keeps a car that is saved while an unfinished deletion is about to run', async () => {
+  await killedWhileDeleting();
+  const next = await launch();
+  const finished = next.finishDeletion();
+  next.saveCar(CAR);
+  await finished;
+  expect(next.readHistory()?.car.name).toBe('C 200');
+});
+
+it('deletes although it cannot note that a deletion is under way', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  const set = vi.spyOn(stored, 'set').mockImplementation(() => {
+    throw new Error('no store');
+  });
+  expect(await app.deleteAllData()).toBe('deleted');
+  expect(isEmpty()).toBe(true);
+  set.mockRestore();
+});
+
+it('closes the trip in progress and records on when the history cannot be deleted', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  onMotion({ isMoving: true, location: location(7) } as never);
+  failing = /DELETE FROM "trip"/;
+  calls = [];
+  expect(await app.deleteAllData()).toBe('incomplete');
+  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog', 'start']);
+  expect(app.tripStore.openPoints()).toEqual([]);
+  expect(app.listTrips()).toHaveLength(2);
+  onMotion({ isMoving: true, location: location(20) } as never);
+  expect(app.tripStore.openPoints()).toHaveLength(1);
+});
+
+it('leaves tracking off after a failed deletion if it was off before', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  tracking = false;
+  failing = /DELETE FROM "trip"/;
+  calls = [];
+  await app.deleteAllData();
+  expect(calls).not.toContain('start');
 });

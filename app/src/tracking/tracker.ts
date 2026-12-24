@@ -37,44 +37,62 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
  * it asks by itself when the app opens, before the driver chose to.
  */
 async function offIfNeverAsked(): Promise<void> {
-  const { status } = await BackgroundGeolocation.getProviderState();
-  if (status === BackgroundGeolocation.AuthorizationStatus.NotDetermined) {
-    await BackgroundGeolocation.stop();
-  }
+  if (await locationNeverAsked()) await BackgroundGeolocation.stop();
 }
 
-/** Safe to call on every launch, including launches iOS makes in the background. */
+export async function locationNeverAsked(): Promise<boolean> {
+  const { status } = await BackgroundGeolocation.getProviderState();
+  return status === BackgroundGeolocation.AuthorizationStatus.NotDetermined;
+}
+
+/**
+ * Safe to call on every launch, including launches iOS makes in the background. A setup that failed
+ * is tried again by the next call that needs it.
+ */
 export function prepareTracking(tripRecorder: TripRecorder): Promise<unknown> {
   recorder = tripRecorder;
-  ready ??= (async () => {
-    await offIfNeverAsked();
-    const state = await BackgroundGeolocation.ready({
-      geolocation: {
-        desiredAccuracy: BackgroundGeolocation.DesiredAccuracy.High,
-        activityType: BackgroundGeolocation.ActivityType.AutomotiveNavigation,
-        distanceFilter: 20,
-        disableElasticity: true, // keep 20 m spacing at speed, so curves are measured
-        stopTimeout: 5,
-        locationAuthorizationRequest: 'Always',
-        disableLocationAuthorizationAlert: true, // the app says what is wrong itself
-      },
-      app: { stopOnTerminate: false, startOnBoot: true },
-      logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
-    });
-    tripRecorder.resume(state.isMoving, Date.now());
-    BackgroundGeolocation.onLocation(
-      (location) => {
-        if (!location.sample && !dropping) tripRecorder.point(toPoint(location));
-      },
-      // Without this, the library passes errors such as "no position" to the handler above.
-      (error) => console.warn('Location error', error),
-    );
-    BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
-      if (!dropping) tripRecorder.motion(isMoving, toPoint(location));
-    });
-    BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
-  })();
+  ready ??= setUp(tripRecorder).catch((error) => {
+    ready = undefined;
+    throw error;
+  });
   return ready;
+}
+
+/** The setup as it stands, started again if it failed. */
+const prepared = () => recorder && prepareTracking(recorder);
+
+/** Nothing may fail after the first listener is attached, or trying again would attach it twice. */
+async function setUp(tripRecorder: TripRecorder): Promise<void> {
+  await offIfNeverAsked();
+  const state = await BackgroundGeolocation.ready({
+    geolocation: {
+      desiredAccuracy: BackgroundGeolocation.DesiredAccuracy.High,
+      activityType: BackgroundGeolocation.ActivityType.AutomotiveNavigation,
+      distanceFilter: 20,
+      disableElasticity: true, // keep 20 m spacing at speed, so curves are measured
+      stopTimeout: 5,
+      locationAuthorizationRequest: 'Always',
+      disableLocationAuthorizationAlert: true, // the app says what is wrong itself
+    },
+    app: { stopOnTerminate: false, startOnBoot: true },
+    logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
+  });
+  try {
+    tripRecorder.resume(state.isMoving, Date.now());
+  } catch (error) {
+    console.error('Open trip not closed', error); // the next stop closes it
+  }
+  BackgroundGeolocation.onLocation(
+    (location) => {
+      if (!location.sample && !dropping) tripRecorder.point(toPoint(location));
+    },
+    // Without this, the library passes errors such as "no position" to the handler above.
+    (error) => console.warn('Location error', error),
+  );
+  BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
+    if (!dropping) tripRecorder.motion(isMoving, toPoint(location));
+  });
+  BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
 }
 
 // Kept here, not in React: the widget needs it also when the app runs without a screen.
@@ -112,7 +130,7 @@ async function motionRefused(status: number): Promise<boolean> {
 export async function refreshLocationProblem(): Promise<void> {
   const read = ++reads;
   try {
-    await ready;
+    await ready?.catch(() => {}); // what iOS allows is worth saying also without a setup
     const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
     const next = locationProblem({
       status: provider.status,
@@ -143,7 +161,7 @@ async function start(): Promise<void> {
 
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
-  await ready;
+  await prepared();
   try {
     await inTurn(async () => {
       await offIfNeverAsked(); // else a library left on may not ask again
@@ -157,12 +175,21 @@ export async function startTracking(): Promise<void> {
 /**
  * Stops tracking, then runs the task. Until the task is done, nothing is recorded and nothing starts
  * tracking. Rejects without running the task when tracking can't be stopped.
+ *
+ * Tracking stays off afterwards, unless the task calls `goOn`. That closes the trip in progress, so
+ * that it isn't joined to the next one, and starts tracking again if it was on before.
  */
-export async function whileTrackingStopped<T>(task: () => Promise<T>): Promise<T> {
+export async function whileTrackingStopped<T>(
+  task: (goOn: () => Promise<void>) => Promise<T>,
+): Promise<T> {
   try {
     return await inTurn(async () => {
       // A setup that failed must not keep the driver from deleting: stopping is what counts.
       await ready?.catch(() => {});
+      const wasOn = await BackgroundGeolocation.getState().then(
+        ({ enabled }) => enabled,
+        () => false,
+      );
       dropping = true;
       try {
         await BackgroundGeolocation.stop();
@@ -171,7 +198,13 @@ export async function whileTrackingStopped<T>(task: () => Promise<T>): Promise<T
         throw error;
       }
       recorder?.reset();
-      return task();
+      return task(async () => {
+        try {
+          recorder?.close();
+        } finally {
+          if (wasOn) await start();
+        }
+      });
     });
   } finally {
     void refreshLocationProblem();
@@ -193,7 +226,7 @@ export async function startTrackingIfAllowed(): Promise<void> {
 }
 
 async function startIfAllowed(): Promise<void> {
-  await ready;
+  await prepared();
   if (!readHistory()) return;
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;

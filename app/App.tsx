@@ -22,10 +22,12 @@ import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
-import { openingPage, pageAfterWidgetTap, type Page } from './src/screens/pages';
+import { MESSAGES } from './src/screens/entries';
+import { openingPage, pageAfterWidgetTap, startStep, type Page } from './src/screens/pages';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   forceMoving,
+  locationNeverAsked,
   needsLocationIntro,
   startTracking,
   startTrackingIfAllowed,
@@ -71,16 +73,17 @@ export default function App() {
       .catch((e) => setError(String(e)));
   };
 
+  // Also whenever the test page comes up: saving a car starts tracking while another page is shown.
   useEffect(() => {
     const update = () => void refresh().catch((e) => setError(String(e)));
-    update();
+    if (page === undefined) update();
     const stopTrips = onTripsChanged(update);
     const appState = AppState.addEventListener('change', (s) => s === 'active' && update());
     return () => {
       stopTrips();
       appState.remove();
     };
-  }, [refresh]);
+  }, [page, refresh]);
 
   useEffect(
     () =>
@@ -104,6 +107,12 @@ export default function App() {
     return () => tapped.remove();
   }, []);
 
+  const startFromTestPage = async () => {
+    const step = startStep(readHistory(), await locationNeverAsked());
+    if (step === 'needsCar') setError(MESSAGES.noCar);
+    else if (step === 'explain') setPage('locationIntro');
+    else await startTracking();
+  };
   const leave = () => {
     setPage(undefined);
     setTap(undefined);
@@ -195,7 +204,7 @@ export default function App() {
       <Text style={styles.title}>Sürüş testi</Text>
       <Text>{STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
-      <Button title="Takibi başlat" onPress={run(startTracking)} />
+      <Button title="Takibi başlat" onPress={run(startFromTestPage)} />
       <Button title="Aracım" onPress={openCar} />
       <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
       <Button title="Ayarlar" onPress={() => setPage('settings')} />

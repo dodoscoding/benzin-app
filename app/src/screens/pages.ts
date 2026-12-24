@@ -17,3 +17,12 @@ export function openingPage(readCar: () => unknown): { page: Page; error: string
 export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean): Page {
   return typed && (current === 'carForm' || current === 'levelForm') ? current : opening;
 }
+
+/**
+ * What the test page's "Takibi başlat" does. Without a car nothing is recorded, and iOS may only ask
+ * after the explanation.
+ */
+export function startStep(car: unknown, neverAsked: boolean): 'needsCar' | 'explain' | 'start' {
+  if (!car) return 'needsCar';
+  return neverAsked ? 'explain' : 'start';
+}

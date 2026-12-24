@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { deleteExportFiles, shareExport } from './exportFile';
+import { deleteExportFiles, deleteLeftoverExports, shareExport } from './exportFile';
 
 // Stand-ins for the share sheet and the phone's files.
 const files = new Map<string, string>();
+let stuck = false;
 const folders = new Set<string>();
 const share = vi.fn<(content: { url: string }) => Promise<unknown>>();
 vi.mock('react-native', () => ({
@@ -25,6 +26,7 @@ vi.mock('expo-file-system', () => {
         folders.add(this.uri);
       }
       delete() {
+        if (stuck) throw new Error('busy');
         folders.delete(this.uri);
         for (const path of files.keys()) if (path.startsWith(`${this.uri}/`)) files.delete(path);
       }
@@ -44,6 +46,8 @@ const url = 'file:///cache/export/fuellog-verileri.json';
 beforeEach(() => {
   files.clear();
   folders.clear();
+  stuck = false;
+  vi.useRealTimers();
   share.mockReset().mockResolvedValue({ action: 'sharedAction' });
   data.mockReset().mockImplementation((withLocations) => ({ withLocations }));
 });
@@ -93,4 +97,42 @@ it('writes nothing without a car', async () => {
   data.mockReturnValue(null);
   expect(await shareExport(false)).toBe('noCar');
   expect(share).not.toHaveBeenCalled();
+});
+
+it('is not blocked by a share that never answers', async () => {
+  vi.useFakeTimers({ now: 1_000_000 });
+  share.mockImplementationOnce(() => new Promise(() => {}));
+  void shareExport(false);
+  vi.advanceTimersByTime(5000);
+  await shareExport(false);
+  expect(share).toHaveBeenCalledTimes(2);
+  expect(files.size).toBe(0);
+});
+
+it('leaves the newer file alone when an older share answers late', async () => {
+  vi.useFakeTimers({ now: 2_000_000 });
+  const close: (() => void)[] = [];
+  share.mockImplementation(() => new Promise<void>((resolve) => close.push(resolve)));
+  const first = shareExport(false);
+  vi.advanceTimersByTime(5000);
+  const second = shareExport(false);
+  close[0]();
+  await first;
+  expect(files.size).toBe(1);
+  close[1]();
+  await second;
+  expect(files.size).toBe(0);
+});
+
+it('removes left files at launch, and only logs when it cannot', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  folders.add('file:///cache/export');
+  files.set(url, 'left');
+  stuck = true;
+  expect(deleteLeftoverExports).not.toThrow();
+  expect(log).toHaveBeenCalled();
+  stuck = false;
+  deleteLeftoverExports();
+  expect(files.size).toBe(0);
+  log.mockRestore();
 });

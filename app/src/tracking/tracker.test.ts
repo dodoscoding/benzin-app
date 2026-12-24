@@ -286,3 +286,36 @@ it('tells every listener, also after one that throws', async () => {
   expect(log).toHaveBeenCalledWith('Location listener failed', expect.any(Error));
   log.mockRestore();
 });
+
+it('attaches the listeners although the last trip cannot be closed', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launch();
+  recorder.resume.mockImplementationOnce(() => {
+    throw new Error('disk full');
+  });
+  await app.prepare();
+  expect(library.onLocation).toHaveBeenCalledOnce();
+  expect(library.onMotionChange).toHaveBeenCalledOnce();
+  expect(library.onProviderChange).toHaveBeenCalledOnce();
+});
+
+it('tries a failed setup again on the next return to the front', async () => {
+  const app = await launch();
+  app.saveCar(car);
+  library.ready.mockRejectedValueOnce(new Error('once'));
+  await expect(app.prepare()).rejects.toThrow('once');
+  await app.startTrackingIfAllowed();
+  await app.startTrackingIfAllowed();
+  expect(library.ready).toHaveBeenCalledTimes(2);
+  expect(library.onLocation).toHaveBeenCalledOnce();
+  expect(library.onMotionChange).toHaveBeenCalledOnce();
+});
+
+it('names the location problem although the setup fails', async () => {
+  const app = await launch();
+  library.ready.mockRejectedValue(new Error('broken'));
+  await app.prepare().catch(() => {});
+  library.getProviderState.mockResolvedValue(provider({ status: STATUS.Denied }));
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBe('refused');
+});
