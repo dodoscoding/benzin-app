@@ -16,7 +16,8 @@ export type Draft = { raw: string; fields: Fields | null; start?: number } & (
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
-export const MESSAGES: Record<EntryProblem | AnswerProblem, string> = {
+export const MESSAGES: Record<EntryProblem | AnswerProblem | 'notFound', string> = {
+  notFound: 'Bu kayıt artık mevcut değil.',
   noCar: 'Önce araç bilgilerini kaydet.',
   invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
   futureTime: 'Gelecekte bir tarih seçemezsin.',

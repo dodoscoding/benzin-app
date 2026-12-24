@@ -16,6 +16,8 @@ function toPoint(location: Location): TripPoint {
   };
 }
 
+let activeRecorder: TripRecorder | undefined;
+let acceptingPoints = false;
 let ready: Promise<unknown> | undefined;
 
 /** Safe to call on every launch, including launches iOS makes in the background. */
@@ -33,16 +35,18 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
       app: { stopOnTerminate: false, startOnBoot: true },
       logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
     });
-    recorder.resume(state.isMoving, Date.now());
+    activeRecorder = recorder;
+    acceptingPoints = state.enabled;
+    recorder.resume(state.enabled && state.isMoving, Date.now());
     BackgroundGeolocation.onLocation(
       (location) => {
-        if (!location.sample) recorder.point(toPoint(location));
+        if (acceptingPoints && !location.sample) recorder.point(toPoint(location));
       },
       // Without this, the library passes errors such as "no position" to the handler above.
       (error) => console.warn('Location error', error),
     );
     BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
-      recorder.motion(isMoving, toPoint(location));
+      if (acceptingPoints) recorder.motion(isMoving, toPoint(location));
     });
   })();
   return ready;
@@ -51,7 +55,20 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
   await ready;
-  await BackgroundGeolocation.start();
+  acceptingPoints = true;
+  try {
+    acceptingPoints = (await BackgroundGeolocation.start()).enabled;
+  } catch (e) {
+    acceptingPoints = false;
+    throw e;
+  }
+}
+
+export async function stopTracking(): Promise<void> {
+  await ready;
+  await BackgroundGeolocation.stop();
+  acceptingPoints = false;
+  activeRecorder?.resume(false, Date.now());
 }
 
 /** Forces a trip to start or stop. Only for simulator checks. */
@@ -64,5 +81,7 @@ export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
-  return provider.status === BackgroundGeolocation.AuthorizationStatus.Always ? 'on' : 'limited';
+  return provider.enabled && provider.status === BackgroundGeolocation.AuthorizationStatus.Always
+    ? 'on'
+    : 'limited';
 }

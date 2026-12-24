@@ -11,7 +11,9 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
-import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { RecordsScreen } from './src/screens/RecordsScreen';
+import { stopTracking, forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
   off: 'Takip kapalı',
@@ -19,31 +21,32 @@ const STATUS_TEXT = {
   on: 'Takip açık',
 };
 
-/** The main screen once a car is saved, otherwise the test page, which also shows a failed read. */
-function firstPage(): { page?: 'car'; error: string } {
+function firstPage() {
   try {
-    return { page: readHistory() ? 'car' : undefined, error: '' };
-  } catch (e) {
-    return { error: String(e) };
+    return readHistory() ? ('car' as const) : ('setup' as const);
+  } catch {
+    return 'failed' as const;
   }
 }
 
 export default function App() {
-  const [first] = useState(firstPage);
-  // 'editForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<'car' | 'carForm' | 'editForm' | undefined>(first.page);
+  const [page, setPage] = useState<
+    'car' | 'settingsEdit' | 'setup' | 'editForm' | 'settings' | 'records' | 'debug' | 'failed'
+  >(firstPage);
+  const [busy, setBusy] = useState(false);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
-  const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
-  const [error, setError] = useState(first.error);
+  const [status, setStatus] = useState<keyof typeof STATUS_TEXT>();
+  const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());
     setStatus(await trackingStatus());
+    setError('');
   }, []);
 
-  const openCar = useCallback(() => setPage(readHistory() ? 'car' : 'carForm'), []);
+  const openCar = useCallback(() => setPage(firstPage()), []);
 
   const run = (action: () => Promise<void>) => () => {
     setError('');
@@ -53,7 +56,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    const update = () => void refresh().catch((e) => setError(String(e)));
+    const update = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
     update();
     const stopTrips = onTripsChanged(update);
     const appState = AppState.addEventListener('change', (s) => s === 'active' && update());
@@ -73,7 +76,7 @@ export default function App() {
   );
 
   const leave = () => {
-    setPage(undefined);
+    setPage('debug');
     setTap(undefined);
   };
   if (page === 'car') {
@@ -87,14 +90,59 @@ export default function App() {
           setTap(undefined); // else it opens its form again on the way back
           setPage('editForm');
         }}
-        onExit={leave}
+        onSettings={() => {
+          setTap(undefined);
+          setPage('settings');
+        }}
+        onRecords={() => {
+          setTap(undefined);
+          setPage('records');
+        }}
+        tracking={status}
       />
     );
   }
-  if (page === 'carForm' || page === 'editForm') {
-    const onExit = page === 'editForm' ? () => setPage('car') : leave;
-    return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
-  }
+  const home = () => setPage('car');
+  if (page === 'failed')
+    return (
+      <View style={styles.screen}>
+        <Text>Araç kayıtları okunamadı.</Text>
+        <Button title="Tekrar dene" onPress={openCar} />
+      </View>
+    );
+  if (page === 'setup' || page === 'editForm' || page === 'settingsEdit')
+    return (
+      <CarForm
+        onSaved={home}
+        onExit={
+          page === 'setup' ? undefined : page === 'settingsEdit' ? () => setPage('settings') : home
+        }
+      />
+    );
+  if (page === 'records') return <RecordsScreen back={home} />;
+  if (page === 'settings')
+    return (
+      <SettingsScreen
+        back={home}
+        edit={() => setPage('settingsEdit')}
+        tracking={status}
+        error={error}
+        busy={busy}
+        diagnostics={leave}
+        toggle={() => {
+          if (!status || busy) return;
+          setBusy(true);
+          setError('');
+          const start = status === 'off';
+          void (start ? startTracking() : stopTracking())
+            .then(refresh)
+            .catch(() =>
+              setError('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.'),
+            )
+            .finally(() => setBusy(false));
+        }}
+      />
+    );
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
@@ -113,12 +161,13 @@ export default function App() {
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
+      <Button title="Ana ekrana dön" onPress={openCar} />
       <Text style={styles.title}>Sürüş testi</Text>
-      <Text>{STATUS_TEXT[status]}</Text>
+      <Text>{status && STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <Button title="Takibi başlat" onPress={run(startTracking)} />
       <Button title="Aracım" onPress={openCar} />
-      <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
+      <Button title="Araç bilgileri" onPress={() => setPage('editForm')} />
       {__DEV__ && (
         <>
           <Button

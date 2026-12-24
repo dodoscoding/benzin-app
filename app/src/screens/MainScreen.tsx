@@ -22,6 +22,8 @@ const paths = {
   meter: 'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',
   next: 'm9 6 6 6-6 6',
   back: 'm15 5-7 7 7 7',
+  settings:
+    'M9 2h6l.6 3 2.2 1.3 2.8-.9 2.2 4-2.2 2v2.3l2 1.8-2.4 4-2.7-.8-2 1.1L15 22H9l-.5-2.5-2-1.1-2.7.8-2.4-4 2-1.8v-2.6l-2-1.8 2.4-4 2.7.8 2-1.1Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   close: 'M6 6l12 12M18 6 6 18',
 };
 export function Icon({
@@ -175,6 +177,9 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 type Props = Entries & {
   name: string;
   garageImage?: ReactNode;
+  onSettings?: () => void;
+  onRecords?: () => void;
+  tracking?: 'on' | 'off' | 'limited';
   onEditCar?: () => void;
   image: ImageSourcePropType;
   updatedAt: number | null;
@@ -193,6 +198,9 @@ type Props = Entries & {
 export function MainScreen({
   name,
   garageImage,
+  onSettings,
+  onRecords,
+  tracking,
   onEditCar,
   image,
   updatedAt,
@@ -223,34 +231,40 @@ export function MainScreen({
       scrollEnabled={!slosh}
       onAccessibilityEscape={onExitPreview}
     >
-      <Pressable
-        onLongPress={onExitPreview}
-        disabled={!onExitPreview}
-        accessibilityHint={onExitPreview ? 'Sürüş testine dönmek için basılı tut' : undefined}
-      >
-        <Text
-          accessibilityRole="header"
-          style={{
-            fontSize: 20,
-            lineHeight: 28,
-            fontWeight: '600',
-            letterSpacing: -0.2,
-            color: c.text,
-          }}
-        >
-          {name}
-        </Text>
-        {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
-      </Pressable>
-      {onEditCar && (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable
-          accessibilityRole="button"
+          style={{ flex: 1 }}
           onPress={onEditCar}
-          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+          accessibilityRole={onEditCar ? 'button' : undefined}
+          onLongPress={onExitPreview}
+          disabled={!onExitPreview && !onEditCar}
+          accessibilityHint={onExitPreview ? 'Sürüş testine dönmek için basılı tut' : undefined}
         >
-          <Text style={{ color: c.accent, fontWeight: '600' }}>Araç bilgileri · Garaj</Text>
+          <Text
+            accessibilityRole="header"
+            style={{
+              fontSize: 20,
+              lineHeight: 28,
+              fontWeight: '600',
+              letterSpacing: -0.2,
+              color: c.text,
+            }}
+          >
+            {name}
+          </Text>
+          {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
         </Pressable>
-      )}
+        {onSettings && (
+          <Pressable
+            accessibilityLabel="Ayarlar"
+            accessibilityRole="button"
+            onPress={onSettings}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="settings" size={24} color={c.text} />
+          </Pressable>
+        )}
+      </View>
       {garageImage ?? <CarSlides image={image} reduced={reduced} />}
       <TankBar
         litres={fuel?.litres ?? null}
@@ -331,10 +345,31 @@ export function MainScreen({
           <Text style={[s.text, { color: c.text, flex: 1 }]}>Henüz yolculuk yok</Text>
         )}
         <Pressable accessibilityRole="button" onPress={onTrips} style={s.all}>
-          <Text style={[s.strong, { color: c.accent }]}>Tümü</Text>
+          <Text style={[s.strong, { color: c.accent }]}>{lastTrip ? 'Tümü' : 'Yolculuklar'}</Text>
         </Pressable>
       </View>
       <EntryButtons low={low} onFill={onFill} onReading={onReading} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        {onRecords && (
+          <Pressable accessibilityRole="button" onPress={onRecords} style={s.all}>
+            <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>
+          </Pressable>
+        )}
+        {onSettings && (
+          <Pressable accessibilityRole="button" onPress={onSettings} style={s.all}>
+            <Text style={[s.small, { color: tracking === 'limited' ? c.amber : c.muted }]}>
+              {tracking === 'on'
+                ? 'Takip açık'
+                : tracking === 'off'
+                  ? 'Takip kapalı'
+                  : tracking === 'limited'
+                    ? 'İzin sınırlı'
+                    : 'Takip ayarları'}{' '}
+              ›
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </ScrollView>
   );
 }

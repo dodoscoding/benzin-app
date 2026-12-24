@@ -25,6 +25,7 @@ import { number, date, clock } from './trips';
 
 type Props = {
   kind: 'fill' | 'reading';
+  initialValue?: number;
   history: readonly Reading[];
   capacity: number;
   /** The time to start with, instead of the moment of saving. */
@@ -51,6 +52,7 @@ function EntryForm({
   history,
   capacity,
   time,
+  initialValue,
   full: startFull = false,
   close,
   save,
@@ -64,7 +66,9 @@ function EntryForm({
   );
   const c = useColors(),
     fuel = kind === 'fill';
-  const [raw, setRaw] = useState('');
+  const [raw, setRaw] = useState(
+    initialValue === undefined ? '' : String(initialValue).replace('.', ','),
+  );
   const [full, setFull] = useState(startFull);
   const [error, setError] = useState('');
   const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
@@ -98,7 +102,9 @@ function EntryForm({
       >
         <ScrollView keyboardShouldPersistTaps="handled">
           <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={[s.title, { color: c.text }]}>{fuel ? 'Yakıt ekle' : 'Km gir'}</Text>
+            <Text style={[s.title, { color: c.text }]}>
+              {initialValue !== undefined ? 'Kaydı düzenle' : fuel ? 'Yakıt ekle' : 'Km gir'}
+            </Text>
             <Pressable
               accessibilityLabel="Kapat"
               accessibilityRole="button"

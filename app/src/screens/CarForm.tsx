@@ -3,7 +3,6 @@ import { findCar } from '../garage/garage';
 import { useState } from 'react';
 import {
   Alert,
-  Button,
   KeyboardAvoidingView,
   Pressable,
   SafeAreaView,
@@ -16,7 +15,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { readHistory, saveCarAndLevel } from '../db/history';
 import type { BodyType } from '../db/rules';
-import { fuelState } from '../fuel/fuelState';
+
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
 import { useColors } from './colors';
 import { LevelGauge } from './LevelGauge';
@@ -33,17 +32,12 @@ const BODY_TYPES: [BodyType, string][] = [
   ['suv', 'SUV'],
 ];
 
-/** Saves or changes the car. A plain stand-in until the setup screen (#17) replaces it. */
-export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () => void }) {
+/** Saves or changes the car. An omitted level keeps the current estimate. */
+export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () => void }) {
   const c = useColors();
   const [garage, openGarage] = useState(false);
   const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
-  // Decided once, so the question stays while a failed save is tried again.
-  const [asksLevel] = useState(() => {
-    const history = readHistory();
-    return !history || fuelState(history).estimate.fuel === null;
-  });
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
   const change = (changed: Partial<CarFields>) => {
@@ -88,7 +82,8 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
         onExit={() => openGarage(false)}
         onSave={(choice) => {
           const car = findCar(choice.id);
-          if (car && !fields.name.trim()) change({ name: car.name });
+          if (car && (!fields.name.trim() || (finish && fields.name === findCar(finish.id)?.name)))
+            change({ name: car.name });
           select(choice);
           openGarage(false);
         }}
@@ -100,14 +95,32 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
           <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            Araç bilgileri
+            {onExit ? 'Araç bilgileri' : 'Aracını ekle'}
+          </Text>
+          <Text style={{ color: c.muted, lineHeight: 21 }}>
+            {onExit
+              ? 'Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.'
+              : 'Menzil tahmini için depo kapasitesini ve ortalama tüketimini gir. Bu bilgileri daha sonra ayarlardan değiştirebilirsin.'}
           </Text>
           {finish && <GarageImage finish={finish} />}
-          <Button
-            title={finish ? 'Garaj · Görseli değiştir' : 'Garajdan görsel seç'}
+          <Pressable
+            accessibilityRole="button"
+            style={{ backgroundColor: c.panel, borderRadius: 14, padding: 16 }}
             onPress={() => openGarage(true)}
-          />
-          {finish && <Button title="Genel kasa görseline dön" onPress={() => select(undefined)} />}
+          >
+            <Text style={{ color: c.accent, fontWeight: '600' }}>
+              {finish ? 'Garaj · Görseli değiştir  ›' : 'Garajdan görsel seç (isteğe bağlı)  ›'}
+            </Text>
+          </Pressable>
+          {finish && (
+            <Pressable
+              accessibilityRole="button"
+              style={{ minHeight: 44, justifyContent: 'center' }}
+              onPress={() => select(undefined)}
+            >
+              <Text style={{ color: c.accent }}>Genel kasa görseline dön</Text>
+            </Pressable>
+          )}
           {INPUTS.map(({ key, label, keyboard }) => (
             <View key={key} style={{ gap: 6 }}>
               <Text style={{ color: c.text }}>{label}</Text>
@@ -120,38 +133,64 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
               />
             </View>
           ))}
-          <View style={s.row}>
-            {BODY_TYPES.map(([bodyType, label]) => {
-              const selected = fields.bodyType === bodyType;
-              return (
-                <Pressable
-                  key={bodyType}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => change({ bodyType })}
-                  style={[s.choice, { backgroundColor: selected ? c.accent : c.panel }]}
-                >
-                  <Text style={{ color: selected ? c.onAccent : c.text }}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {asksLevel && (
-            <LevelGauge
-              level={level}
-              onChange={(chosen) => {
-                setLevel(chosen);
-                setError('');
-              }}
-            />
+          {!finish && (
+            <View style={s.row}>
+              {BODY_TYPES.map(([bodyType, label]) => {
+                const selected = fields.bodyType === bodyType;
+                return (
+                  <Pressable
+                    key={bodyType}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => change({ bodyType })}
+                    style={[s.choice, { backgroundColor: selected ? c.accent : c.panel }]}
+                  >
+                    <Text style={{ color: selected ? c.onAccent : c.text }}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           )}
+          {onExit && (
+            <Text style={{ color: c.muted }}>
+              Yeni seviye seçersen yakıt tahmini bu değerden devam eder.
+            </Text>
+          )}
+          <LevelGauge
+            level={level}
+            onChange={(chosen) => {
+              setLevel(chosen);
+              setError('');
+            }}
+          />
           {!!error && (
             <Text accessibilityRole="alert" style={{ color: c.amber }}>
               {error}
             </Text>
           )}
-          <Button title="Kaydet" onPress={() => save(false)} />
-          <Button title="Vazgeç" onPress={onExit} />
+          <Pressable
+            accessibilityRole="button"
+            style={{
+              backgroundColor: c.accent,
+              padding: 16,
+              borderRadius: 26,
+              alignItems: 'center',
+            }}
+            onPress={() => save(false)}
+          >
+            <Text style={{ color: c.onAccent, fontWeight: '600', fontSize: 16 }}>
+              {onExit ? 'Kaydet' : 'Aracımı kaydet'}
+            </Text>
+          </Pressable>
+          {onExit && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onExit}
+              style={{ alignItems: 'center', minHeight: 44 }}
+            >
+              <Text style={{ color: c.accent }}>Vazgeç</Text>
+            </Pressable>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -160,7 +199,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
 
 const s = StyleSheet.create({
   page: { padding: 22, gap: 16 },
-  title: { fontSize: 20, fontWeight: '600' },
+  title: { fontSize: 26, fontWeight: '600' },
   input: { fontSize: 17, padding: 12, borderRadius: 14, borderWidth: 1 },
   row: { flexDirection: 'row', gap: 8 },
   choice: {

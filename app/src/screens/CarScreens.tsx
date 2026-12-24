@@ -32,6 +32,9 @@ export function CarScreens({
   questions,
   tap,
   onFillUpTyped,
+  onSettings,
+  onRecords,
+  tracking,
   onEditCar,
   onExit,
 }: {
@@ -42,8 +45,11 @@ export function CarScreens({
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
+  onSettings?: () => void;
+  onRecords?: () => void;
+  tracking?: 'on' | 'off' | 'limited';
   onEditCar?: () => void;
-  onExit: () => void;
+  onExit?: () => void;
 }) {
   const c = useColors();
   const [finish] = useState(() => (onEditCar ? savedFinish() : undefined));
@@ -88,6 +94,9 @@ export function CarScreens({
         <MainScreen
           name={name}
           garageImage={finish && <GarageImage finish={finish} />}
+          onSettings={onSettings}
+          onRecords={onRecords}
+          tracking={tracking}
           onEditCar={onEditCar}
           image={images[bodyType]}
           updatedAt={updatedAt}
