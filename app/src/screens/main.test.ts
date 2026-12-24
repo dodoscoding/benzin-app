@@ -43,9 +43,35 @@ describe('Combined main screen', () => {
       litres: { left: '34,0 L kaldı', empty: '16,0 L boş' },
     });
   });
-  it('shows the update time only when there is history', () => {
-    expect(updateText(null)).toBeNull();
-    expect(updateText(new Date(2026, 11, 22, 8, 46).getTime())).toBe('Güncelleme 08:46');
+  it('shows only the time for today, and says dün for yesterday', () => {
+    const at = (day: number, hour: number, minute: number) =>
+      new Date(2026, 11, day, hour, minute).getTime();
+    const now = at(24, 12, 0);
+    expect(updateText(null, now)).toBeNull();
+    expect(updateText(at(24, 8, 46), now)).toBe('Güncelleme 08:46');
+    expect(updateText(at(23, 8, 46), now)).toBe('Güncelleme dün 08:46');
+  });
+  it('dates an older update, with the year only when it is not this year', () => {
+    const now = new Date(2026, 11, 24, 12, 0).getTime();
+    expect(updateText(new Date(2026, 11, 22, 8, 46).getTime(), now)).toBe(
+      'Güncelleme 22 Aralık 08:46',
+    );
+    expect(updateText(new Date(2025, 11, 22, 8, 46).getTime(), now)).toBe(
+      'Güncelleme 22 Aralık 2025 08:46',
+    );
+  });
+  it('goes by calendar days, on both sides of midnight and across a new year', () => {
+    const lastMinute = new Date(2026, 11, 31, 23, 59).getTime();
+    expect(updateText(lastMinute, lastMinute)).toBe('Güncelleme 23:59');
+    expect(updateText(lastMinute, new Date(2027, 0, 1, 0, 0).getTime())).toBe(
+      'Güncelleme dün 23:59',
+    );
+    expect(updateText(lastMinute, new Date(2027, 0, 1, 23, 59).getTime())).toBe(
+      'Güncelleme dün 23:59',
+    );
+    expect(updateText(lastMinute, new Date(2027, 0, 2, 0, 0).getTime())).toBe(
+      'Güncelleme 31 Aralık 2026 23:59',
+    );
   });
   it('shows the latest included trip, including after undo', () => {
     const trip = {

@@ -19,13 +19,23 @@ const STATUS_TEXT = {
   on: 'Takip açık',
 };
 
+/** The main screen once a car is saved, otherwise the test page, which also shows a failed read. */
+function firstPage(): { page?: 'car'; error: string } {
+  try {
+    return { page: readHistory() ? 'car' : undefined, error: '' };
+  } catch (e) {
+    return { error: String(e) };
+  }
+}
+
 export default function App() {
-  const [page, setPage] = useState<'car' | 'carForm'>();
+  const [first] = useState(firstPage);
+  const [page, setPage] = useState<'car' | 'carForm' | undefined>(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(first.error);
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());

@@ -1,4 +1,5 @@
-import { clock, number, type Drive } from './trips';
+import { fuelDate } from './fuelPage';
+import { clock, date, number, type Drive } from './trips';
 
 export function rangeDisplay(km: number) {
   const rounded = Math.round(km / 10) * 10;
@@ -29,9 +30,19 @@ export function fuelDisplay(fuel: { litres: number; rangeKm: number } | null, ca
   };
 }
 
-/** Null without any history, as there is nothing to date. */
-export function updateText(updatedAt: number | null) {
-  return updatedAt === null ? null : 'Güncelleme ' + clock(updatedAt);
+/** Names the day when it isn't today. Null without any history, as there is nothing to date. */
+export function updateText(updatedAt: number | null, now: number) {
+  if (updatedAt === null) return null;
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = date(updatedAt);
+  const when =
+    day === date(now)
+      ? ''
+      : day === date(yesterday.getTime())
+        ? 'dün '
+        : fuelDate(updatedAt, now) + ' ';
+  return 'Güncelleme ' + when + clock(updatedAt);
 }
 
 export function latestTrip(trips: readonly Drive[]) {
