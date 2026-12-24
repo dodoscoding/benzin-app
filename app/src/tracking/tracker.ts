@@ -20,9 +20,21 @@ function toPoint(location: Location): TripPoint {
 
 let ready: Promise<unknown> | undefined;
 
+/**
+ * Switches the library off while iOS has no answer about location, as after "Allow Once". Left on,
+ * it asks by itself when the app opens, before the driver chose to.
+ */
+async function offIfNeverAsked(): Promise<void> {
+  const { status } = await BackgroundGeolocation.getProviderState();
+  if (status === BackgroundGeolocation.AuthorizationStatus.NotDetermined) {
+    await BackgroundGeolocation.stop();
+  }
+}
+
 /** Safe to call on every launch, including launches iOS makes in the background. */
 export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
   ready ??= (async () => {
+    await offIfNeverAsked();
     const state = await BackgroundGeolocation.ready({
       geolocation: {
         desiredAccuracy: BackgroundGeolocation.DesiredAccuracy.High,
@@ -108,6 +120,7 @@ export async function refreshLocationProblem(): Promise<void> {
 export async function startTracking(): Promise<void> {
   await ready;
   try {
+    await offIfNeverAsked(); // else a library left on may not ask again
     await BackgroundGeolocation.start();
   } finally {
     void refreshLocationProblem();
