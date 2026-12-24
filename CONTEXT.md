@@ -105,3 +105,7 @@ _Avoid_: Cycle, period
 **Correction** (Düzeltme):
 An entry that checks the estimate against the real car: a full fill-up, a level reading or an accepted odometer reading. A partial fill-up is not one.
 _Avoid_: Update, sync
+
+**Export** (Verileri paylaş):
+The file with the driver's whole history, with or without GPS points. It never holds a station question.
+_Avoid_: Backup (it can't be imported), report

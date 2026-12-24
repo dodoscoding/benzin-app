@@ -11,6 +11,7 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
@@ -31,7 +32,7 @@ function firstPage(): { page?: 'car'; error: string } {
 export default function App() {
   const [first] = useState(firstPage);
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | undefined>(first.page);
+  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | 'settings' | undefined>(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -96,6 +97,8 @@ export default function App() {
     return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
   }
 
+  if (page === 'settings') return <SettingsScreen onExit={leave} />;
+
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- preview only
@@ -119,6 +122,7 @@ export default function App() {
       <Button title="Takibi başlat" onPress={run(startTracking)} />
       <Button title="Aracım" onPress={openCar} />
       <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
+      <Button title="Ayarlar" onPress={() => setPage('settings')} />
       {__DEV__ && (
         <>
           <Button

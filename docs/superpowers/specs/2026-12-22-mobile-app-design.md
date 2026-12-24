@@ -62,7 +62,7 @@ There is one car, and nothing can be entered before it is saved. Changing its ta
 
 The database keeps its drive test name, `drive-test.db`, so the trips recorded with it are kept. Its structure is upgraded in numbered steps, each run once.
 
-Raw GPS points never leave the phone automatically. The user can export them through the share sheet, with a warning that the file contains locations, and can delete all data.
+Raw GPS points never leave the phone automatically. The user can share the history as a file through the share sheet, and chooses each time whether it has the GPS points. Without locations it has no coordinate anywhere; with them, a warning first says that the file shows where the user has been. Station questions are never in it. The user can delete all data.
 
 ## Fuel Engine
 
@@ -88,7 +88,7 @@ All constants live in one file. They are starting values to be tuned with record
 
 - **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the fuel level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
 - **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading, a card for each open station question. Each trip can be marked "not my car".
-- **Settings:** enter a level reading, export trip data, delete all data.
+- **Settings:** enter a level reading, share the history as a file, delete all data.
 - **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished.
 
 The widget is refreshed after every trip and entry, and at most every 10 minutes during a trip.
