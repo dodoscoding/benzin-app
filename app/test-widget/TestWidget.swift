@@ -54,7 +54,7 @@ struct Provider: AppIntentTimelineProvider {
   var fallbackIndex = 0
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
-          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",fraction:0.59,low:false))
+          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",low:false))
   }
   func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
     let entry = read(configuration)
@@ -89,67 +89,107 @@ struct Provider: AppIntentTimelineProvider {
     let cropped = car.map(centeredCar)
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",fraction:Double(d["fraction"] ?? ""),low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
+                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
   }
 }
 
-// Compose the two gauge layers once, before WidgetKit archives the view.
-// Keep the full garage photo out of the home and lock screen timelines.
-struct GaugeArtwork {
-  let light: UIImage?
-  let dark: UIImage?
+// Apply the same sRGB filters as scripts/widget-cars.mjs to each garage photo.
+// Clip after each operation, before premultiplying the resulting channels.
+enum GaugeFilter {
+  static func render(_ image: CGImage, dark: Bool, filled: Bool, low: Bool) -> CGImage? {
+    let w = image.width, h = image.height
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let ctx = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:4*w,
+            space:space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+          let bytes = ctx.data?.assumingMemoryBound(to:UInt8.self) else { return nil }
+    ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+    let angle = (low ? -8.0 : 176.0) * Double.pi / 180
+    let c = cos(angle), s = sin(angle)
+    let saturation = low ? 3.4 : (dark ? 3.6 : 3)
+    let brightness = low ? 1.15 : (dark ? 1.02 : 0.95)
+    func clip(_ x: Double) -> Double { min(1,max(0,x)) }
+    for i in stride(from:0,to:w*h*4,by:4) {
+      let a = Double(bytes[i+3])
+      if a == 0 { continue }
+      let r = Double(bytes[i])/a, g = Double(bytes[i+1])/a, b = Double(bytes[i+2])/a
+      if !filled {
+        let l = 0.2126*r + 0.7152*g + 0.0722*b
+        let v = (clip(l * (dark ? 0.42 : 1.25)) - 0.5) * (dark ? 0.9 : 0.45) + 0.5
+        let alpha = dark ? a : (a*0.5).rounded()
+        bytes[i+3] = UInt8(alpha)
+        let gray = UInt8((v*alpha).rounded())
+        bytes[i] = gray
+        bytes[i+1] = gray
+        bytes[i+2] = gray
+        continue
+      }
+      let x = clip(0.393*r + 0.769*g + 0.189*b)
+      let y = clip(0.349*r + 0.686*g + 0.168*b)
+      let z = clip(0.272*r + 0.534*g + 0.131*b)
+      let l = 0.213*x + 0.715*y + 0.072*z
+      let red = clip(l + c*(x-l) + s*(z-l))
+      let green = clip(l + c*(y-l) + s*(0.143*x + 0.14*y - 0.283*z))
+      let blue = clip(l + c*(z-l) + s*(l-x))
+      let base = 0.213*red + 0.715*green + 0.072*blue
+      func channel(_ value:Double) -> UInt8 {
+        UInt8((a * clip(clip(base + saturation*(value-base))*brightness)).rounded())
+      }
+      bytes[i] = channel(red)
+      bytes[i+1] = channel(green)
+      bytes[i+2] = channel(blue)
+    }
+    return ctx.makeImage()
+  }
+}
 
-  init(photo: UIImage? = nil, style: String, fraction: Double?, low: Bool) {
-    let body = ["sedan", "hatchback", "suv"].contains(style) ? style : "sedan"
-    let level = min(1, max(0, fraction ?? 0))
-    // The original paint shows below the fuel line. Fade the empty part
-    // without painting over the transparent area outside the vehicle.
-    if let photo, photo.size.width > 0, photo.size.height > 0 {
-      let scale = min(156 / photo.size.width, 86 / photo.size.height)
-      let size = CGSize(width:photo.size.width * scale,height:photo.size.height * scale)
-      let format = UIGraphicsImageRendererFormat()
-      format.scale = 2
-      let image = UIGraphicsImageRenderer(size:size,format:format).image { renderer in
-        let bounds = CGRect(origin:.zero,size:size)
-        guard fraction != nil else { photo.draw(in:bounds); return }
-        let y = size.height * (1 - level)
-        let context = renderer.cgContext
-        context.saveGState()
-        context.clip(to:CGRect(x:0,y:0,width:size.width,height:y))
-        photo.draw(in:bounds,blendMode:.normal,alpha:0.46)
-        context.setBlendMode(.sourceAtop)
-        context.setFillColor(UIColor(white:0.56,alpha:0.62).cgColor)
-        context.fill(bounds)
-        context.restoreGState()
-        guard level > 0 else { return }
-        context.clip(to:CGRect(x:0,y:y,width:size.width,height:size.height-y))
-        photo.draw(in:bounds)
-        if level < 1 {
-          context.setBlendMode(.sourceAtop)
-          context.setFillColor((low ? UIColor.systemOrange : UIColor.white.withAlphaComponent(0.74)).cgColor)
-          context.fill(CGRect(x:0,y:y,width:size.width,height:1))
-        }
+struct GaugeArtwork {
+  struct Layers {
+    let empty: UIImage
+    let full: UIImage
+  }
+  let light: Layers?
+  let dark: Layers?
+
+  init(photo: UIImage? = nil, style: String, low: Bool) {
+    let body = ["sedan","hatchback","suv"].contains(style) ? style : "sedan"
+    func layers(_ dark: Bool) -> Layers? {
+      if let source = photo?.cgImage,
+         let empty = GaugeFilter.render(source,dark:dark,filled:false,low:low),
+         let full = GaugeFilter.render(source,dark:dark,filled:true,low:low) {
+        return Layers(empty:UIImage(cgImage:empty),full:UIImage(cgImage:full))
       }
-      light = image
-      dark = image
-      return
+      let theme = dark ? "dark" : "light"
+      guard let empty = UIImage(named:body+"-empty-"+theme),
+            let full = UIImage(named:body+(low ? "-low" : "-full-"+theme)) else { return nil }
+      return Layers(empty:empty,full:full)
     }
-    func render(_ theme: String) -> UIImage? {
-      guard let empty = UIImage(named: body + "-empty-" + theme) else { return nil }
-      let full = UIImage(named: body + (low ? "-low" : "-full-" + theme))
-      let size = CGSize(width: 150, height: 150 * empty.size.height / empty.size.width)
-      let format = UIGraphicsImageRendererFormat()
-      format.scale = 2
-      return UIGraphicsImageRenderer(size:size, format:format).image { renderer in
-        let bounds = CGRect(origin:.zero, size:size)
-        empty.draw(in:bounds)
-        guard level > 0, let full else { return }
-        renderer.cgContext.clip(to:CGRect(x:0,y:size.height*(1-level),width:size.width,height:size.height*level))
-        full.draw(in:bounds)
+    light = layers(false)
+    dark = layers(true)
+  }
+}
+
+private struct GaugeLayers: View {
+  @Environment(\.widgetRenderingMode) var mode
+  let layers: GaugeArtwork.Layers
+  let width: CGFloat
+  let level: Double
+
+  @ViewBuilder private func picture(_ image: UIImage) -> some View {
+    if #available(iOS 18.0, *) {
+      Image(uiImage:image).resizable().widgetAccentedRenderingMode(.accentedDesaturated)
+    } else {
+      Image(uiImage:image).resizable()
+    }
+  }
+  var body: some View {
+    let height = width * layers.empty.size.height / layers.empty.size.width
+    ZStack(alignment:.bottom) {
+      picture(layers.empty).frame(width:width,height:height).opacity(mode == .accented ? 0.35 : 1)
+      if level > 0 {
+        picture(layers.full).frame(width:width,height:height)
+          .frame(height:height * min(1,level),alignment:.bottom).clipped()
       }
     }
-    light = render("light")
-    dark = render("dark")
   }
 }
 
@@ -158,37 +198,39 @@ struct FuelView: View {
   let small: Bool
   let dark: Bool
   var body: some View {
-    let ink = dark ? Color(red:0.945,green:0.96,blue:0.98) : Color(red:0.07,green:0.10,blue:0.14)
-    let blue = dark ? Color(red:0.25,green:0.64,blue:1) : Color(red:0.04,green:0.39,blue:0.84)
-    let amber = dark ? Color.orange : Color(red:0.66,green:0.35,blue:0)
+    let ink = dark ? Color(red:241/255,green:245/255,blue:250/255) : Color(red:18/255,green:26/255,blue:36/255)
+    let muted = dark ? Color(red:163/255,green:176/255,blue:193/255) : Color(red:78/255,green:92/255,blue:109/255)
+    let blue = dark ? Color(red:63/255,green:164/255,blue:1) : Color(red:10/255,green:99/255,blue:214/255)
+    let amber = dark ? Color(red:245/255,green:171/255,blue:61/255) : Color(red:168/255,green:90/255,blue:0)
     let digits = entry.range.replacingOccurrences(of:" km",with:"")
-    let width: CGFloat = small ? 120 : digits.count > 5 ? 116 : 150
+    let width: CGFloat = small ? 128 : digits.count > 5 ? 116 : 158
+    let size: CGFloat = small ? (digits.count > 5 ? 24 : 33) : 38
+    let percent = Text(entry.percent).font(.system(size:15,weight:.bold)).foregroundStyle(entry.low ? amber : blue)
+    let updated = Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.8)
     ZStack(alignment:.topTrailing) {
-      Group {
-        if let car = dark ? entry.gauge?.dark : entry.gauge?.light {
-          Image(uiImage:car).resizable().scaledToFit()
-        } else {
-          Image(systemName:"car.side.fill").resizable().scaledToFit().foregroundStyle(blue)
-        }
-      }.frame(width:width,height:small ? 62 : 72).padding(.top,small ? 0 : 26)
-      VStack(alignment:.leading,spacing:2) {
-        if !small { Text(entry.name).font(.system(size:15,weight:.semibold)) }
+      if let layers = dark ? entry.gauge?.dark : entry.gauge?.light {
+        GaugeLayers(layers:layers,width:width,level:entry.fraction ?? 0).padding(.top,small ? 0 : 28)
+      }
+      VStack(alignment:.leading,spacing:0) {
+        if !small { Text(entry.name).font(.system(size:15,weight:.semibold)).lineLimit(1) }
         Spacer(minLength:0)
         if entry.fraction == nil {
           Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range)
-            .font(.system(size:14,weight:.medium)).lineLimit(2)
+            .font(.system(size:small ? 13 : 15,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
-            Text(digits).font(.system(size:small ? (digits.count > 5 ? 24 : 33) : 38,weight:.semibold)).monospacedDigit()
-            Text("km").font(.system(size:small ? 13 : 15,weight:.medium))
+            Text(digits).font(.system(size:size,weight:.semibold)).monospacedDigit().fixedSize()
+              .scaleEffect(x:1.2,y:1).padding(.horizontal,CGFloat(digits.count)*size*0.06)
+            Text("km").font(.system(size:small ? 13 : 15,weight:.medium)).fixedSize()
           }.foregroundStyle(entry.low ? amber : ink)
-          HStack(spacing:small ? 7 : 12) {
-            Text(entry.percent).font(.system(size:15,weight:.bold)).foregroundStyle(entry.low ? amber : blue)
-            Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(ink.opacity(0.72))
+          if small && entry.stamp.count > 11 {
+            VStack(alignment:.leading,spacing:0) { percent; updated }
+          } else {
+            HStack(alignment:.lastTextBaseline,spacing:small ? 8 : 12) { percent; updated }
           }
         }
       }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-    }.lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(ink).padding(small ? 14 : 16)
+    }.foregroundStyle(ink)
   }
 }
 
@@ -232,8 +274,8 @@ struct WidgetContent: View {
       else { FuelView(entry:entry,small:family == .systemSmall,dark:dark) }
     }.containerBackground(for:.widget) {
       if accessory { Color.clear }
-      else if dark { Color(red:0.07,green:0.09,blue:0.12) }
-      else { Color(red:0.91,green:0.93,blue:0.95) }
+      else if dark { Color(red:18/255,green:23/255,blue:31/255) }
+      else { Color(red:232/255,green:237/255,blue:243/255) }
     }
   }
 }
@@ -242,7 +284,7 @@ struct TestWidget: Widget {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan ilk araç görünür.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
   }
 }
 
@@ -251,7 +293,7 @@ struct SecondWidget: Widget {
     AppIntentConfiguration(kind:"SecondFuelWidget",intent:PickVehicle.self,provider:Provider(fallbackIndex:1)) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("İkinci aracım").description("İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
   }
 }
 struct ActiveProvider: TimelineProvider {
@@ -271,7 +313,7 @@ struct ActiveWidget: Widget {
     StaticConfiguration(kind:"ActiveFuelWidget",provider:ActiveProvider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aktif araç").description("Uygulamada açık olan aracı takip eder.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
   }
 }
 struct DriveActivity: Widget {

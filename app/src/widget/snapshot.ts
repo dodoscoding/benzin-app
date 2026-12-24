@@ -23,7 +23,7 @@ export function snapshot(history: CarHistory | null, finish?: Finish) {
   const display = fuelDisplay(estimate.fuel, history.car.tankLitres);
   const tank = tankDisplay(estimate.fuel?.litres ?? null, history.car.tankLitres);
   const trip = latestTrip(trips);
-  const { stamp, updated } = widgetContent(history, Date.now());
+  const { stamp, updated, range } = widgetContent(history, Date.now());
   return {
     ...artworkFor(finish),
     stamp,
@@ -33,7 +33,7 @@ export function snapshot(history: CarHistory | null, finish?: Finish) {
     percent: tank.percent ?? '',
     low: display.low ? 'yes' : '',
     name: history.car.name,
-    range: display.km === null ? 'Seviye gir' : '~' + display.km + ' km',
+    range: range ? range + ' km' : 'Seviye gir',
     remaining: display.litres?.left ?? '',
     last: trip
       ? (trip.id === null ? 'Sürüş ' : 'Son sürüş ') + number(trip.distanceKm, 1) + ' km'
