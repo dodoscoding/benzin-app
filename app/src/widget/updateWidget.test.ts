@@ -131,7 +131,7 @@ it('asks for a car while there is none, also in place of an earlier car', async 
   await vi.waitFor(() => expect(sent()).toMatchObject({ name: 'C 200', percent: '%50' }));
   expect(updateTimeline.mock.lastCall![0].length).toBeGreaterThan(1); // with later texts
 
-  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data does
   app.setNotMyCar(app.listTrips()[0].id, false); // any change
   // Nothing of the old car may be left to show up at midnight.
   expect(updateTimeline.mock.lastCall![0]).toEqual([
@@ -364,7 +364,7 @@ it('only logs a widget that cannot take the warning, and tells the other listene
 it('forgets the warning without a car, so that the next one starts without it', async () => {
   const app = await launchWithCar();
   await iosSays(app, DENIED);
-  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data does
   app.setNotMyCar(1, false); // any change
   expect(stored.size).toBe(0);
 
