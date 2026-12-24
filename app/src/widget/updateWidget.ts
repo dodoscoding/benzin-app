@@ -4,15 +4,17 @@ import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
 import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
 import FuelWidget from './FuelWidget';
-import { copyCarPictures, type CarPictures } from './pictures';
+import { copyCarImages, type CarImages } from './pictures';
 import { locationWarning, NO_CAR, widgetTimeline } from './widgetContent';
 
-const copied = new Map<BodyType, CarPictures>();
+const copied = new Map<BodyType, CarImages>();
 
 /** While only the trip in progress changes, the widget is updated this often at most. */
 const TRIP_UPDATE_MS = 10 * 60_000;
 /** When the widget was last sent, and what it showed then apart from the trip in progress. */
 let last: { at: number; finished: string } | undefined;
+/** Whether the widget was asked for a car, and there has been none since. */
+let askedForCar = false;
 
 /** The location warning the widget was last sent with, kept for the next launch. */
 const WARNING_KEY = 'widgetWarning';
@@ -40,8 +42,9 @@ function keepWarning(warning: string | undefined) {
 
 /**
  * Sends the widget what it shows now. It is sent before this returns, so that iOS can't suspend
- * the app in between, except the first time a car's pictures have to be copied. A failure is only
- * logged, because nothing here may stop a trip from being saved.
+ * the app in between, except when the car images have to be copied first: on the first send after
+ * every launch, as `copied` is only kept in memory, and after a change of body type. A failure is
+ * only logged, because nothing here may stop a trip from being saved.
  *
  * New points of a trip in progress are held back for a while. They need no timer to get out later:
  * the end of the trip is a change too. A change of the location warning is not held back.
@@ -56,15 +59,21 @@ function update(): void | Promise<void> {
       // In place of everything an earlier car left there, later texts included. The next car is
       // sent at once, even when it looks like the last one.
       last = undefined;
+      // Once is enough: points of a trip change the history without a car too, and iOS only
+      // allows so many updates a day.
+      if (askedForCar) return;
+      FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+      askedForCar = true;
       keepWarning(undefined);
-      return FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+      return;
     }
+    askedForCar = false;
     const body = history.car.bodyType;
-    const car = copied.get(body);
-    if (!car) {
-      // The pictures must be there before the content that points at them.
-      return copyCarPictures(body).then((pictures) => {
-        copied.set(body, pictures);
+    const images = copied.get(body);
+    if (!images) {
+      // The images must be there before the content that points at them.
+      return copyCarImages(body).then((copy) => {
+        copied.set(body, copy);
         return update();
       }, report);
     }
@@ -82,7 +91,7 @@ function update(): void | Promise<void> {
     FuelWidget.updateTimeline(
       widgetTimeline(history, now, warning).map(({ at, content }) => ({
         date: new Date(at),
-        props: { ...content, car },
+        props: { ...content, images },
       })),
     );
     last = { at: now, finished };

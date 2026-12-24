@@ -15,7 +15,7 @@ These are roadmap thresholds to be checked with real drives, not guarantees.
 
 ## Scope
 
-In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface; The app is called FueLLog.
+In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface. The app is called FueLLog.
 
 Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
@@ -38,7 +38,7 @@ npm workspaces, all TypeScript:
 | `app/src/estimate` | Loads history, runs the engine, publishes the result | The three above, widget |
 | `packages/car-data` | List of cars common in Turkey, and the setup values for a chosen one | Nothing |
 | `app/src/screens` | Setup, main screen, entry forms | `estimate`, `db`, `stations`, `car-data` |
-| `app/widgets` | Widget layout; displays values, calculates nothing | expo-widgets |
+| `app/src/widget` | Widget layout; displays values, calculates nothing | expo-widgets |
 
 The app needs a development build; it does not run in Expo Go.
 

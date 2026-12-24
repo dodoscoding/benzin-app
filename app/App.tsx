@@ -19,9 +19,9 @@ import { onQuestionTapped } from './src/stations/notifications';
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
-import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
+import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
-import { homePage, pageAfterWidgetTap, type Page } from './src/screens/pages';
+import { openingPage, pageAfterWidgetTap, type Page } from './src/screens/pages';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   forceMoving,
@@ -38,14 +38,14 @@ const STATUS_TEXT = {
 };
 
 export default function App() {
-  const [first] = useState(() => homePage(readHistory));
+  const [first] = useState(() => openingPage(readHistory));
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
   const [page, setPage] = useState<Page>(first.page);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
   }, []);
-  const [tap, setTap] = useState<TappedQuestion>();
+  const [tap, setTap] = useState<Tap>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
@@ -56,7 +56,11 @@ export default function App() {
     setStatus(await trackingStatus());
   }, []);
 
-  const openCar = useCallback(() => setPage(readHistory() ? 'car' : 'carForm'), []);
+  const openCar = useCallback(() => {
+    const opening = openingPage(readHistory);
+    if (opening.error) setError(opening.error);
+    setPage(opening.page);
+  }, []);
 
   const run = (action: () => Promise<void>) => () => {
     setError('');
@@ -89,11 +93,11 @@ export default function App() {
   // the main screen too. A launch by it needs nothing more: the app opens there anyway.
   useEffect(() => {
     const tapped = Linking.addEventListener('url', () => {
-      const home = homePage(readHistory);
-      if (home.error) setError(home.error);
+      const opening = openingPage(readHistory);
+      if (opening.error) setError(opening.error);
       setPreview(undefined);
       setTap({});
-      setPage((current) => pageAfterWidgetTap(current, home.page, typed.current));
+      setPage((current) => pageAfterWidgetTap(current, opening.page, typed.current));
     });
     return () => tapped.remove();
   }, []);

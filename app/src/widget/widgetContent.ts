@@ -1,5 +1,6 @@
 import { fuelState } from '../fuel/fuelState';
 import type { CarHistory } from '../fuel/historySource';
+import { tankPercent } from '../screens/fuelPage';
 import { fuelDisplay, tankDisplay, updateStamp, updateText } from '../screens/main';
 import { number } from '../screens/trips';
 import type { LocationProblem } from '../tracking/locationProblem';
@@ -24,11 +25,11 @@ export const locationWarning = (problem: LocationProblem | null | undefined) =>
 /**
  * What the widget says at the time `now`. The widget calculates nothing, so every text is made
  * here, with the main screen's own functions. A location warning stands in place of the update
- * time.
+ * time. Only NO_CAR's text stands in the widget too, for when it has no props.
  */
 export function widgetContent(history: CarHistory, now: number, warning?: string) {
   const { estimate, updatedAt } = fuelState(history);
-  const { name, bodyType, tankLitres } = history.car;
+  const { name, tankLitres } = history.car;
   const { low, km } = fuelDisplay(estimate.fuel, tankLitres);
   const { percent, target } = tankDisplay(estimate.fuel?.litres ?? null, tankLitres);
   // An unknown level has no numbers, only the car's name and that it is unknown.
@@ -41,12 +42,11 @@ export function widgetContent(history: CarHistory, now: number, warning?: string
     !known && 'yakıt seviyesi bilinmiyor',
     low && 'az yakıt',
     known && 'tahmini menzil yaklaşık ' + number(km) + ' km',
-    known && 'depo yüzde ' + percent?.slice(1) + ' dolu',
+    estimate.fuel && 'depo yüzde ' + tankPercent(estimate.fuel.litres, tankLitres) + ' dolu',
     warned?.toLowerCase() ?? (stamp && 'güncelleme ' + stamp),
   ];
   return {
     name,
-    bodyType,
     low,
     range: known ? '~' + number(km) : '',
     percent: percent ?? '',

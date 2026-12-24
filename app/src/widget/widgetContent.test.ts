@@ -23,7 +23,6 @@ describe('what the widget shows', () => {
   it('has the range, the percentage and the time of the last update', () => {
     expect(widgetContent(history(0.75), now)).toEqual({
       name: 'C 200',
-      bodyType: 'sedan',
       low: false,
       range: '~540',
       percent: '%75',
@@ -57,7 +56,6 @@ describe('what the widget shows', () => {
   it('says that the level is unknown instead of showing numbers, which is not low', () => {
     expect(widgetContent(history(null), now)).toEqual({
       name: 'C 200',
-      bodyType: 'sedan',
       low: false,
       range: '',
       percent: '',

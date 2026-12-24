@@ -5,7 +5,7 @@ export type Page = 'car' | 'carForm' | 'levelForm' | 'locationIntro' | 'settings
  * Where the app opens: the main screen, or the car form while there is no car. A failed read opens
  * the test page, which shows the error.
  */
-export function homePage(readCar: () => unknown): { page: Page; error: string } {
+export function openingPage(readCar: () => unknown): { page: Page; error: string } {
   try {
     return { page: readCar() ? 'car' : 'carForm', error: '' };
   } catch (e) {
@@ -14,6 +14,6 @@ export function homePage(readCar: () => unknown): { page: Page; error: string } 
 }
 
 /** A tap on the widget leads where the app opens, except away from a form with typed values. */
-export function pageAfterWidgetTap(current: Page, home: Page, typed: boolean): Page {
-  return typed && (current === 'carForm' || current === 'levelForm') ? current : home;
+export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean): Page {
+  return typed && (current === 'carForm' || current === 'levelForm') ? current : opening;
 }

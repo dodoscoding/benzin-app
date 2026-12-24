@@ -1,5 +1,7 @@
 # Drive Test App Implementation Plan
 
+> The app is now called FueLLog, and its widget shows the range.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A small iPhone app that records car trips in the background and refreshes a home screen widget, proving both work before the rest of the product is built.
