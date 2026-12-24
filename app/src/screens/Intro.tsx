@@ -45,7 +45,8 @@ export function Intro({
 function Curtain({ onCovered, onDone }: { onCovered: () => void; onDone: () => void }) {
   const covered = useRef(false);
   return (
-    <View style={StyleSheet.absoluteFill}>
+    // Kept as a native view: a flattened one would let touches through to the page underneath.
+    <View collapsable={false} style={StyleSheet.absoluteFill}>
       <ScreenLiquid
         level={curtainLevel}
         seconds={CURTAIN_SECONDS}

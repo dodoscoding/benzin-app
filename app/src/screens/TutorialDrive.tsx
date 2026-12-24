@@ -4,7 +4,14 @@ import { rangeDropped, tripSaved } from '../haptics';
 import { useColors } from './colors';
 import { number } from './trips';
 import type { ExampleProps, TutorialPage } from './Tutorial';
-import { drivenTo, drivePosition, driveTravel, savedTrip, ticksBetween } from './tutorialExample';
+import {
+  drivenTo,
+  drivePosition,
+  driveTravel,
+  savedTrip,
+  SEDAN_ASPECT,
+  ticksBetween,
+} from './tutorialExample';
 import { useHapticQueue } from './useHapticQueue';
 
 const sedan = require('./cars/sedan.png');
@@ -27,8 +34,6 @@ function Drive({ onTried, onSideways }: ExampleProps) {
   const feel = useHapticQueue();
   const { distance, km } = drivenTo(position);
   const { car, travel } = driveTravel(width);
-  const source = Image.resolveAssetSource(sedan);
-  const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
 
   const move = (to: number) => {
     feel(ticksBetween(drivenTo(at.current).km, drivenTo(to).km), rangeDropped);
@@ -87,6 +92,8 @@ function Drive({ onTried, onSideways }: ExampleProps) {
         style={s.road}
         // Touch events, as on the tank bar.
         onTouchStart={({ nativeEvent: e }) => {
+          // A second finger doesn't take the car from the one that is dragging it.
+          if (touch.current?.sideways) return;
           release();
           const from = { x: e.pageX, y: e.pageY };
           touch.current = { id: e.identifier, from, start: at.current, sideways: false };
@@ -120,7 +127,7 @@ function Drive({ onTried, onSideways }: ExampleProps) {
           <Image
             source={sedan}
             resizeMode="contain"
-            style={[s.car, { width: car, height: car * ratio, left: 22 + position * travel }]}
+            style={[s.car, { width: car, height: car / SEDAN_ASPECT, left: 22 + position * travel }]}
           />
         )}
       </View>

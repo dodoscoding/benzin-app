@@ -113,7 +113,10 @@ export function Tutorial({
         >
           {heading}
         </Text>
-        <Text style={[s.text, { color: c.muted }]}>{text}</Text>
+        {/* Larger than this, the longest words of the pages break on a narrow iPhone. */}
+        <Text maxFontSizeMultiplier={2.3} style={[s.text, { color: c.muted }]}>
+          {text}
+        </Text>
         <Example
           onTried={() => setTried((all) => (all.includes(index) ? all : [...all, index]))}
           onSideways={setHeld}

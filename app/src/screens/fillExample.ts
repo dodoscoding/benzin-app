@@ -1,4 +1,4 @@
-import { fuelDisplay } from './main';
+import { rangeDisplay } from './main';
 import { number } from './trips';
 import { EXAMPLE } from './tutorialExample';
 
@@ -20,14 +20,11 @@ export function litresAfter(litres: number, ms: number) {
 export function fillState(litres: number) {
   const { tankLitres, per100Km } = EXAMPLE;
   const full = litres >= tankLitres;
-  const shown = fuelDisplay({ litres, rangeKm: (litres / per100Km) * 100 }, tankLitres);
   return {
     full,
     added: number(litres - FILL_FROM, 1) + ' L',
-    left: shown.litres!.left,
-    empty: shown.litres!.empty,
     level: full ? 'Seviye kesin' : 'Seviye tahmini',
-    km: shown.km!,
+    km: rangeDisplay((litres / per100Km) * 100).km,
   };
 }
 
