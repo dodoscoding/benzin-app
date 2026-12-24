@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rangeDisplay, latestTrip } from './main';
+import { rangeDisplay, latestTrip, tankDisplay, fuelDisplay, updateText } from './main';
 import { createLiquid, settled, splash, step, wave } from './tank';
 import { setTripExcluded } from './trips';
 
@@ -12,6 +12,40 @@ describe('Combined main screen', () => {
     expect(rangeDisplay(95)).toEqual({ km: 100, low: false });
     expect(rangeDisplay(99.9)).toEqual({ km: 100, low: false });
     expect(rangeDisplay(100)).toEqual({ km: 100, low: false });
+  });
+  it('shows an unknown level as an empty tank bar without a percentage, unlike an empty tank', () => {
+    expect(tankDisplay(null, 50)).toEqual({
+      target: 0,
+      percent: null,
+      label: 'Depo seviyesi bilinmiyor',
+    });
+    expect(tankDisplay(0, 50)).toEqual({
+      target: 0,
+      percent: '%0',
+      label: 'Depo yüzde 0 dolu, 0,0 litre',
+    });
+    expect(tankDisplay(34, 50)).toEqual({
+      target: 0.68,
+      percent: '%68',
+      label: 'Depo yüzde 68 dolu, 34,0 litre',
+    });
+  });
+  it('shows no range or litres for an unknown level, and never calls it low', () => {
+    expect(fuelDisplay(null, 50)).toEqual({ low: false, km: null, litres: null });
+    expect(fuelDisplay({ litres: 0, rangeKm: 0 }, 50)).toEqual({
+      low: true,
+      km: 0,
+      litres: { left: '0,0 L kaldı', empty: '50,0 L boş' },
+    });
+    expect(fuelDisplay({ litres: 34, rangeKm: 472 }, 50)).toEqual({
+      low: false,
+      km: 470,
+      litres: { left: '34,0 L kaldı', empty: '16,0 L boş' },
+    });
+  });
+  it('shows the update time only when there is history', () => {
+    expect(updateText(null)).toBeNull();
+    expect(updateText(new Date(2026, 11, 22, 8, 46).getTime())).toBe('Güncelleme 08:46');
   });
   it('shows the latest included trip, including after undo', () => {
     const trip = {

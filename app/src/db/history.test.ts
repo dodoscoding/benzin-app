@@ -322,3 +322,16 @@ it('gives the screens an estimate that follows every change and survives a resta
   const next = (await launch()).storedSource;
   expect(fuelState(next.read()).estimate.fuel?.litres).toBe(driven);
 });
+
+it('knows the level from the first full fill-up of a new car, not from a partial one', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const state = () => fuelState(s.storedSource.read());
+  expect(state()).toMatchObject({ estimate: { fuel: null }, updatedAt: null });
+
+  s.storedSource.addFillUp({ time: now - HOUR, litres: 10, full: false });
+  expect(state()).toMatchObject({ estimate: { fuel: null }, updatedAt: now - HOUR });
+
+  s.storedSource.addFillUp({ time: now, litres: 20, full: true });
+  expect(state().estimate.fuel).toMatchObject({ litres: 50, rangeKm: 690 });
+});
