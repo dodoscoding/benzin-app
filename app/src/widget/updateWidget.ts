@@ -3,7 +3,7 @@ import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
 import FuelWidget from './FuelWidget';
 import { copyCarPictures, type CarPictures } from './pictures';
-import { widgetContent } from './widgetContent';
+import { NO_CAR, widgetContent } from './widgetContent';
 
 const copied = new Map<BodyType, CarPictures>();
 
@@ -17,7 +17,8 @@ const report = (error: unknown) => console.error('Widget not updated', error);
 function update(): void | Promise<void> {
   try {
     const history = readHistory();
-    if (!history) return;
+    // In place of what an earlier car left there.
+    if (!history) return FuelWidget.updateSnapshot(NO_CAR);
     const body = history.car.bodyType;
     const car = copied.get(body);
     if (!car) {
