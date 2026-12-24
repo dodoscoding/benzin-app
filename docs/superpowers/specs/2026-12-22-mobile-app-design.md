@@ -89,9 +89,9 @@ All constants live in one file. They are starting values to be tuned with record
 - **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the fuel level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
 - **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading, a card for each open station question. Each trip can be marked "not my car".
 - **Settings:** enter a level reading, share the history as a file, delete all data.
-- **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished.
+- **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the update time.
 
-The widget is refreshed after every trip and entry, and at most every 10 minutes during a trip.
+The widget is refreshed after every trip and entry, at once when the location warning changes, and at most every 10 minutes during a trip.
 
 ## When something goes wrong
 

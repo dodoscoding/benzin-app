@@ -34,6 +34,23 @@ const store = (content: object) => {
   if (JSON.stringify(content).includes(':null')) throw new Error('Exception in HostFunction');
 };
 vi.mock('./FuelWidget', () => ({ default: { updateTimeline } }));
+// The real tracker, on stand-ins for the location library and the key-value store.
+const provider = { status: 3, accuracyAuthorization: 0, enabled: true };
+const ALLOWED = { ...provider };
+vi.mock('react-native-background-geolocation', () => ({
+  default: {
+    getProviderState: async () => ({ ...provider }),
+    getState: async () => ({ enabled: false }),
+    AuthorizationStatus: { NotDetermined: 0, Always: 3 },
+  },
+}));
+const stored = new Map<string, string>();
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: {
+    getItemSync: (key: string) => stored.get(key) ?? null,
+    setItemSync: (key: string, value: string) => void stored.set(key, value),
+  },
+}));
 const copyCarPictures = vi.fn(async (body: string) => ({ low: body + '.png' }));
 vi.mock('./pictures', () => ({ copyCarPictures }));
 
@@ -62,9 +79,10 @@ async function launch() {
   vi.resetModules();
   const history = await import('../db/history');
   const store = await import('../tracking/store');
+  const tracker = await import('../tracking/tracker');
   const { startWidgetUpdates } = await import('./updateWidget');
   await startWidgetUpdates();
-  return { ...history, ...store };
+  return { ...history, ...store, ...tracker };
 }
 type App = Awaited<ReturnType<typeof launch>>;
 
@@ -95,6 +113,8 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   updateTimeline.mockReset().mockImplementation(store);
   copyCarPictures.mockClear();
+  Object.assign(provider, ALLOWED);
+  stored.clear();
 });
 
 it('asks for a car while there is none, also in place of an earlier car', async () => {
@@ -265,4 +285,52 @@ it('sends the later texts along, starting now', async () => {
     date: new Date(2026, 11, 25),
     props: { stamp: '23 Aralık 12:00', car: { low: 'sedan.png' } },
   });
+});
+
+/** iOS answers this from now on, and the app reads it. */
+async function iosSays(app: App, state: Partial<typeof provider>) {
+  Object.assign(provider, ALLOWED, state);
+  await app.refreshLocationProblem();
+}
+const DENIED = { status: 2 };
+const REDUCED = { accuracyAuthorization: 1 };
+
+it('warns at once when location goes off during a trip, and takes the warning back at once', async () => {
+  const { app } = await onTheRoad();
+  await iosSays(app, DENIED);
+  expect(sent()).toMatchObject({ updated: 'Konum kapalı', stamp: 'Konum kapalı', percent: '%100' });
+  expect(updateTimeline.mock.lastCall![0]).toHaveLength(1); // no later "dün" over the warning
+
+  await iosSays(app, REDUCED);
+  expect(sent()).toMatchObject({ updated: 'Konum sınırlı' });
+  await iosSays(app, {});
+  expect(sent()).toMatchObject({ updated: expect.stringMatching(/^Güncelleme /) });
+  expect(updateTimeline).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the warning after a new launch, until iOS has answered', async () => {
+  await iosSays(await launchWithCar(), DENIED);
+  updateTimeline.mockReset();
+  const app = await launch(); // for example in the background, without a screen
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Konum kapalı' }));
+  app.levelReadings.add({ time: NOW, level: 0.5 });
+  expect(sent()).toMatchObject({ percent: '%50', updated: 'Konum kapalı' });
+
+  await iosSays(app, {}); // allowed again meanwhile
+  expect(sent()).toMatchObject({ updated: 'Güncelleme 12:00' });
+  updateTimeline.mockReset();
+  await launch();
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Güncelleme 12:00' }));
+});
+
+it('only logs a widget that cannot take the warning, and tells the other listeners', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithCar();
+  updateTimeline.mockImplementation(() => {
+    throw new Error('no widget');
+  });
+  await iosSays(app, DENIED);
+  expect(app.currentLocationProblem()).toBe('refused');
+  expect(log).toHaveBeenCalledWith('Widget not updated', expect.any(Error));
+  log.mockRestore();
 });

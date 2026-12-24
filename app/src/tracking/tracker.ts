@@ -110,7 +110,14 @@ export async function refreshLocationProblem(): Promise<void> {
     // Answers can arrive out of order: a later read is already under way.
     if (read !== reads || next === problem) return;
     problem = next;
-    problemListeners.forEach((listener) => listener());
+    // One that fails must not keep the others from hearing it.
+    problemListeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        console.error('Location listener failed', error);
+      }
+    });
   } catch (error) {
     console.warn('Location state not read', error);
   }

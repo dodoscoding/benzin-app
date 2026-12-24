@@ -271,3 +271,18 @@ it('leaves the library on when iOS has an answer', async () => {
   await app.startTracking();
   expect(library.stop).not.toHaveBeenCalled();
 });
+
+it('tells every listener, also after one that throws', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launch();
+  await app.prepare();
+  const second = vi.fn();
+  app.onLocationProblemChanged(() => {
+    throw new Error('broken');
+  });
+  app.onLocationProblemChanged(second);
+  await app.refreshLocationProblem();
+  expect(second).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith('Location listener failed', expect.any(Error));
+  log.mockRestore();
+});

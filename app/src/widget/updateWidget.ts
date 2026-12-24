@@ -1,16 +1,21 @@
+import Storage from 'expo-sqlite/kv-store';
 import { readHistory, subscribe } from '../db/history';
 import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
+import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
 import FuelWidget from './FuelWidget';
 import { copyCarPictures, type CarPictures } from './pictures';
-import { NO_CAR, widgetTimeline } from './widgetContent';
+import { locationWarning, NO_CAR, widgetTimeline } from './widgetContent';
 
 const copied = new Map<BodyType, CarPictures>();
 
 /** While only the trip in progress changes, the widget is updated this often at most. */
 const TRIP_UPDATE_MS = 10 * 60_000;
-/** When the widget was last sent, and the history without the trip in progress at that time. */
+/** When the widget was last sent, and what it showed then apart from the trip in progress. */
 let last: { at: number; finished: string } | undefined;
+
+/** The location warning the widget was last sent with, kept for the next launch. */
+const WARNING_KEY = 'widgetWarning';
 
 const report = (error: unknown) => console.error('Widget not updated', error);
 
@@ -20,7 +25,10 @@ const report = (error: unknown) => console.error('Widget not updated', error);
  * logged, because nothing here may stop a trip from being saved.
  *
  * New points of a trip in progress are held back for a while. They need no timer to get out later:
- * the end of the trip is a change too.
+ * the end of the trip is a change too. A change of the location warning is not held back.
+ *
+ * Right after a launch iOS has not answered about location yet. Until it has, the widget keeps the
+ * warning it was last sent with, so that an update time doesn't take its place for a moment.
  */
 function update(): void | Promise<void> {
   try {
@@ -40,21 +48,28 @@ function update(): void | Promise<void> {
         return update();
       }, report);
     }
+    const problem = currentLocationProblem();
+    const warning =
+      problem === undefined
+        ? Storage.getItemSync(WARNING_KEY) || undefined
+        : locationWarning(problem);
     const now = Date.now();
     const finished = JSON.stringify({
       ...history,
       trips: history.trips.filter((trip) => trip.id !== null),
+      warning,
     });
     // A clock that was moved back doesn't count as too soon.
     const soon = last && now >= last.at && now - last.at < TRIP_UPDATE_MS;
     if (soon && last?.finished === finished) return;
     FuelWidget.updateTimeline(
-      widgetTimeline(history, now).map(({ at, content }) => ({
+      widgetTimeline(history, now, warning).map(({ at, content }) => ({
         date: new Date(at),
         props: { ...content, car },
       })),
     );
     last = { at: now, finished };
+    Storage.setItemSync(WARNING_KEY, warning ?? '');
     markWidgetSent(now);
   } catch (error) {
     report(error);
@@ -62,10 +77,12 @@ function update(): void | Promise<void> {
 }
 
 /**
- * Keeps the widget up to date from now on, and sends it the current content. Not tied to React,
+ * Keeps the widget up to date from now on, also with the location warning, and sends it the
+ * current content. Not tied to React,
  * so it also works when iOS launches the app in the background.
  */
 export function startWidgetUpdates() {
   subscribe(update);
+  onLocationProblemChanged(update);
   return update();
 }
