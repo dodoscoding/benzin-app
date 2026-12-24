@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -35,9 +35,12 @@ const BODY_TYPES: [BodyType, string][] = [
 export function CarForm({
   onSaved,
   onExit,
+  onTyped,
 }: {
   onSaved: (firstCar: boolean) => void;
   onExit: () => void;
+  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  onTyped: (typed: boolean) => void;
 }) {
   const c = useColors();
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
@@ -49,7 +52,9 @@ export function CarForm({
   });
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => () => onTyped(false), [onTyped]);
   const change = (changed: Partial<CarFields>) => {
+    onTyped(true);
     setFields({ ...fields, ...changed });
     setError('');
   };
@@ -114,6 +119,7 @@ export function CarForm({
             <LevelGauge
               level={level}
               onChange={(chosen) => {
+                onTyped(true);
                 setLevel(chosen);
                 setError('');
               }}

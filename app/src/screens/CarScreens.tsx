@@ -23,7 +23,10 @@ type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
-/** A tapped notification. Without a question when that is closed already. A new object each time. */
+/**
+ * A tapped notification or widget, which shows the main screen. Without a question for the widget,
+ * or when the notification's is closed already. A new object each time.
+ */
 export type TappedQuestion = { question?: StationQuestion };
 
 /** The main screen and the pages behind it, for the history of one car. */
