@@ -157,6 +157,8 @@ export function saveFinish(finish?: Finish) {
     changed();
     return;
   }
+  const uri = recent.get(finish.id + ':' + finish.color);
+  if (uri) setArtwork(finish, uri);
   storage.setItemSync(colorKey(finish.id), finish.color);
   storage.setItemSync(selectedKey(fleet().active), JSON.stringify(finish));
   changed();

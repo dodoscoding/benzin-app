@@ -77,7 +77,7 @@ struct Provider: AppIntentTimelineProvider {
           let d = try? JSONDecoder().decode([String:String].self, from:data)
       else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç") }
     var car: UIImage?
-    if photo, let key = d["artKey"], !key.isEmpty {
+    if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
       if let art = FuelSnapshot.read("art."+id), art.starts(with:prefix) {
         car = UIImage(data:Data(art.dropFirst(prefix.count)))
@@ -86,9 +86,10 @@ struct Provider: AppIntentTimelineProvider {
     if photo, car == nil, let body = d["body"], !body.isEmpty {
       car = UIImage(named:body)
     }
+    let cropped = car.map(centeredCar)
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:car.map(centeredCar),gauge:photo ? nil : GaugeArtwork(style:d["body"] ?? "sedan",fraction:Double(d["fraction"] ?? ""),low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
+                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",fraction:Double(d["fraction"] ?? ""),low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
   }
 }
 
@@ -98,9 +99,41 @@ struct GaugeArtwork {
   let light: UIImage?
   let dark: UIImage?
 
-  init(style: String, fraction: Double?, low: Bool) {
+  init(photo: UIImage? = nil, style: String, fraction: Double?, low: Bool) {
     let body = ["sedan", "hatchback", "suv"].contains(style) ? style : "sedan"
     let level = min(1, max(0, fraction ?? 0))
+    // The original paint shows below the fuel line. Fade the empty part
+    // without painting over the transparent area outside the vehicle.
+    if let photo, photo.size.width > 0, photo.size.height > 0 {
+      let scale = min(156 / photo.size.width, 86 / photo.size.height)
+      let size = CGSize(width:photo.size.width * scale,height:photo.size.height * scale)
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      let image = UIGraphicsImageRenderer(size:size,format:format).image { renderer in
+        let bounds = CGRect(origin:.zero,size:size)
+        guard fraction != nil else { photo.draw(in:bounds); return }
+        let y = size.height * (1 - level)
+        let context = renderer.cgContext
+        context.saveGState()
+        context.clip(to:CGRect(x:0,y:0,width:size.width,height:y))
+        photo.draw(in:bounds,blendMode:.normal,alpha:0.46)
+        context.setBlendMode(.sourceAtop)
+        context.setFillColor(UIColor(white:0.56,alpha:0.62).cgColor)
+        context.fill(bounds)
+        context.restoreGState()
+        guard level > 0 else { return }
+        context.clip(to:CGRect(x:0,y:y,width:size.width,height:size.height-y))
+        photo.draw(in:bounds)
+        if level < 1 {
+          context.setBlendMode(.sourceAtop)
+          context.setFillColor((low ? UIColor.systemOrange : UIColor.white.withAlphaComponent(0.74)).cgColor)
+          context.fill(CGRect(x:0,y:y,width:size.width,height:1))
+        }
+      }
+      light = image
+      dark = image
+      return
+    }
     func render(_ theme: String) -> UIImage? {
       guard let empty = UIImage(named: body + "-empty-" + theme) else { return nil }
       let full = UIImage(named: body + (low ? "-low" : "-full-" + theme))
@@ -137,7 +170,7 @@ struct FuelView: View {
         } else {
           Image(systemName:"car.side.fill").resizable().scaledToFit().foregroundStyle(blue)
         }
-      }.frame(width:width,height:small ? 52 : 66).padding(.top,small ? 0 : 26)
+      }.frame(width:width,height:small ? 62 : 72).padding(.top,small ? 0 : 26)
       VStack(alignment:.leading,spacing:2) {
         if !small { Text(entry.name).font(.system(size:15,weight:.semibold)) }
         Spacer(minLength:0)
