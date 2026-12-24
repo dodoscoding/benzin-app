@@ -28,18 +28,40 @@ vi.mock('expo-sqlite', () => ({
   }),
 }));
 
-const updateSnapshot = vi.fn();
+const updateTimeline = vi.fn();
 /** The real widget keeps its content in UserDefaults, which refuses a null anywhere in it. */
 const store = (content: object) => {
   if (JSON.stringify(content).includes(':null')) throw new Error('Exception in HostFunction');
 };
-vi.mock('./FuelWidget', () => ({ default: { updateSnapshot } }));
+vi.mock('./FuelWidget', () => ({ default: { updateTimeline } }));
+// The real tracker, on stand-ins for the location library and the key-value store.
+const provider = { status: 3, accuracyAuthorization: 0, enabled: true };
+const ALLOWED = { ...provider };
+vi.mock('react-native-background-geolocation', () => ({
+  default: {
+    getProviderState: async () => ({ ...provider }),
+    getState: async () => ({ enabled: false }),
+    AuthorizationStatus: { NotDetermined: 0, Always: 3 },
+  },
+}));
+const stored = new Map<string, string>();
+const kvStore = {
+  getItemSync: vi.fn((key: string) => stored.get(key) ?? null),
+  setItemSync: vi.fn((key: string, value: string) => void stored.set(key, value)),
+  removeItemSync: vi.fn((key: string) => void stored.delete(key)),
+};
+vi.mock('expo-sqlite/kv-store', () => ({ default: kvStore }));
 const copyCarPictures = vi.fn(async (body: string) => ({ low: body + '.png' }));
 vi.mock('./pictures', () => ({ copyCarPictures }));
 
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();
 const HOUR = 3_600_000;
-const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 } as const;
+const CAR = {
+  name: 'C 200',
+  bodyType: 'sedan',
+  tankLitres: 50,
+  averageConsumption: 7,
+} as const;
 
 /** 2 km of driving at 72 km/h. */
 const drive = (startedAt: number): TripPoint[] =>
@@ -57,9 +79,10 @@ async function launch() {
   vi.resetModules();
   const history = await import('../db/history');
   const store = await import('../tracking/store');
+  const tracker = await import('../tracking/tracker');
   const { startWidgetUpdates } = await import('./updateWidget');
   await startWidgetUpdates();
-  return { ...history, ...store };
+  return { ...history, ...store, ...tracker };
 }
 type App = Awaited<ReturnType<typeof launch>>;
 
@@ -83,13 +106,18 @@ function finishTrip(app: App, startedAt = NOW - HOUR) {
 }
 
 /** What the widget was sent last. */
-const sent = () => updateSnapshot.mock.lastCall?.[0];
+const sent = () => updateTimeline.mock.lastCall?.[0][0].props;
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
-  updateSnapshot.mockReset().mockImplementation(store);
+  updateTimeline.mockReset().mockImplementation(store);
   copyCarPictures.mockClear();
+  Object.assign(provider, ALLOWED);
+  stored.clear();
+  kvStore.getItemSync.mockReset().mockImplementation((key) => stored.get(key) ?? null);
+  kvStore.setItemSync.mockReset().mockImplementation((key, value) => void stored.set(key, value));
+  kvStore.removeItemSync.mockReset().mockImplementation((key) => void stored.delete(key));
 });
 
 it('asks for a car while there is none, also in place of an earlier car', async () => {
@@ -99,10 +127,26 @@ it('asks for a car while there is none, also in place of an earlier car', async 
   expect(app.listTrips()[0].widgetSentAt).toBeNull();
 
   app.saveCar(CAR);
-  await vi.waitFor(() => expect(sent()).toMatchObject({ name: 'C 200' }));
-  sqlite.exec('DELETE FROM car'); // as deleting all data will (#66)
-  await launch();
-  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
+  app.levelReadings.add({ time: NOW, level: 0.5 });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ name: 'C 200', percent: '%50' }));
+  expect(updateTimeline.mock.lastCall![0].length).toBeGreaterThan(1); // with later texts
+
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  app.setNotMyCar(app.listTrips()[0].id, false); // any change
+  // Nothing of the old car may be left to show up at midnight.
+  expect(updateTimeline.mock.lastCall![0]).toEqual([
+    { date: expect.any(Date), props: { label: 'Aracını eklemek için aç' } },
+  ]);
+});
+
+it('sends a car saved again right after there was none', async () => {
+  const app = await launch();
+  app.saveCar(CAR);
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
+  sqlite.exec('DELETE FROM car');
+  app.setNotMyCar(1, false); // any change
+  app.saveCar(CAR);
+  expect(sent()).toHaveProperty('car');
 });
 
 it('sends the car and its pictures as soon as it is saved, and again when it changes', async () => {
@@ -110,7 +154,11 @@ it('sends the car and its pictures as soon as it is saved, and again when it cha
   const app = await launch();
   app.saveCar(CAR);
   await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
-  expect(sent()).toMatchObject({ name: 'C 200', range: '', car: { low: 'sedan.png' } });
+  expect(sent()).toMatchObject({
+    name: 'C 200',
+    range: '',
+    car: { low: 'sedan.png' },
+  });
   expect(log).not.toHaveBeenCalled();
 
   app.saveCar({ ...CAR, name: 'Duster', bodyType: 'suv' });
@@ -149,7 +197,7 @@ it('sends a finished trip at once, saves when, and sends a trip marked "Başka a
 
 it('sends the current content when the app starts again', async () => {
   finishTrip(await launchWithCar());
-  updateSnapshot.mockReset();
+  updateTimeline.mockReset();
   await launch();
   await vi.waitFor(() => expect(sent()).toMatchObject({ range: '~740' }));
 });
@@ -157,7 +205,7 @@ it('sends the current content when the app starts again', async () => {
 it('saves the trip when the widget cannot be updated, and only logs that', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const app = await launchWithCar();
-  updateSnapshot.mockImplementation(() => {
+  updateTimeline.mockImplementation(() => {
     throw new Error('no widget');
   });
   finishTrip(app);
@@ -170,12 +218,167 @@ it('tries the pictures again after they could not be copied', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   copyCarPictures.mockRejectedValueOnce(new Error('disk full'));
   const app = await launch();
-  updateSnapshot.mockClear(); // the launch without a car
+  updateTimeline.mockClear(); // the launch without a car
   app.saveCar(CAR);
   await vi.waitFor(() => expect(log).toHaveBeenCalled());
-  expect(updateSnapshot).not.toHaveBeenCalled();
+  expect(updateTimeline).not.toHaveBeenCalled();
 
   app.levelReadings.add({ time: NOW, level: 0.5 });
   await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%50' }));
+  log.mockRestore();
+});
+
+const MINUTE = 60_000;
+
+/** Records one more point of the trip in progress, at the time it is now. */
+function addPoint(app: App) {
+  const [point] = drive(Date.now());
+  app.tripStore.addPoint(point);
+}
+
+/** The widget was sent the car at about NOW, and a trip is in progress. */
+async function onTheRoad() {
+  const app = await launchWithCar();
+  // A little after NOW: waiting for the pictures moves the fake clock.
+  const sentAt = updateTimeline.mock.lastCall![0][0].date.getTime() as number;
+  updateTimeline.mockClear(); // count from here on
+  drive(NOW - HOUR).forEach((point) => app.tripStore.addPoint(point));
+  expect(updateTimeline).not.toHaveBeenCalled();
+  return { app, sentAt };
+}
+
+it.each([
+  [10 * MINUTE - 1, 0],
+  [10 * MINUTE, 1],
+])('holds new points back for 10 minutes: after %i ms it has sent %i times', async (ms, times) => {
+  const { app, sentAt } = await onTheRoad();
+  vi.setSystemTime(sentAt + ms);
+  addPoint(app);
+  expect(updateTimeline).toHaveBeenCalledTimes(times);
+});
+
+it('sends a trip that ends within the 10 minutes, and an entry, at once', async () => {
+  const { app } = await onTheRoad();
+  app.levelReadings.add({ time: NOW - 2 * HOUR, level: 0.5 });
+  expect(updateTimeline).toHaveBeenCalledTimes(1);
+
+  vi.setSystemTime(NOW + MINUTE);
+  app.tripStore.closeOpenPoints({
+    startedAt: NOW - HOUR,
+    endedAt: NOW - HOUR + 100_000,
+    distanceKm: 100,
+    averageMovingKmh: 100,
+  });
+  expect(updateTimeline).toHaveBeenCalledTimes(2);
+  expect(app.listTrips()[0].widgetSentAt).toBe(NOW + MINUTE);
+});
+
+it('does not hold points back after the clock was moved back', async () => {
+  const { app } = await onTheRoad();
+  vi.setSystemTime(NOW - HOUR);
+  addPoint(app);
+  expect(updateTimeline).toHaveBeenCalledTimes(1);
+});
+
+it('sends the later texts along, starting now', async () => {
+  await launchWithCar();
+  const entries = updateTimeline.mock.lastCall![0];
+  expect(entries[0].date.getTime()).toBeLessThanOrEqual(Date.now()); // never in the future
+  expect(entries[1]).toMatchObject({
+    date: new Date(2026, 11, 25),
+    props: { stamp: '23 Aralık 12:00', car: { low: 'sedan.png' } },
+  });
+});
+
+/** iOS answers this from now on, and the app reads it. */
+async function iosSays(app: App, state: Partial<typeof provider>) {
+  Object.assign(provider, ALLOWED, state);
+  await app.refreshLocationProblem();
+}
+const DENIED = { status: 2 };
+const REDUCED = { accuracyAuthorization: 1 };
+
+it('warns at once when location goes off during a trip, and takes the warning back at once', async () => {
+  const { app } = await onTheRoad();
+  await iosSays(app, DENIED);
+  expect(sent()).toMatchObject({ updated: 'Konum kapalı', stamp: 'Konum kapalı', percent: '%100' });
+  expect(updateTimeline.mock.lastCall![0]).toHaveLength(1); // no later "dün" over the warning
+
+  await iosSays(app, REDUCED);
+  expect(sent()).toMatchObject({ updated: 'Konum sınırlı' });
+  await iosSays(app, {});
+  expect(sent()).toMatchObject({ updated: expect.stringMatching(/^Güncelleme /) });
+  expect(updateTimeline).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the warning after a new launch, until iOS has answered', async () => {
+  await iosSays(await launchWithCar(), DENIED);
+  updateTimeline.mockReset();
+  const app = await launch(); // for example in the background, without a screen
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Konum kapalı' }));
+  app.levelReadings.add({ time: NOW, level: 0.5 });
+  expect(sent()).toMatchObject({ percent: '%50', updated: 'Konum kapalı' });
+
+  await iosSays(app, {}); // allowed again meanwhile
+  expect(sent()).toMatchObject({ updated: 'Güncelleme 12:00' });
+  updateTimeline.mockReset();
+  await launch();
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Güncelleme 12:00' }));
+});
+
+it('only logs a widget that cannot take the warning, and tells the other listeners', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithCar();
+  updateTimeline.mockImplementation(() => {
+    throw new Error('no widget');
+  });
+  await iosSays(app, DENIED);
+  expect(app.currentLocationProblem()).toBe('refused');
+  expect(log).toHaveBeenCalledWith('Widget not updated', expect.any(Error));
+  log.mockRestore();
+});
+
+it('forgets the warning without a car, so that the next one starts without it', async () => {
+  const app = await launchWithCar();
+  await iosSays(app, DENIED);
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  app.setNotMyCar(1, false); // any change
+  expect(stored.size).toBe(0);
+
+  const next = await launch();
+  updateTimeline.mockClear();
+  next.saveCar(CAR);
+  next.levelReadings.add({ time: NOW, level: 0.5 });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%50' }));
+  expect(updateTimeline.mock.calls.flatMap(([entries]) => entries[0].props.stamp)).not.toContain(
+    'Konum kapalı',
+  );
+});
+
+it('sends the widget and notes when, although the warning cannot be kept', async () => {
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const broken = () => {
+    throw new Error('no store');
+  };
+  const app = await launchWithCar();
+  await iosSays(app, DENIED);
+  kvStore.getItemSync.mockImplementation(broken);
+  kvStore.setItemSync.mockImplementation(broken);
+  kvStore.removeItemSync.mockImplementation(broken);
+
+  finishTrip(app);
+  expect(sent()).toMatchObject({ updated: 'Konum kapalı', percent: '%88' });
+  expect(app.listTrips()[0].widgetSentAt).toBe(Date.now());
+  // What was sent is remembered: a point right after it is held back.
+  updateTimeline.mockClear();
+  addPoint(app);
+  expect(updateTimeline).not.toHaveBeenCalled();
+
+  const next = await launch(); // the read fails too, before iOS has answered
+  await vi.waitFor(() => expect(sent()).toMatchObject({ percent: '%88' }));
+  sqlite.exec('DELETE FROM car');
+  next.setNotMyCar(1, false);
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
+  expect(log).toHaveBeenCalled();
   log.mockRestore();
 });

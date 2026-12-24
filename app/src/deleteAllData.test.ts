@@ -90,8 +90,17 @@ const notifications = {
 };
 vi.mock('expo-notifications', () => notifications);
 
-const updateSnapshot = vi.fn();
-vi.mock('./widget/FuelWidget', () => ({ default: { updateSnapshot } }));
+const updateTimeline = vi.fn<(entries: { props: object }[]) => void>();
+vi.mock('./widget/FuelWidget', () => ({ default: { updateTimeline } }));
+/** The store that keeps the widget's location warning. It is not the app's database. */
+const stored = new Map<string, string>();
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: {
+    getItemSync: (key: string) => stored.get(key) ?? null,
+    setItemSync: (key: string, value: string) => void stored.set(key, value),
+    removeItemSync: (key: string) => void stored.delete(key),
+  },
+}));
 const deleteCarPictures = vi.fn();
 const copyCarPictures = vi.fn(async () => ({ low: 'sedan.png' }));
 vi.mock('./widget/pictures', () => ({ copyCarPictures, deleteCarPictures }));
@@ -101,6 +110,8 @@ vi.mock('./export/exportFile', () => ({ deleteExportFiles }));
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();
 const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 } as const;
 const NO_CAR = { label: 'Aracını eklemek için aç' };
+/** What the widget was sent last: every entry of its timeline. */
+const widget = () => updateTimeline.mock.lastCall?.[0].map(({ props }) => props);
 
 /** A made-up point on a made-up road. */
 const point = (i: number) => ({
@@ -211,6 +222,7 @@ beforeEach(() => {
   calls = [];
   tracking = false;
   access = STATUS.Always;
+  stored.clear();
   vi.clearAllMocks();
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 });
@@ -238,7 +250,7 @@ it('empties every table and removes every copy', async () => {
   expect(notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
   expect(notifications.dismissAllNotificationsAsync).toHaveBeenCalled();
   expect(deleteExportFiles).toHaveBeenCalled();
-  expect(updateSnapshot).toHaveBeenLastCalledWith(NO_CAR);
+  expect(widget()).toEqual([NO_CAR]);
   expect(deleteCarPictures).toHaveBeenCalled();
 });
 
@@ -351,7 +363,7 @@ const PARTS = {
       throw new Error('no');
     }),
   'the widget': () =>
-    updateSnapshot.mockImplementation(() => {
+    updateTimeline.mockImplementation(() => {
       throw new Error('no');
     }),
   'the car pictures': () =>
@@ -376,11 +388,11 @@ it.each(Object.keys(PARTS) as (keyof typeof PARTS)[])(
     expect(deleteExportFiles).toHaveBeenCalled();
 
     failing = undefined;
-    updateSnapshot.mockReset();
+    updateTimeline.mockReset();
     expect(await app.deleteAllData()).toBe('deleted');
     expect(isEmpty()).toBe(true);
     expect(coordinatesOnDisk()).toBe(false);
-    expect(updateSnapshot).toHaveBeenLastCalledWith(NO_CAR);
+    expect(widget()).toEqual([NO_CAR]);
   },
 );
 
@@ -388,9 +400,11 @@ it('keeps the widget showing the car while the car could not be deleted', async 
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const app = await launchWithHistory();
   failing = /DELETE FROM "trip"/;
-  updateSnapshot.mockClear(); // the launch without a car
+  updateTimeline.mockClear(); // the launch without a car
   await app.deleteAllData();
-  expect(updateSnapshot).not.toHaveBeenCalledWith(NO_CAR);
+  expect(updateTimeline.mock.calls.flatMap(([entries]) => entries)).not.toContainEqual(
+    expect.objectContaining({ props: NO_CAR }),
+  );
   expect(deleteCarPictures).not.toHaveBeenCalled();
 });
 
@@ -407,6 +421,40 @@ it('copies the pictures again for a new car with the same body', async () => {
   await app.deleteAllData();
   copyCarPictures.mockClear();
   app.saveCar(CAR);
-  await vi.waitFor(() => expect(updateSnapshot.mock.lastCall?.[0]).toHaveProperty('car'));
+  await vi.waitFor(() => expect(widget()?.[0]).toHaveProperty('car'));
   expect(copyCarPictures).toHaveBeenCalledOnce();
+});
+
+it('clears the widget and its warning at once, though it was sent just before', async () => {
+  const app = await launchWithHistory();
+  access = STATUS.Denied;
+  await app.refreshLocationProblem();
+  app.tripStore.addPoint(point(12)); // only the trip in progress: the widget waits 10 minutes
+  expect(widget()?.[0]).toHaveProperty('car');
+  expect(stored.size).toBe(1);
+
+  await app.deleteAllData();
+
+  expect(widget()).toEqual([NO_CAR]);
+  expect(stored.size).toBe(0);
+});
+
+it('does not send the old car again when location changes while deleting', async () => {
+  const app = await launchWithHistory();
+  await app.refreshLocationProblem();
+  const emptied = () => updateTimeline.mock.calls.length;
+  let before = 0;
+  library.destroyLocations.mockImplementationOnce(async () => {
+    before = emptied();
+    access = STATUS.Denied; // as iOS can report at any moment
+    await app.refreshLocationProblem();
+  });
+
+  await app.deleteAllData();
+  await app.refreshLocationProblem();
+
+  expect(emptied()).toBeGreaterThan(before);
+  updateTimeline.mock.calls.slice(before).forEach(([entries]) => {
+    expect(entries.map(({ props }) => props)).toEqual([NO_CAR]);
+  });
 });
