@@ -93,6 +93,21 @@ it.each(['NotDetermined', 'Restricted', 'Denied', 'WhenInUse'] as const)(
   },
 );
 
+it.each([
+  ['NotDetermined', true],
+  ['Denied', true],
+  ['WhenInUse', true],
+  ['Always', false],
+] as const)(
+  'explains location after the first car while access is %s: %s',
+  async (status, explains) => {
+    const app = await launch();
+    library.getProviderState.mockResolvedValueOnce({ status: STATUS[status] });
+    void app.prepare();
+    expect(await app.needsLocationIntro()).toBe(explains);
+  },
+);
+
 it('leaves tracking alone when it is on already', async () => {
   const app = await launch();
   app.saveCar(car);

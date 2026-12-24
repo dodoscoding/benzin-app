@@ -70,6 +70,16 @@ export async function startTrackingIfAllowed(): Promise<void> {
   if (!enabled) await BackgroundGeolocation.start();
 }
 
+/**
+ * Whether to explain location after the first car is saved. With "Always" allowed already, tracking
+ * starts by itself, so the page would offer a "Şimdi değil" that isn't true.
+ */
+export async function needsLocationIntro(): Promise<boolean> {
+  await ready;
+  const { status } = await BackgroundGeolocation.getProviderState();
+  return status !== BackgroundGeolocation.AuthorizationStatus.Always;
+}
+
 /** Forces a trip to start or stop. Only for simulator checks. */
 export async function forceMoving(isMoving: boolean): Promise<void> {
   await BackgroundGeolocation.changePace(isMoving);
