@@ -56,6 +56,10 @@ _Avoid_: Zoom, crop
 The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
 _Avoid_: Category, segment, class
 
+**Tracking**:
+The automatic recording of trips. It is "off" when no trip can be recorded, and "limited" when iOS allows too little for it to be reliable.
+_Avoid_: GPS, location service
+
 ### Fuel history
 
 **City trip / Highway trip** (Şehir içi / Şehir dışı):
