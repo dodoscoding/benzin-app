@@ -20,14 +20,24 @@ vi.mock('expo-sqlite', () => ({
 /** iOS's answers, as the library numbers them. */
 const STATUS = { NotDetermined: 0, Restricted: 1, Denied: 2, Always: 3, WhenInUse: 4 };
 
+const provider = (state: object = {}) => ({
+  status: STATUS.Always as number,
+  accuracyAuthorization: 0,
+  enabled: true,
+  ...state,
+});
+
 const library = {
   ready: vi.fn(async (_config: unknown) => ({ isMoving: false })),
   start: vi.fn(async () => {}),
   getState: vi.fn(async () => ({ enabled: false })),
-  getProviderState: vi.fn(async () => ({ status: STATUS.Always })),
+  getProviderState: vi.fn(async () => provider()),
+  requestPermission: vi.fn(async (_permission: string) => STATUS.Always),
+  onProviderChange: vi.fn((_listener: () => void) => {}),
   onLocation: vi.fn(),
   onMotionChange: vi.fn(),
   AuthorizationStatus: STATUS,
+  AccuracyAuthorization: { Full: 0, Reduced: 1 },
   DesiredAccuracy: {},
   ActivityType: {},
   LogLevel: {},
@@ -47,7 +57,12 @@ async function launch() {
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  library.ready.mockImplementation(async () => ({ isMoving: false }));
+  library.start.mockImplementation(async () => {});
+  library.getState.mockImplementation(async () => ({ enabled: false }));
+  library.getProviderState.mockImplementation(async () => provider());
+  library.requestPermission.mockImplementation(async () => STATUS.Always);
 });
 
 it('starts by itself with a saved car and "Always"', async () => {
@@ -86,7 +101,7 @@ it.each(['NotDetermined', 'Restricted', 'Denied', 'WhenInUse'] as const)(
   async (status) => {
     const app = await launch();
     app.saveCar(car);
-    library.getProviderState.mockResolvedValueOnce({ status: STATUS[status] });
+    library.getProviderState.mockResolvedValue(provider({ status: STATUS[status] }));
     void app.prepare();
     await app.startTrackingIfAllowed();
     expect(library.start).not.toHaveBeenCalled();
@@ -125,4 +140,111 @@ it("switches the library's own alert about location settings off", async () => {
       geolocation: expect.objectContaining({ disableLocationAuthorizationAlert: true }),
     }),
   );
+});
+
+it('does not know the location problem before iOS has answered', async () => {
+  const app = await launch();
+  expect(app.currentLocationProblem()).toBeUndefined();
+});
+
+it('announces the location problem, and that it is gone', async () => {
+  const app = await launch();
+  await app.prepare();
+  const listener = vi.fn();
+  app.onLocationProblemChanged(listener);
+  library.getProviderState.mockResolvedValueOnce(provider({ accuracyAuthorization: 1 }));
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBe('reducedAccuracy');
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBeNull();
+  expect(listener).toHaveBeenCalledTimes(2);
+});
+
+it('reads again when the library reports a change', async () => {
+  const app = await launch();
+  await app.prepare();
+  library.getProviderState.mockResolvedValue(provider({ status: STATUS.Denied }));
+  library.onProviderChange.mock.calls[0][0]();
+  await vi.waitFor(() => expect(app.currentLocationProblem()).toBe('refused'));
+});
+
+it('reads once tracking has started, and then sees that motion access is off', async () => {
+  const app = await launch();
+  app.saveCar(car);
+  let enabled = false;
+  library.getState.mockImplementation(async () => ({ enabled }));
+  library.start.mockImplementation(async () => {
+    enabled = true;
+  });
+  library.requestPermission.mockRejectedValue(5);
+  void app.prepare();
+  await app.startTrackingIfAllowed();
+  await vi.waitFor(() => expect(app.currentLocationProblem()).toBe('motionOff'));
+});
+
+it.each(['NotDetermined', 'Restricted', 'Denied', 'WhenInUse', 'Always'] as const)(
+  'does not ask for motion access while tracking is off (%s)',
+  async (status) => {
+    const app = await launch();
+    library.getProviderState.mockResolvedValue(provider({ status: STATUS[status] }));
+    await app.refreshLocationProblem();
+    expect(library.requestPermission).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['NotDetermined', 'Restricted', 'Denied', 'WhenInUse'] as const)(
+  'does not ask for motion access with %s, also while tracking is on',
+  async (status) => {
+    const app = await launch();
+    library.getState.mockResolvedValue({ enabled: true });
+    library.getProviderState.mockResolvedValue(provider({ status: STATUS[status] }));
+    await app.refreshLocationProblem();
+    expect(library.requestPermission).not.toHaveBeenCalled();
+  },
+);
+
+it('takes only "refused" for motion access being off', async () => {
+  const app = await launch();
+  library.getState.mockResolvedValue({ enabled: true });
+  library.requestPermission.mockRejectedValue(1);
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBeNull();
+});
+
+it('does not let an old answer overwrite a newer one', async () => {
+  const app = await launch();
+  let answerOld = () => {};
+  library.getProviderState.mockReturnValueOnce(
+    new Promise((resolve) => (answerOld = () => resolve(provider({ status: STATUS.Denied })))),
+  );
+  const old = app.refreshLocationProblem();
+  await new Promise((resolve) => setTimeout(resolve));
+  await app.refreshLocationProblem();
+  answerOld();
+  await old;
+  expect(app.currentLocationProblem()).toBeNull();
+});
+
+it('keeps what was known when a read fails', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const app = await launch();
+  library.getProviderState.mockRejectedValueOnce(new Error('no answer'));
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBeUndefined();
+  library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS.Denied }));
+  await app.refreshLocationProblem();
+  library.getProviderState.mockRejectedValueOnce(new Error('no answer'));
+  await app.refreshLocationProblem();
+  expect(app.currentLocationProblem()).toBe('refused');
+});
+
+it.each([
+  ['on', {}],
+  ['limited', { accuracyAuthorization: 1 }],
+  ['limited', { status: STATUS.WhenInUse }],
+] as const)('says tracking is %s', async (status, state) => {
+  const app = await launch();
+  library.getState.mockResolvedValue({ enabled: true });
+  library.getProviderState.mockResolvedValue(provider(state));
+  expect(await app.trackingStatus()).toBe(status);
 });

@@ -19,9 +19,11 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Feature | Current status |
 | --- | --- |
 | Automatic trip recording | After the driver allows location access, the app records distance, start and end times, and average moving speed in the background. |
+| When tracking can't work | A card on the main screen names the problem (location not allowed, location services off, not "Always", Precise Location off, or motion access off) and leads to where it can be fixed. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
+| Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries. The widget doesn't show them yet. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
@@ -65,6 +67,10 @@ After the first fill-up you type yourself, the app asks whether it may send stat
 
 Entries are saved on the phone. They can't be changed or deleted in the app yet, so check them before you save.
 
+### Share the history
+
+Open **Sürüş testi → Ayarlar → Verileri paylaş** and choose **Konumsuz paylaş** or **Konumlarla paylaş**. The second shows where the car has been, including home and work, so the app warns first. The file is JSON with the car, trips, fill-ups, odometer and level readings, which the fuel engine can be run on; with locations it also has the GPS points. Station questions are never in it. The page is a plain one until the settings screen (#17) replaces it. Never attach an export with locations to an issue.
+
 ### Preview the main screen
 
 Rebuild the iOS development app after installing dependencies so it includes `react-native-svg` and `expo-notifications`. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
@@ -91,7 +97,8 @@ FueLLog uses React Native, Expo, and TypeScript.
 
 | Source | Responsibility |
 | --- | --- |
-| [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events |
+| [Tracker](app/src/tracking/tracker.ts) | Handles background location and motion events, and keeps what stops tracking from working |
+| [Location problem](app/src/tracking/locationProblem.ts) | Turns what iOS reports into the one problem to show |
 | [Recorder](app/src/tracking/recorder.ts) and [store](app/src/tracking/store.ts) | Save points and recover unfinished drives after a relaunch |
 | [Storage](app/src/db/history.ts) and [its rules](app/src/db/rules.ts) | Keep the car, fill-ups, odometer and level readings on the phone, and refuse invalid entries |
 | [Trip calculations](app/src/tracking/trip.ts) | Filter GPS points and calculate distance and moving speed |
@@ -100,6 +107,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
 | [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
+| [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 

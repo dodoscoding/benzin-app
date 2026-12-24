@@ -3,6 +3,7 @@ import BackgroundGeolocation, {
   type ProviderChangeEvent,
 } from 'react-native-background-geolocation';
 import { readHistory } from '../db/history';
+import { locationProblem, type LocationProblem } from './locationProblem';
 import type { TripRecorder } from './recorder';
 import type { TripPoint } from './trip';
 
@@ -46,14 +47,71 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
     BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
       recorder.motion(isMoving, toPoint(location));
     });
+    BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
   })();
   return ready;
+}
+
+// Kept here, not in React: the widget needs it also when the app runs without a screen.
+let problem: LocationProblem | null | undefined;
+let reads = 0;
+const problemListeners = new Set<() => void>();
+
+/** Why tracking can't work, null when it can, and undefined until iOS has answered. */
+export const currentLocationProblem = () => problem;
+
+/** Calls the listener when the problem changes. Returns a function that stops this. */
+export function onLocationProblemChanged(listener: () => void): () => void {
+  problemListeners.add(listener);
+  return () => {
+    problemListeners.delete(listener);
+  };
+}
+
+/**
+ * Motion access can only be asked for. With "Always" and tracking started, iOS has asked already, so
+ * asking again only answers; at any other time it could open the iOS window.
+ */
+async function motionRefused(status: number): Promise<boolean> {
+  if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return false;
+  if (!(await BackgroundGeolocation.getState()).enabled) return false;
+  try {
+    await BackgroundGeolocation.requestPermission('motion');
+    return false;
+  } catch (answer) {
+    return answer === 5; // the library's "refused"; others, such as no motion hardware, are not
+  }
+}
+
+/** Reads again what iOS allows. A failed read keeps what was known. */
+export async function refreshLocationProblem(): Promise<void> {
+  const read = ++reads;
+  try {
+    await ready;
+    const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
+    const next = locationProblem({
+      status: provider.status,
+      accuracy: provider.accuracyAuthorization,
+      enabled: provider.enabled,
+      motionRefused: await motionRefused(provider.status),
+    });
+    // Answers can arrive out of order: a later read is already under way.
+    if (read !== reads || next === problem) return;
+    problem = next;
+    problemListeners.forEach((listener) => listener());
+  } catch (error) {
+    console.warn('Location state not read', error);
+  }
 }
 
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
   await ready;
-  await BackgroundGeolocation.start();
+  try {
+    await BackgroundGeolocation.start();
+  } finally {
+    void refreshLocationProblem();
+  }
 }
 
 /**
@@ -62,6 +120,15 @@ export async function startTracking(): Promise<void> {
  * one without a screen, and when the app returns to the front.
  */
 export async function startTrackingIfAllowed(): Promise<void> {
+  try {
+    await startIfAllowed();
+  } finally {
+    // Only now, because motion access is read once tracking has started.
+    void refreshLocationProblem();
+  }
+}
+
+async function startIfAllowed(): Promise<void> {
   await ready;
   if (!readHistory()) return;
   const { status } = await BackgroundGeolocation.getProviderState();
@@ -90,5 +157,9 @@ export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
-  return provider.status === BackgroundGeolocation.AuthorizationStatus.Always ? 'on' : 'limited';
+  const { AuthorizationStatus, AccuracyAuthorization } = BackgroundGeolocation;
+  return provider.status === AuthorizationStatus.Always &&
+    provider.accuracyAuthorization === AccuracyAuthorization.Full
+    ? 'on'
+    : 'limited';
 }
