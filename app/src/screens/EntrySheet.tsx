@@ -12,7 +12,16 @@ import {
 } from 'react-native';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
-import { dateFields, mask, parseEntry, type Entry, type Reading, type Fields } from './entries';
+import {
+  dateFields,
+  mask,
+  MESSAGES,
+  parseEntry,
+  type Entry,
+  type Fields,
+  type Reading,
+} from './entries';
+import type { EntryProblem } from '../fuel/historySource';
 import { number, date, clock } from './trips';
 
 export function EntrySheet({
@@ -26,7 +35,8 @@ export function EntrySheet({
   history: readonly Reading[];
   capacity: number;
   close: () => void;
-  save: (entry: Entry) => void;
+  /** Returns why the entry was refused, or null when it was saved. */
+  save: (entry: Entry) => EntryProblem | null;
 }) {
   const last = history.reduce<Reading | undefined>(
     (latest, r) => (!latest || r.time > latest.time ? r : latest),
@@ -47,7 +57,14 @@ export function EntrySheet({
       Date.now(),
     );
     if ('error' in result) return setError(result.error);
-    save(result.entry);
+    try {
+      const problem = save(result.entry);
+      if (problem) setError(MESSAGES[problem]);
+      else close();
+    } catch (e) {
+      console.error('Entry not saved', e);
+      setError('Kaydedilemedi. Tekrar dene.');
+    }
   }
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>

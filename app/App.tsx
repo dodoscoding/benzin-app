@@ -3,7 +3,11 @@ import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
+import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
+import { storedSource } from './src/fuel/storedSource';
+import { CarForm } from './src/screens/CarForm';
+import { CarScreens } from './src/screens/CarScreens';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
@@ -13,6 +17,7 @@ const STATUS_TEXT = {
 };
 
 export default function App() {
+  const [page, setPage] = useState<'car' | 'carForm'>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
@@ -41,6 +46,10 @@ export default function App() {
     };
   }, [refresh]);
 
+  const leave = () => setPage(undefined);
+  if (page === 'car') return <CarScreens source={storedSource} onExit={leave} />;
+  if (page === 'carForm') return <CarForm onSaved={() => setPage('car')} onExit={leave} />;
+
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- preview only
@@ -62,6 +71,8 @@ export default function App() {
       <Text>{STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <Button title="Takibi başlat" onPress={run(startTracking)} />
+      <Button title="Aracım" onPress={() => setPage(readHistory() ? 'car' : 'carForm')} />
+      <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
       {__DEV__ && (
         <>
           <Button

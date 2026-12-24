@@ -11,7 +11,7 @@ function daysAgo(days: number) {
 
 /** A made-up history for the preview. Only what a driver would enter; every result is calculated. */
 export function sampleHistory(sample: Sample): CarHistory {
-  const car = { tankLitres: 50, averageConsumption: 7.2 };
+  const car = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
   if (sample === 'new') {
     return { car, trips: [], fillUps: [], odometerReadings: [], levelReadings: [] };
   }
