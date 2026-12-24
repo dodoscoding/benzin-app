@@ -20,7 +20,8 @@ const STATUS_TEXT = {
 };
 
 export default function App() {
-  const [page, setPage] = useState<'car' | 'carForm'>();
+  // 'levelForm' is the car form as opened from the main screen, which it returns to.
+  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm'>();
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -72,11 +73,18 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
+        onEnterLevel={() => {
+          setTap(undefined); // else it opens its form again on the way back
+          setPage('levelForm');
+        }}
         onExit={leave}
       />
     );
   }
-  if (page === 'carForm') return <CarForm onSaved={() => setPage('car')} onExit={leave} />;
+  if (page === 'carForm' || page === 'levelForm') {
+    const onExit = page === 'levelForm' ? () => setPage('car') : leave;
+    return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
+  }
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =

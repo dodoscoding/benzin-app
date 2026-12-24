@@ -182,6 +182,8 @@ type Props = Entries & {
   cards?: ReactNode;
   onTrips: () => void;
   onFuel: () => void;
+  /** Offered while the fuel level is unknown. */
+  onEnterLevel: () => void;
   onExitPreview?: () => void;
 };
 export function MainScreen({
@@ -194,6 +196,7 @@ export function MainScreen({
   cards,
   onTrips,
   onFuel,
+  onEnterLevel,
   onFill,
   onReading,
   onExitPreview,
@@ -281,6 +284,18 @@ export function MainScreen({
         )}
         <Icon name="next" size={17} color={c.muted} />
       </Pressable>
+      {fuel === null && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEnterLevel}
+          style={({ pressed }) => [
+            s.level,
+            { backgroundColor: c.accent, opacity: pressed ? 0.65 : 1 },
+          ]}
+        >
+          <Text style={[s.strong, { color: c.onAccent }]}>Seviyeyi gir</Text>
+        </Pressable>
+      )}
       {cards}
       <View style={s.last}>
         {lastTrip ? (
@@ -334,6 +349,13 @@ const s = StyleSheet.create({
     minHeight: 56,
     borderTopWidth: 1,
     borderBottomWidth: 1,
+  },
+  level: {
+    minHeight: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
   },
   last: {
     flexDirection: 'row',
