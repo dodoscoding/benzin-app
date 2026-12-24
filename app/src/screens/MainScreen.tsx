@@ -202,8 +202,8 @@ export function MainScreen({
   const reduced = useReducedMotion();
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
-  const updated = updateText(updatedAt);
   const now = useLocalDay();
+  const updated = updateText(updatedAt, now);
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   const day = lastTrip && date(lastTrip.startedAt);
