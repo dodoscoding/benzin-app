@@ -1,4 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
+import { removeLocationTraces } from '../modules/location-traces';
 import { changed } from './db/changes';
 import { compactDatabase, emptyTables } from './db/deleteAll';
 import { readHistory } from './db/history';
@@ -54,6 +55,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   }
   await attempt('database files', compactDatabase);
   await attempt('positions and log of the library', destroyLibraryData);
+  await attempt('what the library left behind', removeLocationTraces);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
