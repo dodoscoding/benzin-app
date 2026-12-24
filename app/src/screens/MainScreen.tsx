@@ -18,6 +18,7 @@ import { useLocalDay } from './useLocalDay';
 import { fuelDisplay, updateText } from './main';
 
 const paths = {
+  ok: 'm5 13 4 4L19 7',
   pump: 'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',
   meter: 'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',
   next: 'm9 6 6 6-6 6',

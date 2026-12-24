@@ -21,5 +21,15 @@ export function rangeDropped() {
   } catch {}
 }
 
+/** Tutorial page 2: a tick while filling, stronger as the tank gets full, and success at full. */
+export function pumped(tick: 'light' | 'medium' | 'strong' | 'full') {
+  if (tick === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
+  if (tick === 'medium') return impact(Haptics.ImpactFeedbackStyle.Medium);
+  if (tick === 'strong') return impact(Haptics.ImpactFeedbackStyle.Heavy);
+  try {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  } catch {}
+}
+
 /** Tutorial page 1: the trip is saved. */
 export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
