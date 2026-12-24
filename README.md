@@ -67,11 +67,17 @@ Tapping the widget opens the main screen, also when the app was left on another 
 
 After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
 
-Entries are saved on the phone. They can't be changed or deleted in the app yet, so check them before you save.
+Entries are saved on the phone. They can't be changed or deleted one by one in the app yet, so check them before you save.
 
 ### Share the history
 
 Open **Sürüş testi → Ayarlar → Verileri paylaş** and choose **Konumsuz paylaş** or **Konumlarla paylaş**. The second shows where the car has been, including home and work, so the app warns first. The file is JSON with the car, trips, fill-ups, odometer and level readings, which the fuel engine can be run on; with locations it also has the GPS points. Station questions are never in it. The page is a plain one until the settings screen (#17) replaces it. Never attach an export with locations to an issue.
+
+### Delete all data
+
+Open **Sürüş testi → Ayarlar → Tüm verileri sil** and confirm with **Sil**. This can't be undone. Tracking stops first. Then the car, trips, positions, entries, station questions, notifications, left-behind export files and what the widget showed are removed, and the app opens the car form. If a part fails, the app says that deleting didn't finish; delete again. If tracking can't be stopped, nothing is deleted. After a new car is saved, tracking starts again if access is still **Always**, because an app can't take iOS permissions back.
+
+The app's own database is compacted, so no old position stays in its files. The location library's two databases are emptied but not compacted: until iOS reuses the space or the app is removed, deleted positions can still be read from the raw files.
 
 ### Preview the main screen
 
@@ -110,6 +116,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
+| [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
 | [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history or to the location warning. Every text is calculated in the app |

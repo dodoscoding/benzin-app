@@ -62,7 +62,7 @@ There is one car, and nothing can be entered before it is saved. Changing its ta
 
 The database keeps its drive test name, `drive-test.db`, so the trips recorded with it are kept. Its structure is upgraded in numbered steps, each run once.
 
-Raw GPS points never leave the phone automatically. The user can share the history as a file through the share sheet, and chooses each time whether it has the GPS points. Without locations it has no coordinate anywhere; with them, a warning first says that the file shows where the user has been. Station questions are never in it. The user can delete all data.
+Raw GPS points never leave the phone automatically. The user can share the history as a file through the share sheet, and chooses each time whether it has the GPS points. Without locations it has no coordinate anywhere; with them, a warning first says that the file shows where the user has been. Station questions are never in it. The user can delete all data, after one confirmation: tracking stops first, the database is emptied in one step and compacted, and the location library's positions and log, the notifications, left-behind export files and the widget's content are removed. The library's own databases are not compacted, so deleted positions can remain in their raw files.
 
 ## Fuel Engine
 
