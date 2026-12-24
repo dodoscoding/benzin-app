@@ -1,36 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { rangeDropped, tripSaved } from '../haptics';
 import { useColors } from './colors';
 import { number } from './trips';
 import type { ExampleProps, TutorialPage } from './Tutorial';
-import {
-  drivenTo,
-  drivePosition,
-  driveTravel,
-  savedTrip,
-  ticksBetween,
-  tickTimes,
-} from './tutorialExample';
+import { drivenTo, drivePosition, driveTravel, savedTrip, ticksBetween } from './tutorialExample';
+import { useHapticQueue } from './useHapticQueue';
 
 const sedan = require('./cars/sedan.png');
 // The road's dashes repeat every DASH points and pass by ROAD points over the whole drive.
 const DASH = 56,
   ROAD = 620;
-
-/** Haptics one after the other, so that a fast drag loses none. */
-function useHapticQueue() {
-  const last = useRef(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  return (count: number, play: () => void) => {
-    const now = Date.now();
-    for (const at of tickTimes(count, now, last.current)) {
-      last.current = at;
-      timers.current.push(setTimeout(play, at - now));
-    }
-  };
-}
 
 function Drive({ onTried, onSideways }: ExampleProps) {
   const c = useColors();
