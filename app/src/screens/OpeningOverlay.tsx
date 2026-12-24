@@ -116,7 +116,11 @@ function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Pro
     const animate = (ms: number) => {
       // A throw in here would not reach the boundary above.
       try {
-        if (!first) first = last = ms;
+        if (!first) {
+          first = ms;
+          // Off the 60 Hz step, or a frame that comes a little early would not be drawn.
+          last = ms - 4;
+        }
         const t = (ms - first) / 1000;
         if (!reduced && t < SHRINK_AT) {
           bar.current?.measureInWindow((x, y, width, height) => {

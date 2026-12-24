@@ -35,7 +35,11 @@ export function useOpening(page: Page, tapWaiting: () => boolean) {
 
   return {
     opening: memory.opening,
-    onOpened: useCallback(() => setMemory((m) => ({ ...m, opening: undefined })), []),
+    /** Also seen: a tap can end the waiting black screen before the app is active. */
+    onOpened: useCallback(
+      () => setMemory((m) => ({ ...m, opening: undefined, seen: true })),
+      [],
+    ),
     /** A notification's tap ends it at once, and keeps it away on the way back. */
     onTapped: useCallback(() => setMemory((m) => ({ ...m, opening: undefined, tapped: true })), []),
     onBusy: useCallback((value: boolean) => {
