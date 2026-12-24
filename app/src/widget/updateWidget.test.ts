@@ -68,7 +68,7 @@ async function launchWithCar() {
   const app = await launch();
   app.saveCar(CAR);
   app.fillUps.add({ time: NOW - 24 * HOUR, litres: 30, full: true });
-  await vi.waitFor(() => expect(sent()).toBeDefined());
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
   return app;
 }
 
@@ -92,18 +92,24 @@ beforeEach(() => {
   copyCarPictures.mockClear();
 });
 
-it('sends nothing before a car is saved', async () => {
+it('asks for a car while there is none, also in place of an earlier car', async () => {
   const app = await launch();
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
   finishTrip(app);
-  expect(updateSnapshot).not.toHaveBeenCalled();
   expect(app.listTrips()[0].widgetSentAt).toBeNull();
+
+  app.saveCar(CAR);
+  await vi.waitFor(() => expect(sent()).toMatchObject({ name: 'C 200' }));
+  sqlite.exec('DELETE FROM car'); // as deleting all data will (#66)
+  await launch();
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
 });
 
 it('sends the car and its pictures as soon as it is saved, and again when it changes', async () => {
   const log = vi.spyOn(console, 'error');
   const app = await launch();
   app.saveCar(CAR);
-  await vi.waitFor(() => expect(sent()).toBeDefined());
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
   expect(sent()).toMatchObject({ name: 'C 200', range: '', car: { low: 'sedan.png' } });
   expect(log).not.toHaveBeenCalled();
 
@@ -164,6 +170,7 @@ it('tries the pictures again after they could not be copied', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   copyCarPictures.mockRejectedValueOnce(new Error('disk full'));
   const app = await launch();
+  updateSnapshot.mockClear(); // the launch without a car
   app.saveCar(CAR);
   await vi.waitFor(() => expect(log).toHaveBeenCalled());
   expect(updateSnapshot).not.toHaveBeenCalled();

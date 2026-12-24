@@ -59,7 +59,9 @@ The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) descr
 
 ### Use your own car
 
-Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. You can also set the fuel level from your car's gauge, or leave it out. While it is unknown, the main screen says so and shows no range. Tap **Seviyeyi gir** to enter it later, or add a full fill-up, which makes it known. Once a car is saved, the app opens on the main screen. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+Until a car is saved, the app opens on the car form. **Vazgeç** leads to **Sürüş testi**, where **Aracım** opens the form again. Enter the car's name, tank size and average consumption, and pick its body type. You can also set the fuel level from your car's gauge, or leave it out. While it is unknown, the main screen says so and shows no range. Tap **Seviyeyi gir** to enter it later, or add a full fill-up, which makes it known. Once a car is saved, the app opens on the main screen. If the saved data can't be read, it opens **Sürüş testi** with the error. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+
+Tapping the widget opens the main screen, also when the app was left on another page. An open entry form, and a car form with typed values, stay as they were. Without a car the widget asks you to add one, and while the fuel level is unknown it says so instead of showing numbers.
 
 After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
 

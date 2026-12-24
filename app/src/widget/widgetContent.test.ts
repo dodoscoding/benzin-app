@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CarHistory } from '../fuel/historySource';
-import { widgetContent } from './widgetContent';
+import { NO_CAR, widgetContent } from './widgetContent';
 
 const UPDATED = new Date(2026, 11, 24, 8, 46).getTime();
 const now = new Date(2026, 11, 24, 12, 0).getTime();
@@ -25,6 +25,7 @@ describe('what the widget shows', () => {
       level: 0.75,
       updated: 'Güncelleme 08:46',
       stamp: '08:46', // the small widget has no room for the word
+      note: '',
       label: 'C 200, tahmini menzil yaklaşık 540 km, depo yüzde 75 dolu, güncelleme 08:46',
     });
   });
@@ -48,7 +49,7 @@ describe('what the widget shows', () => {
     });
   });
 
-  it('has no numbers while the level is unknown, which is not low', () => {
+  it('says that the level is unknown instead of showing numbers, which is not low', () => {
     expect(widgetContent(history(null), now)).toEqual({
       name: 'C 200',
       bodyType: 'sedan',
@@ -58,7 +59,23 @@ describe('what the widget shows', () => {
       level: 0,
       updated: '',
       stamp: '',
-      label: 'C 200',
+      note: 'Yakıt seviyesi bilinmiyor',
+      label: 'C 200, yakıt seviyesi bilinmiyor',
     });
+  });
+
+  it('shows the numbers of a tank that is really empty', () => {
+    expect(widgetContent(history(0), now)).toMatchObject({
+      low: true,
+      range: '~0',
+      percent: '%0',
+      level: 0,
+      note: '',
+      label: 'C 200, az yakıt, tahmini menzil yaklaşık 0 km, depo yüzde 0 dolu, güncelleme 08:46',
+    });
+  });
+
+  it('asks for a car when there is none', () => {
+    expect(NO_CAR).toEqual({ label: 'Aracını eklemek için aç' });
   });
 });

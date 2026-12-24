@@ -9,17 +9,21 @@ import {
   foregroundStyle,
   frame,
   monospacedDigit,
+  multilineTextAlignment,
   opacity,
   padding,
   resizable,
   scaleEffect,
   widgetAccentedRenderingMode,
+  widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { CarPictures } from './pictures';
-import type { WidgetContent } from './widgetContent';
+import type { NO_CAR, WidgetContent } from './widgetContent';
 
-export type FuelWidgetProps = WidgetContent & { car: CarPictures };
+/** Without pictures there is no car. */
+export type FuelWidgetProps =
+  (WidgetContent & { car: CarPictures }) | (typeof NO_CAR & { car?: never });
 
 /**
  * The widget of the approved prototype: the car is the gauge. It runs outside the app, so it can
@@ -35,10 +39,22 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   const blue = dark ? '#3fa4ff' : '#0a63d6';
   const background = containerBackground(dark ? '#12171f' : '#e8edf3', 'widget');
 
-  // Nothing was sent yet, or what is stored is from an older version of the app.
+  // A tap opens the app, which reads nothing from the URL: it can only show the main screen.
+  const tap = widgetURL('com.altanesmer.benzin://');
+
+  // No car, nothing was sent yet, or what is stored is from an older version of the app.
   if (!props.car) {
     return (
-      <Text modifiers={[font({ size: 15 }), foregroundStyle(ink), background]}>Uygulamayı aç</Text>
+      <Text
+        modifiers={[
+          font({ size: 15 }),
+          foregroundStyle(ink),
+          multilineTextAlignment('center'),
+          background,
+          tap,
+        ]}>
+        Aracını eklemek için aç
+      </Text>
     );
   }
 
@@ -63,6 +79,7 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
       modifiers={[
         frame(fill),
         background,
+        tap,
         accessibilityElement('ignore'),
         accessibilityLabel(props.label),
       ]}>
@@ -91,6 +108,11 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
           </Text>
         )}
         <Spacer />
+        {props.note ? (
+          <Text modifiers={[font({ size: small ? 13 : 15, weight: 'medium' }), foregroundStyle(ink)]}>
+            {props.note}
+          </Text>
+        ) : null}
         {props.range ? (
           <HStack alignment="lastTextBaseline" spacing={3}>
             <Text
