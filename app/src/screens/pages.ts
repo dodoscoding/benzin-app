@@ -14,6 +14,11 @@ export function openingPage(readCar: () => unknown): { page: Page; error: string
   }
 }
 
+/** Whether the opening plays at a start, which only the main screen has. */
+export function playsOpening(page: Page) {
+  return page === 'car';
+}
+
 /** A tap on the widget leads where the app opens, except away from a form with typed values. */
 export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean): Page {
   return typed && (current === 'carForm' || current === 'levelForm') ? current : opening;

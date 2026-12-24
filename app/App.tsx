@@ -27,6 +27,7 @@ import {
   openingPage,
   pageAfterCarForm,
   pageAfterWidgetTap,
+  playsOpening,
   startStep,
   type Page,
 } from './src/screens/pages';
@@ -51,6 +52,9 @@ export default function App() {
   const [first] = useState(() => openingPage(readHistory));
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
   const [page, setPage] = useState<Page>(first.page);
+  // The one place that decides to play the opening. Leaving the main screen ends it for good.
+  const [opening, setOpening] = useState(() => playsOpening(first.page));
+  if (opening && page !== 'car') setOpening(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
@@ -159,6 +163,7 @@ export default function App() {
         source={storedSource}
         questions={stationQuestions}
         tap={tap}
+        onOpened={opening ? () => setOpening(false) : undefined}
         onFillUpTyped={offerNotifications}
         onAllowLocation={() => {
           setTap(undefined); // as below

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { openingPage, pageAfterCarForm, pageAfterWidgetTap, startStep } from './pages';
+import {
+  openingPage,
+  pageAfterCarForm,
+  pageAfterWidgetTap,
+  playsOpening,
+  startStep,
+} from './pages';
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
@@ -16,6 +22,13 @@ describe('where the app opens', () => {
     };
     expect(openingPage(read)).toEqual({ page: undefined, error: 'Error: broken' });
   });
+});
+
+it('plays the opening at a start with a saved car only', () => {
+  expect(playsOpening('car')).toBe(true);
+  // Without a car, and on the test page, which a failed read opens.
+  expect(playsOpening('welcome')).toBe(false);
+  expect(playsOpening(undefined)).toBe(false);
 });
 
 describe('where a tap on the widget leads', () => {
