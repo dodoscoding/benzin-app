@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
-import { number } from './trips';
+import { tankDisplay } from './main';
 import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
 
 export function useReducedMotion() {
@@ -28,7 +28,8 @@ export function TankBar({
   reduced,
   onSideways,
 }: {
-  level: number;
+  /** Null when unknown: the bar is empty, with no percentage. */
+  level: number | null;
   capacity: number;
   low: boolean;
   reduced?: boolean;
@@ -38,8 +39,7 @@ export function TankBar({
   const c = useColors();
   const fill = low ? c.amber : c.accent,
     onFill = low ? c.onAmber : c.onAccent;
-  const target = Math.min(1, Math.max(0, level / capacity));
-  const percent = Math.round(target * 100);
+  const { target, percent, label } = tankDisplay(level, capacity);
   const [width, setWidth] = useState(0);
   const [liquid] = useState(createLiquid);
   const touch = useRef<{
@@ -116,7 +116,7 @@ export function TankBar({
         fontWeight="600"
         fontSize={56}
       >
-        {'%' + percent}
+        {percent}
       </Text>
     </G>
   );
@@ -124,7 +124,7 @@ export function TankBar({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={'Depo yüzde ' + percent + ' dolu, ' + number(level, 1) + ' litre'}
+      accessibilityLabel={label}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height: HEIGHT, borderRadius: 38, overflow: 'hidden', backgroundColor: c.panel }}
       // Touch events, because React Native does not send pointer events on iOS.
