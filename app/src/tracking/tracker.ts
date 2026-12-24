@@ -19,6 +19,18 @@ function toPoint(location: Location): TripPoint {
 }
 
 let ready: Promise<unknown> | undefined;
+let recorder: TripRecorder | undefined;
+/** Set while data is deleted and until tracking starts again: what still arrives is dropped. */
+let dropping = false;
+
+let turn: Promise<unknown> = Promise.resolve();
+
+/** Starting and stopping happen one at a time, so that a start can't slip in while data is deleted. */
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const result = turn.then(task);
+  turn = result.catch(() => {});
+  return result;
+}
 
 /**
  * Switches the library off while iOS has no answer about location, as after "Allow Once". Left on,
@@ -32,7 +44,8 @@ async function offIfNeverAsked(): Promise<void> {
 }
 
 /** Safe to call on every launch, including launches iOS makes in the background. */
-export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
+export function prepareTracking(tripRecorder: TripRecorder): Promise<unknown> {
+  recorder = tripRecorder;
   ready ??= (async () => {
     await offIfNeverAsked();
     const state = await BackgroundGeolocation.ready({
@@ -48,16 +61,16 @@ export function prepareTracking(recorder: TripRecorder): Promise<unknown> {
       app: { stopOnTerminate: false, startOnBoot: true },
       logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
     });
-    recorder.resume(state.isMoving, Date.now());
+    tripRecorder.resume(state.isMoving, Date.now());
     BackgroundGeolocation.onLocation(
       (location) => {
-        if (!location.sample) recorder.point(toPoint(location));
+        if (!location.sample && !dropping) tripRecorder.point(toPoint(location));
       },
       // Without this, the library passes errors such as "no position" to the handler above.
       (error) => console.warn('Location error', error),
     );
     BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
-      recorder.motion(isMoving, toPoint(location));
+      if (!dropping) tripRecorder.motion(isMoving, toPoint(location));
     });
     BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
   })();
@@ -123,12 +136,43 @@ export async function refreshLocationProblem(): Promise<void> {
   }
 }
 
+async function start(): Promise<void> {
+  dropping = false;
+  await BackgroundGeolocation.start();
+}
+
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
   await ready;
   try {
-    await offIfNeverAsked(); // else a library left on may not ask again
-    await BackgroundGeolocation.start();
+    await inTurn(async () => {
+      await offIfNeverAsked(); // else a library left on may not ask again
+      await start();
+    });
+  } finally {
+    void refreshLocationProblem();
+  }
+}
+
+/**
+ * Stops tracking, then runs the task. Until the task is done, nothing is recorded and nothing starts
+ * tracking. Rejects without running the task when tracking can't be stopped.
+ */
+export async function whileTrackingStopped<T>(task: () => Promise<T>): Promise<T> {
+  try {
+    return await inTurn(async () => {
+      // A setup that failed must not keep the driver from deleting: stopping is what counts.
+      await ready?.catch(() => {});
+      dropping = true;
+      try {
+        await BackgroundGeolocation.stop();
+      } catch (error) {
+        dropping = false;
+        throw error;
+      }
+      recorder?.reset();
+      return task();
+    });
   } finally {
     void refreshLocationProblem();
   }
@@ -141,7 +185,7 @@ export async function startTracking(): Promise<void> {
  */
 export async function startTrackingIfAllowed(): Promise<void> {
   try {
-    await startIfAllowed();
+    await inTurn(startIfAllowed);
   } finally {
     // Only now, because motion access is read once tracking has started.
     void refreshLocationProblem();
@@ -154,7 +198,8 @@ async function startIfAllowed(): Promise<void> {
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
   const { enabled } = await BackgroundGeolocation.getState();
-  if (!enabled) await BackgroundGeolocation.start();
+  if (enabled) dropping = false;
+  else await start();
 }
 
 /**
