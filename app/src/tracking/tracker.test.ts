@@ -319,3 +319,14 @@ it('names the location problem although the setup fails', async () => {
   await app.refreshLocationProblem();
   expect(app.currentLocationProblem()).toBe('refused');
 });
+
+it.each([
+  ['refused', { status: STATUS.Denied }],
+  ['never asked', { status: STATUS.NotDetermined }],
+  ['services off', { enabled: false }],
+])('says tracking is off when access is %s', async (_name, state) => {
+  const app = await launch();
+  library.getState.mockResolvedValue({ enabled: true });
+  library.getProviderState.mockResolvedValue(provider(state));
+  expect(await app.trackingStatus()).toBe('off');
+});

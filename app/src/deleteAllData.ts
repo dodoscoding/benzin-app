@@ -1,12 +1,11 @@
 import Storage from 'expo-sqlite/kv-store';
-import BackgroundGeolocation from 'react-native-background-geolocation';
 import { changed } from './db/changes';
 import { compactDatabase, emptyTables } from './db/deleteAll';
 import { readHistory } from './db/history';
 import { stationQuestions } from './driveTest';
 import { deleteExportFiles } from './export/exportFile';
 import { removeAllNotifications } from './stations/notifications';
-import { whileTrackingStopped } from './tracking/tracker';
+import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
 import { clearWidget } from './widget/updateWidget';
 
 /** 'incomplete': something may be left. 'nothingDeleted': tracking could not be stopped. */
@@ -54,8 +53,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
     await attempt('history in memory', changed);
   }
   await attempt('database files', compactDatabase);
-  await attempt('positions of the library', () => BackgroundGeolocation.destroyLocations());
-  await attempt('log of the library', () => BackgroundGeolocation.logger.destroyLog());
+  await attempt('positions and log of the library', destroyLibraryData);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
@@ -74,7 +72,7 @@ let running: Promise<DeletionResult> | undefined;
  * shown meanwhile.
  */
 export function deleteAllData(): Promise<DeletionResult> {
-  running ??= whileTrackingStopped(remove)
+  running ??= stopTrackingThen(remove)
     .catch((error): DeletionResult => {
       console.error('Tracking not stopped, so nothing was deleted', error);
       return 'nothingDeleted';
@@ -95,7 +93,7 @@ export function deleteAllData(): Promise<DeletionResult> {
 export async function finishDeletion(): Promise<void> {
   if (!isUnderWay()) return;
   if (readHistory()) return markUnderWay(false);
-  await whileTrackingStopped(async (goOn) => {
+  await stopTrackingThen(async (goOn) => {
     // Asked again: a car may have been saved while tracking was stopping.
     if (readHistory()) markUnderWay(false);
     else await remove(goOn);

@@ -1,5 +1,6 @@
 import { Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { useColors } from './colors';
 
@@ -43,6 +44,15 @@ function confirmDeletion(onDelete: () => void) {
       { text: 'Sil', style: 'destructive', onPress: onDelete },
     ],
   );
+}
+
+/** Says that deleting didn't finish. */
+export function reportDeletion(result: Exclude<DeletionResult, 'deleted'>) {
+  if (result === 'incomplete') {
+    Alert.alert('Silme tamamlanmadı', 'Bazı veriler telefonda kalmış olabilir. Tekrar dene.');
+  } else {
+    Alert.alert('Hiçbir şey silinmedi', 'Takip durdurulamadı. Tekrar dene.');
+  }
 }
 
 /** The "Ayarlar" page. A plain stand-in until the final settings screen (#17) replaces it. */

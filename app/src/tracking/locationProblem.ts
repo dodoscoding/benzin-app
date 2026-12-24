@@ -41,3 +41,9 @@ export function locationProblem({
   if (accuracy === REDUCED) return 'reducedAccuracy';
   return motionRefused ? 'motionOff' : null;
 }
+
+/** Whether trips are recorded with this problem, in the glossary's words for tracking. */
+export function trackingLevel(problem: LocationProblem | null): 'off' | 'limited' | 'on' {
+  if (problem === 'neverAsked' || problem === 'servicesOff' || problem === 'refused') return 'off';
+  return problem === 'whileUsing' || problem === 'reducedAccuracy' ? 'limited' : 'on';
+}

@@ -24,7 +24,7 @@ import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
 import { MESSAGES } from './src/screens/entries';
 import { openingPage, pageAfterWidgetTap, startStep, type Page } from './src/screens/pages';
-import { SettingsScreen } from './src/screens/SettingsScreen';
+import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
 import {
   forceMoving,
   locationNeverAsked,
@@ -130,11 +130,7 @@ export default function App() {
         return;
       }
       setPage('settings'); // to try again
-      if (result === 'incomplete') {
-        Alert.alert('Silme tamamlanmadı', 'Bazı veriler telefonda kalmış olabilir. Tekrar dene.');
-      } else {
-        Alert.alert('Hiçbir şey silinmedi', 'Takip durdurulamadı. Tekrar dene.');
-      }
+      reportDeletion(result);
     });
   };
   // In place of every page: the screens that read the history must be gone before it is deleted,

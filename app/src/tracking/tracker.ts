@@ -3,7 +3,7 @@ import BackgroundGeolocation, {
   type ProviderChangeEvent,
 } from 'react-native-background-geolocation';
 import { readHistory } from '../db/history';
-import { locationProblem, type LocationProblem } from './locationProblem';
+import { locationProblem, trackingLevel, type LocationProblem } from './locationProblem';
 import type { TripRecorder } from './recorder';
 import type { TripPoint } from './trip';
 
@@ -179,7 +179,7 @@ export async function startTracking(): Promise<void> {
  * Tracking stays off afterwards, unless the task calls `goOn`. That closes the trip in progress, so
  * that it isn't joined to the next one, and starts tracking again if it was on before.
  */
-export async function whileTrackingStopped<T>(
+export async function stopTrackingThen<T>(
   task: (goOn: () => Promise<void>) => Promise<T>,
 ): Promise<T> {
   try {
@@ -245,6 +245,15 @@ export async function needsLocationIntro(): Promise<boolean> {
   return status !== BackgroundGeolocation.AuthorizationStatus.Always;
 }
 
+/** Deletes the library's own copy of the positions, and its log. The log also if the first fails. */
+export async function destroyLibraryData(): Promise<void> {
+  try {
+    await BackgroundGeolocation.destroyLocations();
+  } finally {
+    await BackgroundGeolocation.logger.destroyLog();
+  }
+}
+
 /** Forces a trip to start or stop. Only for simulator checks. */
 export async function forceMoving(isMoving: boolean): Promise<void> {
   await BackgroundGeolocation.changePace(isMoving);
@@ -255,9 +264,12 @@ export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
-  const { AuthorizationStatus, AccuracyAuthorization } = BackgroundGeolocation;
-  return provider.status === AuthorizationStatus.Always &&
-    provider.accuracyAuthorization === AccuracyAuthorization.Full
-    ? 'on'
-    : 'limited';
+  return trackingLevel(
+    locationProblem({
+      status: provider.status,
+      accuracy: provider.accuracyAuthorization,
+      enabled: provider.enabled,
+      motionRefused: false, // trips are still recorded without it
+    }),
+  );
 }
