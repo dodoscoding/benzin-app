@@ -19,10 +19,10 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Feature | Current status |
 | --- | --- |
 | Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
-| Home Screen widget | Shows the latest trip distance, trip count and update time. |
+| Home Screen widget | Small and medium. Shows the car filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The medium size adds the car's name. The numbers and the time need a known fuel level. It is updated after every trip and entry, and during a trip at most every 10 minutes. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
-| Fuel and range estimates | Calculated from recorded drives and saved entries. The widget doesn't show them yet. |
+| Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
 
@@ -51,15 +51,17 @@ cd app
 npx expo run:ios --device
 ```
 
-1. Open FueLLog and tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page. If a car is already saved, the app opens on the main screen, so hold the car name to get there. Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
+1. Open FueLLog. The first time, it opens on the car form: [save your car](#use-your-own-car), which leads to the main screen. With a saved car the app opens there right away. Hold the car name to reach the **Sürüş testi** page and tap **Takibi başlat** (Start tracking). Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
 2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
-3. After parking, give the tracker about five minutes to detect the stop. Check the widget before opening FueLLog, then compare the saved distance with the change on your trip meter.
+3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
 
 ### Use your own car
 
-Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. You can also set the fuel level from your car's gauge, or leave it out. While it is unknown, the main screen says so and shows no range. Tap **Seviyeyi gir** to enter it later, or add a full fill-up, which makes it known. Once a car is saved, the app opens on the main screen. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+Until a car is saved, the app opens on the car form. **Vazgeç** leads to **Sürüş testi**, where **Aracım** opens the form again. Enter the car's name, tank size and average consumption, and pick its body type. You can also set the fuel level from your car's gauge, or leave it out. While it is unknown, the main screen says so and shows no range. Tap **Seviyeyi gir** to enter it later, or add a full fill-up, which makes it known. Once a car is saved, the app opens on the main screen. If the saved data can't be read, it opens **Sürüş testi** with the error. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+
+Tapping the widget opens the main screen, also when the app was left on another page. An open entry form, and a car form with typed values, stay as they were. Without a car the widget asks you to add one, and while the fuel level is unknown it says so instead of showing numbers.
 
 After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
 
@@ -83,7 +85,7 @@ The preview uses sample trips and follows the system theme. Pressing the back ar
 
 FueLLog uses motion events to start and stop recording. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.
 
-The app stores GPS points and trip summaries in SQLite. The widget receives only the trip count, latest distance and update time.
+The app stores GPS points and trip summaries in SQLite. The widget receives the car's name and body type, the fuel level, the range, the update time and copies of the car pictures, never positions.
 
 ### Explore the code
 
@@ -101,7 +103,9 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
-| [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
+| [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
+| [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |
+| [Widget](app/src/widget/FuelWidget.tsx) and [its pictures](app/src/widget/pictures.ts) | Lay out the widget and copy the car pictures to where it can read them. [A script](app/scripts/widget-cars.mjs) makes the small, coloured copies from the main screen's pictures |
 
 ### Run the checks
 

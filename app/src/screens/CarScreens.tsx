@@ -22,8 +22,11 @@ type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
-/** A tapped notification. Without a question when that is closed already. A new object each time. */
-export type TappedQuestion = { question?: StationQuestion };
+/**
+ * A tapped notification or widget, which shows the main screen. Without a question for the widget,
+ * or when the notification's is closed already. A new object each time.
+ */
+export type Tap = { question?: StationQuestion };
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
@@ -37,7 +40,7 @@ export function CarScreens({
   source: HistorySource;
   /** Without these, as in the previews, no station question is shown. */
   questions?: StationQuestions;
-  tap?: TappedQuestion;
+  tap?: Tap;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
@@ -47,7 +50,7 @@ export function CarScreens({
   const c = useColors();
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
-  const [handledTap, setHandledTap] = useState<TappedQuestion>();
+  const [handledTap, setHandledTap] = useState<Tap>();
   if (tap !== handledTap) {
     setHandledTap(tap);
     if (tap) setPage('main');

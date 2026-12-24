@@ -2,9 +2,8 @@ import { nearestStation } from './stations/nearestStation';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { TripRecorder } from './tracking/recorder';
-import { listTrips, markWidgetSent, tripStore } from './tracking/store';
+import { tripStore } from './tracking/store';
 import { prepareTracking } from './tracking/tracker';
-import FuelWidget from './widget/FuelWidget';
 
 const listeners = new Set<() => void>();
 
@@ -18,15 +17,8 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
+// The widget hears about the trip from storage, as for every other change.
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
-  const trips = listTrips();
-  const now = Date.now();
-  FuelWidget.updateSnapshot({
-    trips: trips.length,
-    lastKm: trips[0].distanceKm.toFixed(1),
-    sentAt: clock(now),
-  });
-  markWidgetSent(now);
   listeners.forEach((listener) => listener());
 });
 

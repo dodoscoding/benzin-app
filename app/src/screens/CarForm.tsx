@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -32,7 +32,16 @@ const BODY_TYPES: [BodyType, string][] = [
 ];
 
 /** Saves or changes the car. A plain stand-in until the setup screen (#17) replaces it. */
-export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () => void }) {
+export function CarForm({
+  onSaved,
+  onExit,
+  onTyped,
+}: {
+  onSaved: () => void;
+  onExit: () => void;
+  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  onTyped: (typed: boolean) => void;
+}) {
   const c = useColors();
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
   // Decided once, so the question stays while a failed save is tried again.
@@ -42,7 +51,9 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
   });
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => () => onTyped(false), [onTyped]);
   const change = (changed: Partial<CarFields>) => {
+    onTyped(true);
     setFields({ ...fields, ...changed });
     setError('');
   };
@@ -107,6 +118,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
             <LevelGauge
               level={level}
               onChange={(chosen) => {
+                onTyped(true);
                 setLevel(chosen);
                 setError('');
               }}
