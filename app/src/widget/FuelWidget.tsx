@@ -9,17 +9,21 @@ import {
   foregroundStyle,
   frame,
   monospacedDigit,
+  multilineTextAlignment,
   opacity,
   padding,
   resizable,
   scaleEffect,
   widgetAccentedRenderingMode,
+  widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { CarPictures } from './pictures';
-import type { WidgetContent } from './widgetContent';
+import type { NO_CAR, WidgetContent } from './widgetContent';
 
-export type FuelWidgetProps = WidgetContent & { car: CarPictures };
+/** Without pictures there is no car. */
+export type FuelWidgetProps =
+  (WidgetContent & { car: CarPictures }) | (typeof NO_CAR & { car?: never });
 
 /**
  * The widget of the approved prototype: the car is the gauge. It runs outside the app, so it can
@@ -35,10 +39,22 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   const blue = dark ? '#3fa4ff' : '#0a63d6';
   const background = containerBackground(dark ? '#12171f' : '#e8edf3', 'widget');
 
-  // Nothing was sent yet, or what is stored is from an older version of the app.
+  // A tap opens the app, which reads nothing from the URL: it can only show the main screen.
+  const tap = widgetURL('com.altanesmer.benzin://');
+
+  // No car, nothing was sent yet, or what is stored is from an older version of the app.
   if (!props.car) {
     return (
-      <Text modifiers={[font({ size: 15 }), foregroundStyle(ink), background]}>Uygulamayı aç</Text>
+      <Text
+        modifiers={[
+          font({ size: 15 }),
+          foregroundStyle(ink),
+          multilineTextAlignment('center'),
+          background,
+          tap,
+        ]}>
+        Aracını eklemek için aç
+      </Text>
     );
   }
 
@@ -57,12 +73,25 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   // Stretched like the main screen's digits. Stretching takes no room by itself, so make it.
   const room = props.range.length * size * 0.06;
 
+  const percent = (
+    <Text
+      modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(props.low ? amber : blue)]}>
+      {props.percent}
+    </Text>
+  );
+  const updated = (
+    <Text modifiers={[font({ size: 12 }), foregroundStyle(muted)]}>
+      {small ? props.stamp : props.updated}
+    </Text>
+  );
+
   return (
     <ZStack
       alignment="topTrailing"
       modifiers={[
         frame(fill),
         background,
+        tap,
         accessibilityElement('ignore'),
         accessibilityLabel(props.label),
       ]}>
@@ -84,13 +113,22 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
           ) : null}
         </ZStack>
       </VStack>
-      <VStack alignment="leading" spacing={0} modifiers={[frame({ ...fill, alignment: 'leading' })]}>
+      <VStack
+        alignment="leading"
+        spacing={0}
+        modifiers={[frame({ ...fill, alignment: 'leading' })]}>
         {small ? null : (
           <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(ink)]}>
             {props.name}
           </Text>
         )}
         <Spacer />
+        {props.note ? (
+          <Text
+            modifiers={[font({ size: small ? 13 : 15, weight: 'medium' }), foregroundStyle(ink)]}>
+            {props.note}
+          </Text>
+        ) : null}
         {props.range ? (
           <HStack alignment="lastTextBaseline" spacing={3}>
             <Text
@@ -113,20 +151,18 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
             </Text>
           </HStack>
         ) : null}
-        {props.range ? (
+        {!props.range ? null : small && props.stamp.length > 11 ? (
+          // A date is too wide to stand beside the percentage here.
+          <VStack alignment="leading" spacing={0}>
+            {percent}
+            {updated}
+          </VStack>
+        ) : (
           <HStack alignment="lastTextBaseline" spacing={small ? 8 : 12}>
-            <Text
-              modifiers={[
-                font({ size: 15, weight: 'bold' }),
-                foregroundStyle(props.low ? amber : blue),
-              ]}>
-              {props.percent}
-            </Text>
-            <Text modifiers={[font({ size: 12 }), foregroundStyle(muted)]}>
-              {small ? props.stamp : props.updated}
-            </Text>
+            {percent}
+            {updated}
           </HStack>
-        ) : null}
+        )}
       </VStack>
     </ZStack>
   );

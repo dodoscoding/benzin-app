@@ -39,7 +39,12 @@ vi.mock('./pictures', () => ({ copyCarPictures }));
 
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();
 const HOUR = 3_600_000;
-const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 } as const;
+const CAR = {
+  name: 'C 200',
+  bodyType: 'sedan',
+  tankLitres: 50,
+  averageConsumption: 7,
+} as const;
 
 /** 2 km of driving at 72 km/h. */
 const drive = (startedAt: number): TripPoint[] =>
@@ -68,7 +73,7 @@ async function launchWithCar() {
   const app = await launch();
   app.saveCar(CAR);
   app.fillUps.add({ time: NOW - 24 * HOUR, litres: 30, full: true });
-  await vi.waitFor(() => expect(sent()).toBeDefined());
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
   return app;
 }
 
@@ -92,19 +97,45 @@ beforeEach(() => {
   copyCarPictures.mockClear();
 });
 
-it('sends nothing before a car is saved', async () => {
+it('asks for a car while there is none, also in place of an earlier car', async () => {
   const app = await launch();
+  expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
   finishTrip(app);
-  expect(updateTimeline).not.toHaveBeenCalled();
   expect(app.listTrips()[0].widgetSentAt).toBeNull();
+
+  app.saveCar(CAR);
+  app.levelReadings.add({ time: NOW, level: 0.5 });
+  await vi.waitFor(() => expect(sent()).toMatchObject({ name: 'C 200', percent: '%50' }));
+  expect(updateTimeline.mock.lastCall![0].length).toBeGreaterThan(1); // with later texts
+
+  sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data will (#66)
+  app.setNotMyCar(app.listTrips()[0].id, false); // any change
+  // Nothing of the old car may be left to show up at midnight.
+  expect(updateTimeline.mock.lastCall![0]).toEqual([
+    { date: expect.any(Date), props: { label: 'Aracını eklemek için aç' } },
+  ]);
+});
+
+it('sends a car saved again right after there was none', async () => {
+  const app = await launch();
+  app.saveCar(CAR);
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
+  sqlite.exec('DELETE FROM car');
+  app.setNotMyCar(1, false); // any change
+  app.saveCar(CAR);
+  expect(sent()).toHaveProperty('car');
 });
 
 it('sends the car and its pictures as soon as it is saved, and again when it changes', async () => {
   const log = vi.spyOn(console, 'error');
   const app = await launch();
   app.saveCar(CAR);
-  await vi.waitFor(() => expect(sent()).toBeDefined());
-  expect(sent()).toMatchObject({ name: 'C 200', range: '', car: { low: 'sedan.png' } });
+  await vi.waitFor(() => expect(sent()).toHaveProperty('car'));
+  expect(sent()).toMatchObject({
+    name: 'C 200',
+    range: '',
+    car: { low: 'sedan.png' },
+  });
   expect(log).not.toHaveBeenCalled();
 
   app.saveCar({ ...CAR, name: 'Duster', bodyType: 'suv' });
@@ -164,6 +195,7 @@ it('tries the pictures again after they could not be copied', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   copyCarPictures.mockRejectedValueOnce(new Error('disk full'));
   const app = await launch();
+  updateTimeline.mockClear(); // the launch without a car
   app.saveCar(CAR);
   await vi.waitFor(() => expect(log).toHaveBeenCalled());
   expect(updateTimeline).not.toHaveBeenCalled();
@@ -181,18 +213,20 @@ function addPoint(app: App) {
   app.tripStore.addPoint(point);
 }
 
-/** The widget was sent its content at NOW, and a trip is in progress. */
+/** The widget was sent the car at about NOW, and a trip is in progress. */
 async function onTheRoad() {
   const app = await launchWithCar();
-  drive(NOW - HOUR).forEach((point) => app.tripStore.addPoint(point));
-  expect(updateTimeline).toHaveBeenCalledTimes(1);
   // A little after NOW: waiting for the pictures moves the fake clock.
-  return { app, sentAt: updateTimeline.mock.lastCall![0][0].date.getTime() as number };
+  const sentAt = updateTimeline.mock.lastCall![0][0].date.getTime() as number;
+  updateTimeline.mockClear(); // count from here on
+  drive(NOW - HOUR).forEach((point) => app.tripStore.addPoint(point));
+  expect(updateTimeline).not.toHaveBeenCalled();
+  return { app, sentAt };
 }
 
 it.each([
-  [10 * MINUTE - 1, 1],
-  [10 * MINUTE, 2],
+  [10 * MINUTE - 1, 0],
+  [10 * MINUTE, 1],
 ])('holds new points back for 10 minutes: after %i ms it has sent %i times', async (ms, times) => {
   const { app, sentAt } = await onTheRoad();
   vi.setSystemTime(sentAt + ms);
@@ -203,7 +237,7 @@ it.each([
 it('sends a trip that ends within the 10 minutes, and an entry, at once', async () => {
   const { app } = await onTheRoad();
   app.levelReadings.add({ time: NOW - 2 * HOUR, level: 0.5 });
-  expect(updateTimeline).toHaveBeenCalledTimes(2);
+  expect(updateTimeline).toHaveBeenCalledTimes(1);
 
   vi.setSystemTime(NOW + MINUTE);
   app.tripStore.closeOpenPoints({
@@ -212,7 +246,7 @@ it('sends a trip that ends within the 10 minutes, and an entry, at once', async 
     distanceKm: 100,
     averageMovingKmh: 100,
   });
-  expect(updateTimeline).toHaveBeenCalledTimes(3);
+  expect(updateTimeline).toHaveBeenCalledTimes(2);
   expect(app.listTrips()[0].widgetSentAt).toBe(NOW + MINUTE);
 });
 
@@ -220,7 +254,7 @@ it('does not hold points back after the clock was moved back', async () => {
   const { app } = await onTheRoad();
   vi.setSystemTime(NOW - HOUR);
   addPoint(app);
-  expect(updateTimeline).toHaveBeenCalledTimes(2);
+  expect(updateTimeline).toHaveBeenCalledTimes(1);
 });
 
 it('sends the later texts along, starting now', async () => {

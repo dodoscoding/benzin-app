@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CarHistory } from '../fuel/historySource';
-import { widgetContent, widgetTimeline } from './widgetContent';
+import { NO_CAR, widgetContent, widgetTimeline } from './widgetContent';
 
 const UPDATED = new Date(2026, 11, 24, 8, 46).getTime();
 const now = new Date(2026, 11, 24, 12, 0).getTime();
 
 /** A 50 L car whose gauge showed `level` this morning. */
 const history = (level: number | null): CarHistory => ({
-  car: { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 },
+  car: {
+    name: 'C 200',
+    bodyType: 'sedan',
+    tankLitres: 50,
+    averageConsumption: 7,
+  },
   trips: [],
   fillUps: [],
   odometerReadings: [],
@@ -25,6 +30,7 @@ describe('what the widget shows', () => {
       level: 0.75,
       updated: 'Güncelleme 08:46',
       stamp: '08:46', // the small widget has no room for the word
+      note: '',
       label: 'C 200, tahmini menzil yaklaşık 540 km, depo yüzde 75 dolu, güncelleme 08:46',
     });
   });
@@ -48,7 +54,7 @@ describe('what the widget shows', () => {
     });
   });
 
-  it('has no numbers while the level is unknown, which is not low', () => {
+  it('says that the level is unknown instead of showing numbers, which is not low', () => {
     expect(widgetContent(history(null), now)).toEqual({
       name: 'C 200',
       bodyType: 'sedan',
@@ -58,8 +64,24 @@ describe('what the widget shows', () => {
       level: 0,
       updated: '',
       stamp: '',
-      label: 'C 200',
+      note: 'Yakıt seviyesi bilinmiyor',
+      label: 'C 200, yakıt seviyesi bilinmiyor',
     });
+  });
+
+  it('shows the numbers of a tank that is really empty', () => {
+    expect(widgetContent(history(0), now)).toMatchObject({
+      low: true,
+      range: '~0',
+      percent: '%0',
+      level: 0,
+      note: '',
+      label: 'C 200, az yakıt, tahmini menzil yaklaşık 0 km, depo yüzde 0 dolu, güncelleme 08:46',
+    });
+  });
+
+  it('asks for a car when there is none', () => {
+    expect(NO_CAR).toEqual({ label: 'Aracını eklemek için aç' });
   });
 });
 
@@ -125,8 +147,19 @@ describe('what the widget shows as time passes', () => {
     ]);
   });
 
-  it('has one content while there is nothing to date', () => {
-    expect(widgetTimeline(history(null), now)).toHaveLength(1);
+  it('has one content while the level is unknown, with or without something to date', () => {
+    const driven = {
+      startedAt: UPDATED,
+      endedAt: UPDATED,
+      distanceKm: 5,
+      averageMovingKmh: 40,
+    };
+    const trips = [{ ...driven, id: 1, notMyCar: false }];
+    for (const unknown of [history(null), { ...history(null), trips }]) {
+      expect(widgetTimeline(unknown, now)).toEqual([
+        { at: now, content: widgetContent(unknown, now) },
+      ]);
+    }
   });
 
   it('finds midnight after a day of 23 or 25 hours', () => {

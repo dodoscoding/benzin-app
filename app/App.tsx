@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  AppState,
+  Button,
+  FlatList,
+  Linking,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
@@ -11,6 +20,7 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
+import { homePage, pageAfterWidgetTap, type Page } from './src/screens/pages';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
@@ -19,19 +29,14 @@ const STATUS_TEXT = {
   on: 'Takip açık',
 };
 
-/** The main screen once a car is saved, otherwise the test page, which also shows a failed read. */
-function firstPage(): { page?: 'car'; error: string } {
-  try {
-    return { page: readHistory() ? 'car' : undefined, error: '' };
-  } catch (e) {
-    return { error: String(e) };
-  }
-}
-
 export default function App() {
-  const [first] = useState(firstPage);
+  const [first] = useState(() => homePage(readHistory));
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | undefined>(first.page);
+  const [page, setPage] = useState<Page>(first.page);
+  const typed = useRef(false);
+  const onTyped = useCallback((value: boolean) => {
+    typed.current = value;
+  }, []);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
@@ -72,6 +77,19 @@ export default function App() {
     [openCar],
   );
 
+  // The widget opens the app by its URL. The URL is not read, so one from elsewhere can only show
+  // the main screen too. A launch by it needs nothing more: the app opens there anyway.
+  useEffect(() => {
+    const tapped = Linking.addEventListener('url', () => {
+      const home = homePage(readHistory);
+      if (home.error) setError(home.error);
+      setPreview(undefined);
+      setTap({});
+      setPage((current) => pageAfterWidgetTap(current, home.page, typed.current));
+    });
+    return () => tapped.remove();
+  }, []);
+
   const leave = () => {
     setPage(undefined);
     setTap(undefined);
@@ -93,7 +111,7 @@ export default function App() {
   }
   if (page === 'carForm' || page === 'levelForm') {
     const onExit = page === 'levelForm' ? () => setPage('car') : leave;
-    return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
+    return <CarForm onSaved={() => setPage('car')} onExit={onExit} onTyped={onTyped} />;
   }
 
   if (__DEV__ && preview && preview !== 'trips') {

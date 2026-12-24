@@ -3,7 +3,7 @@ import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
 import FuelWidget from './FuelWidget';
 import { copyCarPictures, type CarPictures } from './pictures';
-import { widgetTimeline } from './widgetContent';
+import { NO_CAR, widgetTimeline } from './widgetContent';
 
 const copied = new Map<BodyType, CarPictures>();
 
@@ -25,7 +25,12 @@ const report = (error: unknown) => console.error('Widget not updated', error);
 function update(): void | Promise<void> {
   try {
     const history = readHistory();
-    if (!history) return;
+    if (!history) {
+      // In place of everything an earlier car left there, later texts included. The next car is
+      // sent at once, even when it looks like the last one.
+      last = undefined;
+      return FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+    }
     const body = history.car.bodyType;
     const car = copied.get(body);
     if (!car) {
