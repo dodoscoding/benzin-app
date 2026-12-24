@@ -1,4 +1,4 @@
-# Benzin mobile app: first version design
+# FueLLog mobile app: first version design
 
 Date: 22 December 2026. Source: roadmap v0.2, Phase 1, plus the widget brought forward from Phase 3.
 
@@ -15,7 +15,7 @@ These are roadmap thresholds to be checked with real drives, not guarantees.
 
 ## Scope
 
-In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface; "Benzin" is a working name.
+In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface; The app is called FueLLog.
 
 Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
 
