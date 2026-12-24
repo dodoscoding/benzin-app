@@ -44,4 +44,26 @@ export function widgetContent(history: CarHistory, now: number) {
   };
 }
 
+/**
+ * The content from `now` on, with the times at which its texts change by themselves: "dün" from the
+ * next midnight, the date from the one after, and the year from new year. They are sent in advance,
+ * because the app may not run by then.
+ */
+export function widgetTimeline(history: CarHistory, now: number) {
+  const first = { at: now, content: widgetContent(history, now) };
+  const today = new Date(now);
+  // Calendar days, not 24 hours: the day the clocks change is shorter or longer.
+  const midnight = (days: number) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() + days).getTime();
+  const updatedAt = fuelState(history).updatedAt ?? now;
+  const newYear = new Date(new Date(updatedAt).getFullYear() + 1, 0, 1).getTime();
+  const times = [midnight(1), midnight(2), newYear].filter((at) => at > now).sort((a, b) => a - b);
+  const entries = [first];
+  for (const at of times) {
+    const content = widgetContent(history, at);
+    if (content.label !== entries.at(-1)!.content.label) entries.push({ at, content });
+  }
+  return entries;
+}
+
 export type WidgetContent = ReturnType<typeof widgetContent>;

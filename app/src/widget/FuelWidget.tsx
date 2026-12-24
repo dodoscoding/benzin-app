@@ -69,9 +69,22 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
     widgetAccentedRenderingMode('accentedDesaturated'),
     frame({ width, height }),
   ];
-  const size = small ? (props.range.length > 4 ? 28 : 33) : 38;
+  // From 1.000 km the range has a dot and six characters, which the small widget must still hold.
+  const size = small ? (props.range.length > 5 ? 26 : props.range.length > 4 ? 28 : 33) : 38;
   // Stretched like the main screen's digits. Stretching takes no room by itself, so make it.
   const room = props.range.length * size * 0.06;
+
+  const percent = (
+    <Text
+      modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(props.low ? amber : blue)]}>
+      {props.percent}
+    </Text>
+  );
+  const updated = (
+    <Text modifiers={[font({ size: 12 }), foregroundStyle(muted)]}>
+      {small ? props.stamp : props.updated}
+    </Text>
+  );
 
   return (
     <ZStack
@@ -101,7 +114,10 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
           ) : null}
         </ZStack>
       </VStack>
-      <VStack alignment="leading" spacing={0} modifiers={[frame({ ...fill, alignment: 'leading' })]}>
+      <VStack
+        alignment="leading"
+        spacing={0}
+        modifiers={[frame({ ...fill, alignment: 'leading' })]}>
         {small ? null : (
           <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(ink)]}>
             {props.name}
@@ -109,7 +125,8 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
         )}
         <Spacer />
         {props.note ? (
-          <Text modifiers={[font({ size: small ? 13 : 15, weight: 'medium' }), foregroundStyle(ink)]}>
+          <Text
+            modifiers={[font({ size: small ? 13 : 15, weight: 'medium' }), foregroundStyle(ink)]}>
             {props.note}
           </Text>
         ) : null}
@@ -130,25 +147,24 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
               modifiers={[
                 font({ size: small ? 13 : 15, weight: 'medium' }),
                 foregroundStyle(props.low ? amber : ink),
+                fixedSize(),
               ]}>
               km
             </Text>
           </HStack>
         ) : null}
-        {props.range ? (
+        {!props.range ? null : small && props.stamp.length > 11 ? (
+          // A date is too wide to stand beside the percentage here.
+          <VStack alignment="leading" spacing={0}>
+            {percent}
+            {updated}
+          </VStack>
+        ) : (
           <HStack alignment="lastTextBaseline" spacing={small ? 8 : 12}>
-            <Text
-              modifiers={[
-                font({ size: 15, weight: 'bold' }),
-                foregroundStyle(props.low ? amber : blue),
-              ]}>
-              {props.percent}
-            </Text>
-            <Text modifiers={[font({ size: 12 }), foregroundStyle(muted)]}>
-              {small ? props.stamp : props.updated}
-            </Text>
+            {percent}
+            {updated}
           </HStack>
-        ) : null}
+        )}
       </VStack>
     </ZStack>
   );
