@@ -66,6 +66,14 @@ _Avoid_: Refill, top-up
 Fuel added without filling the tank. It raises the fuel level but does not confirm it.
 _Avoid_: Top-up
 
+**Station stop**:
+A stop of at least 3 minutes at a petrol station in the bundled list, during a car trip. A shorter stop is not one.
+_Avoid_: Visit, station visit
+
+**Station question** (Yakıt aldın mı?):
+The open question about one station stop: did the driver buy fuel? It waits as a card and is deleted when it closes.
+_Avoid_: Reminder, prompt, notification (that is only one way to ask it)
+
 **Level reading**:
 The fuel level the user reads from the car's own gauge and enters.
 _Avoid_: Gauge reading, calibration

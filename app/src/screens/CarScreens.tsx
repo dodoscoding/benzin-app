@@ -3,11 +3,13 @@ import { SafeAreaView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
+import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
 import { FuelScreen } from './FuelScreen';
 import { PreviewDial } from './PreviewDial';
 import { MainScreen } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import { StationCards } from './StationCards';
 import { latestTrip } from './main';
 import { useColors } from './colors';
 
@@ -17,17 +19,54 @@ const images = {
   suv: require('./cars/suv.png'),
 };
 
+type OpenEntry =
+  | { kind: 'reading' }
+  | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
+
+/** A tapped notification. Without a question when that is closed already. A new object each time. */
+export type TappedQuestion = { question?: StationQuestion };
+
 /** The main screen and the pages behind it, for the history of one car. */
-export function CarScreens({ source, onExit }: { source: HistorySource; onExit: () => void }) {
+export function CarScreens({
+  source,
+  questions,
+  tap,
+  onFillUpTyped,
+  onExit,
+}: {
+  source: HistorySource;
+  /** Without these, as in the previews, no station question is shown. */
+  questions?: StationQuestions;
+  tap?: TappedQuestion;
+  /** Called after a fill-up was saved that doesn't answer a station question. */
+  onFillUpTyped?: () => void;
+  onExit: () => void;
+}) {
   const c = useColors();
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
-  const [entry, setEntry] = useState<'fill' | 'reading'>();
+  const [entry, setEntry] = useState<OpenEntry>();
+  const [handledTap, setHandledTap] = useState<TappedQuestion>();
+  if (tap !== handledTap) {
+    setHandledTap(tap);
+    if (tap) setPage('main');
+    if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
+  }
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
   const back = () => setPage('main');
-  const buttons = { onFill: () => setEntry('fill'), onReading: () => setEntry('reading') };
+  const buttons = {
+    onFill: () => setEntry({ kind: 'fill' }),
+    onReading: () => setEntry({ kind: 'reading' }),
+  };
+  const answers = entry?.kind === 'fill' ? entry.answers : undefined;
+  const cards = questions && (
+    <StationCards
+      questions={questions}
+      onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
+    />
+  );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
@@ -40,6 +79,7 @@ export function CarScreens({ source, onExit }: { source: HistorySource; onExit: 
           tankLitres={tankLitres}
           fillUps={history.fillUps}
           Dial={PreviewDial}
+          cards={page === 'fuel' ? undefined : cards}
           back={page === 'fuel' ? back : onExit}
           {...buttons}
         />
@@ -52,6 +92,7 @@ export function CarScreens({ source, onExit }: { source: HistorySource; onExit: 
           capacity={tankLitres}
           rangeKm={fuel.rangeKm}
           lastTrip={latestTrip(trips)}
+          cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
           onExitPreview={onExit}
@@ -60,13 +101,19 @@ export function CarScreens({ source, onExit }: { source: HistorySource; onExit: 
       )}
       {entry && (
         <EntrySheet
-          kind={entry}
+          kind={entry.kind}
           history={history.odometerReadings}
           capacity={tankLitres}
+          time={answers?.question.stoppedAt}
+          full={answers?.full}
           close={() => setEntry(undefined)}
-          save={(record) =>
-            'litres' in record ? source.addFillUp(record) : source.addOdometerReading(record)
-          }
+          save={(record) => {
+            if (!('litres' in record)) return source.addOdometerReading(record);
+            if (questions && answers) return questions.addFillUp(answers.question.id, record);
+            const problem = source.addFillUp(record);
+            if (!problem) onFillUpTyped?.();
+            return problem;
+          }}
         />
       )}
     </SafeAreaView>

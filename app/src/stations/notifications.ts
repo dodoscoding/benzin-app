@@ -1,0 +1,89 @@
+import {
+  addNotificationResponseReceivedListener,
+  cancelScheduledNotificationAsync,
+  clearLastNotificationResponse,
+  DEFAULT_ACTION_IDENTIFIER,
+  dismissNotificationAsync,
+  getLastNotificationResponse,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+  SchedulableTriggerInputTypes,
+  scheduleNotificationAsync,
+  type NotificationResponse,
+} from 'expo-notifications';
+import { clock } from '../screens/trips';
+import type { StationNotifier } from './stationQuestions';
+
+const identifier = (questionId: number) => `station-question-${questionId}`;
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** One at a time, so that a cancel right after a schedule comes last. */
+function run(task: () => Promise<unknown>): void {
+  queue = queue
+    .then(task)
+    .catch((error) => console.error('Station notification failed', error));
+}
+
+export const stationNotifier: StationNotifier = {
+  schedule({ id, stoppedAt }, at) {
+    run(async () => {
+      // Without permission the question is only a card. That is no failure.
+      if (!(await getPermissionsAsync()).granted) return;
+      await scheduleNotificationAsync({
+        identifier: identifier(id),
+        content: {
+          title: 'Yakıt aldın mı?',
+          body: `Saat ${clock(stoppedAt)}: istasyonda durdun.`,
+          data: { questionId: id },
+          // Without its entitlement this is expected to act like an ordinary notification. A free
+          // Apple account can't sign that. With a paid one, add to ios.entitlements in app.json:
+          // "com.apple.developer.usernotifications.time-sensitive": true
+          interruptionLevel: 'timeSensitive',
+        },
+        trigger: { type: SchedulableTriggerInputTypes.DATE, date: at },
+      });
+    });
+  },
+  cancel(id) {
+    // In this order, so that one shown in between is removed too.
+    run(() => cancelScheduledNotificationAsync(identifier(id)));
+    run(() => dismissNotificationAsync(identifier(id)));
+  },
+};
+
+let onTap: ((questionId: number) => void) | undefined;
+let waitingTap: number | undefined;
+
+function handleResponse({ actionIdentifier, notification }: NotificationResponse): void {
+  clearLastNotificationResponse();
+  const questionId = notification.request.content.data?.questionId;
+  if (actionIdentifier !== DEFAULT_ACTION_IDENTIFIER || typeof questionId !== 'number') return;
+  if (onTap) onTap(questionId);
+  else waitingTap = questionId;
+}
+
+/** Call at every launch, outside React, because a tap can be what launched the app. */
+export function prepareNotifications(): void {
+  addNotificationResponseReceivedListener(handleResponse);
+  const early = getLastNotificationResponse();
+  if (early) handleResponse(early);
+}
+
+/**
+ * Passes the question of a tapped notification to the screens, also one tapped before they were
+ * there. The same tap can come twice. Returns a function that stops this.
+ */
+export function onQuestionTapped(listener: (questionId: number) => void): () => void {
+  onTap = listener;
+  if (waitingTap !== undefined) listener(waitingTap);
+  waitingTap = undefined;
+  return () => {
+    onTap = undefined;
+  };
+}
+
+/** Shows the iOS window the first time. Later, iOS only returns the driver's answer. */
+export async function requestNotifications(): Promise<void> {
+  await requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
+}

@@ -21,6 +21,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
+| Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries. The widget doesn't show them yet. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
@@ -34,7 +35,7 @@ The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md)
 
 ## License
 
-FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The instructions below are for authorized developers and testers.
+FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The instructions below are for authorized developers and testers.
 
 ## Development and testing
 
@@ -60,11 +61,13 @@ The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) descr
 
 Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. The fuel level is unknown until you add a full fill-up, so the fuel page stands in for the main screen until then. Hold the car name to go back. **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
 
+After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
+
 Entries are saved on the phone. They can't be changed or deleted in the app yet, so check them before you save.
 
 ### Preview the main screen
 
-Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg` and `expo-notifications`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
@@ -95,6 +98,9 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Fuel engine](packages/fuel-engine/src/estimate.ts) | Calculates the fuel left and the range from trips, fill-ups, odometer and level readings, and learns the car's consumption |
 | [Fuel state](app/src/fuel/fuelState.ts) and [history source](app/src/fuel/historySource.ts) | Run the engine for the screens, and define where the history comes from: [the phone's storage](app/src/fuel/storedSource.ts), or memory for the previews |
 | [Car data](packages/car-data/src/details.ts) | Gives the tank size and a realistic consumption for a car from the [researched list](data/turkish-cars.csv) |
+| [Nearest station](app/src/stations/nearestStation.ts) | Finds the closest petrol station in the bundled list for Cyprus, without a connection, for the station questions. `npm run stations -w app` refreshes the list, and [the script](app/scripts/stations.mjs) sets the area |
+| [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
+| [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) and [widget](app/src/widget/FuelWidget.tsx) | Send and display a snapshot when a trip ends |
 
 ### Run the checks

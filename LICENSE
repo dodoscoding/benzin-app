@@ -30,6 +30,10 @@ imply sponsorship, affiliation or endorsement without permission.
 Other rights
 
 Third-party components and materials remain subject to their own terms.
+The petrol station list in app/src/stations/stations.ts is a database
+derived from OpenStreetMap, (c) OpenStreetMap contributors. It is excluded
+from these terms and made available under the Open Database License (ODbL)
+1.0: https://opendatacommons.org/licenses/odbl/1-0/
 These terms do not limit rights granted under applicable hosting platform
 terms, separate agreements with the rights holders or applicable law.
 

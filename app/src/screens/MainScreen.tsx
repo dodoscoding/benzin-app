@@ -1,4 +1,4 @@
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -178,6 +178,8 @@ type Props = Entries & {
   capacity: number;
   rangeKm: number;
   lastTrip?: Drive;
+  /** Station questions. They go below the range, so the car and the tank bar stay in view. */
+  cards?: ReactNode;
   onTrips: () => void;
   onFuel: () => void;
   onExitPreview?: () => void;
@@ -190,6 +192,7 @@ export function MainScreen({
   capacity,
   rangeKm,
   lastTrip,
+  cards,
   onTrips,
   onFuel,
   onFill,
@@ -268,6 +271,7 @@ export function MainScreen({
         </Text>
         <Icon name="next" size={17} color={c.muted} />
       </Pressable>
+      {cards}
       <View style={s.last}>
         {lastTrip ? (
           <>

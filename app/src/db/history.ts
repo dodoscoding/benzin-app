@@ -99,11 +99,18 @@ function entries<T extends { time: number }, Problem extends string>(
     return history ? findProblem(entry, history, id) : ('noCar' as const);
   };
   return {
-    add(entry: T): Problem | 'noCar' | null {
+    /** `alongside` gets the new id and is saved together with the entry: both or neither. */
+    add(entry: T, alongside?: (id: number) => void): Problem | 'noCar' | null {
       const problem = refuse(entry, null);
       if (problem) return problem;
       const marks = columns.map(() => '?').join(', ');
-      db.runSync(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`, values(entry));
+      db.withTransactionSync(() => {
+        const { lastInsertRowId } = db.runSync(
+          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`,
+          values(entry),
+        );
+        alongside?.(lastInsertRowId);
+      });
       changed();
       return null;
     },
@@ -131,6 +138,23 @@ export const fillUps = entries<FillUp, FillUpProblem>(
   ['time', 'litres', 'full'],
   (fillUp, { car }) => fillUpProblem(fillUp, car.tankLitres, Date.now()),
 );
+
+/**
+ * Saves a fill-up that answers a station question. `closeQuestion` runs together with it: both or
+ * neither. Returns why the fill-up was refused, or null when saved.
+ */
+export function addAnswer(fillUp: FillUp, closeQuestion: () => void) {
+  return fillUps.add(fillUp, (id) => {
+    db.runSync('UPDATE fill_up SET answersQuestion = 1 WHERE id = ?', [id]);
+    closeQuestion();
+  });
+}
+
+/** Whether a fill-up from this period was typed by hand. An answer to a station question was not. */
+export function hasTypedFillUp(from: number, to: number): boolean {
+  const typed = 'SELECT id FROM fill_up WHERE answersQuestion = 0 AND time BETWEEN ? AND ?';
+  return db.getFirstSync(typed, [from, to]) !== null;
+}
 
 export const odometerReadings = entries<OdometerReading, OdometerProblem>(
   'odometer_reading',

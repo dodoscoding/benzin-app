@@ -1,17 +1,22 @@
 import type { FillUp, OdometerReading } from 'fuel-engine';
 import { fillUpProblem, odometerProblem } from '../db/rules';
 import type { EntryProblem } from '../fuel/historySource';
+import type { AnswerProblem } from '../stations/stationQuestions';
 
 export type Reading = OdometerReading;
 export type Fill = FillUp;
 export type Entry = Fill | Reading;
 export type Fields = { day: string; hour: string };
-export type Draft = { raw: string; fields: Fields | null } & (
-  | { kind: 'fill'; full: boolean; capacity: number }
+/**
+ * `start` is the time the form was opened with. The fields show it without its seconds.
+ * `full` is null while the driver still has to choose.
+ */
+export type Draft = { raw: string; fields: Fields | null; start?: number } & (
+  | { kind: 'fill'; full: boolean | null; capacity: number }
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
-export const MESSAGES: Record<EntryProblem, string> = {
+export const MESSAGES: Record<EntryProblem | AnswerProblem, string> = {
   noCar: 'Önce araç bilgilerini kaydet.',
   invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
   futureTime: 'Gelecekte bir tarih seçemezsin.',
@@ -21,6 +26,7 @@ export const MESSAGES: Record<EntryProblem, string> = {
   differentKmAtSameTime: 'Bu saatte farklı bir kilometre kaydı var.',
   lowerThanPrevious: 'Kilometre önceki kayıttan düşük olamaz.',
   higherThanNext: 'Kilometre sonraki kayıttan yüksek olamaz.',
+  questionClosed: 'Bu soru kapandı. Yakıt aldıysan “Yakıt ekle” ile kaydet.',
 };
 
 /** A typed amount with a decimal comma or point, or NaN when it is anything else. */
@@ -31,11 +37,15 @@ export function decimal(text: string) {
 
 /** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {
-  const time = entryTime(draft.fields, now);
+  const { fields, start } = draft;
+  const unchanged = fields && start !== undefined && isSameMinute(fields, start);
+  const time = unchanged ? start : entryTime(fields, now);
   if (draft.kind === 'fill') {
-    const entry = { time, litres: decimal(draft.raw), full: draft.full };
+    const { full } = draft;
+    const entry = { time, litres: decimal(draft.raw), full: full ?? false };
     const problem = fillUpProblem(entry, draft.capacity, now);
-    return problem ? { error: MESSAGES[problem] } : { entry };
+    if (problem) return { error: MESSAGES[problem] };
+    return full === null ? { error: 'Depo doldu mu, kısmi alım mı? Birini seç.' } : { entry };
   }
   const raw = draft.raw.trim();
   const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };
@@ -55,6 +65,11 @@ export function dateFields(d: Date) {
     hour: [pad(d.getHours()), pad(d.getMinutes())].join(':'),
   };
 }
+
+const isSameMinute = (fields: Fields, time: number) => {
+  const { day, hour } = dateFields(new Date(time));
+  return fields.day === day && fields.hour === hour;
+};
 
 /** The typed local time, or NaN when there is no such date or time. */
 function entryTime(fields: Fields | null, now: number) {

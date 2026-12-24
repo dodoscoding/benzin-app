@@ -24,7 +24,9 @@ const EARTH_RADIUS_KM = 6371;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
-export function distanceKm(a: TripPoint, b: TripPoint): number {
+export type Position = Pick<TripPoint, 'latitude' | 'longitude'>;
+
+export function distanceKm(a: Position, b: Position): number {
   const dLat = radians(b.latitude - a.latitude);
   const dLon = radians(b.longitude - a.longitude);
   const h =
@@ -33,13 +35,17 @@ export function distanceKm(a: TripPoint, b: TripPoint): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+export const isAccurate = (p: TripPoint) => p.accuracy >= 0 && p.accuracy <= MAX_ACCURACY_M;
+
+/** Tells a car trip from a walk. */
+export const hasDriving = (points: TripPoint[]) =>
+  points.filter((p) => p.speed >= DRIVING_MPS).length >= MIN_DRIVING_POINTS;
+
 /** Turns recorded points into a car trip, or null when they are not one. */
 export function summariseTrip(points: TripPoint[]): Trip | null {
-  const usable = points
-    .filter((p) => p.accuracy >= 0 && p.accuracy <= MAX_ACCURACY_M)
-    .sort((a, b) => a.time - b.time);
+  const usable = points.filter(isAccurate).sort((a, b) => a.time - b.time);
 
-  if (usable.filter((p) => p.speed >= DRIVING_MPS).length < MIN_DRIVING_POINTS) return null;
+  if (!hasDriving(usable)) return null;
 
   const first = usable.findIndex((p) => p.speed >= ROLLING_MPS);
   const last = usable.findLastIndex((p) => p.speed >= ROLLING_MPS);

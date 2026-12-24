@@ -1,3 +1,6 @@
+import { nearestStation } from './stations/nearestStation';
+import { stationNotifier } from './stations/notifications';
+import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { TripRecorder } from './tracking/recorder';
 import { listTrips, markWidgetSent, tripStore } from './tracking/store';
 import { prepareTracking } from './tracking/tracker';
@@ -13,7 +16,9 @@ export function onTripsChanged(listener: () => void): () => void {
 export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
-const recorder = new TripRecorder(tripStore, () => {
+export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
+
+const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
   const trips = listTrips();
   const now = Date.now();
   FuelWidget.updateSnapshot({

@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from 'react';
+import { useMemo, type ComponentType, type ReactNode } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Estimate, Fuel } from 'fuel-engine';
 import { EntryButtons, Icon } from './MainScreen';
@@ -14,6 +14,8 @@ type Props = {
   tankLitres: number;
   fillUps: readonly Fill[];
   Dial: ComponentType<DialProps>;
+  /** Station questions, when this page stands in for the main screen. */
+  cards?: ReactNode;
   back: () => void;
   onFill: () => void;
   onReading: () => void;
@@ -24,6 +26,7 @@ export function FuelScreen({
   tankLitres,
   fillUps,
   Dial,
+  cards,
   back,
   onFill,
   onReading,
@@ -53,6 +56,7 @@ export function FuelScreen({
         contentContainerStyle={s.content}
         ListHeaderComponent={
           <>
+            {cards}
             {fuel ? (
               <View
                 accessible

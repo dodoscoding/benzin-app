@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { clock, onTripsChanged } from './src/driveTest';
+import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
 import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
+import { MapCredit } from './src/stations/MapCredit';
+import { onQuestionTapped } from './src/stations/notifications';
+import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
-import { CarScreens } from './src/screens/CarScreens';
+import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
 import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
 const STATUS_TEXT = {
@@ -18,6 +21,7 @@ const STATUS_TEXT = {
 
 export default function App() {
   const [page, setPage] = useState<'car' | 'carForm'>();
+  const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
@@ -27,6 +31,8 @@ export default function App() {
     setTrips(listTrips());
     setStatus(await trackingStatus());
   }, []);
+
+  const openCar = useCallback(() => setPage(readHistory() ? 'car' : 'carForm'), []);
 
   const run = (action: () => Promise<void>) => () => {
     setError('');
@@ -46,8 +52,30 @@ export default function App() {
     };
   }, [refresh]);
 
-  const leave = () => setPage(undefined);
-  if (page === 'car') return <CarScreens source={storedSource} onExit={leave} />;
+  useEffect(
+    () =>
+      onQuestionTapped((id) => {
+        setTap({ question: stationQuestions.find(id) });
+        openCar();
+      }),
+    [openCar],
+  );
+
+  const leave = () => {
+    setPage(undefined);
+    setTap(undefined);
+  };
+  if (page === 'car') {
+    return (
+      <CarScreens
+        source={storedSource}
+        questions={stationQuestions}
+        tap={tap}
+        onFillUpTyped={offerNotifications}
+        onExit={leave}
+      />
+    );
+  }
   if (page === 'carForm') return <CarForm onSaved={() => setPage('car')} onExit={leave} />;
 
   if (__DEV__ && preview && preview !== 'trips') {
@@ -71,7 +99,7 @@ export default function App() {
       <Text>{STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <Button title="Takibi başlat" onPress={run(startTracking)} />
-      <Button title="Aracım" onPress={() => setPage(readHistory() ? 'car' : 'carForm')} />
+      <Button title="Aracım" onPress={openCar} />
       <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
       {__DEV__ && (
         <>
@@ -104,6 +132,7 @@ export default function App() {
           </Text>
         )}
       />
+      <MapCredit />
     </View>
   );
 }
