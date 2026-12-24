@@ -1,6 +1,9 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { expect, it } from 'vitest';
 import * as widgetContent from './widgetContent';
@@ -29,11 +32,24 @@ const modules: Record<string, object> = {
 };
 new Function('require', 'exports', code)((name: string) => modules[name] ?? {}, {});
 
+/** The bundle, made with the library's own script: the package has none until a native build. */
+function widgetBundle(): string {
+  const folder = mkdtempSync(join(tmpdir(), 'widget-'));
+  try {
+    const bundle = join(folder, 'ExpoWidgets.bundle');
+    const script = join(dirname(load.resolve('expo-widgets/package.json')), 'scripts/build-bundle.mjs');
+    execFileSync(process.execPath, [script, process.cwd(), 'ios', bundle], {
+      env: { ...process.env, NODE_ENV: 'production' },
+      stdio: 'pipe',
+    });
+    return readFileSync(bundle, 'utf8');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 const context = createContext({});
-runInContext(
-  readFileSync(load.resolve('expo-widgets/bundle/build/ExpoWidgets.bundle'), 'utf8'),
-  context,
-);
+runInContext(widgetBundle(), context);
 context.__expoWidgetLayout = runInContext(`(${layout})`, context);
 
 type Node = { type: string; props: { text?: unknown; children?: unknown; modifiers?: { $type: string }[] } };
