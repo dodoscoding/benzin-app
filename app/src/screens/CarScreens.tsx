@@ -1,16 +1,26 @@
 import { savedFinish, GarageImage } from '../garage/GarageScreen';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, SafeAreaView } from 'react-native';
+import {
+  type ComponentRef,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { Alert, SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
 import { FuelScreen } from './FuelScreen';
 import { MainScreen } from './MainScreen';
+import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
 import { StationCards } from './StationCards';
-import { latestTrip } from './main';
+import { TrackingCard } from './TrackingCard';
+import { fuelDisplay, latestTrip } from './main';
+import type { Opening } from './pages';
 import { useColors } from './colors';
 
 const images = {
@@ -23,14 +33,20 @@ type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
-/** A tapped notification. Without a question when that is closed already. A new object each time. */
-export type TappedQuestion = { question?: StationQuestion };
+/**
+ * A tapped notification or widget, which shows the main screen. Without a question for the widget,
+ * or when the notification's is closed already. A new object each time.
+ */
+export type Tap = { question?: StationQuestion };
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
   source,
   questions,
   tap,
+  opening,
+  onOpened,
+  onBusy,
   onFillUpTyped,
   onSettings,
   onRecords,
@@ -45,12 +61,19 @@ export function CarScreens({
   connected,
   onRename,
   onEditCar,
+  onAllowLocation,
+  onHelp,
   onExit,
 }: {
   source: HistorySource;
   /** Without these, as in the previews, no station question is shown. */
   questions?: StationQuestions;
-  tap?: TappedQuestion;
+  tap?: Tap;
+  /** The opening over the main screen. It calls onOpened once it is gone. */
+  opening?: Opening;
+  onOpened?: () => void;
+  /** Says whether a form or another page is open in front of the main screen. */
+  onBusy?: (busy: boolean) => void;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
@@ -68,12 +91,17 @@ export function CarScreens({
   onRename?: () => void;
   onEditCar?: () => void;
   onExit?: () => void;
+  /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
+  onAllowLocation?: () => void;
+  /** Opens the tutorial. Without it, as in the previews, there is no question mark. */
+  onHelp?: () => void;
 }) {
   const c = useColors();
   const finish = useMemo(() => (activeId ? savedFinish(activeId) : undefined), [activeId]);
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
-  const [handledTap, setHandledTap] = useState<TappedQuestion>();
+  const tankBar = useRef<ComponentRef<typeof View>>(null);
+  const [handledTap, setHandledTap] = useState<Tap>();
   if (tap !== handledTap) {
     setHandledTap(tap);
     if (tap) setPage('main');
@@ -82,6 +110,8 @@ export function CarScreens({
   useEffect(() => {
     if (connected && !entry) onSwitch?.(connected);
   }, [connected, entry, page, onSwitch]);
+  const busy = page !== 'main' || entry !== undefined;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
@@ -92,13 +122,18 @@ export function CarScreens({
     onReading: () => setEntry({ kind: 'reading' }),
   };
   const answers = entry?.kind === 'fill' ? entry.answers : undefined;
-  const cards = questions && (
-    <StationCards
-      questions={questions}
-      onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
-    />
+  const cards = (
+    <>
+      {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
+      {questions && (
+        <StationCards
+          questions={questions}
+          onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
+        />
+      )}
+    </>
   );
-  return (
+  const screens = (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
       {page === 'trips' ? (
@@ -149,6 +184,8 @@ export function CarScreens({
           onFuel={() => setPage('fuel')}
           onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
+          tankRef={opening ? tankBar : undefined}
+          onHelp={onHelp}
           {...buttons}
         />
       )}
@@ -170,5 +207,24 @@ export function CarScreens({
         />
       )}
     </SafeAreaView>
+  );
+  // Beside the screens, not inside them, so that it covers the status bar too.
+  return (
+    <>
+      {screens}
+      {opening && onOpened && (
+        <OpeningOverlay
+          // Starts afresh once the app is seen: with that moment's level, frames and time limit.
+          key={opening}
+          waiting={opening === 'waiting'}
+          returning={opening === 'returning'}
+          bar={tankBar}
+          litres={fuel?.litres ?? null}
+          capacity={tankLitres}
+          low={fuelDisplay(fuel, tankLitres).low}
+          onDone={onOpened}
+        />
+      )}
+    </>
   );
 }

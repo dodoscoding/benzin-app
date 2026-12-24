@@ -8,14 +8,14 @@ export function rangeDisplay(km: number) {
 }
 
 /** The tank bar. A null level is unknown, which is not the same as an empty tank. */
-export function tankDisplay(litres: number | null, capacity: number) {
+export function tankDisplay(litres: number | null, capacity: number, estimated = false) {
   if (litres === null) return { target: 0, percent: null, label: 'Yakıt seviyesi bilinmiyor' };
   const target = Math.min(1, Math.max(0, litres / capacity));
   const percent = tankPercent(litres, capacity);
   return {
     target,
-    percent: '%' + percent,
-    label: 'Depo yüzde ' + percent + ' dolu, ' + number(litres, 1) + ' litre',
+    percent: (estimated ? '~%' : '%') + percent,
+    label: `Depo ${estimated ? 'yaklaşık ' : ''}yüzde ${percent} dolu, ${number(litres, 1)} litre`,
   };
 }
 
@@ -32,12 +32,17 @@ export function fuelDisplay(fuel: Pick<Fuel, 'litres' | 'rangeKm'> | null, capac
 }
 
 /** Names the day when it isn't today. Null without any history, as there is nothing to date. */
-export function updateText(updatedAt: number | null, now: number) {
+export function updateStamp(updatedAt: number | null, now: number) {
   if (updatedAt === null) return null;
   const day = date(updatedAt);
   const when =
     day === date(now) ? '' : day === date(dayBefore(now)) ? 'dün ' : fuelDate(updatedAt, now) + ' ';
-  return 'Güncelleme ' + when + clock(updatedAt);
+  return when + clock(updatedAt);
+}
+
+export function updateText(updatedAt: number | null, now: number) {
+  const stamp = updateStamp(updatedAt, now);
+  return stamp === null ? null : 'Güncelleme ' + stamp;
 }
 
 export function latestTrip(trips: readonly Drive[]) {

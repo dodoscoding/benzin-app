@@ -142,7 +142,7 @@ export function FleetScreen({
               nextCar !== null &&
               button('Sıradaki sürüş · ' + label(nextCar) + ' · İptal et', () => chooseNext(null))}
             <View style={card}>
-              <Text style={title}>Bluetooth ve CarPlay</Text>
+              <Text style={title}>Bluetooth, USB ve CarPlay</Text>
               <Text style={detail}>
                 {route
                   ? 'Ses çıkışı · ' + route.name
@@ -151,6 +151,12 @@ export function FleetScreen({
               <Text style={detail}>
                 Yalnızca eşleştirdiğin ses çıkışı sürüş başında tanınır. Birden çok araç varsa
                 tanınmayan sürüşler sen seçene kadar yakıt hesabına katılmaz.
+              </Text>
+              <Text style={detail}>
+                Uygulama kapalıyken kart için Kestirmeler → Otomasyon bölümünde Bluetooth veya
+                CarPlay bağlandığında “Benzin araç kartını göster” eylemini ve aracını seç.
+                USB ses kablosu için Şarj Aleti tetikleyicisiyle “Yalnızca USB ses veya CarPlay
+                bağlıysa” seçeneğini aç. Ayrıldığında “Benzin araç kartını kapat” eylemini çalıştır.
               </Text>
               {button('Bağlantıyı yenile', refresh)}
             </View>

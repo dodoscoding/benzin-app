@@ -1,3 +1,4 @@
+import { useOpening } from './src/screens/useOpening';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -6,11 +7,11 @@ import { listTrips, type SavedTrip } from './src/tracking/store';
 import { subscribe, readHistory, saveCar } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
-import { onQuestionTapped } from './src/stations/notifications';
+import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
-import { CarScreens, type TappedQuestion } from './src/screens/CarScreens';
+import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import { stopTracking, forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
@@ -45,10 +46,14 @@ export default function App() {
     | 'debug'
     | 'failed'
   >(firstPage);
+  const { opening, onOpened, onBusy, onTapped } = useOpening(
+    page === 'car' ? page : undefined,
+    questionTapWaiting,
+  );
   const [move, setMove] = useState<number>();
   const [, redraw] = useState(0);
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
-  const [tap, setTap] = useState<TappedQuestion>();
+  const [tap, setTap] = useState<Tap>();
   const [connected, setConnected] = useState<number>();
   const switchTo = useCallback((id: number) => {
     setTap(undefined);
@@ -95,10 +100,11 @@ export default function App() {
   useEffect(
     () =>
       onQuestionTapped((id) => {
+        onTapped();
         setTap({ question: stationQuestions.find(id) });
         openCar();
       }),
-    [openCar],
+    [openCar, onTapped],
   );
 
   const leave = () => {
@@ -109,6 +115,9 @@ export default function App() {
     return (
       <CarScreens
         source={storedSource}
+        opening={opening}
+        onOpened={onOpened}
+        onBusy={onBusy}
         activeId={fleet().active}
         onSwitch={switchTo}
         connected={connected}

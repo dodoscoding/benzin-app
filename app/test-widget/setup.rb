@@ -35,4 +35,8 @@ cars = p.main_group.new_group('WidgetCars','../src/screens/cars')
 %w[sedan hatchback suv].each do |body|
  ext.resources_build_phase.add_file_reference(cars.new_file(body+'.png'))
 end
+gauges = p.main_group.new_group('FuelGauges','../src/widget/cars')
+Dir.glob('../src/widget/cars/*.png').sort.each do |file|
+ ext.resources_build_phase.add_file_reference(gauges.new_file(File.basename(file)))
+end
 p.save

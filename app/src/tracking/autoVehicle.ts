@@ -7,8 +7,9 @@ export function observeVehicle(onChange: (id: number | undefined) => void) {
   let last: string | undefined;
   const update = () => {
     const uid = audioRoute()?.uid;
-    const id = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
-    const token = id ? uid + ':' + id : undefined;
+    const matched = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
+    const id = matched ?? (Number(module?.shortcutVehicle?.()) || undefined);
+    const token = id ? (uid ?? 'shortcut') + ':' + id : undefined;
     if (token !== last) {
       module?.connected?.(id ? String(id) : '');
       last = token;

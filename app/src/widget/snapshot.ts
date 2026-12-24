@@ -1,3 +1,4 @@
+import { widgetContent } from './widgetContent';
 import type { CarHistory } from '../fuel/historySource';
 import { fuelState } from '../fuel/fuelState';
 import { fuelDisplay, latestTrip, tankDisplay } from '../screens/main';
@@ -22,8 +23,11 @@ export function snapshot(history: CarHistory | null, finish?: Finish) {
   const display = fuelDisplay(estimate.fuel, history.car.tankLitres);
   const tank = tankDisplay(estimate.fuel?.litres ?? null, history.car.tankLitres);
   const trip = latestTrip(trips);
+  const { stamp, updated } = widgetContent(history, Date.now());
   return {
     ...artworkFor(finish),
+    stamp,
+    updated,
     body: history.car.bodyType,
     fraction: tank.percent === null ? '' : String(tank.target),
     percent: tank.percent ?? '',

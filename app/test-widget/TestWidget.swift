@@ -41,28 +41,11 @@ struct Entry: TimelineEntry {
   var percent = ""
   var low = false
   var car: UIImage?
+  var style = "sedan"
+  var stamp = ""
+  var updated = ""
 }
 
-struct Vehicle: AppEntity, Codable {
-  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Araç"
-  static var defaultQuery = Vehicles()
-  let id: String
-  let name: String
-  var displayRepresentation: DisplayRepresentation {
-    DisplayRepresentation(title: "\(name)", subtitle: "Araç #\(id)")
-  }
-  static func all() -> [Vehicle] {
-    guard let data = FuelSnapshot.read("cars") else { return [] }
-    return (try? JSONDecoder().decode([Vehicle].self, from:data)) ?? []
-  }
-}
-struct Vehicles: EntityQuery {
-  func entities(for identifiers: [String]) async throws -> [Vehicle] {
-    Vehicle.all().filter { identifiers.contains($0.id) }
-  }
-  func suggestedEntities() async throws -> [Vehicle] { Vehicle.all() }
-
-}
 struct PickVehicle: WidgetConfigurationIntent {
   static var title: LocalizedStringResource = "Araç seç"
   @Parameter(title:"Araç") var vehicle: Vehicle?
@@ -104,90 +87,51 @@ struct Provider: AppIntentTimelineProvider {
     }
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:car.map(centeredCar))
-  }
-}
-
-struct Liquid: Shape {
-  let fraction: Double
-  let back: Bool
-  func path(in r: CGRect) -> Path {
-    let w = r.width, h = r.height
-    if fraction <= 0 { return Path() }
-    if fraction >= 1 { return Path(r) }
-    let x = w * fraction + (back ? 4 : 0)
-    let amplitude = min(7, w * fraction, w * (1-fraction)) * (back ? -1 : 1)
-    var p = Path()
-    p.move(to:.zero)
-    p.addLine(to:CGPoint(x:x,y:0))
-    p.addCurve(to:CGPoint(x:x,y:h),control1:CGPoint(x:x+amplitude*2,y:h*0.32),
-               control2:CGPoint(x:x-amplitude*2,y:h*0.65))
-    p.addLine(to:CGPoint(x:0,y:h))
-    p.closeSubpath()
-    return p
-  }
-}
-
-struct Tank: View {
-  let entry: Entry
-  var body: some View {
-    let level = entry.fraction ?? 0
-    let tint = entry.low ? Color(red:0.96,green:0.67,blue:0.24) : Color(red:0.25,green:0.64,blue:1)
-    ZStack {
-      Color(red:0.13,green:0.17,blue:0.23)
-      Liquid(fraction:level,back:true).fill(tint.opacity(0.38))
-      Liquid(fraction:level,back:false).fill(LinearGradient(colors:[tint.opacity(0.86),tint],startPoint:.bottomLeading,endPoint:.topTrailing))
-      GeometryReader { g in
-        ForEach(1...3,id:\.self) { n in
-          Capsule().fill(Color.white.opacity(0.55)).frame(width:1.5,height:n == 2 ? 8 : 5)
-            .position(x:g.size.width*CGFloat(n)/4,y:g.size.height-(n == 2 ? 4 : 2.5))
-        }
-      }
-      HStack {
-        if level < 0.5 { Spacer() }
-        Text(entry.percent.isEmpty ? "—" : entry.percent)
-          .font(.system(size:17,weight:.bold,design:.rounded))
-          .foregroundStyle(level >= 0.5 ? Color.black.opacity(0.82) : .white)
-        if level >= 0.5 { Spacer() }
-      }.padding(.horizontal,11).padding(.bottom,3)
-    }.clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
-     .accessibilityLabel(entry.percent.isEmpty ? "Yakıt seviyesi bilinmiyor" : "Yakıt "+entry.percent)
+                 low:d["low"] == "yes",car:car.map(centeredCar),style:d["body"] ?? "sedan",stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
   }
 }
 
 struct FuelView: View {
   @Environment(\.widgetFamily) var family
+  @Environment(\.colorScheme) var scheme
+  @Environment(\.widgetRenderingMode) var mode
   let entry: Entry
   var body: some View {
     let small = family == .systemSmall
-    VStack(spacing:small ? 3 : 4) {
-      HStack(spacing:5) {
-        Image(systemName:"fuelpump.fill").foregroundStyle(entry.low ? Color.orange : .cyan)
-        Text(entry.name).font(.system(size:small ? 13 : 15,weight:.semibold))
-        Spacer(minLength:0)
-        if !small && !entry.last.isEmpty {
-          Text(entry.last).font(.system(size:12)).foregroundStyle(.secondary)
-        }
-      }.font(.system(size:13))
-      ZStack {
-        if let image = entry.car {
-          Image(uiImage:image).resizable().scaledToFit()
-            .shadow(color:.black.opacity(0.35),radius:2,y:2)
+    let dark = scheme == .dark
+    let look = dark ? "dark" : "light"
+    let ink = dark ? Color(red:0.945,green:0.96,blue:0.98) : Color(red:0.07,green:0.10,blue:0.14)
+    let blue = dark ? Color(red:0.25,green:0.64,blue:1) : Color(red:0.04,green:0.39,blue:0.84)
+    let amber = dark ? Color.orange : Color(red:0.66,green:0.35,blue:0)
+    let digits = entry.range.replacingOccurrences(of:" km",with:"")
+    let width: CGFloat = small ? 128 : digits.count > 5 ? 116 : 158
+    ZStack(alignment:.topTrailing) {
+      ZStack(alignment:.bottom) {
+        Image(entry.style+"-empty-"+look).resizable().scaledToFit().opacity(mode == .accented ? 0.35 : 1)
+        Image(entry.style+(entry.low ? "-low" : "-full-"+look)).resizable().scaledToFit()
+          .mask(GeometryReader { g in
+            Rectangle().frame(height:g.size.height*(entry.fraction ?? 0)).frame(maxHeight:.infinity,alignment:.bottom)
+          })
+      }.frame(width:width).padding(.top,small ? 0 : 28)
+      VStack(alignment:.leading,spacing:0) {
+        if !small { Text(entry.name).font(.system(size:15,weight:.semibold)) }
+        Spacer()
+        if entry.fraction == nil {
+          Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range).font(.subheadline)
         } else {
-          Image(systemName:"car.side.fill").resizable().scaledToFit().padding(10).foregroundStyle(.secondary)
+          HStack(alignment:.lastTextBaseline,spacing:3) {
+            Text(digits).font(.system(size:small ? (digits.count > 5 ? 24 : 33) : 38,weight:.semibold)).monospacedDigit()
+            Text("km").font(.system(size:small ? 13 : 15,weight:.medium))
+          }.foregroundStyle(entry.low ? amber : ink)
+          HStack(spacing:small ? 7 : 12) {
+            Text(entry.percent).font(.system(size:15,weight:.bold)).foregroundStyle(entry.low ? amber : blue)
+            Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(.secondary)
+          }
         }
-      }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.center)
-      Tank(entry:entry).frame(height:small ? 30 : 33)
-      HStack(spacing:3) {
-        Text(entry.range).font(.system(size:small ? 14 : 17,weight:.bold,design:.rounded))
-        Spacer(minLength:1)
-        Text(small ? entry.remaining.replacingOccurrences(of:" kaldı",with:"") : entry.remaining)
-          .font(.system(size:small ? 12 : 14)).foregroundStyle(.secondary)
-      }
-    }.lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.white)
-     .padding(.horizontal,small ? 11 : 16).padding(.vertical,small ? 10 : 9)
+      }.frame(maxWidth:.infinity,alignment:.leading)
+    }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(ink).padding(16)
      .containerBackground(for:.widget) {
-       LinearGradient(colors:[Color(red:0.12,green:0.16,blue:0.22),Color(red:0.06,green:0.08,blue:0.11)],startPoint:.topLeading,endPoint:.bottomTrailing)
+       dark ? Color(red:0.07,green:0.09,blue:0.12) : Color(red:0.91,green:0.93,blue:0.95)
      }
   }
 }

@@ -1,4 +1,6 @@
 import Foundation
+import AVFAudio
+import AppIntents
 import ActivityKit
 
 struct DriveAttributes: ActivityAttributes {
@@ -30,7 +32,85 @@ enum FuelSnapshot {
     return result as? Data
   }
 }
+@available(iOS 17.0, *)
+struct Vehicle: AppEntity, Codable {
+  static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Araç")
+  static var defaultQuery = Vehicles()
+  let id: String
+  let name: String
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)", subtitle: "Araç #\(id)")
+  }
+  static func all() -> [Vehicle] {
+    guard let data = FuelSnapshot.read("cars") else { return [] }
+    return (try? JSONDecoder().decode([Vehicle].self, from:data)) ?? []
+  }
+}
+@available(iOS 17.0, *)
+struct Vehicles: EntityQuery {
+  func entities(for identifiers: [String]) async throws -> [Vehicle] {
+    Vehicle.all().filter { identifiers.contains($0.id) }
+  }
+  func suggestedEntities() async throws -> [Vehicle] { Vehicle.all() }
+
+}
 #if !WIDGET_EXTENSION
+
+@available(iOS 17.0, *)
+struct StartDriveCard: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Benzin araç kartını göster"
+  static var openAppWhenRun = false
+  @Parameter(title:"Araç") var car: Vehicle
+  @Parameter(title:"Yalnızca USB ses veya CarPlay bağlıysa", default:false) var wiredOnly: Bool
+
+  @MainActor func perform() async throws -> some IntentResult {
+    if wiredOnly {
+      for _ in 0..<6 {
+        if Self.hasAudio { break }
+        try await Task.sleep(for:.milliseconds(400))
+      }
+      guard Self.hasAudio else { return .result() }
+    }
+    guard let bytes = FuelSnapshot.read("current."+car.id),
+          let fields = try? JSONDecoder().decode([String:String].self,from:bytes),
+          Vehicle.all().contains(where:{$0.id == car.id}) else {
+      throw $car.needsValueError("Garajdan kayıtlı bir araç seç.")
+    }
+    let state = DriveAttributes.ContentState(vehicle:car.id,fields:fields,revision:Date())
+    let content = ActivityContent(state:state,staleDate:nil)
+    let running = Activity<DriveAttributes>.activities
+    if let active = running.first {
+      await active.update(content)
+      for other in running.dropFirst() { await other.end(nil,dismissalPolicy:.immediate) }
+    } else {
+      _ = try Activity.request(attributes:DriveAttributes(),content:content,pushType:nil)
+    }
+    UserDefaults.standard.set(car.id,forKey:"shortcutVehicle")
+    FuelSnapshotWriter.activate(car.id)
+    FuelSnapshotWriter.connected(car.id)
+    return .result()
+  }
+  private static var hasAudio: Bool {
+    AVAudioSession.sharedInstance().currentRoute.outputs.contains {
+      $0.portType == .carAudio || $0.portType == .usbAudio
+    }
+  }
+}
+
+@available(iOS 17.0, *)
+struct EndDriveCard: LiveActivityIntent {
+  static var title: LocalizedStringResource = "Benzin araç kartını kapat"
+  static var openAppWhenRun = false
+  @MainActor func perform() async throws -> some IntentResult {
+    UserDefaults.standard.removeObject(forKey:"shortcutVehicle")
+    FuelSnapshotWriter.connected("")
+    for activity in Activity<DriveAttributes>.activities {
+      await activity.end(nil,dismissalPolicy:.immediate)
+    }
+    return .result()
+  }
+}
+
 @objc(FuelSnapshotWriter)
 class FuelSnapshotWriter: NSObject {
   private static let queue = DispatchQueue(label: "Benzin.widget")
@@ -44,6 +124,11 @@ class FuelSnapshotWriter: NSObject {
     }
     if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
     return status == errSecSuccess
+  }
+  @objc static func shortcutVehicle() -> String? {
+    guard let id = UserDefaults.standard.string(forKey:"shortcutVehicle"),
+      Activity<DriveAttributes>.activities.contains(where: { $0.content.state.vehicle == id }) else { return nil }
+    return id
   }
   private static var vehicle = ""
   @MainActor private static var updates: Task<Void,Never>?

@@ -1,10 +1,10 @@
-# Benzin
+# FueLLog
 
-Benzin estimates the fuel left in a car, and how far it can still go, without connecting to the car.
+FueLLog estimates the fuel left in a car, and how far it can still go, without connecting to the car.
 
 ## Car images for version one
 
-The three transparent PNGs were generated for Benzin with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
+The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bundling them with the app keeps them available offline without a model catalogue.
 
 | Sedan | Hatchback | SUV |
 | --- | --- | --- |
@@ -27,6 +27,22 @@ _Avoid_: Reserve, empty
 **Main screen**:
 The first screen follows the [approved combined design](app/prototype/birlesik.html). The car and its tank bar appear above the range.
 _Avoid_: Garage, home, dashboard
+
+**Opening** (Açılış):
+The brief branded moment that repeats when the driver opens the app after being away for a while. Liquid rises to the car's own fuel level and becomes the tank bar. It leads on by itself and asks nothing.
+_Avoid_: Front page, welcome screen (that is shown while no car is saved), loading screen
+
+**Welcome screen** (Karşılama):
+The first screen while no car is saved: at every start until one is, and again after all data was deleted.
+_Avoid_: Front page, home, landing page, main screen
+
+**Tutorial** (Nasıl çalışır?):
+The few pages that explain how the estimate works. They follow "Başla" on the welcome screen and can be opened again at any time. They always use the example car.
+_Avoid_: Help, guide, onboarding (that is the whole way from the welcome screen to the main screen)
+
+**Example car** (Örnek):
+The made-up car in the tutorial. It is always marked as an example and never shows or changes the driver's own numbers.
+_Avoid_: Demo car, sample car, preview
 
 **Tank bar**:
 The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level.
@@ -55,6 +71,10 @@ _Avoid_: Zoom, crop
 **Body type**:
 The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
 _Avoid_: Category, segment, class
+
+**Tracking**:
+The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
+_Avoid_: GPS, location service
 
 ### Fuel history
 
@@ -105,3 +125,7 @@ _Avoid_: Cycle, period
 **Correction** (Düzeltme):
 An entry that checks the estimate against the real car: a full fill-up, a level reading or an accepted odometer reading. A partial fill-up is not one.
 _Avoid_: Update, sync
+
+**Export** (Verileri paylaş):
+The file with the driver's whole history, with or without GPS points. It never holds a station question.
+_Avoid_: Backup (it can't be imported), report

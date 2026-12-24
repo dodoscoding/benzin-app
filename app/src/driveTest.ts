@@ -10,7 +10,6 @@ import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
 import { onArtwork } from './widget/artwork';
-import FuelWidget from './widget/FuelWidget';
 
 const listeners = new Set<() => void>();
 
@@ -32,7 +31,6 @@ function publishWidget() {
     const active = fleet().active;
     const vehicles = cars();
     if (!bridge) {
-      FuelWidget.updateSnapshot(snapshot(readHistory(), savedFinish()));
       return;
     }
     const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));

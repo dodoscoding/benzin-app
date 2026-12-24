@@ -3,7 +3,7 @@ export const HEIGHT = 92;
 // From here up there is no room for idle waves.
 export const FULL = 0.995;
 const COUNT = 30;
-const yAt = (i: number) => (i * HEIGHT) / (COUNT - 1);
+const yAt = (i: number, across = HEIGHT) => (i * across) / (COUNT - 1);
 function center(values: Float32Array) {
   const mean = values.reduce((sum, n) => sum + n, 0) / COUNT;
   for (let i = 0; i < COUNT; i++) values[i] -= mean;
@@ -18,6 +18,12 @@ export function createLiquid() {
   };
 }
 type Liquid = ReturnType<typeof createLiquid>;
+
+/** Sets the whole surface swinging. */
+export function kick(liquid: Liquid, force: number) {
+  for (let i = 0; i < COUNT; i++) liquid.velocity[i] += force * Math.sin(i * 0.42 + 1);
+  center(liquid.velocity);
+}
 
 // Touch affects the shape only. The level comes exclusively from the estimate.
 export function splash(liquid: Liquid, width: number, x: number, y: number, force: number) {
@@ -52,18 +58,39 @@ export function step(liquid: Liquid, target: number, time: number) {
   });
 }
 
+/** One step with the level set from outside: the springs only shape the surface. */
+export function follow(liquid: Liquid, level: number, time: number) {
+  step(liquid, level, time);
+  liquid.fraction = level;
+}
+
+/** The liquid at this level with nothing moving. */
+export function still(liquid: Liquid, level: number) {
+  liquid.fraction = level;
+  liquid.displacement.fill(0);
+  liquid.velocity.fill(0);
+}
+
 // True once nothing a touch started is visibly moving any more.
 export function settled({ displacement, velocity, drops }: Liquid) {
   const calm = (n: number) => Math.abs(n) < 0.05;
   return drops.length === 0 && displacement.every(calm) && velocity.every(calm);
 }
 
-export function wave(liquid: Liquid, width: number, time: number, back = false, idle = true) {
+/** `width` is the way the liquid fills, `across` how wide it is drawn over that way. */
+export function wave(
+  liquid: Liquid,
+  width: number,
+  time: number,
+  back = false,
+  idle = true,
+  across = HEIGHT,
+) {
   const shift = back ? 1.9 : 0;
   const x = liquid.fraction * width;
   const full = liquid.fraction >= FULL;
   if (x === 0 || (liquid.fraction === 1 && settled(liquid)))
-    return 'M0 0 H' + x + ' V' + HEIGHT + ' H0 Z';
+    return 'M0 0 H' + x + ' V' + across + ' H0 Z';
   const edge = (i: number) => {
     const y = yAt(i);
     const ripple =
@@ -78,8 +105,9 @@ export function wave(liquid: Liquid, width: number, time: number, back = false, 
   let path = 'M0 0 H' + last;
   for (let i = 1; i < COUNT; i++) {
     const next = edge(i);
-    path += ' Q' + last + ' ' + yAt(i - 1) + ' ' + (last + next) / 2 + ' ' + yAt(i - 0.5);
+    path +=
+      ' Q' + last + ' ' + yAt(i - 1, across) + ' ' + (last + next) / 2 + ' ' + yAt(i - 0.5, across);
     last = next;
   }
-  return path + ' L' + last + ' ' + HEIGHT + ' H0 Z';
+  return path + ' L' + last + ' ' + across + ' H0 Z';
 }

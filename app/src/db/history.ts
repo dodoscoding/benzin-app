@@ -80,6 +80,7 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
   const problem = carProblem(car, readHistory()?.fillUps ?? []);
   if (problem) return problem;
   if (!confirmed && unusualValues(car).length > 0) return 'unusualValues';
+  db.execSync('INSERT INTO fleet(active) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM fleet)');
   db.runSync(
     `INSERT OR REPLACE INTO car (id, name, bodyType, tankLitres, averageConsumption)
      VALUES ((SELECT active FROM fleet), ?, ?, ?, ?)`,

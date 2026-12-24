@@ -2,9 +2,11 @@ import { db } from './database';
 import { changed } from './changes';
 
 export function fleet() {
-  return db.getFirstSync<{ active: number; riding: number | null; nextCar: number | null }>(
-    'SELECT active,riding,nextCar FROM fleet',
-  )!;
+  return (
+    db.getFirstSync<{ active: number; riding: number | null; nextCar: number | null }>(
+      'SELECT active,riding,nextCar FROM fleet',
+    ) ?? { active: 1, riding: null, nextCar: null }
+  );
 }
 export function cars() {
   return db.getAllSync<{ id: number; name: string }>('SELECT id,name FROM car ORDER BY id');

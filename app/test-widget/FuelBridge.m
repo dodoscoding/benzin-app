@@ -16,6 +16,10 @@ RCT_EXPORT_MODULE()
 - (void)routeChanged:(NSNotification *)note {
   [self sendEventWithName:@"BenzinAudioRoute" body:nil];
 }
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(shortcutVehicle) {
+  Class writer = NSClassFromString(@"FuelSnapshotWriter");
+  return [writer performSelector:@selector(shortcutVehicle)] ?: [NSNull null];
+}
 RCT_EXPORT_METHOD(connected:(NSString *)value) {
   Class writer = NSClassFromString(@"FuelSnapshotWriter");
   [writer performSelectorOnMainThread:@selector(connected:) withObject:value waitUntilDone:NO];
