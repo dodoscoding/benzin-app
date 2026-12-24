@@ -93,24 +93,24 @@ export function TankBar({
   // Another finger may be on the bar too, so look for the one that holds the liquid.
   const heldIn = ({ nativeEvent }: GestureResponderEvent) =>
     nativeEvent.changedTouches.find((t) => t.identifier === touch.current?.id);
-  const labelX = target < 0.3 ? width * target + 20 : 22;
+  const labelX = target < 0.3 ? width * target + 16 : 18;
   const marks = (color: string) => (
     <G fill={color}>
       {[0.25, 0.5, 0.75].map((q) => (
         <Rect
           key={q}
           x={width * q - 1}
-          y={HEIGHT - (q === 0.5 ? 22 : 14)}
+          y={HEIGHT - (q === 0.5 ? 15 : 10)}
           width={2}
-          height={q === 0.5 ? 22 : 14}
+          height={q === 0.5 ? 15 : 10}
         />
       ))}
       <Text
         x={0}
         y={0}
-        transform={'translate(' + labelX + ' 84) scale(1.22 1)'}
+        transform={'translate(' + labelX + ' 58) scale(1.18 1)'}
         fontWeight="600"
-        fontSize={56}
+        fontSize={40}
       >
         {percent}
       </Text>
@@ -122,7 +122,7 @@ export function TankBar({
       accessibilityRole="image"
       accessibilityLabel={label}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height: HEIGHT, borderRadius: 38, overflow: 'hidden', backgroundColor: c.panel }}
+      style={{ height: HEIGHT, borderRadius: 27, overflow: 'hidden', backgroundColor: c.panel }}
       // Touch events, because React Native does not send pointer events on iOS.
       onTouchStart={({ nativeEvent: e }) => {
         if (target === 0) return;

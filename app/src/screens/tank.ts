@@ -1,5 +1,5 @@
 // Spring model from the approved combined prototype, integrated at a fixed 60 Hz.
-export const HEIGHT = 136;
+export const HEIGHT = 92;
 // From here up there is no room for idle waves.
 export const FULL = 0.995;
 const COUNT = 30;
