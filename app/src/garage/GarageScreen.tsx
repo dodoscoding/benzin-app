@@ -23,10 +23,8 @@ import {
   validColor,
   type Finish,
 } from './garage';
+import { cacheKey, colorKey, selectedKey } from './garageStore';
 
-const selectedKey = 'garage.v1.selection';
-const colorKey = (id: string) => 'garage.v1.color.' + id;
-const cacheKey = 'garage.v1.base';
 export function savedFinish() {
   try {
     return readFinish(storage.getItemSync(selectedKey));

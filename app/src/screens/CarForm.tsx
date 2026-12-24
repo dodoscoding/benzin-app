@@ -1,6 +1,6 @@
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
-import { findCar } from '../garage/garage';
-import { useState } from 'react';
+import { findCar, type Finish } from '../garage/garage';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -34,11 +34,21 @@ const BODY_TYPES: [BodyType, string][] = [
 ];
 
 /** Saves or changes the car. A plain stand-in until the setup screen (#17) replaces it. */
-export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () => void }) {
+export function CarForm({
+  onSaved,
+  onExit,
+  onTyped,
+}: {
+  onSaved: (firstCar: boolean) => void;
+  onExit: () => void;
+  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  onTyped: (typed: boolean) => void;
+}) {
   const c = useColors();
   const [garage, openGarage] = useState(false);
   const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
+  const [isFirstCar] = useState(() => !readHistory());
   // Decided once, so the question stays while a failed save is tried again.
   const [asksLevel] = useState(() => {
     const history = readHistory();
@@ -46,7 +56,13 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
   });
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => () => onTyped(false), [onTyped]);
+  const chooseFinish = (chosen?: Finish) => {
+    onTyped(true);
+    select(chosen);
+  };
   const change = (changed: Partial<CarFields>) => {
+    onTyped(true);
     setFields({ ...fields, ...changed });
     setError('');
   };
@@ -74,7 +90,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
             'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
           );
         }
-        onSaved();
+        onSaved(isFirstCar);
       }
     } catch (e) {
       console.error('Car not saved', e);
@@ -89,7 +105,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
         onSave={(choice) => {
           const car = findCar(choice.id);
           if (car && !fields.name.trim()) change({ name: car.name });
-          select(choice);
+          chooseFinish(choice);
           openGarage(false);
         }}
       />
@@ -107,7 +123,9 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
             title={finish ? 'Garaj · Görseli değiştir' : 'Garajdan görsel seç'}
             onPress={() => openGarage(true)}
           />
-          {finish && <Button title="Genel kasa görseline dön" onPress={() => select(undefined)} />}
+          {finish && (
+            <Button title="Genel kasa görseline dön" onPress={() => chooseFinish(undefined)} />
+          )}
           {INPUTS.map(({ key, label, keyboard }) => (
             <View key={key} style={{ gap: 6 }}>
               <Text style={{ color: c.text }}>{label}</Text>
@@ -140,6 +158,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit: () =
             <LevelGauge
               level={level}
               onChange={(chosen) => {
+                onTyped(true);
                 setLevel(chosen);
                 setError('');
               }}

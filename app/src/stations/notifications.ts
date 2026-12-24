@@ -1,8 +1,10 @@
 import {
   addNotificationResponseReceivedListener,
+  cancelAllScheduledNotificationsAsync,
   cancelScheduledNotificationAsync,
   clearLastNotificationResponse,
   DEFAULT_ACTION_IDENTIFIER,
+  dismissAllNotificationsAsync,
   dismissNotificationAsync,
   getLastNotificationResponse,
   getPermissionsAsync,
@@ -52,6 +54,20 @@ export const stationNotifier: StationNotifier = {
   },
 };
 
+/** Takes back every waiting notification and removes the shown ones. Rejects when it can't. */
+export function removeAllNotifications(): Promise<void> {
+  // Behind what is queued, so that a notification being scheduled right now is removed too.
+  const removed = queue.then(async () => {
+    try {
+      await cancelAllScheduledNotificationsAsync();
+    } finally {
+      await dismissAllNotificationsAsync();
+    }
+  });
+  queue = removed.catch(() => {});
+  return removed;
+}
+
 let onTap: ((questionId: number) => void) | undefined;
 let waitingTap: number | undefined;
 
@@ -68,6 +84,11 @@ export function prepareNotifications(): void {
   addNotificationResponseReceivedListener(handleResponse);
   const early = getLastNotificationResponse();
   if (early) handleResponse(early);
+}
+
+/** Whether a tap is waiting for the screens: it launched the app, or came before they were there. */
+export function questionTapWaiting(): boolean {
+  return waitingTap !== undefined;
 }
 
 /**
