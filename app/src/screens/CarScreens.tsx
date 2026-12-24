@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { SafeAreaView } from 'react-native';
+import { Alert, SafeAreaView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
@@ -31,6 +31,7 @@ export function CarScreens({
   questions,
   tap,
   onFillUpTyped,
+  onEnterLevel,
   onExit,
 }: {
   source: HistorySource;
@@ -39,6 +40,8 @@ export function CarScreens({
   tap?: TappedQuestion;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
+  /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
+  onEnterLevel?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
@@ -90,6 +93,7 @@ export function CarScreens({
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
+          onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
           {...buttons}
         />
