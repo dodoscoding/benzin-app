@@ -64,7 +64,8 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   }
 
   const fill = { maxWidth: 1000, maxHeight: 1000 };
-  const width = small ? 128 : 158;
+  // A four-digit range reaches under a full-width car on the smaller iPhones' medium widget.
+  const width = small ? 128 : props.range.length > 5 ? 116 : 158;
   const height = width * props.images.aspect;
   // On a tinted home screen grey and colour look alike, so only the strength tells them apart.
   const faint = environment.widgetRenderingMode === 'accented' ? 0.35 : 1;
