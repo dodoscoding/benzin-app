@@ -1,6 +1,13 @@
 /** Which page App shows. Without one it is the test page. */
 export type Page =
-  'welcome' | 'car' | 'carForm' | 'levelForm' | 'locationIntro' | 'settings' | undefined;
+  | 'welcome'
+  | 'tutorial'
+  | 'car'
+  | 'carForm'
+  | 'levelForm'
+  | 'locationIntro'
+  | 'settings'
+  | undefined;
 
 /**
  * Where the app opens: the main screen, or the welcome screen while there is no car. A failed read
@@ -14,9 +21,32 @@ export function openingPage(readCar: () => unknown): { page: Page; error: string
   }
 }
 
-/** A tap on the widget leads where the app opens, except away from a form with typed values. */
+/**
+ * A tap on the widget leads where the app opens, except away from the tutorial or a form with typed
+ * values.
+ */
 export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean): Page {
+  if (current === 'tutorial') return current;
   return typed && (current === 'carForm' || current === 'levelForm') ? current : opening;
+}
+
+/** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
+export function pageAfterTutorial(car: unknown): Page {
+  return car ? 'car' : 'carForm';
+}
+
+/**
+ * The words on the tutorial's buttons, and the page the bottom one goes to. Without one it leaves the
+ * tutorial. A tutorial of one page has nothing to finish yet, so it says "Sonraki".
+ */
+export function tutorialButtons(
+  index: number,
+  count: number,
+  reopened: boolean,
+): { skip: string; button: string; next?: number } {
+  const skip = reopened ? 'Kapat' : 'Geç';
+  if (index < count - 1) return { skip, button: 'Sonraki', next: index + 1 };
+  return { skip, button: count === 1 ? 'Sonraki' : reopened ? 'Tamam' : 'Aracını ekle' };
 }
 
 /**

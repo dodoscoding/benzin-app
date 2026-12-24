@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { openingPage, pageAfterCarForm, pageAfterWidgetTap, startStep } from './pages';
+import {
+  openingPage,
+  pageAfterCarForm,
+  pageAfterTutorial,
+  pageAfterWidgetTap,
+  startStep,
+  tutorialButtons,
+} from './pages';
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
@@ -34,6 +41,33 @@ describe('where a tap on the widget leads', () => {
     expect(pageAfterWidgetTap('levelForm', 'car', true)).toBe('levelForm');
     expect(pageAfterWidgetTap(undefined, 'car', true)).toBe('car');
     expect(pageAfterWidgetTap('carForm', 'welcome', true)).toBe('carForm');
+  });
+});
+
+describe('the tutorial', () => {
+  it('leads to the car form without a car, and to the main screen with one', () => {
+    expect(pageAfterTutorial(null)).toBe('carForm');
+    expect(pageAfterTutorial({})).toBe('car');
+  });
+
+  it('stays through a tap on the widget', () => {
+    expect(pageAfterWidgetTap('tutorial', 'welcome', false)).toBe('tutorial');
+    expect(pageAfterWidgetTap('tutorial', 'car', false)).toBe('tutorial');
+  });
+
+  it('says "Geç" and "Sonraki", and "Aracını ekle" on the last of its pages', () => {
+    expect(tutorialButtons(0, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 1 });
+    expect(tutorialButtons(1, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 2 });
+    expect(tutorialButtons(2, 3, false)).toEqual({ skip: 'Geç', button: 'Aracını ekle' });
+  });
+
+  it('says "Kapat" and "Tamam" when it was reopened', () => {
+    expect(tutorialButtons(0, 3, true)).toEqual({ skip: 'Kapat', button: 'Sonraki', next: 1 });
+    expect(tutorialButtons(2, 3, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
+  });
+
+  it('keeps "Sonraki" while it has only one page', () => {
+    expect(tutorialButtons(0, 1, false)).toEqual({ skip: 'Geç', button: 'Sonraki' });
   });
 });
 

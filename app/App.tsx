@@ -26,12 +26,13 @@ import { MESSAGES } from './src/screens/entries';
 import {
   openingPage,
   pageAfterCarForm,
+  pageAfterTutorial,
   pageAfterWidgetTap,
   startStep,
   type Page,
 } from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
-import { WelcomeScreen } from './src/screens/WelcomeScreen';
+import { Intro } from './src/screens/Intro';
 import {
   forceMoving,
   locationNeverAsked,
@@ -150,8 +151,15 @@ export default function App() {
       </View>
     );
   }
-  if (page === 'welcome') {
-    return <WelcomeScreen onStart={() => setPage('carForm')} onTestPage={leave} />;
+  if (page === 'welcome' || page === 'tutorial') {
+    return (
+      <Intro
+        page={page}
+        onStart={() => setPage('tutorial')}
+        onLeave={() => setPage(pageAfterTutorial(readHistory()))}
+        onTestPage={leave}
+      />
+    );
   }
   if (page === 'car') {
     return (
