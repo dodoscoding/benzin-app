@@ -9,6 +9,8 @@ export function TankBar({
   litres,
   capacity,
   low,
+  estimated,
+  standing,
   reduced,
   onSideways,
 }: {
@@ -16,6 +18,10 @@ export function TankBar({
   litres: number | null;
   capacity: number;
   low: boolean;
+  /** Writes the percentage as "about", as the tutorial does until its tank is full. */
+  estimated?: boolean;
+  /** The liquid stands at its level from the start, instead of rising from empty. */
+  standing?: boolean;
   reduced?: boolean;
   /** Tells the page to stop scrolling while a sideways drag moves the liquid. */
   onSideways?: (active: boolean) => void;
@@ -23,9 +29,9 @@ export function TankBar({
   const c = useColors();
   const fill = low ? c.amber : c.accent,
     onFill = low ? c.onAmber : c.onAccent;
-  const { target, percent, label } = tankDisplay(litres, capacity);
+  const { target, percent, label } = tankDisplay(litres, capacity, estimated);
   const [width, setWidth] = useState(0);
-  const [liquid] = useState(createLiquid);
+  const [liquid] = useState(() => ({ ...createLiquid(), fraction: standing ? target : 0 }));
   const touch = useRef<{
     id: number | string;
     x: number;

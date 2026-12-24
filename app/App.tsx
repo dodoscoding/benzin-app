@@ -23,8 +23,16 @@ import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { LocationIntro } from './src/screens/LocationIntro';
 import { MESSAGES } from './src/screens/entries';
-import { openingPage, pageAfterWidgetTap, startStep, type Page } from './src/screens/pages';
+import {
+  openingPage,
+  pageAfterCarForm,
+  pageAfterTutorial,
+  pageAfterWidgetTap,
+  startStep,
+  type Page,
+} from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { Intro } from './src/screens/Intro';
 import {
   forceMoving,
   locationNeverAsked,
@@ -44,6 +52,8 @@ export default function App() {
   const [first] = useState(() => openingPage(readHistory));
   // 'levelForm' is the car form as opened from the main screen, which it returns to.
   const [page, setPage] = useState<Page>(first.page);
+  // The tutorial as opened from the main screen, not on the way to the first car.
+  const [reopened, setReopened] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
@@ -117,6 +127,11 @@ export default function App() {
     setPage(undefined);
     setTap(undefined);
   };
+  const follow = (to: ReturnType<typeof openingPage>) => {
+    if (to.error) setError(to.error);
+    if (to.page) setPage(to.page);
+    else leave();
+  };
   const deleteData = () => {
     setDeleting(true);
     void deleteAllData().then((result) => {
@@ -126,7 +141,7 @@ export default function App() {
         setError('');
         setTap(undefined);
         setPreview(undefined);
-        setPage('carForm');
+        setPage('welcome');
         return;
       }
       setPage('settings'); // to try again
@@ -141,6 +156,20 @@ export default function App() {
         <StatusBar style="dark" />
         <Text accessibilityRole="alert">Siliniyor…</Text>
       </View>
+    );
+  }
+  if (page === 'welcome' || page === 'tutorial') {
+    return (
+      <Intro
+        page={page}
+        reopened={reopened}
+        onStart={() => {
+          setReopened(false);
+          setPage('tutorial');
+        }}
+        onLeave={() => follow(pageAfterTutorial(readHistory))}
+        onTestPage={leave}
+      />
     );
   }
   if (page === 'car') {
@@ -158,12 +187,17 @@ export default function App() {
           setTap(undefined); // else it opens its form again on the way back
           setPage('levelForm');
         }}
+        onHelp={() => {
+          setTap(undefined); // as above
+          setReopened(true);
+          setPage('tutorial');
+        }}
         onExit={leave}
       />
     );
   }
   if (page === 'carForm' || page === 'levelForm') {
-    const onExit = page === 'levelForm' ? () => setPage('car') : leave;
+    const onExit = () => follow(pageAfterCarForm(page, readHistory));
     const onSaved = (firstCar: boolean) => {
       setError(''); // such as the test page asking for a car
       startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));

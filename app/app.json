@@ -67,6 +67,13 @@
             }
           ]
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/launch-blank.png"
+        }
       ]
     ]
   }
