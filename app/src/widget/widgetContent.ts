@@ -2,21 +2,38 @@ import { fuelState } from '../fuel/fuelState';
 import type { CarHistory } from '../fuel/historySource';
 import { fuelDisplay, tankDisplay, updateStamp, updateText } from '../screens/main';
 import { number } from '../screens/trips';
+import type { LocationProblem } from '../tracking/locationProblem';
 
 /** What the widget is sent while there is no car. */
 export const NO_CAR = { label: 'Aracını eklemek için aç' };
 
+const WARNINGS: Record<LocationProblem, string | undefined> = {
+  neverAsked: 'Konum kapalı',
+  servicesOff: 'Konum kapalı',
+  refused: 'Konum kapalı',
+  whileUsing: 'Konum sınırlı',
+  reducedAccuracy: 'Konum sınırlı',
+  // Trips may come late or be missed, which the card on the main screen says.
+  motionOff: undefined,
+};
+
+/** What the widget says about a location problem, if anything. */
+export const locationWarning = (problem: LocationProblem | null | undefined) =>
+  problem ? WARNINGS[problem] : undefined;
+
 /**
  * What the widget says at the time `now`. The widget calculates nothing, so every text is made
- * here, with the main screen's own functions.
+ * here, with the main screen's own functions. A location warning stands in place of the update
+ * time.
  */
-export function widgetContent(history: CarHistory, now: number) {
+export function widgetContent(history: CarHistory, now: number, warning?: string) {
   const { estimate, updatedAt } = fuelState(history);
   const { name, bodyType, tankLitres } = history.car;
   const { low, km } = fuelDisplay(estimate.fuel, tankLitres);
   const { percent, target } = tankDisplay(estimate.fuel?.litres ?? null, tankLitres);
   // An unknown level has no numbers, only the car's name and that it is unknown.
   const known = km !== null;
+  const warned = known ? warning : undefined;
   const stamp = known ? updateStamp(updatedAt, now) : null;
   // What is missing is an empty text: the widget's store refuses a null, and with it everything.
   const label = [
@@ -25,7 +42,7 @@ export function widgetContent(history: CarHistory, now: number) {
     low && 'az yakıt',
     known && 'tahmini menzil yaklaşık ' + number(km) + ' km',
     known && 'depo yüzde ' + percent?.slice(1) + ' dolu',
-    stamp && 'güncelleme ' + stamp,
+    warned?.toLowerCase() ?? (stamp && 'güncelleme ' + stamp),
   ];
   return {
     name,
@@ -35,8 +52,8 @@ export function widgetContent(history: CarHistory, now: number) {
     percent: percent ?? '',
     /** How much of the car is filled, from 0 to 1. */
     level: target,
-    updated: (known && updateText(updatedAt, now)) || '',
-    stamp: stamp ?? '',
+    updated: warned ?? ((known && updateText(updatedAt, now)) || ''),
+    stamp: warned ?? stamp ?? '',
     /** Shown in place of the numbers. */
     note: known ? '' : 'Yakıt seviyesi bilinmiyor',
     /** The whole widget for VoiceOver, as one sentence. */
@@ -49,8 +66,8 @@ export function widgetContent(history: CarHistory, now: number) {
  * next midnight, the date from the one after, and the year from new year. They are sent in advance,
  * because the app may not run by then.
  */
-export function widgetTimeline(history: CarHistory, now: number) {
-  const first = { at: now, content: widgetContent(history, now) };
+export function widgetTimeline(history: CarHistory, now: number, warning?: string) {
+  const first = { at: now, content: widgetContent(history, now, warning) };
   const today = new Date(now);
   // Calendar days, not 24 hours: the day the clocks change is shorter or longer.
   const midnight = (days: number) =>
@@ -60,7 +77,7 @@ export function widgetTimeline(history: CarHistory, now: number) {
   const times = [midnight(1), midnight(2), newYear].filter((at) => at > now).sort((a, b) => a - b);
   const entries = [first];
   for (const at of times) {
-    const content = widgetContent(history, at);
+    const content = widgetContent(history, at, warning);
     if (content.label !== entries.at(-1)!.content.label) entries.push({ at, content });
   }
   return entries;
