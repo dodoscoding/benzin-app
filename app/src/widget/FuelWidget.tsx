@@ -3,18 +3,19 @@ import { containerBackground, font } from '@expo/ui/swift-ui/modifiers';
 import { createWidget } from 'expo-widgets';
 import { PlatformColor } from 'react-native';
 
-export type FuelWidgetProps = { trips: number; lastKm: string; sentAt: string };
+import { snapshot } from './snapshot';
+export type FuelWidgetProps = ReturnType<typeof snapshot>;
 
 const FuelWidget = (props: FuelWidgetProps) => {
   'widget';
   return (
     <VStack modifiers={[containerBackground(PlatformColor('systemBackground'), 'widget')]}>
-      <Text modifiers={[font({ weight: 'bold', size: 28 })]}>{props.trips}</Text>
-      <Text modifiers={[font({ size: 14 })]}>yolculuk</Text>
-      <Text modifiers={[font({ size: 14 })]}>Son: {props.lastKm} km</Text>
-      <Text modifiers={[font({ size: 12 })]}>Güncelleme: {props.sentAt}</Text>
+      <Text modifiers={[font({ weight: 'bold', size: 14 })]}>{props.name}</Text>
+      <Text modifiers={[font({ weight: 'bold', size: 26 })]}>{props.range}</Text>
+      <Text modifiers={[font({ size: 14 })]}>{props.remaining}</Text>
+      <Text modifiers={[font({ size: 12 })]}>{props.last}</Text>
     </VStack>
   );
 };
 
-export default createWidget('FuelWidget', FuelWidget, { trips: 0, lastKm: '-', sentAt: '-' });
+export default createWidget('FuelWidget', FuelWidget, snapshot(null));

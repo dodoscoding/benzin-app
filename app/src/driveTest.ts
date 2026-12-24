@@ -2,8 +2,11 @@ import { nearestStation } from './stations/nearestStation';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { TripRecorder } from './tracking/recorder';
-import { listTrips, markWidgetSent, tripStore } from './tracking/store';
+import { markWidgetSent, tripStore } from './tracking/store';
 import { prepareTracking } from './tracking/tracker';
+import { NativeModules } from 'react-native';
+import { readHistory, subscribe } from './db/history';
+import { snapshot } from './widget/snapshot';
 import FuelWidget from './widget/FuelWidget';
 
 const listeners = new Set<() => void>();
@@ -18,16 +21,26 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
+let published = '';
+function publishWidget() {
+  try {
+    const data = snapshot(readHistory());
+    const encoded = JSON.stringify(data);
+    if (encoded === published) return;
+    if (NativeModules.FuelBridge) NativeModules.FuelBridge.publish(encoded);
+    else FuelWidget.updateSnapshot(data);
+    published = encoded;
+  } catch (error) {
+    console.warn('Widget update failed', error);
+  }
+}
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
-  const trips = listTrips();
-  const now = Date.now();
-  FuelWidget.updateSnapshot({
-    trips: trips.length,
-    lastKm: trips[0].distanceKm.toFixed(1),
-    sentAt: clock(now),
-  });
-  markWidgetSent(now);
+  if (published) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
 });
 
-export const prepareDriveTest = () => prepareTracking(recorder);
+export const prepareDriveTest = () => {
+  subscribe(publishWidget);
+  publishWidget();
+  return prepareTracking(recorder);
+};

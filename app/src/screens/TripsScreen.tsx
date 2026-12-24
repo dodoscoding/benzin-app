@@ -30,7 +30,15 @@ const icons = {
   back: require('./icons/back.png'),
 };
 
-function Icon({ name, color, size = 22 }: { name: keyof typeof icons; color: string; size?: number }) {
+function Icon({
+  name,
+  color,
+  size = 22,
+}: {
+  name: keyof typeof icons;
+  color: string;
+  size?: number;
+}) {
   return (
     <Image
       accessible={false}
@@ -72,12 +80,7 @@ function TripRow({ trip, onOpen }: RowProps) {
         .join(', ')}
       accessibilityHint="Yolculuk ayrıntılarını açar"
       onPress={() => onOpen(trip)}
-      style={(p) => [
-        styles.row,
-        styles.item,
-        { borderBottomColor: c.line },
-        pressed(p),
-      ]}
+      style={(p) => [styles.row, styles.item, { borderBottomColor: c.line }, pressed(p)]}
     >
       <Icon name={isHighway(trip) ? 'road' : 'city'} color={trip.excluded ? c.muted : c.accent} />
       <View style={styles.flex}>
@@ -101,7 +104,9 @@ function NoTrips() {
   const c = useColors();
   return (
     <View style={[styles.panel, { backgroundColor: c.panel }]}>
-      <Txt kind="heading" color={c.text}>Henüz yolculuk yok</Txt>
+      <Txt kind="heading" color={c.text}>
+        Henüz yolculuk yok
+      </Txt>
       <Txt color={c.muted}>
         Takip açıkken yaptığın ilk sürüş, park ettikten birkaç dakika sonra burada görünür.
       </Txt>
@@ -110,10 +115,14 @@ function NoTrips() {
 }
 
 export function TripsScreen({
+  onSettings,
+  tracking,
   trips,
   onSetExcluded,
   back,
 }: {
+  onSettings?: () => void;
+  tracking?: 'on' | 'limited' | 'off';
   trips: readonly Drive[];
   onSetExcluded: (id: number, excluded: boolean) => void;
   back: () => void;
@@ -149,6 +158,21 @@ export function TripsScreen({
         ListEmptyComponent={
           <View style={{ marginTop: 22 }}>
             <NoTrips />
+            {onSettings && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onSettings}
+                style={{ paddingVertical: 18, alignItems: 'center' }}
+              >
+                <Txt kind="button" color={c.accent}>
+                  {tracking === 'off'
+                    ? 'Takip kapalı · Ayarlardan aç  ›'
+                    : tracking === 'limited'
+                      ? 'Konum iznini kontrol et  ›'
+                      : 'Takip ayarları  ›'}
+                </Txt>
+              </Pressable>
+            )}
           </View>
         }
         renderSectionHeader={({ section }) => (
@@ -220,7 +244,10 @@ export function TripDetailsScreen({
                 ['Ortalama hız', number(trip.averageMovingKmh) + ' km/sa'],
                 ['Tahmini yakıt', number(trip.fuelLitres, 2) + ' L'],
               ].map(([label, value]) => (
-                <View key={label} style={[styles.between, styles.fact, { borderBottomColor: c.line }]}>
+                <View
+                  key={label}
+                  style={[styles.between, styles.fact, { borderBottomColor: c.line }]}
+                >
                   <Txt color={c.text}>{label}</Txt>
                   <Txt color={c.text} kind="button">
                     {value}

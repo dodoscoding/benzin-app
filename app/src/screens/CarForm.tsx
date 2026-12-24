@@ -20,8 +20,10 @@ import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
 import { useColors } from './colors';
 import { LevelGauge } from './LevelGauge';
 
+import { SpecPicker } from './SpecPicker';
+import { queryFor, type Spec } from './specs';
 const INPUTS = [
-  { key: 'name', label: 'Araç adı', keyboard: 'default' },
+  { key: 'name', label: 'Araca verdiğin isim', keyboard: 'default' },
   { key: 'tank', label: 'Depo kapasitesi (L)', keyboard: 'decimal-pad' },
   { key: 'average', label: 'Ortalama tüketim (L/100 km)', keyboard: 'decimal-pad' },
 ] as const;
@@ -35,6 +37,9 @@ const BODY_TYPES: [BodyType, string][] = [
 /** Saves or changes the car. An omitted level keeps the current estimate. */
 export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () => void }) {
   const c = useColors();
+  const [picker, setPicker] = useState(false);
+  const [spec, setSpec] = useState<Spec>();
+
   const [garage, openGarage] = useState(false);
   const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
@@ -75,6 +80,23 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
+  const model = findCar(finish?.id);
+  if (picker)
+    return (
+      <SpecPicker
+        initial={model ? queryFor(model.name, model.year) : queryFor(fields.name)}
+        close={() => setPicker(false)}
+        choose={(item) => {
+          change({
+            tank: String(item.tank),
+            average: String(item.average).replace('.', ','),
+            name: fields.name.trim() ? fields.name : item.label,
+          });
+          setSpec(item);
+          setPicker(false);
+        }}
+      />
+    );
   if (garage)
     return (
       <Garage
@@ -84,6 +106,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
           const car = findCar(choice.id);
           if (car && (!fields.name.trim() || (finish && fields.name === findCar(finish.id)?.name)))
             change({ name: car.name });
+          if (choice.id !== finish?.id) setSpec(undefined);
           select(choice);
           openGarage(false);
         }}
@@ -100,7 +123,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
           <Text style={{ color: c.muted, lineHeight: 21 }}>
             {onExit
               ? 'Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.'
-              : 'Menzil tahmini için depo kapasitesini ve ortalama tüketimini gir. Bu bilgileri daha sonra ayarlardan değiştirebilirsin.'}
+              : 'Aracına bir isim ver. Depo ve tüketim bilgilerini modelden otomatik doldurabilirsin.'}
           </Text>
           {finish && <GarageImage finish={finish} />}
           <Pressable
@@ -123,11 +146,42 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
           )}
           {INPUTS.map(({ key, label, keyboard }) => (
             <View key={key} style={{ gap: 6 }}>
+              {key === 'tank' && (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setPicker(true)}
+                    style={{
+                      backgroundColor: c.panel,
+                      padding: 16,
+                      borderRadius: 14,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>
+                      Yakıt bilgilerini otomatik doldur ›
+                    </Text>
+                    <Text style={{ color: c.muted, marginTop: 6 }}>
+                      {spec
+                        ? spec.label + ' · Katalog tahmini'
+                        : model
+                          ? model.name + ' · ' + model.year
+                          : 'Marka, model ve motor seç'}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
               <Text style={{ color: c.text }}>{label}</Text>
               <TextInput
                 accessibilityLabel={label}
                 value={fields[key]}
-                onChangeText={(text) => change({ [key]: text })}
+                selectTextOnFocus={key === 'name'}
+                placeholder={key === 'name' ? 'Örn. Kara Şimşek' : undefined}
+                placeholderTextColor={c.muted}
+                onChangeText={(text) => {
+                  if (key !== 'name') setSpec(undefined);
+                  change({ [key]: text });
+                }}
                 keyboardType={keyboard}
                 style={[s.input, { backgroundColor: c.panel, color: c.text, borderColor: c.muted }]}
               />

@@ -180,6 +180,7 @@ type Props = Entries & {
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
+  onRename?: () => void;
   onEditCar?: () => void;
   image: ImageSourcePropType;
   updatedAt: number | null;
@@ -201,6 +202,7 @@ export function MainScreen({
   onSettings,
   onRecords,
   tracking,
+  onRename,
   onEditCar,
   image,
   updatedAt,
@@ -262,6 +264,37 @@ export function MainScreen({
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name="settings" size={24} color={c.text} />
+          </Pressable>
+        )}
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          marginTop: 6,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={onTrips}
+          style={{
+            minHeight: 44,
+            paddingHorizontal: 16,
+            backgroundColor: c.panel,
+            borderRadius: 22,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Text style={[s.strong, { color: c.accent }]}>Yolculuklar</Text>
+          <Icon name="next" color={c.accent} size={16} />
+        </Pressable>
+        {onEditCar && (
+          <Pressable accessibilityRole="button" onPress={onRename ?? onEditCar} style={s.all}>
+            <Text style={[s.strong, { color: c.accent }]}>İsmi düzenle</Text>
           </Pressable>
         )}
       </View>
@@ -345,7 +378,7 @@ export function MainScreen({
           <Text style={[s.text, { color: c.text, flex: 1 }]}>Henüz yolculuk yok</Text>
         )}
         <Pressable accessibilityRole="button" onPress={onTrips} style={s.all}>
-          <Text style={[s.strong, { color: c.accent }]}>{lastTrip ? 'Tümü' : 'Yolculuklar'}</Text>
+          <Text style={[s.strong, { color: c.accent }]}>{lastTrip ? 'Tümü' : 'Görüntüle'}</Text>
         </Pressable>
       </View>
       <EntryButtons low={low} onFill={onFill} onReading={onReading} />

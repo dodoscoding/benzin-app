@@ -3,7 +3,7 @@ import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
-import { readHistory } from './src/db/history';
+import { readHistory, saveCar } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped } from './src/stations/notifications';
@@ -86,6 +86,31 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
+        onRename={() => {
+          const current = readHistory()?.car;
+          if (!current) return;
+          Alert.prompt(
+            'Araca isim ver',
+            'Bu isim ana ekranda ve widget’ta görünür.',
+            [
+              { text: 'Vazgeç', style: 'cancel' },
+              {
+                text: 'Kaydet',
+                onPress: (value?: string) => {
+                  if (!value?.trim()) return Alert.alert('Araç adı boş olamaz.');
+                  try {
+                    if (saveCar({ ...current, name: value.trim() }, true))
+                      Alert.alert('İsim kaydedilemedi.');
+                  } catch {
+                    Alert.alert('İsim kaydedilemedi.');
+                  }
+                },
+              },
+            ],
+            'plain-text',
+            current.name,
+          );
+        }}
         onEditCar={() => {
           setTap(undefined); // else it opens its form again on the way back
           setPage('editForm');

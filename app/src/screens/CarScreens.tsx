@@ -35,6 +35,7 @@ export function CarScreens({
   onSettings,
   onRecords,
   tracking,
+  onRename,
   onEditCar,
   onExit,
 }: {
@@ -48,6 +49,7 @@ export function CarScreens({
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
+  onRename?: () => void;
   onEditCar?: () => void;
   onExit?: () => void;
 }) {
@@ -81,7 +83,13 @@ export function CarScreens({
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
       {page === 'trips' ? (
-        <TripsScreen trips={trips} back={back} onSetExcluded={source.setNotMyCar} />
+        <TripsScreen
+          onSettings={onSettings}
+          tracking={tracking}
+          trips={trips}
+          back={back}
+          onSetExcluded={source.setNotMyCar}
+        />
       ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}
@@ -97,6 +105,7 @@ export function CarScreens({
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}
+          onRename={onRename}
           onEditCar={onEditCar}
           image={images[bodyType]}
           updatedAt={updatedAt}
