@@ -13,6 +13,7 @@ import { useColors } from './colors';
 import { tutorialButtons } from './pages';
 import { drivePage } from './TutorialDrive';
 import { fillPage } from './TutorialFill';
+import { widgetPage } from './TutorialWidget';
 
 export type TutorialPage = {
   title: string;
@@ -28,7 +29,7 @@ export type ExampleProps = {
 };
 
 // In the order they are read.
-const PAGES: TutorialPage[] = [drivePage, fillPage];
+const PAGES: TutorialPage[] = [drivePage, fillPage, widgetPage];
 
 /** What all pages share: the dots, "Örnek", "Geç", scrolling and the button at the bottom. */
 export function Tutorial({
