@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openingPage, pageAfterWidgetTap } from './pages';
+import { openingPage, pageAfterWidgetTap, startStep } from './pages';
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
@@ -32,4 +32,13 @@ describe('where a tap on the widget leads', () => {
     expect(pageAfterWidgetTap('levelForm', 'car', true)).toBe('levelForm');
     expect(pageAfterWidgetTap(undefined, 'car', true)).toBe('car');
   });
+});
+
+it.each([
+  [null, true, 'needsCar'],
+  [null, false, 'needsCar'],
+  [{}, true, 'explain'],
+  [{}, false, 'start'],
+] as const)('"Takibi başlat" with car %o, never asked %s: %s', (car, neverAsked, step) => {
+  expect(startStep(car, neverAsked)).toBe(step);
 });

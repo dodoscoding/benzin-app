@@ -12,6 +12,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
+import { deleteAllData } from './src/deleteAllData';
 import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
@@ -20,12 +21,22 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
-import { openingPage, pageAfterWidgetTap, type Page } from './src/screens/pages';
-import { forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
+import { LocationIntro } from './src/screens/LocationIntro';
+import { MESSAGES } from './src/screens/entries';
+import { openingPage, pageAfterWidgetTap, startStep, type Page } from './src/screens/pages';
+import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import {
+  forceMoving,
+  locationNeverAsked,
+  needsLocationIntro,
+  startTracking,
+  startTrackingIfAllowed,
+  trackingStatus,
+} from './src/tracking/tracker';
 
 const STATUS_TEXT = {
   off: 'Takip kapalı',
-  limited: 'Konum izni "Her Zaman" olmalı',
+  limited: 'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı',
   on: 'Takip açık',
 };
 
@@ -42,6 +53,7 @@ export default function App() {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
   const [error, setError] = useState(first.error);
+  const [deleting, setDeleting] = useState(false);
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());
@@ -61,16 +73,17 @@ export default function App() {
       .catch((e) => setError(String(e)));
   };
 
+  // Also whenever the test page comes up: saving a car starts tracking while another page is shown.
   useEffect(() => {
     const update = () => void refresh().catch((e) => setError(String(e)));
-    update();
+    if (page === undefined) update();
     const stopTrips = onTripsChanged(update);
     const appState = AppState.addEventListener('change', (s) => s === 'active' && update());
     return () => {
       stopTrips();
       appState.remove();
     };
-  }, [refresh]);
+  }, [page, refresh]);
 
   useEffect(
     () =>
@@ -94,10 +107,42 @@ export default function App() {
     return () => tapped.remove();
   }, []);
 
+  const startFromTestPage = async () => {
+    const step = startStep(readHistory(), await locationNeverAsked());
+    if (step === 'needsCar') setError(MESSAGES.noCar);
+    else if (step === 'explain') setPage('locationIntro');
+    else await startTracking();
+  };
   const leave = () => {
     setPage(undefined);
     setTap(undefined);
   };
+  const deleteData = () => {
+    setDeleting(true);
+    void deleteAllData().then((result) => {
+      setDeleting(false);
+      void refresh().catch((e) => setError(String(e)));
+      if (result === 'deleted') {
+        setError('');
+        setTap(undefined);
+        setPreview(undefined);
+        setPage('carForm');
+        return;
+      }
+      setPage('settings'); // to try again
+      reportDeletion(result);
+    });
+  };
+  // In place of every page: the screens that read the history must be gone before it is deleted,
+  // also when a tap on a notification or the widget asks for one meanwhile.
+  if (deleting) {
+    return (
+      <View style={styles.screen}>
+        <StatusBar style="dark" />
+        <Text accessibilityRole="alert">Siliniyor…</Text>
+      </View>
+    );
+  }
   if (page === 'car') {
     return (
       <CarScreens
@@ -105,6 +150,10 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
+        onAllowLocation={() => {
+          setTap(undefined); // as below
+          setPage('locationIntro');
+        }}
         onEnterLevel={() => {
           setTap(undefined); // else it opens its form again on the way back
           setPage('levelForm');
@@ -115,8 +164,22 @@ export default function App() {
   }
   if (page === 'carForm' || page === 'levelForm') {
     const onExit = page === 'levelForm' ? () => setPage('car') : leave;
-    return <CarForm onSaved={() => setPage('car')} onExit={onExit} onTyped={onTyped} />;
+    const onSaved = (firstCar: boolean) => {
+      setError(''); // such as the test page asking for a car
+      startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
+      if (!firstCar) return setPage('car');
+      needsLocationIntro()
+        .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
+        .catch((e) => {
+          console.error('Location access not read', e);
+          setPage('car');
+        });
+    };
+    return <CarForm onSaved={onSaved} onExit={onExit} onTyped={onTyped} />;
   }
+  if (page === 'locationIntro') return <LocationIntro onDone={() => setPage('car')} />;
+
+  if (page === 'settings') return <SettingsScreen onDelete={deleteData} onExit={leave} />;
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
@@ -138,9 +201,10 @@ export default function App() {
       <Text style={styles.title}>Sürüş testi</Text>
       <Text>{STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
-      <Button title="Takibi başlat" onPress={run(startTracking)} />
+      <Button title="Takibi başlat" onPress={run(startFromTestPage)} />
       <Button title="Aracım" onPress={openCar} />
       <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
+      <Button title="Ayarlar" onPress={() => setPage('settings')} />
       {__DEV__ && (
         <>
           <Button

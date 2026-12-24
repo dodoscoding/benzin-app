@@ -62,7 +62,7 @@ There is one car, and nothing can be entered before it is saved. Changing its ta
 
 The database keeps its drive test name, `drive-test.db`, so the trips recorded with it are kept. Its structure is upgraded in numbered steps, each run once.
 
-Raw GPS points never leave the phone automatically. The user can export them through the share sheet, with a warning that the file contains locations, and can delete all data.
+Raw GPS points never leave the phone automatically. The user can share the history as a file through the share sheet, and chooses each time whether it has the GPS points. Without locations it has no coordinate anywhere; with them, a warning first says that the file shows where the user has been. Station questions are never in it. The user can delete all data, after one confirmation: tracking stops first, the database is emptied in one step and compacted, and the location library's positions and log, the notifications, left-behind export files and the widget's content are removed. The library only empties its tables, so a small native module compacts its databases with iOS's own SQLite, the one the library uses, and removes the positions and distance driven that it keeps in the app's settings.
 
 ## Fuel Engine
 
@@ -87,15 +87,15 @@ All constants live in one file. They are starting values to be tuned with record
 ## Screens and widget
 
 - **Setup:** choose the car from the list, check the filled-in tank capacity and average consumption, enter the fuel level. Both values can be changed, or typed by hand when the car isn't listed. Then comes an explanation of location use, before the iOS permission prompts.
-- **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading, a card for each open station question. Each trip can be marked "not my car".
-- **Settings:** enter a level reading, export trip data, delete all data.
-- **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished.
+- **Main:** fuel level, range (its span is on the fuel page), last correction date, recent trips, add fill-up, add odometer reading, a card for each open station question, and a card while trips can't be recorded properly. Each trip can be marked "not my car".
+- **Settings:** enter a level reading, share the history as a file, delete all data.
+- **Widget:** fuel %, range, last update time. It shows a prompt to open the app before setup is finished. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the update time.
 
-The widget is refreshed after every trip and entry, and at most every 10 minutes during a trip.
+The widget is refreshed after every trip and entry, at once when the location warning changes, and at most every 10 minutes during a trip.
 
 ## When something goes wrong
 
-- **Location denied or "While Using" only:** the main screen says automatic tracking is off and links to iOS Settings. Fill-ups and odometer readings still work.
+- **Trips can't be recorded properly:** a card on the main screen names the problem (iOS never asked, location services off, access refused, only “While Using”, Precise Location off or motion access off) and can't be dismissed. When iOS never asked, its button opens the explanation; for every other problem it opens iOS Settings. Fill-ups and odometer readings still work.
 - **Invalid entry:** rejected with a reason: non-positive litres, over 10% more litres than the tank size (the filler neck holds fuel too), an odometer reading that doesn't fit between the ones before and after it, a level outside empty to full, or a future date. The forms and storage share these rules, and storage always applies them.
 - **Tank size too small for a saved fill-up:** the change is rejected with a reason.
 - **Unusual car values:** a tank outside 20–150 L or an average outside 2–30 L/100 km is saved only after the driver confirms it.

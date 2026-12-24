@@ -1,8 +1,10 @@
 import {
   addNotificationResponseReceivedListener,
+  cancelAllScheduledNotificationsAsync,
   cancelScheduledNotificationAsync,
   clearLastNotificationResponse,
   DEFAULT_ACTION_IDENTIFIER,
+  dismissAllNotificationsAsync,
   dismissNotificationAsync,
   getLastNotificationResponse,
   getPermissionsAsync,
@@ -51,6 +53,20 @@ export const stationNotifier: StationNotifier = {
     run(() => dismissNotificationAsync(identifier(id)));
   },
 };
+
+/** Takes back every waiting notification and removes the shown ones. Rejects when it can't. */
+export function removeAllNotifications(): Promise<void> {
+  // Behind what is queued, so that a notification being scheduled right now is removed too.
+  const removed = queue.then(async () => {
+    try {
+      await cancelAllScheduledNotificationsAsync();
+    } finally {
+      await dismissAllNotificationsAsync();
+    }
+  });
+  queue = removed.catch(() => {});
+  return removed;
+}
 
 let onTap: ((questionId: number) => void) | undefined;
 let waitingTap: number | undefined;

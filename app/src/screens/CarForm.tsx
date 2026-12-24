@@ -37,13 +37,14 @@ export function CarForm({
   onExit,
   onTyped,
 }: {
-  onSaved: () => void;
+  onSaved: (firstCar: boolean) => void;
   onExit: () => void;
   /** Says whether the form holds something typed, which a tap on the widget must not lose. */
   onTyped: (typed: boolean) => void;
 }) {
   const c = useColors();
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
+  const [isFirstCar] = useState(() => !readHistory());
   // Decided once, so the question stays while a failed save is tried again.
   const [asksLevel] = useState(() => {
     const history = readHistory();
@@ -72,7 +73,7 @@ export function CarForm({
       } else if (problem === 'levelNotSaved') {
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
       } else if (problem) setError(CAR_MESSAGES[problem]);
-      else onSaved();
+      else onSaved(isFirstCar);
     } catch (e) {
       console.error('Car not saved', e);
       setError('Kaydedilemedi. Tekrar dene.');

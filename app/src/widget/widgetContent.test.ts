@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CarHistory } from '../fuel/historySource';
-import { NO_CAR, widgetContent, widgetTimeline } from './widgetContent';
+import { locationWarning, NO_CAR, widgetContent, widgetTimeline } from './widgetContent';
 
 const UPDATED = new Date(2026, 11, 24, 8, 46).getTime();
 const now = new Date(2026, 11, 24, 12, 0).getTime();
@@ -80,6 +80,42 @@ describe('what the widget shows', () => {
 
   it('asks for a car when there is none', () => {
     expect(NO_CAR).toEqual({ label: 'Aracını eklemek için aç' });
+  });
+});
+
+describe('the location warning', () => {
+  it.each([
+    ['neverAsked', 'Konum kapalı'],
+    ['servicesOff', 'Konum kapalı'],
+    ['refused', 'Konum kapalı'],
+    ['whileUsing', 'Konum sınırlı'],
+    ['reducedAccuracy', 'Konum sınırlı'],
+    ['motionOff', undefined],
+    [null, undefined],
+    [undefined, undefined],
+  ] as const)('for %s is %s', (problem, text) => {
+    expect(locationWarning(problem)).toBe(text);
+  });
+
+  it('stands in place of the update time, also for VoiceOver', () => {
+    expect(widgetContent(history(0.75), now, 'Konum kapalı')).toEqual({
+      ...widgetContent(history(0.75), now),
+      updated: 'Konum kapalı',
+      stamp: 'Konum kapalı',
+      label: 'C 200, tahmini menzil yaklaşık 540 km, depo yüzde 75 dolu, konum kapalı',
+    });
+  });
+
+  it('replaces nothing while the level is unknown', () => {
+    expect(widgetContent(history(null), now, 'Konum sınırlı')).toEqual(
+      widgetContent(history(null), now),
+    );
+  });
+
+  it('stays in place of the later texts, so no "dün" can take it over', () => {
+    expect(widgetTimeline(history(0.75), now, 'Konum sınırlı')).toEqual([
+      { at: now, content: widgetContent(history(0.75), now, 'Konum sınırlı') },
+    ]);
   });
 });
 
