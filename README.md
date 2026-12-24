@@ -18,7 +18,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 
 | Feature | Current status |
 | --- | --- |
-| Automatic trip recording | After the driver enables tracking, the app records distance, start and end times, and average moving speed in the background. |
+| Automatic trip recording | After the driver allows location access, the app records distance, start and end times, and average moving speed in the background. |
 | Home Screen widget | Shows the latest trip distance, trip count and update time. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
@@ -51,7 +51,7 @@ cd app
 npx expo run:ios --device
 ```
 
-1. Open FueLLog and tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page. If a car is already saved, the app opens on the main screen, so hold the car name to get there. Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
+1. Open FueLLog and save your car (**Aracım** on the **Sürüş testi** page). The page that follows explains why the app needs your location. Tap **Devam**, allow motion access and set location access to **Always**. **Şimdi değil** skips this: fill-ups and km entries still work, but no trips are recorded. If your car was saved before this page existed, tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page instead; hold the car name to get there. **Takip açık** there means tracking is on. Once a car is saved and access is **Always**, tracking also starts by itself when the app opens.
 2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget before opening FueLLog, then compare the saved distance with the change on your trip meter.
 
