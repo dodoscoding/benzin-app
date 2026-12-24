@@ -90,6 +90,10 @@ const notifications = {
 };
 vi.mock('expo-notifications', () => notifications);
 
+/** Our native module that removes what the library's deletions leave behind. */
+const removeTraces = vi.fn(async () => void calls.push('removeTraces'));
+vi.mock('../modules/location-traces', () => ({ removeLocationTraces: removeTraces }));
+
 const updateTimeline = vi.fn<(entries: { props: object }[]) => void>();
 vi.mock('./widget/FuelWidget', () => ({ default: { updateTimeline } }));
 /** The store that keeps the widget's location warning. It is not the app's database. */
@@ -246,7 +250,7 @@ it('empties every table and removes every copy', async () => {
   expect(app.readHistory()).toBeNull();
   expect(app.listTrips()).toEqual([]);
   expect(app.questions.read()).toEqual([]);
-  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog']);
+  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog', 'removeTraces']);
   expect(notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
   expect(notifications.dismissAllNotificationsAsync).toHaveBeenCalled();
   expect(deleteExportFiles).toHaveBeenCalled();
@@ -322,7 +326,7 @@ it('does not start tracking in the middle of deleting', async () => {
   await new Promise((resolve) => setTimeout(resolve));
   finish();
   await Promise.all([deleted, started]);
-  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog']);
+  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog', 'removeTraces']);
   expect(tracking).toBe(false);
 });
 
@@ -333,7 +337,7 @@ it('stops tracking that was just about to start', async () => {
   const started = app.startTrackingIfAllowed();
   const deleted = app.deleteAllData();
   await Promise.all([started, deleted]);
-  expect(calls).toEqual(['start', 'stop', 'destroyLocations', 'destroyLog']);
+  expect(calls).toEqual(['start', 'stop', 'destroyLocations', 'destroyLog', 'removeTraces']);
   expect(tracking).toBe(false);
 });
 
@@ -354,6 +358,8 @@ it('deletes nothing while tracking cannot be stopped, and records on', async () 
 const PARTS = {
   'the library positions': () => library.destroyLocations.mockRejectedValueOnce(new Error('no')),
   'the library log': () => library.logger.destroyLog.mockRejectedValueOnce(new Error('no')),
+  'what the library left in its files': () =>
+    removeTraces.mockRejectedValueOnce(new Error('database is locked')),
   'waiting notifications': () =>
     notifications.cancelAllScheduledNotificationsAsync.mockRejectedValueOnce(new Error('no')),
   'shown notifications': () =>
@@ -413,7 +419,7 @@ it('runs once for two taps', async () => {
   calls = [];
   const results = await Promise.all([app.deleteAllData(), app.deleteAllData()]);
   expect(results).toEqual(['deleted', 'deleted']);
-  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog']);
+  expect(calls).toEqual(['stop', 'destroyLocations', 'destroyLog', 'removeTraces']);
 });
 
 it('copies the pictures again for a new car with the same body', async () => {

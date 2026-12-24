@@ -77,11 +77,11 @@ Open **Sürüş testi → Ayarlar → Verileri paylaş** and choose **Konumsuz p
 
 Open **Sürüş testi → Ayarlar → Tüm verileri sil** and confirm with **Sil**. This can't be undone. Tracking stops first. Then the car, trips, positions, entries, station questions, notifications, left-behind export files and what the widget showed are removed, and the app opens the car form. If a part fails, the app says that deleting didn't finish; delete again. If tracking can't be stopped, nothing is deleted. After a new car is saved, tracking starts again if access is still **Always**, because an app can't take iOS permissions back.
 
-The app's own database is compacted, so no old position stays in its files. The location library's two databases are emptied but not compacted: until iOS reuses the space or the app is removed, deleted positions can still be read from the raw files.
+The app's own database and the location library's two databases are compacted, and the positions and distance driven that the library keeps in the app's settings are removed, so no old position stays in the app's files. Copies outside the app, such as an earlier iPhone backup or a file you shared, stay.
 
 ### Preview the main screen
 
-Rebuild the iOS development app after installing dependencies so it includes `react-native-svg` and `expo-notifications`. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications` and the app's own `location-traces` module. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
@@ -117,6 +117,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
+| [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
 | [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history or to the location warning. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |

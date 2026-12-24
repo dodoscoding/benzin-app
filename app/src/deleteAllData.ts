@@ -1,4 +1,5 @@
 import BackgroundGeolocation from 'react-native-background-geolocation';
+import { removeLocationTraces } from '../modules/location-traces';
 import { changed } from './db/changes';
 import { compactDatabase, emptyTables } from './db/deleteAll';
 import { stationQuestions } from './driveTest';
@@ -31,6 +32,7 @@ async function remove(): Promise<DeletionResult> {
   await attempt('database files', compactDatabase);
   await attempt('positions of the library', () => BackgroundGeolocation.destroyLocations());
   await attempt('log of the library', () => BackgroundGeolocation.logger.destroyLog());
+  await attempt('what the library left behind', removeLocationTraces);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
   // While the car is still there, the widget goes on showing it.
