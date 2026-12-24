@@ -259,9 +259,7 @@ it.each(['launch', 'Devam'] as const)(
     library.getProviderState.mockResolvedValueOnce({ ...provider(), status: STATUS.NotDetermined });
     await (when === 'launch' ? app.prepare() : app.startTracking());
     expect(library.stop).toHaveBeenCalledOnce();
-    expect(library.stop.mock.invocationCallOrder[0]).toBeLessThan(
-      next.mock.invocationCallOrder[0],
-    );
+    expect(library.stop.mock.invocationCallOrder[0]).toBeLessThan(next.mock.invocationCallOrder[0]);
   },
 );
 
@@ -329,4 +327,26 @@ it.each([
   library.getState.mockResolvedValue({ enabled: true });
   library.getProviderState.mockResolvedValue(provider(state));
   expect(await app.trackingStatus()).toBe('off');
+});
+
+it('checks the vehicle before recording motion and real GPS points without a screen', async () => {
+  const app = await launch();
+  const check = vi.fn();
+  app.onTrackingWake(check);
+  await app.prepare();
+  const location = {
+    uuid: 'here',
+    timestamp: new Date().toISOString(),
+    coords: { latitude: 41, longitude: 29, accuracy: 3, speed: 11 },
+  };
+  library.onMotionChange.mock.calls[0][0]({ isMoving: true, location });
+  library.onLocation.mock.calls[0][0]({ ...location, sample: true });
+  library.onLocation.mock.calls[0][0](location);
+  expect(check).toHaveBeenCalledTimes(3);
+  expect(check.mock.invocationCallOrder[1]).toBeLessThan(
+    recorder.motion.mock.invocationCallOrder[0],
+  );
+  expect(check.mock.invocationCallOrder[2]).toBeLessThan(
+    recorder.point.mock.invocationCallOrder[0],
+  );
 });

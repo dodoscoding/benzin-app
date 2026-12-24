@@ -18,6 +18,10 @@ function toPoint(location: Location): TripPoint {
   };
 }
 
+let vehicleCheck = () => {};
+export function onTrackingWake(check: () => void) {
+  vehicleCheck = check;
+}
 let ready: Promise<unknown> | undefined;
 let recorder: TripRecorder | undefined;
 /** Set while data is deleted and until tracking starts again: what still arrives is dropped. */
@@ -78,6 +82,7 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     app: { stopOnTerminate: false, startOnBoot: true },
     logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
   });
+  vehicleCheck();
   try {
     tripRecorder.resume(state.isMoving, Date.now());
   } catch (error) {
@@ -85,13 +90,22 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
   }
   BackgroundGeolocation.onLocation(
     (location) => {
-      if (!location.sample && !dropping) tripRecorder.point(toPoint(location));
+      if (!location.sample && !dropping) {
+        vehicleCheck();
+        tripRecorder.point(toPoint(location));
+      }
     },
     // Without this, the library passes errors such as "no position" to the handler above.
     (error) => console.warn('Location error', error),
   );
   BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
-    if (!dropping) tripRecorder.motion(isMoving, toPoint(location));
+    if (!dropping) {
+      vehicleCheck();
+      tripRecorder.motion(isMoving, toPoint(location));
+    }
+  });
+  BackgroundGeolocation.onActivityChange?.(() => {
+    if (!dropping) vehicleCheck();
   });
   BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
 }
@@ -280,6 +294,6 @@ export async function stopTracking(): Promise<void> {
     await ready;
     await BackgroundGeolocation.stop();
     dropping = true;
-    recorder?.resume(false,Date.now());
+    recorder?.resume(false, Date.now());
   });
 }

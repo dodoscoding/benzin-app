@@ -75,3 +75,18 @@ export function assignTrip(trip: number, owner: number, excluded = false) {
   });
   changed();
 }
+
+// A route can settle after GPS has already recorded the first few points.
+// Only claim an unassigned, newly started drive. Never move a saved or pinned trip.
+export function resolvePendingDrive(id: number, now = Date.now()) {
+  if (fleet().riding !== 0) return;
+  const first = db.getFirstSync<{ time: number | null }>(
+    'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
+  )?.time;
+  if (first == null || now < first || now - first > 120000) return;
+  const result = db.runSync(
+    'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=?)',
+    [id, id],
+  );
+  if (result.changes) changed();
+}

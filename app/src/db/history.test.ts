@@ -473,3 +473,23 @@ it('upgrades an existing v3 car, its open trip and fuel records without moving t
   expect(s.readHistory()?.fillUps).toHaveLength(0);
   expect(s.loadHistory(1)?.fillUps).toEqual([{ id: 7, time: 10, litres: 29.5, full: false }]);
 });
+
+it('resolves a late car connection once, without moving a pinned trip', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.fleet().riding).toBe(0);
+  s.resolvePendingDrive(1, now + 30000);
+  expect(s.fleet().riding).toBe(1);
+  s.resolvePendingDrive(2, now + 40000);
+  expect(s.fleet().riding).toBe(1);
+});
+it('keeps an older unassigned trip for manual review', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  s.resolvePendingDrive(1, now + 121000);
+  expect(s.fleet().riding).toBe(0);
+});

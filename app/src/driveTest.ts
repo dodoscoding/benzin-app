@@ -3,7 +3,8 @@ import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
-import { prepareTracking } from './tracking/tracker';
+import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
+import { onTrackingWake, prepareTracking } from './tracking/tracker';
 import { NativeModules } from 'react-native';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
@@ -65,5 +66,7 @@ export const prepareDriveTest = () => {
   subscribe(publishWidget);
   onArtwork(publishWidget);
   publishWidget();
+  onTrackingWake(checkVehicle);
+  startVehicleChecks();
   return prepareTracking(recorder);
 };

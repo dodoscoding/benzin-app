@@ -1,10 +1,26 @@
 #import <React/RCTBridgeModule.h>
 #import <AVFAudio/AVFAudio.h>
+#import <UIKit/UIKit.h>
 #import <React/RCTEventEmitter.h>
 @interface FuelBridge : RCTEventEmitter <RCTBridgeModule>
 @end
+@interface BenzinWakeObserver : NSObject
+@end
+@implementation BenzinWakeObserver
++ (void)load {
+  [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidFinishLaunchingNotification
+      object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) {
+      [NSClassFromString(@"FuelSnapshotWriter") performSelector:@selector(backgroundWake)];
+    }
+  }];
+}
+@end
 @implementation FuelBridge
 RCT_EXPORT_MODULE()
+RCT_EXPORT_METHOD(routes:(NSString *)value) {
+  [NSClassFromString(@"FuelSnapshotWriter") performSelectorOnMainThread:@selector(routes:) withObject:value waitUntilDone:NO];
+}
 + (BOOL)requiresMainQueueSetup { return NO; }
 - (NSArray<NSString *> *)supportedEvents { return @[@"BenzinAudioRoute"]; }
 - (void)startObserving {

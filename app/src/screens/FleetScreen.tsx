@@ -1,3 +1,4 @@
+import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
 import { useEffect, useReducer } from 'react';
 import {
   Alert,
@@ -153,11 +154,30 @@ export function FleetScreen({
                 tanınmayan sürüşler sen seçene kadar yakıt hesabına katılmaz.
               </Text>
               <Text style={detail}>
-                Uygulama kapalıyken kart için Kestirmeler → Otomasyon bölümünde Bluetooth veya
-                CarPlay bağlandığında “Benzin araç kartını göster” eylemini ve aracını seç.
-                USB ses kablosu için Şarj Aleti tetikleyicisiyle “Yalnızca USB ses veya CarPlay
-                bağlıysa” seçeneğini aç. Ayrıldığında “Benzin araç kartını kapat” eylemini çalıştır.
+                Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
+                için takibi ve “Her Zaman” konum iznini aç. Kilit ekranına “Aktif araç” widget’ını
+                ekle. Sadece şarj eden kablo tanınmaz.
               </Text>
+              {route && (
+                <Text style={title}>
+                  {routes.find((r) => r.uid === route.uid)
+                    ? 'Bağlı · ' + label(routes.find((r) => r.uid === route.uid)!.carId)
+                    : 'Eşleşme bekleniyor'}
+                </Text>
+              )}
+              {button('Kilit ekranı bildirimlerini kontrol et', async () => {
+                const current = await getPermissionsAsync();
+                const status =
+                  current.granted || !current.canAskAgain
+                    ? current
+                    : await requestPermissionsAsync();
+                Alert.alert(
+                  status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
+                  status.granted
+                    ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
+                    : 'Ayarlar → Bildirimler → Benzin Test bölümünden kilit ekranı bildirimlerini açabilirsin.',
+                );
+              })}
               {button('Bağlantıyı yenile', refresh)}
             </View>
           </>

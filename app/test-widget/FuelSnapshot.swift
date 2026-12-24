@@ -1,5 +1,6 @@
 import Foundation
 import AVFAudio
+import UserNotifications
 import AppIntents
 import ActivityKit
 
@@ -130,6 +131,56 @@ class FuelSnapshotWriter: NSObject {
       Activity<DriveAttributes>.activities.contains(where: { $0.content.state.vehicle == id }) else { return nil }
     return id
   }
+  private static let alertKey = "benzin.connected.car"
+  @MainActor private static var alerted: String?
+  @MainActor private static func clearAlert() {
+    alerted = nil
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers:[alertKey])
+    center.removeDeliveredNotifications(withIdentifiers:[alertKey])
+  }
+  @MainActor private static func notify(_ id:String, _ fields:[String:String]) async {
+    guard alerted != id else { return }
+    let center = UNUserNotificationCenter.current()
+    let settings = await center.notificationSettings()
+    guard settings.authorizationStatus == .authorized, UIApplication.shared.applicationState == .background else { return }
+    let note = UNMutableNotificationContent()
+    note.title = (fields["name"] ?? "Benzin") + " · Bağlandı"
+    note.body = [fields["range"],fields["remaining"],fields["percent"]].compactMap{$0}.filter{!$0.isEmpty}.joined(separator:" · ")
+    note.threadIdentifier = alertKey
+    if let key = fields["artKey"], !key.isEmpty, let data = FuelSnapshot.read("art."+id) {
+      let prefix = Data((key+"\n").utf8)
+      if data.starts(with:prefix) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("benzin-"+UUID().uuidString+".png")
+        do {
+          try Data(data.dropFirst(prefix.count)).write(to:url)
+          defer { try? FileManager.default.removeItem(at:url) }
+          note.attachments = [try UNNotificationAttachment(identifier:"vehicle",url:url)]
+          try await center.add(UNNotificationRequest(identifier:alertKey,content:note,trigger:nil))
+          alerted = id
+          return
+        } catch { note.attachments = [] }
+      }
+    }
+    do {
+      try await center.add(UNNotificationRequest(identifier:alertKey,content:note,trigger:nil))
+      alerted = id
+    } catch { NSLog("Benzin notification: %@",error.localizedDescription) }
+  }
+  @objc static func routes(_ json:String) {
+    queue.async { _ = write(Data(json.utf8),to:"audio.routes") }
+  }
+  // A location wake can occur before iOS creates a React scene.
+  @objc static func backgroundWake() {
+    let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.uid)
+    queue.async {
+      guard let data = FuelSnapshot.read("audio.routes"),
+        let routes = try? JSONDecoder().decode([String:String].self,from:data),
+        let id = outputs.compactMap({routes[$0]}).first else { return }
+      activate(id)
+      connected(id)
+    }
+  }
   private static var vehicle = ""
   @MainActor private static var updates: Task<Void,Never>?
   @objc static func connected(_ id: String) {
@@ -149,17 +200,22 @@ class FuelSnapshotWriter: NSObject {
         await previous?.value
         let activities = Activity<DriveAttributes>.activities
         guard !id.isEmpty, let fields else {
+          clearAlert()
           for activity in activities { await activity.end(nil,dismissalPolicy:.immediate) }
           return
         }
         let state = DriveAttributes.ContentState(vehicle:id,fields:fields,revision:Date())
         let content = ActivityContent(state:state,staleDate:nil)
         if let active = activities.first {
+          clearAlert()
           await active.update(content)
           for other in activities.dropFirst() { await other.end(nil,dismissalPolicy:.immediate) }
         } else if UIApplication.shared.applicationState == .active && ActivityAuthorizationInfo().areActivitiesEnabled {
+          clearAlert()
           do { _ = try Activity.request(attributes:DriveAttributes(),content:content,pushType:nil) }
           catch { NSLog("Benzin Activity: %@",error.localizedDescription) }
+        } else {
+          await notify(id,fields)
         }
       }
     }
