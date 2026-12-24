@@ -36,7 +36,7 @@ import {
 
 const STATUS_TEXT = {
   off: 'Takip kapalı',
-  limited: 'Konum izni "Her Zaman" ve "Kesin Konum" açık olmalı',
+  limited: 'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı',
   on: 'Takip açık',
 };
 

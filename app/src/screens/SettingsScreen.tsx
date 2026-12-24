@@ -3,11 +3,12 @@ import { StatusBar } from 'expo-status-bar';
 import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { useColors } from './colors';
+import { MESSAGES } from './entries';
 
 function share(withLocations: boolean) {
   shareExport(withLocations)
     .then((result) => {
-      if (result === 'noCar') Alert.alert('Paylaşılacak veri yok', 'Önce aracını kaydet.');
+      if (result === 'noCar') Alert.alert('Paylaşılacak veri yok', MESSAGES.noCar);
     })
     .catch((e) => {
       console.error('History not shared', e);
