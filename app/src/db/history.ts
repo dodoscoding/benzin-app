@@ -2,6 +2,7 @@ import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
 import { tripStore } from '../tracking/store';
 import { summariseTrip } from '../tracking/trip';
 import { changed, subscribe } from './changes';
+import { fleet } from './fleet';
 import { db } from './database';
 import {
   carProblem,
@@ -41,26 +42,33 @@ export function readHistory(): SavedHistory | null {
   return cached;
 }
 
-function loadHistory(): SavedHistory | null {
+export function loadHistory(id = fleet().active): SavedHistory | null {
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
   const car = db.getFirstSync<SavedCar>(
-    'SELECT name, bodyType, tankLitres, averageConsumption FROM car',
+    `SELECT name, bodyType, tankLitres, averageConsumption FROM car WHERE id=${id}`,
   );
   if (!car) return null;
   const trips = db
     .getAllSync<Saved<Trip>>(
       `SELECT id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar
-       FROM trip ORDER BY startedAt`,
+       FROM trip WHERE carId=${id} ORDER BY startedAt`,
     )
     .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
-  const current = summariseTrip(tripStore.openPoints());
+  const current = fleet().riding === id ? summariseTrip(tripStore.openPoints()) : null;
   return {
     car,
     trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,
     fillUps: db
-      .getAllSync<Saved<FillUp>>('SELECT id, time, litres, full FROM fill_up ORDER BY time')
+      .getAllSync<Saved<FillUp>>(
+        `SELECT id, time, litres, full FROM fill_up WHERE carId=${id} ORDER BY time`,
+      )
       .map((fillUp) => ({ ...fillUp, full: Boolean(fillUp.full) })),
-    odometerReadings: db.getAllSync('SELECT id, time, km FROM odometer_reading ORDER BY time'),
-    levelReadings: db.getAllSync('SELECT id, time, level FROM level_reading ORDER BY time'),
+    odometerReadings: db.getAllSync(
+      `SELECT id, time, km FROM odometer_reading WHERE carId=${id} ORDER BY time`,
+    ),
+    levelReadings: db.getAllSync(
+      `SELECT id, time, level FROM level_reading WHERE carId=${id} ORDER BY time`,
+    ),
   };
 }
 
@@ -74,7 +82,7 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
   if (!confirmed && unusualValues(car).length > 0) return 'unusualValues';
   db.runSync(
     `INSERT OR REPLACE INTO car (id, name, bodyType, tankLitres, averageConsumption)
-     VALUES (1, ?, ?, ?, ?)`,
+     VALUES ((SELECT active FROM fleet), ?, ?, ?, ?)`,
     [car.name.trim(), car.bodyType, car.tankLitres, car.averageConsumption],
   );
   changed();
@@ -83,7 +91,10 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
 
 /** Marks a finished trip as made in another car, or takes that back. */
 export function setNotMyCar(tripId: number, notMyCar: boolean): void {
-  db.runSync('UPDATE trip SET notMyCar = ? WHERE id = ?', [Number(notMyCar), tripId]);
+  db.runSync('UPDATE trip SET notMyCar = ? WHERE carId=(SELECT active FROM fleet) AND id = ?', [
+    Number(notMyCar),
+    tripId,
+  ]);
   changed();
 }
 
@@ -106,7 +117,7 @@ function entries<T extends { time: number }, Problem extends string>(
       const marks = columns.map(() => '?').join(', ');
       db.withTransactionSync(() => {
         const { lastInsertRowId } = db.runSync(
-          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${marks})`,
+          `INSERT INTO ${table} (carId, ${columns.join(', ')}) VALUES ((SELECT active FROM fleet), ${marks})`,
           values(entry),
         );
         alongside?.(lastInsertRowId);
@@ -118,7 +129,7 @@ function entries<T extends { time: number }, Problem extends string>(
       const problem = refuse(entry, id);
       if (problem) return problem;
       const { changes } = db.runSync(
-        `UPDATE ${table} SET ${columns.map((name) => `${name} = ?`).join(', ')} WHERE id = ?`,
+        `UPDATE ${table} SET ${columns.map((name) => `${name} = ?`).join(', ')} WHERE id = ? AND carId=(SELECT active FROM fleet)`,
         [...values(entry), id],
       );
       if (changes === 0) return 'notFound';
@@ -127,7 +138,7 @@ function entries<T extends { time: number }, Problem extends string>(
     },
     /** Permanent, so ask the driver first. */
     remove(id: number): void {
-      db.runSync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+      db.runSync(`DELETE FROM ${table} WHERE id = ? AND carId=(SELECT active FROM fleet)`, [id]);
       changed();
     },
   };
@@ -152,7 +163,8 @@ export function addAnswer(fillUp: FillUp, closeQuestion: () => void) {
 
 /** Whether a fill-up from this period was typed by hand. An answer to a station question was not. */
 export function hasTypedFillUp(from: number, to: number): boolean {
-  const typed = 'SELECT id FROM fill_up WHERE answersQuestion = 0 AND time BETWEEN ? AND ?';
+  const typed =
+    'SELECT id FROM fill_up WHERE carId=(SELECT active FROM fleet) AND answersQuestion = 0 AND time BETWEEN ? AND ?';
   return db.getFirstSync(typed, [from, to]) !== null;
 }
 
@@ -184,4 +196,24 @@ export function saveCarAndLevel(car: SavedCar, level: number | null, confirmed =
     console.error('Level not saved', e);
   }
   return 'levelNotSaved' as const;
+}
+
+export function addCar(car: SavedCar, level: number | null, confirmed = false) {
+  const problem = carProblem(car, []);
+  if (problem) return problem;
+  if (!confirmed && unusualValues(car).length) return 'unusualValues' as const;
+  db.withTransactionSync(() => {
+    const id = db.runSync(
+      'INSERT INTO car(name,bodyType,tankLitres,averageConsumption) VALUES(?,?,?,?)',
+      [car.name.trim(), car.bodyType, car.tankLitres, car.averageConsumption],
+    ).lastInsertRowId;
+    if (level !== null) {
+      const time = Date.now();
+      if (levelProblem({ time, level }, time)) throw Error('Invalid level');
+      db.runSync('INSERT INTO level_reading(time,level,carId) VALUES(?,?,?)', [time, level, id]);
+    }
+    db.runSync('UPDATE fleet SET active=?', [id]);
+  });
+  changed();
+  return null;
 }

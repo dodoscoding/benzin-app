@@ -180,6 +180,8 @@ type Props = Entries & {
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
+  onFleet?: () => void;
+  fleetNotice?: string;
   onRename?: () => void;
   onEditCar?: () => void;
   image: ImageSourcePropType;
@@ -202,6 +204,8 @@ export function MainScreen({
   onSettings,
   onRecords,
   tracking,
+  onFleet,
+  fleetNotice,
   onRename,
   onEditCar,
   image,
@@ -292,12 +296,22 @@ export function MainScreen({
           <Text style={[s.strong, { color: c.accent }]}>Yolculuklar</Text>
           <Icon name="next" color={c.accent} size={16} />
         </Pressable>
+        {onFleet && (
+          <Pressable accessibilityRole="button" onPress={onFleet} style={s.all}>
+            <Text style={[s.strong, { color: c.accent }]}>Araçlarım</Text>
+          </Pressable>
+        )}
         {onEditCar && (
           <Pressable accessibilityRole="button" onPress={onRename ?? onEditCar} style={s.all}>
             <Text style={[s.strong, { color: c.accent }]}>İsmi düzenle</Text>
           </Pressable>
         )}
       </View>
+      {fleetNotice && (
+        <Pressable accessibilityRole="button" onPress={onFleet} style={s.all}>
+          <Text style={[s.strong, { color: c.amber }]}>{fleetNotice} ›</Text>
+        </Pressable>
+      )}
       {garageImage ?? <CarSlides image={image} reduced={reduced} />}
       <View
         pointerEvents="none"

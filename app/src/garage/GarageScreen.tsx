@@ -27,12 +27,14 @@ import {
 import { changed } from '../db/changes';
 import { setArtwork } from '../widget/artwork';
 
-const selectedKey = 'garage.v1.selection';
+import { fleet } from '../db/fleet';
+const selectedKey = (id: number) =>
+  id === 1 ? 'garage.v1.selection' : 'garage.v1.selection.' + id;
 const colorKey = (id: string) => 'garage.v1.color.' + id;
 const cacheKey = 'garage.v1.base';
-export function savedFinish() {
+export function savedFinish(id = fleet().active) {
   try {
-    return readFinish(storage.getItemSync(selectedKey));
+    return readFinish(storage.getItemSync(selectedKey(id)));
   } catch {
     return undefined;
   }
@@ -138,12 +140,12 @@ export function GarageImage({
 
 export function saveFinish(finish?: Finish) {
   if (!finish) {
-    storage.removeItemSync(selectedKey);
+    storage.removeItemSync(selectedKey(fleet().active));
     changed();
     return;
   }
   storage.setItemSync(colorKey(finish.id), finish.color);
-  storage.setItemSync(selectedKey, JSON.stringify(finish));
+  storage.setItemSync(selectedKey(fleet().active), JSON.stringify(finish));
   changed();
 }
 

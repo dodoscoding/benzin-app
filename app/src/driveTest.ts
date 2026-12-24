@@ -5,7 +5,8 @@ import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { prepareTracking } from './tracking/tracker';
 import { NativeModules } from 'react-native';
-import { readHistory, subscribe } from './db/history';
+import { cars, fleet, setRouteReader } from './db/fleet';
+import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
 import { onArtwork } from './widget/artwork';
@@ -23,30 +24,41 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
-let sentPhoto = '';
-let published = '';
+const sent = new Map<number, { signature: string; photo: string }>();
 function publishWidget() {
   try {
-    const data = snapshot(readHistory(), savedFinish());
-    const signature = JSON.stringify({ ...data, photo: !!data.photo });
-    if (signature === published) return;
-    if (NativeModules.FuelBridge && sentPhoto === data.artKey) data.photo = '';
-    const encoded = JSON.stringify(data);
-
-    if (NativeModules.FuelBridge) NativeModules.FuelBridge.publish(encoded);
-    else FuelWidget.updateSnapshot(data);
-    sentPhoto = data.photo ? data.artKey : data.artKey === sentPhoto ? sentPhoto : '';
-    published = signature;
+    const bridge = NativeModules.FuelBridge;
+    const active = fleet().active;
+    const vehicles = cars();
+    if (!bridge) {
+      FuelWidget.updateSnapshot(snapshot(readHistory(), savedFinish()));
+      return;
+    }
+    const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
+    for (const { id } of vehicles) {
+      const data = snapshot(id === active ? readHistory() : loadHistory(id), savedFinish(id));
+      const previous = sent.get(id);
+      const signature = JSON.stringify({ ...data, photo: '', catalog });
+      const newPhoto = !!data.photo && previous?.photo !== data.artKey;
+      if (previous?.signature === signature && !newPhoto) continue;
+      if (!newPhoto) data.photo = '';
+      bridge.publish(JSON.stringify({ ...data, vehicle: String(id), catalog }));
+      sent.set(id, {
+        signature,
+        photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
+      });
+    }
   } catch (error) {
     console.warn('Widget update failed', error);
   }
 }
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
-  if (published) markWidgetSent(Date.now());
+  if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
 });
 
 export const prepareDriveTest = () => {
+  setRouteReader(() => NativeModules.FuelBridge?.route?.() ?? null);
   subscribe(publishWidget);
   onArtwork(publishWidget);
   publishWidget();

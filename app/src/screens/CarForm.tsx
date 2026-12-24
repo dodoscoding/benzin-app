@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { readHistory, saveCarAndLevel } from '../db/history';
+import { addCar, readHistory, saveCarAndLevel } from '../db/history';
 import type { BodyType } from '../db/rules';
 
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
@@ -35,14 +35,22 @@ const BODY_TYPES: [BodyType, string][] = [
 ];
 
 /** Saves or changes the car. An omitted level keeps the current estimate. */
-export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () => void }) {
+export function CarForm({
+  onSaved,
+  onExit,
+  adding = false,
+}: {
+  adding?: boolean;
+  onSaved: () => void;
+  onExit?: () => void;
+}) {
   const c = useColors();
   const [picker, setPicker] = useState(false);
   const [spec, setSpec] = useState<Spec>();
 
   const [garage, openGarage] = useState(false);
-  const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
-  const [fields, setFields] = useState(() => carFields(readHistory()?.car));
+  const [finish, select] = useState(() => (!adding && readHistory() ? savedFinish() : undefined));
+  const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
   const change = (changed: Partial<CarFields>) => {
@@ -51,7 +59,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
   };
   function save(confirmed: boolean) {
     try {
-      const problem = saveCarAndLevel(typedCar(fields), level, confirmed);
+      const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
         Alert.alert(
           'Değerler alışılmadık',
@@ -118,10 +126,10 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
           <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            {onExit ? 'Araç bilgileri' : 'Aracını ekle'}
+            {onExit && !adding ? 'Araç bilgileri' : 'Aracını ekle'}
           </Text>
           <Text style={{ color: c.muted, lineHeight: 21 }}>
-            {onExit
+            {onExit && !adding
               ? 'Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.'
               : 'Aracına bir isim ver. Depo ve tüketim bilgilerini modelden otomatik doldurabilirsin.'}
           </Text>
@@ -205,7 +213,7 @@ export function CarForm({ onSaved, onExit }: { onSaved: () => void; onExit?: () 
               })}
             </View>
           )}
-          {onExit && (
+          {onExit && !adding && (
             <Text style={{ color: c.muted }}>
               Yeni seviye seçersen yakıt tahmini bu değerden devam eder.
             </Text>

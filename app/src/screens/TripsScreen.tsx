@@ -115,6 +115,7 @@ function NoTrips() {
 }
 
 export function TripsScreen({
+  onMove,
   onSettings,
   tracking,
   trips,
@@ -123,6 +124,7 @@ export function TripsScreen({
 }: {
   onSettings?: () => void;
   tracking?: 'on' | 'limited' | 'off';
+  onMove?: (id: number) => void;
   trips: readonly Drive[];
   onSetExcluded: (id: number, excluded: boolean) => void;
   back: () => void;
@@ -185,6 +187,7 @@ export function TripsScreen({
       {selected && (
         <TripDetailsScreen
           trip={selected}
+          onMove={onMove}
           back={() => setSelectedId(undefined)}
           onExclude={(excluded) => {
             if (selected.id !== null) onSetExcluded(selected.id, excluded);
@@ -197,12 +200,14 @@ export function TripsScreen({
 }
 
 export function TripDetailsScreen({
+  onMove,
   trip,
   back,
   onExclude,
 }: {
   trip: Drive;
   back: () => void;
+  onMove?: (id: number) => void;
   onExclude: (excluded: boolean) => void;
 }) {
   const c = useColors();
@@ -259,6 +264,19 @@ export function TripDetailsScreen({
               <Txt color={c.muted} accessibilityRole="alert">
                 Bu yolculuk yakıt hesabına dahil edilmiyor.
               </Txt>
+            )}
+            {onMove && trip.id !== null && (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.action}
+                onPress={() => {
+                  if (trip.id !== null) onMove(trip.id);
+                }}
+              >
+                <Txt color={c.accent} kind="button">
+                  Başka aracıma taşı ›
+                </Txt>
+              </Pressable>
             )}
             {trip.id === null ? (
               <Txt color={c.muted}>

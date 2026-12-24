@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 import UIKit
+import AppIntents
 
 // Fit the car itself, ignoring transparent padding and faint ground shadows.
 private func centeredCar(_ image: UIImage) -> UIImage {
@@ -41,26 +42,51 @@ struct Entry: TimelineEntry {
   var car: UIImage?
 }
 
-struct Provider: TimelineProvider {
+struct Vehicle: AppEntity, Codable {
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Araç"
+  static var defaultQuery = Vehicles()
+  let id: String
+  let name: String
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)", subtitle: "Araç #\(id)")
+  }
+  static func all() -> [Vehicle] {
+    guard let data = FuelSnapshot.read("cars") else { return [] }
+    return (try? JSONDecoder().decode([Vehicle].self, from:data)) ?? []
+  }
+}
+struct Vehicles: EntityQuery {
+  func entities(for identifiers: [String]) async throws -> [Vehicle] {
+    Vehicle.all().filter { identifiers.contains($0.id) }
+  }
+  func suggestedEntities() async throws -> [Vehicle] { Vehicle.all() }
+  func defaultResult() async -> Vehicle? { Vehicle.all().first }
+}
+struct PickVehicle: WidgetConfigurationIntent {
+  static var title: LocalizedStringResource = "Araç seç"
+  @Parameter(title:"Araç") var vehicle: Vehicle?
+}
+struct Provider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
           fraction:0.59,percent:"%59",car:UIImage(named:"sedan").map(centeredCar))
   }
-  func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-    let entry = read()
-    completion(context.isPreview && entry.car == nil ? placeholder(in: context) : entry)
+  func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
+    let entry = read(configuration)
+    return context.isPreview && Vehicle.all().isEmpty ? placeholder(in:context) : entry
   }
-  func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-    completion(Timeline(entries:[read()], policy:.after(Date().addingTimeInterval(1800))))
+  func timeline(for configuration: PickVehicle, in context: Context) async -> Timeline<Entry> {
+    Timeline(entries:[read(configuration)], policy:.after(Date().addingTimeInterval(1800)))
   }
-  func read() -> Entry {
-    guard let data = FuelSnapshot.read("current"),
+  func read(_ configuration: PickVehicle) -> Entry {
+    let id = configuration.vehicle?.id ?? Vehicle.all().first?.id ?? "1"
+    guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry() }
+      else { return Entry(name:configuration.vehicle?.name ?? "Benzin",range:"Uygulamayı aç") }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
-      if let art = FuelSnapshot.read("art"), art.starts(with:prefix) {
+      if let art = FuelSnapshot.read("art."+id), art.starts(with:prefix) {
         car = UIImage(data:Data(art.dropFirst(prefix.count)))
       }
     } else if let body = d["body"], !body.isEmpty {
@@ -156,12 +182,46 @@ struct FuelView: View {
   }
 }
 
+struct LockFuelView: View {
+  @Environment(\.widgetFamily) var family
+  let entry: Entry
+  var body: some View {
+    Group {
+      if family == .accessoryCircular {
+        Gauge(value: entry.fraction ?? 0) {
+          Image(systemName:"fuelpump.fill")
+        } currentValueLabel: {
+          Text(entry.percent.isEmpty ? "–" : entry.percent).font(.caption.bold())
+        }.gaugeStyle(.accessoryCircular)
+      } else {
+        VStack(alignment:.leading,spacing:3) {
+          Label(entry.name,systemImage:"fuelpump.fill").font(.caption.bold())
+          HStack {
+            Text(entry.range).font(.headline)
+            Spacer()
+            Text(entry.percent).font(.subheadline.monospacedDigit())
+          }
+          ProgressView(value:entry.fraction ?? 0).progressViewStyle(.linear)
+        }.lineLimit(1).minimumScaleFactor(0.7)
+      }
+    }.privacySensitive().containerBackground(for:.widget) {Color.clear}
+  }
+}
+struct WidgetContent: View {
+  @Environment(\.widgetFamily) var family
+  let entry: Entry
+  var body: some View {
+    if family == .accessoryCircular || family == .accessoryRectangular {
+      LockFuelView(entry:entry)
+    } else { FuelView(entry:entry) }
+  }
+}
 @main
 struct TestWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind:"FuelWidget", provider:Provider()) { entry in
-      FuelView(entry:entry)
+    AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
+      WidgetContent(entry:entry)
     }.configurationDisplayName("Benzin").description("Aracın, depo seviyesi ve tahmini menzil.")
-      .supportedFamilies([.systemSmall,.systemMedium]).contentMarginsDisabled()
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
   }
 }

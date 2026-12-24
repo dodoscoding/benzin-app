@@ -35,6 +35,11 @@ export function CarScreens({
   onSettings,
   onRecords,
   tracking,
+  onFleet,
+  onMove,
+  waiting,
+  riding,
+  vehicles,
   onRename,
   onEditCar,
   onExit,
@@ -49,6 +54,11 @@ export function CarScreens({
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
+  onFleet?: () => void;
+  onMove?: (id: number) => void;
+  waiting?: number;
+  riding?: number | null;
+  vehicles?: { id: number; name: string }[];
   onRename?: () => void;
   onEditCar?: () => void;
   onExit?: () => void;
@@ -86,6 +96,7 @@ export function CarScreens({
         <TripsScreen
           onSettings={onSettings}
           tracking={tracking}
+          onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           trips={trips}
           back={back}
           onSetExcluded={source.setNotMyCar}
@@ -105,6 +116,15 @@ export function CarScreens({
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}
+          onFleet={onFleet}
+          fleetNotice={
+            waiting
+              ? waiting + ' sürüş için araç seç'
+              : riding != null && vehicles && vehicles.length > 1
+                ? 'Sürüş · ' +
+                  (vehicles.find((v) => v.id === riding)?.name ?? 'Park edince araç seç')
+                : undefined
+          }
           onRename={onRename}
           onEditCar={onEditCar}
           image={images[bodyType]}

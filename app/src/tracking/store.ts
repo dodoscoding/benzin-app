@@ -1,3 +1,4 @@
+import { beginDrive } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
@@ -11,11 +12,18 @@ let lastPointChange = -Infinity;
 
 export const tripStore: TripStore = {
   addPoint(p) {
-    db.runSync(
-      `INSERT OR IGNORE INTO trip_point (id, time, latitude, longitude, accuracy, speed)
+    const insert = () =>
+      db.runSync(
+        `INSERT OR IGNORE INTO trip_point (id, time, latitude, longitude, accuracy, speed)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [p.id, p.time, p.latitude, p.longitude, p.accuracy, p.speed],
-    );
+        [p.id, p.time, p.latitude, p.longitude, p.accuracy, p.speed],
+      );
+    if (db.getFirstSync('SELECT 1 FROM fleet WHERE riding IS NULL')) {
+      db.withTransactionSync(() => {
+        beginDrive();
+        insert();
+      });
+    } else insert();
     const now = Date.now();
     if (Math.abs(now - lastPointChange) < POINT_CHANGE_MS) return;
     lastPointChange = now;
@@ -30,14 +38,16 @@ export const tripStore: TripStore = {
   closeOpenPoints(trip) {
     db.withTransactionSync(() => {
       if (!trip) {
+        db.runSync('UPDATE fleet SET riding=NULL');
         db.runSync('DELETE FROM trip_point WHERE tripId IS NULL');
         return;
       }
       const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (startedAt, endedAt, distanceKm, averageMovingKmh)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT INTO trip (carId,startedAt, endedAt, distanceKm, averageMovingKmh)
+         VALUES ((SELECT COALESCE(riding,active) FROM fleet), ?, ?, ?, ?)`,
         [trip.startedAt, trip.endedAt, trip.distanceKm, trip.averageMovingKmh],
       );
+      db.runSync('UPDATE fleet SET riding=NULL,nextCar=NULL');
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);
     });
     changed();
@@ -45,7 +55,9 @@ export const tripStore: TripStore = {
 };
 
 export function listTrips(): SavedTrip[] {
-  return db.getAllSync<SavedTrip>('SELECT * FROM trip ORDER BY id DESC');
+  return db.getAllSync<SavedTrip>(
+    'SELECT * FROM trip WHERE carId=(SELECT active FROM fleet) ORDER BY id DESC',
+  );
 }
 
 export function markWidgetSent(at: number): void {

@@ -68,6 +68,23 @@ const STEPS = [
    CREATE TABLE notification_offer (
      id INTEGER PRIMARY KEY CHECK (id = 1)
    );`,
+  `ALTER TABLE car RENAME TO original_car;
+    CREATE TABLE car (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,bodyType TEXT NOT NULL,tankLitres REAL NOT NULL,averageConsumption REAL NOT NULL);
+    INSERT INTO car SELECT * FROM original_car;
+    DROP TABLE original_car;
+    CREATE TABLE fleet (active INTEGER NOT NULL,riding INTEGER,nextCar INTEGER);
+    INSERT INTO fleet VALUES(1,CASE WHEN EXISTS(SELECT 1 FROM trip_point WHERE tripId IS NULL) THEN 1 END,NULL);
+    CREATE TABLE paired_route (uid TEXT PRIMARY KEY,name TEXT NOT NULL,carId INTEGER NOT NULL);
+    ALTER TABLE trip ADD COLUMN carId INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE fill_up ADD COLUMN carId INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE odometer_reading ADD COLUMN carId INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE level_reading ADD COLUMN carId INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE station_question ADD COLUMN carId INTEGER NOT NULL DEFAULT 1;
+    CREATE INDEX trips_by_vehicle ON trip(carId,startedAt);
+    CREATE INDEX points_by_trip ON trip_point(tripId);
+    CREATE INDEX fills_by_vehicle ON fill_up(carId,time);
+    CREATE INDEX readings_by_vehicle ON odometer_reading(carId,time);
+    CREATE INDEX levels_by_vehicle ON level_reading(carId,time);`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

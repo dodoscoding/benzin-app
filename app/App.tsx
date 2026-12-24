@@ -3,7 +3,7 @@ import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
-import { readHistory, saveCar } from './src/db/history';
+import { subscribe, readHistory, saveCar } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped } from './src/stations/notifications';
@@ -15,6 +15,8 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import { stopTracking, forceMoving, startTracking, trackingStatus } from './src/tracking/tracker';
 
+import { FleetScreen } from './src/screens/FleetScreen';
+import { cars, pending, fleet } from './src/db/fleet';
 const STATUS_TEXT = {
   off: 'Takip kapalı',
   limited: 'Konum izni "Her Zaman" olmalı',
@@ -31,8 +33,20 @@ function firstPage() {
 
 export default function App() {
   const [page, setPage] = useState<
-    'car' | 'settingsEdit' | 'setup' | 'editForm' | 'settings' | 'records' | 'debug' | 'failed'
+    | 'car'
+    | 'fleet'
+    | 'addCar'
+    | 'settingsEdit'
+    | 'setup'
+    | 'editForm'
+    | 'settings'
+    | 'records'
+    | 'debug'
+    | 'failed'
   >(firstPage);
+  const [move, setMove] = useState<number>();
+  const [, redraw] = useState(0);
+  useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
   const [busy, setBusy] = useState(false);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
@@ -83,6 +97,19 @@ export default function App() {
     return (
       <CarScreens
         source={storedSource}
+        onFleet={() => {
+          setTap(undefined);
+          setMove(undefined);
+          setPage('fleet');
+        }}
+        waiting={pending().length}
+        riding={fleet().riding}
+        vehicles={cars()}
+        onMove={(trip) => {
+          setTap(undefined);
+          setMove(trip);
+          setPage('fleet');
+        }}
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
@@ -128,6 +155,9 @@ export default function App() {
     );
   }
   const home = () => setPage('car');
+  if (page === 'fleet')
+    return <FleetScreen back={home} add={() => setPage('addCar')} move={move} />;
+  if (page === 'addCar') return <CarForm adding onSaved={home} onExit={() => setPage('fleet')} />;
   if (page === 'failed')
     return (
       <View style={styles.screen}>

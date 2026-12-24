@@ -1,5 +1,6 @@
 import type { FillUp } from 'fuel-engine';
 import { subscribe as onStorageChange } from '../db/changes';
+import { fleet } from '../db/fleet';
 import { db } from '../db/database';
 import { addAnswer, hasTypedFillUp } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
@@ -50,7 +51,9 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
    */
   function expireAndRead() {
     cached ??= {
-      questions: db.getAllSync('SELECT * FROM station_question ORDER BY stoppedAt'),
+      questions: db.getAllSync(
+        'SELECT id,stoppedAt,dueAt,latitude,longitude FROM station_question WHERE carId=(SELECT active FROM fleet) ORDER BY stoppedAt',
+      ),
       latest: db.getFirstSync('SELECT stoppedAt, latitude, longitude FROM latest_stop'),
     };
     const expired = cached.questions.filter(isExpired);
@@ -134,7 +137,12 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   function noticeStop(point: TripPoint) {
     // The points of a trip can be thousands, so they are read only when all else fits.
     if (expireAndRead().latest || !slowAtStation(point, lookup)) return;
-    if (!db.getFirstSync('SELECT id FROM car')) return;
+    if (
+      !db.getFirstSync(
+        'SELECT id FROM car,fleet WHERE id=active AND (riding IS NULL OR riding=active)',
+      )
+    )
+      return;
     const stop = stopShownBy(point, tripStore.openPoints(), lookup);
     if (!stop) return;
     const { stoppedAt, latitude, longitude, leftAt } = stop;
@@ -144,8 +152,8 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     write(() => {
       if (!isSettled(stoppedAt)) {
         id = db.runSync(
-          `INSERT INTO station_question (stoppedAt, dueAt, latitude, longitude)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT INTO station_question (carId, stoppedAt, dueAt, latitude, longitude)
+           VALUES ((SELECT active FROM fleet), ?, ?, ?, ?)`,
           [stoppedAt, dueAt, latitude, longitude],
         ).lastInsertRowId;
       }
@@ -167,7 +175,15 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   } catch (error) {
     console.error('Station questions not read at launch', error); // tracking has to start anyway
   }
-  onStorageChange(closeSettled);
+  let visibleCar = fleet().active;
+  onStorageChange(() => {
+    const id = fleet().active;
+    if (id !== visibleCar) {
+      visibleCar = id;
+      announce();
+    } else cached = undefined;
+    closeSettled();
+  });
 
   return {
     /** Takes a point of the trip in progress, after it was recorded. Its own time decides. */

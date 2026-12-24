@@ -38,10 +38,16 @@ class FuelSnapshotWriter: NSObject {
   @objc static func save(_ text: String) {
     queue.async {
       guard var fields = try? JSONDecoder().decode([String:String].self, from: Data(text.utf8)) else { return }
+      let id = fields.removeValue(forKey:"vehicle") ?? "1"
+      let art = "art." + id
+      if let catalog = fields.removeValue(forKey:"catalog") {
+        let data = Data(catalog.utf8)
+        if FuelSnapshot.read("cars") != data { _ = write(data,to:"cars") }
+      }
       let key = fields["artKey"] ?? ""
       let uri = fields.removeValue(forKey:"photo") ?? ""
       if key.isEmpty {
-        SecItemDelete(FuelSnapshot.query("art") as CFDictionary)
+        SecItemDelete(FuelSnapshot.query(art) as CFDictionary)
       } else if let comma = uri.firstIndex(of: ","),
                 let png = Data(base64Encoded: String(uri[uri.index(after:comma)...])),
                 let image = UIImage(data: png) {
@@ -49,9 +55,9 @@ class FuelSnapshotWriter: NSObject {
         format.scale = 1
         let rect = CGRect(x:0,y:0,width:450,height:300)
         let thumbnail = UIGraphicsImageRenderer(size:rect.size,format:format).pngData { _ in image.draw(in:rect) }
-        _ = write(Data((key+"\n").utf8) + thumbnail, to:"art")
+        _ = write(Data((key+"\n").utf8) + thumbnail, to:art)
       }
-      if let data = try? JSONEncoder().encode(fields), write(data,to:"current") {
+      if let data = try? JSONEncoder().encode(fields), write(data,to:"current."+id) {
         WidgetCenter.shared.reloadTimelines(ofKind:"FuelWidget")
       }
     }
