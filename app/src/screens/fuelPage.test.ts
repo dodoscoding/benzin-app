@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import type { Estimate } from 'fuel-engine';
-import { fuelPageData, fuelDate } from './fuelPage';
+import { fuelPageData, fuelDate, tankPercent } from './fuelPage';
 
 const now = new Date(2026, 11, 22, 12).getTime();
 const estimate: Estimate = {
@@ -86,4 +86,10 @@ it('explains the warnings, with the measured consumption when there is one', () 
   expect(texts({ kind: 'checkEntries', measuredConsumption: null })).toEqual([
     expect.stringContaining('kayıtlı yol yok'),
   ]);
+});
+
+it('rounds the tank percentage the same way everywhere, halves upwards', () => {
+  // 3/8 of this tank is exactly 37.5 %, which multiplying by 100 first would round down.
+  expect(tankPercent((3 / 8) * 21.2, 21.2)).toBe(38);
+  expect(tankPercent(34, 50)).toBe(68);
 });

@@ -9,6 +9,12 @@ export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 export const date = (ms: number) =>
   new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+/** The same time one calendar day earlier. */
+export function dayBefore(now: number) {
+  const day = new Date(now);
+  day.setDate(day.getDate() - 1);
+  return day.getTime();
+}
 export const isHighway = (trip: Drive) => trip.averageMovingKmh >= 60;
 export const road = (trip: Drive) => (isHighway(trip) ? 'Şehir dışı' : 'Şehir içi');
 
@@ -21,10 +27,8 @@ export function tripTimes(trip: Drive) {
 }
 
 export function groupTrips(trips: readonly Drive[], now = Date.now()) {
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
   const todayKey = date(now);
-  const yesterdayKey = date(yesterday.getTime());
+  const yesterdayKey = date(dayBefore(now));
   const groups = new Map<string, Drive[]>();
   for (const trip of [...trips].sort((a, b) => b.startedAt - a.startedAt)) {
     const key = date(trip.startedAt);

@@ -322,3 +322,59 @@ it('gives the screens an estimate that follows every change and survives a resta
   const next = (await launch()).storedSource;
   expect(fuelState(next.read()).estimate.fuel?.litres).toBe(driven);
 });
+
+it('knows the level from the first full fill-up of a new car, not from a partial one', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const state = () => fuelState(s.storedSource.read());
+  expect(state()).toMatchObject({ estimate: { fuel: null }, updatedAt: null });
+
+  s.storedSource.addFillUp({ time: now - HOUR, litres: 10, full: false });
+  expect(state()).toMatchObject({ estimate: { fuel: null }, updatedAt: now - HOUR });
+
+  s.storedSource.addFillUp({ time: now, litres: 20, full: true });
+  expect(state().estimate.fuel).toMatchObject({ litres: 50, rangeKm: 690 });
+});
+
+it('gives a new car with a level the matching litres, also after a restart', async () => {
+  const s = await launch();
+  expect(s.saveCarAndLevel(car, 0.25)).toBeNull();
+  expect(fuelState(s.storedSource.read()).estimate.fuel?.litres).toBe(12.5);
+  const next = await launch();
+  expect(next.readHistory()?.levelReadings).toEqual([{ id: 1, time: now, level: 0.25 }]);
+  expect(fuelState(next.storedSource.read()).estimate.fuel?.litres).toBe(12.5);
+});
+
+it('leaves the level unknown without a choice, until one is entered later', async () => {
+  const s = await launch();
+  expect(s.saveCarAndLevel(car, null)).toBeNull();
+  const fuel = () => fuelState(s.storedSource.read()).estimate.fuel;
+  expect(fuel()).toBeNull();
+  expect(s.readHistory()?.levelReadings).toEqual([]);
+
+  expect(s.saveCarAndLevel(car, 0)).toBeNull(); // "Boş"
+  expect(fuel()).toMatchObject({ litres: 0, rangeKm: 0 });
+});
+
+it('keeps the level for after the unusual values are confirmed', async () => {
+  const s = await launch();
+  const unusual = { ...car, tankLitres: 200 };
+  expect(s.saveCarAndLevel(unusual, 0.5)).toBe('unusualValues');
+  expect(s.readHistory()).toBeNull();
+  expect(s.saveCarAndLevel(unusual, 0.5, true)).toBeNull();
+  expect(fuelState(s.storedSource.read()).estimate.fuel?.litres).toBe(100);
+});
+
+it('says so when only the car could be saved, and saving again adds one reading', async () => {
+  const s = await launch();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  sqlite.exec(`CREATE TRIGGER full_disk BEFORE INSERT ON level_reading
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  expect(s.saveCarAndLevel(car, 0.5)).toBe('levelNotSaved');
+  expect(s.readHistory()).toMatchObject({ car, levelReadings: [] });
+
+  sqlite.exec('DROP TRIGGER full_disk');
+  expect(s.saveCarAndLevel(car, 0.5)).toBeNull();
+  expect(s.readHistory()?.levelReadings).toHaveLength(1);
+  log.mockRestore();
+});

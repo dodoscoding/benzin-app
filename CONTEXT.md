@@ -36,6 +36,14 @@ _Avoid_: Progress bar, slider, fuel gauge (the dial is on the fuel page)
 The page with the fuel dial and everything behind the estimate, opened by tapping the range on the main screen.
 _Avoid_: Range view, menzil screen, variant B
 
+**Fuel dial**:
+The round gauge on the fuel page. It shows the range, the fuel level and the fuel margin, with a mark at the estimated level.
+_Avoid_: Tank bar (that is on the main screen), speedometer
+
+**Fuel margin**:
+The lowest and highest fuel level the estimate allows. It covers doubt about the fuel in the tank only, so it is not the span.
+_Avoid_: Span (that is in km and also covers consumption), error, tolerance
+
 **Car image**:
 The picture that stands for the user's car. Version one uses a side view for each body type. The longer-term goal is a picture of the exact model.
 _Avoid_: Avatar, vehicle photo

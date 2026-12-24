@@ -1,11 +1,10 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { SafeAreaView } from 'react-native';
+import { Alert, SafeAreaView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
 import { FuelScreen } from './FuelScreen';
-import { PreviewDial } from './PreviewDial';
 import { MainScreen } from './MainScreen';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
@@ -32,6 +31,7 @@ export function CarScreens({
   questions,
   tap,
   onFillUpTyped,
+  onEnterLevel,
   onExit,
 }: {
   source: HistorySource;
@@ -40,6 +40,8 @@ export function CarScreens({
   tap?: TappedQuestion;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
+  /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
+  onEnterLevel?: () => void;
   onExit: () => void;
 }) {
   const c = useColors();
@@ -72,15 +74,12 @@ export function CarScreens({
       <StatusBar style="auto" />
       {page === 'trips' ? (
         <TripsScreen trips={trips} back={back} onSetExcluded={source.setNotMyCar} />
-      ) : page === 'fuel' || !fuel || updatedAt === null ? (
-        // The main screen can't show an unknown level yet, so the fuel page stands in for it.
+      ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}
           tankLitres={tankLitres}
           fillUps={history.fillUps}
-          Dial={PreviewDial}
-          cards={page === 'fuel' ? undefined : cards}
-          back={page === 'fuel' ? back : onExit}
+          back={back}
           {...buttons}
         />
       ) : (
@@ -88,13 +87,13 @@ export function CarScreens({
           name={name}
           image={images[bodyType]}
           updatedAt={updatedAt}
-          level={fuel.litres}
+          fuel={fuel}
           capacity={tankLitres}
-          rangeKm={fuel.rangeKm}
           lastTrip={latestTrip(trips)}
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
+          onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
           {...buttons}
         />

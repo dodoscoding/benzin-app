@@ -19,13 +19,24 @@ const STATUS_TEXT = {
   on: 'Takip açık',
 };
 
+/** The main screen once a car is saved, otherwise the test page, which also shows a failed read. */
+function firstPage(): { page?: 'car'; error: string } {
+  try {
+    return { page: readHistory() ? 'car' : undefined, error: '' };
+  } catch (e) {
+    return { error: String(e) };
+  }
+}
+
 export default function App() {
-  const [page, setPage] = useState<'car' | 'carForm'>();
+  const [first] = useState(firstPage);
+  // 'levelForm' is the car form as opened from the main screen, which it returns to.
+  const [page, setPage] = useState<'car' | 'carForm' | 'levelForm' | undefined>(first.page);
   const [tap, setTap] = useState<TappedQuestion>();
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(first.error);
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());
@@ -72,11 +83,18 @@ export default function App() {
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
+        onEnterLevel={() => {
+          setTap(undefined); // else it opens its form again on the way back
+          setPage('levelForm');
+        }}
         onExit={leave}
       />
     );
   }
-  if (page === 'carForm') return <CarForm onSaved={() => setPage('car')} onExit={leave} />;
+  if (page === 'carForm' || page === 'levelForm') {
+    const onExit = page === 'levelForm' ? () => setPage('car') : leave;
+    return <CarForm onSaved={() => setPage('car')} onExit={onExit} />;
+  }
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =

@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from './colors';
-import { TankBar, useReducedMotion } from './TankBar';
-import { clock, date, number, type Drive, isHighway } from './trips';
+import type { Fuel } from 'fuel-engine';
+import { TankBar } from './TankBar';
+import { useReducedMotion } from './useReducedMotion';
+import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
 import { useLocalDay } from './useLocalDay';
-import { rangeDisplay } from './main';
+import { fuelDisplay, updateText } from './main';
 
 const paths = {
   pump: 'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',
@@ -173,28 +175,30 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 type Props = Entries & {
   name: string;
   image: ImageSourcePropType;
-  updatedAt: number;
-  level: number;
+  updatedAt: number | null;
+  /** Null when the fuel level is unknown. */
+  fuel: Pick<Fuel, 'litres' | 'rangeKm'> | null;
   capacity: number;
-  rangeKm: number;
   lastTrip?: Drive;
   /** Station questions. They go below the range, so the car and the tank bar stay in view. */
   cards?: ReactNode;
   onTrips: () => void;
   onFuel: () => void;
+  /** Offered while the fuel level is unknown. */
+  onEnterLevel: () => void;
   onExitPreview?: () => void;
 };
 export function MainScreen({
   name,
   image,
   updatedAt,
-  level,
+  fuel,
   capacity,
-  rangeKm,
   lastTrip,
   cards,
   onTrips,
   onFuel,
+  onEnterLevel,
   onFill,
   onReading,
   onExitPreview,
@@ -202,12 +206,11 @@ export function MainScreen({
   const c = useColors();
   const reduced = useReducedMotion();
   const [slosh, setSlosh] = useState(false);
-  const { low, km } = rangeDisplay(rangeKm);
+  const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const updated = updateText(updatedAt, now);
   const day = lastTrip && date(lastTrip.startedAt);
-  const when = day === date(now) ? 'bugün' : day === date(yesterday.getTime()) ? 'dün' : day;
+  const when = day === date(now) ? 'bugün' : day === date(dayBefore(now)) ? 'dün' : day;
   return (
     <ScrollView
       contentContainerStyle={s.page}
@@ -233,44 +236,66 @@ export function MainScreen({
         >
           {name}
         </Text>
-        <Text style={[s.small, { color: c.muted }]}>Güncelleme {clock(updatedAt)}</Text>
+        {updated && <Text style={[s.small, { color: c.muted }]}>{updated}</Text>}
       </Pressable>
       <CarSlides image={image} reduced={reduced} />
       <TankBar
-        level={level}
+        litres={fuel?.litres ?? null}
         capacity={capacity}
         low={low}
         reduced={reduced}
         onSideways={setSlosh}
       />
       <View style={s.amounts}>
-        <Text style={[s.strong, { color: c.text }]}>{number(level, 1)} L kaldı</Text>
-        <Text style={[s.text, { color: c.muted }]}>{number(capacity - level, 1)} L boş</Text>
+        {litres && (
+          <>
+            <Text style={[s.strong, { color: c.text }]}>{litres.left}</Text>
+            <Text style={[s.text, { color: c.muted }]}>{litres.empty}</Text>
+          </>
+        )}
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={'Tahmini menzil yaklaşık ' + km + ' km'}
+        accessibilityLabel={
+          km === null ? 'Yakıt seviyesi bilinmiyor' : 'Tahmini menzil yaklaşık ' + km + ' km'
+        }
         accessibilityHint="Yakıt ayrıntısını açar"
         onPress={onFuel}
         style={({ pressed }) => [s.go, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
       >
-        <Text style={[s.text, { flex: 1, color: c.text }]}>Tahmini menzil</Text>
-        <Text
-          style={{
-            color: low ? c.amber : c.text,
-            fontSize: 25,
-            fontWeight: '600',
-            letterSpacing: -0.75,
-            fontVariant: ['tabular-nums'],
-            transform: [{ scaleX: 1.2 }],
-            marginHorizontal: 10,
-          }}
-        >
-          ~{number(km)}
-          <Text style={{ fontSize: 14, fontWeight: '500', letterSpacing: 0 }}> km</Text>
+        <Text style={[s.text, { flex: 1, color: c.text }]}>
+          {km === null ? 'Yakıt seviyesi bilinmiyor' : 'Tahmini menzil'}
         </Text>
+        {km !== null && (
+          <Text
+            style={{
+              color: low ? c.amber : c.text,
+              fontSize: 25,
+              fontWeight: '600',
+              letterSpacing: -0.75,
+              fontVariant: ['tabular-nums'],
+              transform: [{ scaleX: 1.2 }],
+              marginHorizontal: 10,
+            }}
+          >
+            ~{number(km)}
+            <Text style={{ fontSize: 14, fontWeight: '500', letterSpacing: 0 }}> km</Text>
+          </Text>
+        )}
         <Icon name="next" size={17} color={c.muted} />
       </Pressable>
+      {fuel === null && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEnterLevel}
+          style={({ pressed }) => [
+            s.level,
+            { backgroundColor: c.accent, opacity: pressed ? 0.65 : 1 },
+          ]}
+        >
+          <Text style={[s.strong, { color: c.onAccent }]}>Seviyeyi gir</Text>
+        </Pressable>
+      )}
       {cards}
       <View style={s.last}>
         {lastTrip ? (
@@ -324,6 +349,13 @@ const s = StyleSheet.create({
     minHeight: 56,
     borderTopWidth: 1,
     borderBottomWidth: 1,
+  },
+  level: {
+    minHeight: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
   },
   last: {
     flexDirection: 'row',

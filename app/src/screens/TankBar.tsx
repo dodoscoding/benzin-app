@@ -1,34 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, View, type GestureResponderEvent } from 'react-native';
+import { AppState, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
-import { number } from './trips';
+import { tankDisplay } from './main';
 import { createLiquid, FULL, HEIGHT, settled, splash, step, wave } from './tank';
 
-export function useReducedMotion() {
-  const [reduced, setReduced] = useState<boolean>();
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
-      if (active) setReduced(value);
-    });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => {
-      active = false;
-      sub.remove();
-    };
-  }, []);
-  return reduced;
-}
-
 export function TankBar({
-  level,
+  litres,
   capacity,
   low,
   reduced,
   onSideways,
 }: {
-  level: number;
+  /** Null when unknown: the bar is empty, with no percentage. */
+  litres: number | null;
   capacity: number;
   low: boolean;
   reduced?: boolean;
@@ -38,8 +23,7 @@ export function TankBar({
   const c = useColors();
   const fill = low ? c.amber : c.accent,
     onFill = low ? c.onAmber : c.onAccent;
-  const target = Math.min(1, Math.max(0, level / capacity));
-  const percent = Math.round(target * 100);
+  const { target, percent, label } = tankDisplay(litres, capacity);
   const [width, setWidth] = useState(0);
   const [liquid] = useState(createLiquid);
   const touch = useRef<{
@@ -55,7 +39,9 @@ export function TankBar({
     // With Reduce Motion the liquid rests until it is touched.
     const idle = !reduced && target > 0 && target < FULL;
     let last = 0,
-      raf = 0;
+      raf = 0,
+      // Not yet 'active' at launch, or for a whole drive when iOS starts the app in the background.
+      active = AppState.currentState === 'active';
     const animate = (ms: number) => {
       if (!last) last = ms - 17;
       const steps = Math.min(6, Math.floor((ms - last) * 0.06));
@@ -74,15 +60,25 @@ export function TankBar({
       raf = moving ? requestAnimationFrame(animate) : 0;
     };
     const start = () => {
-      if (raf) return;
+      if (raf || !active) return;
       last = 0;
       raf = requestAnimationFrame(animate);
     };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const appState = AppState.addEventListener('change', (state) => {
+      active = state === 'active';
+      if (active) start();
+      else stop();
+    });
     play.current = start;
     start();
     return () => {
       play.current = null;
-      cancelAnimationFrame(raf);
+      appState.remove();
+      stop();
     };
   }, [target, width, reduced, liquid]);
 
@@ -116,7 +112,7 @@ export function TankBar({
         fontWeight="600"
         fontSize={56}
       >
-        {'%' + percent}
+        {percent}
       </Text>
     </G>
   );
@@ -124,7 +120,7 @@ export function TankBar({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={'Depo yüzde ' + percent + ' dolu, ' + number(level, 1) + ' litre'}
+      accessibilityLabel={label}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height: HEIGHT, borderRadius: 38, overflow: 'hidden', backgroundColor: c.panel }}
       // Touch events, because React Native does not send pointer events on iOS.

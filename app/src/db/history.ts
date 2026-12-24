@@ -170,3 +170,18 @@ export const levelReadings = entries<LevelReading, LevelProblem>(
   ['time', 'level'],
   (reading) => levelProblem(reading, Date.now()),
 );
+
+/**
+ * Saves the car, then a chosen level as a level reading with the time of saving. 'levelNotSaved'
+ * means only the car was saved, so saving again is safe.
+ */
+export function saveCarAndLevel(car: SavedCar, level: number | null, confirmed = false) {
+  const problem = saveCar(car, confirmed);
+  if (problem || level === null) return problem;
+  try {
+    if (!levelReadings.add({ time: Date.now(), level })) return null;
+  } catch (e) {
+    console.error('Level not saved', e);
+  }
+  return 'levelNotSaved' as const;
+}

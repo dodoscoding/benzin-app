@@ -1,36 +1,24 @@
-import { useMemo, type ComponentType, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Estimate, Fuel } from 'fuel-engine';
+import type { Estimate } from 'fuel-engine';
 import { EntryButtons, Icon } from './MainScreen';
+import { FuelDial } from './FuelDial';
 import { useColors } from './colors';
 import { useLocalDay } from './useLocalDay';
-import { fuelDate, fuelPageData } from './fuelPage';
+import { fuelDate, fuelPageData, tankPercent } from './fuelPage';
 import type { Fill } from './entries';
 import { number } from './trips';
 
-export type DialProps = { fuel: Fuel; tankLitres: number };
 type Props = {
   estimate: Estimate;
   tankLitres: number;
   fillUps: readonly Fill[];
-  Dial: ComponentType<DialProps>;
-  /** Station questions, when this page stands in for the main screen. */
-  cards?: ReactNode;
   back: () => void;
   onFill: () => void;
   onReading: () => void;
 };
 
-export function FuelScreen({
-  estimate,
-  tankLitres,
-  fillUps,
-  Dial,
-  cards,
-  back,
-  onFill,
-  onReading,
-}: Props) {
+export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onReading }: Props) {
   const c = useColors();
   const now = useLocalDay();
   const data = useMemo(() => fuelPageData(estimate, fillUps, now), [estimate, fillUps, now]);
@@ -56,23 +44,22 @@ export function FuelScreen({
         contentContainerStyle={s.content}
         ListHeaderComponent={
           <>
-            {cards}
-            {fuel ? (
-              <View
-                accessible
-                accessibilityLabel={
-                  'Tahmini menzil ' +
-                  number(fuel.rangeKm) +
-                  ' kilometre, depo yüzde ' +
-                  Math.round((fuel.litres / tankLitres) * 100) +
-                  ' dolu, ' +
-                  number(fuel.litres, 1) +
-                  ' litre'
-                }
-              >
-                <Dial fuel={fuel} tankLitres={tankLitres} />
-              </View>
-            ) : null}
+            <View
+              accessible={fuel !== null}
+              accessibilityLabel={
+                fuel
+                  ? 'Tahmini menzil ' +
+                    number(fuel.rangeKm) +
+                    ' kilometre, depo yüzde ' +
+                    tankPercent(fuel.litres, tankLitres) +
+                    ' dolu, ' +
+                    number(fuel.litres, 1) +
+                    ' litre'
+                  : undefined
+              }
+            >
+              <FuelDial fuel={fuel} tankLitres={tankLitres} />
+            </View>
             <View style={s.span}>
               <Text style={[s.title, { fontSize: 19, color: c.text, textAlign: 'center' }]}>
                 {data.span ?? 'Yakıt seviyesi bilinmiyor'}

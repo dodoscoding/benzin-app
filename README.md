@@ -51,7 +51,7 @@ cd app
 npx expo run:ios --device
 ```
 
-1. Open FueLLog and tap **Takibi başlat** (Start tracking). Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
+1. Open FueLLog and tap **Takibi başlat** (Start tracking) on the **Sürüş testi** page. If a car is already saved, the app opens on the main screen, so hold the car name to get there. Allow motion access and set location access to **Always**. **Takip açık** means tracking is on.
 2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget before opening FueLLog, then compare the saved distance with the change on your trip meter.
 
@@ -59,7 +59,7 @@ The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) descr
 
 ### Use your own car
 
-Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. The fuel level is unknown until you add a full fill-up, so the fuel page stands in for the main screen until then. Hold the car name to go back. **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
+Open **Sürüş testi → Aracım**. The first time, enter the car's name, tank size and average consumption, and pick its body type. You can also set the fuel level from your car's gauge, or leave it out. While it is unknown, the main screen says so and shows no range. Tap **Seviyeyi gir** to enter it later, or add a full fill-up, which makes it known. Once a car is saved, the app opens on the main screen. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. This form is temporary until the setup screen (#17) replaces it.
 
 After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
 
@@ -67,11 +67,11 @@ Entries are saved on the phone. They can't be changed or deleted in the app yet,
 
 ### Preview the main screen
 
-Rebuild the iOS development app after installing dependencies so it includes `react-native-svg` and `expo-notifications`. Open **Sürüş testi → Ana ekranı dene** and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg` and `expo-notifications`. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
-Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The preview's history is a sample kept in memory, and the dial is temporary until #13 is finished. Changes last until you leave the preview. No sample entries are written to the drive database.
+Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The preview's history is a sample kept in memory. The preview can't save an entered level, so **Seviyeyi gir** only says so there. Changes last until you leave the preview. No sample entries are written to the drive database.
 
 ### Preview the trips screen
 

@@ -2,6 +2,10 @@ import type { Estimate, Warning } from 'fuel-engine';
 import type { Fill } from './entries';
 import { date, number } from './trips';
 
+/** The percentage in the tank. Divides first, so that a level of an exact half isn't rounded down. */
+export const tankPercent = (litres: number, tankLitres: number) =>
+  Math.round(Math.min(100, Math.max(0, (litres / tankLitres) * 100)));
+
 export function fuelDate(time: number, now: number) {
   if (date(time) === date(now)) return 'Bugün';
   const d = new Date(time);
