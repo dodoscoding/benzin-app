@@ -23,3 +23,6 @@ export function rangeDropped() {
 
 /** Tutorial page 1: the trip is saved. */
 export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
+
+/** Tutorial page 3: the widget opens. */
+export const widgetOpened = () => impact(Haptics.ImpactFeedbackStyle.Light);

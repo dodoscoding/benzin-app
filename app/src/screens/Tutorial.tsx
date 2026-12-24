@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColors } from './colors';
 import { tutorialButtons } from './pages';
 import { drivePage } from './TutorialDrive';
+import { widgetPage } from './TutorialWidget';
 
 export type TutorialPage = {
   title: string;
@@ -27,7 +28,7 @@ export type ExampleProps = {
 };
 
 // In the order they are read.
-const PAGES: TutorialPage[] = [drivePage];
+const PAGES: TutorialPage[] = [drivePage, widgetPage];
 
 /** What all pages share: the dots, "Örnek", "Geç", scrolling and the button at the bottom. */
 export function Tutorial({
