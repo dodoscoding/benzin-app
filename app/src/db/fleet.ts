@@ -9,10 +9,15 @@ export function fleet() {
   );
 }
 export function cars() {
-  return db.getAllSync<{ id: number; name: string }>('SELECT id,name FROM car ORDER BY id');
+  return db.getAllSync<{ id: number; name: string }>(
+    'SELECT id,name FROM car WHERE archived=0 ORDER BY id',
+  );
 }
 export function selectCar(id: number) {
-  db.runSync('UPDATE fleet SET active=? WHERE EXISTS(SELECT 1 FROM car WHERE id=?)', [id, id]);
+  db.runSync(
+    'UPDATE fleet SET active=? WHERE EXISTS(SELECT 1 FROM car WHERE id=? AND archived=0)',
+    [id, id],
+  );
   changed();
 }
 export function chooseNext(id: number | null) {
@@ -85,8 +90,41 @@ export function resolvePendingDrive(id: number, now = Date.now()) {
   )?.time;
   if (first == null || now < first || now - first > 120000) return;
   const result = db.runSync(
-    'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=?)',
+    'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=? AND archived=0)',
     [id, id],
   );
   if (result.changes) changed();
+}
+
+export function removedCars() {
+  return db.getAllSync<{ id: number; name: string }>(
+    'SELECT id,name FROM car WHERE archived=1 ORDER BY id',
+  );
+}
+
+export function removeCar(id: number) {
+  if (!cars().some((c) => c.id === id) || fleet().riding === id) return false;
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE car SET archived=1 WHERE id=?', [id]);
+    db.runSync('DELETE FROM paired_route WHERE carId=?', [id]);
+    db.runSync('UPDATE fleet SET nextCar=NULL WHERE nextCar=?', [id]);
+    // Reserve a fresh ID for setup when the garage is empty. Never reuse a history.
+    db.runSync(
+      `UPDATE fleet SET active=COALESCE(
+      (SELECT MIN(id) FROM car WHERE archived=0),
+      (SELECT MAX(id)+1 FROM car)) WHERE active=?`,
+      [id],
+    );
+  });
+  changed();
+  return true;
+}
+
+export function restoreCar(id: number) {
+  if (!removedCars().some((c) => c.id === id)) return;
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE car SET archived=0 WHERE id=?', [id]);
+    db.runSync('UPDATE fleet SET active=?', [id]);
+  });
+  changed();
 }

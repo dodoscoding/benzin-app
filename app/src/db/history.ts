@@ -45,7 +45,7 @@ export function readHistory(): SavedHistory | null {
 export function loadHistory(id = fleet().active): SavedHistory | null {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const car = db.getFirstSync<SavedCar>(
-    `SELECT name, bodyType, tankLitres, averageConsumption FROM car WHERE id=${id}`,
+    `SELECT name, bodyType, tankLitres, averageConsumption FROM car WHERE archived=0 AND id=${id}`,
   );
   if (!car) return null;
   const trips = db

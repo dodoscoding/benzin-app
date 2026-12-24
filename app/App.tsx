@@ -183,7 +183,7 @@ export default function App() {
   }
   const home = () => setPage('car');
   if (page === 'fleet')
-    return <FleetScreen back={home} add={() => setPage('addCar')} move={move} />;
+    return <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
   if (page === 'addCar') return <CarForm adding onSaved={home} onExit={() => setPage('fleet')} />;
   if (page === 'failed')
     return (

@@ -35,6 +35,14 @@ function publishWidget() {
       return;
     }
     const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
+    for (const id of sent.keys()) {
+      if (!vehicles.some((v) => v.id === id)) sent.delete(id);
+    }
+    if (!vehicles.length) {
+      bridge.emptyGarage();
+      lastActive = undefined;
+      return;
+    }
     for (const { id } of vehicles) {
       const data = snapshot(id === active ? readHistory() : loadHistory(id), savedFinish(id));
       const previous = sent.get(id);

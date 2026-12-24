@@ -1,3 +1,4 @@
+import { removedCars, restoreCar } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
 import { findCar } from '../garage/garage';
 import { useState } from 'react';
@@ -158,6 +159,22 @@ export function CarForm({
               ? 'Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.'
               : 'Aracına bir isim ver. Depo ve tüketim bilgilerini modelden otomatik doldurabilirsin.'}
           </Text>
+          {!onExit &&
+            removedCars().map((vehicle) => (
+              <Pressable
+                key={vehicle.id}
+                accessibilityRole="button"
+                style={{ paddingVertical: 12 }}
+                onPress={() => {
+                  restoreCar(vehicle.id);
+                  onSaved();
+                }}
+              >
+                <Text style={{ color: c.accent }}>
+                  {vehicle.name} · #{vehicle.id} aracını geri getir
+                </Text>
+              </Pressable>
+            ))}
           {finish && <GarageImage finish={finish} />}
           <Pressable
             accessibilityRole="button"

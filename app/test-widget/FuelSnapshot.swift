@@ -127,8 +127,9 @@ class FuelSnapshotWriter: NSObject {
     return status == errSecSuccess
   }
   @objc static func shortcutVehicle() -> String? {
-    guard let id = UserDefaults.standard.string(forKey:"shortcutVehicle"),
-      Activity<DriveAttributes>.activities.contains(where: { $0.content.state.vehicle == id }) else { return nil }
+    guard #available(iOS 17.0, *), let id = UserDefaults.standard.string(forKey:"shortcutVehicle"),
+      Activity<DriveAttributes>.activities.contains(where: { $0.content.state.vehicle == id }),
+      Vehicle.all().contains(where: { $0.id == id }) else { return nil }
     return id
   }
   private static let alertKey = "benzin.connected.car"
@@ -218,6 +219,15 @@ class FuelSnapshotWriter: NSObject {
           await notify(id,fields)
         }
       }
+    }
+  }
+  @objc static func emptyGarage() {
+    queue.async {
+      vehicle = ""
+      _ = write(Data("[]".utf8),to:"cars")
+      SecItemDelete(FuelSnapshot.query("active") as CFDictionary)
+      refresh()
+      WidgetCenter.shared.reloadAllTimelines()
     }
   }
   @objc static func activate(_ id:String) {

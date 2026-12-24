@@ -1,3 +1,4 @@
+import { stopTracking } from '../tracking/tracker';
 import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
 import { useEffect, useReducer } from 'react';
 import {
@@ -21,6 +22,9 @@ import {
   fleet,
   pairRoute,
   pending,
+  removeCar,
+  removedCars,
+  restoreCar,
   selectCar,
   unpair,
 } from '../db/fleet';
@@ -74,6 +78,37 @@ export function FleetScreen({
       <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{name}</Text>
     </Pressable>
   );
+  function remove(id: number, name: string) {
+    const last = all.length === 1;
+    Alert.alert(
+      name + ' · #' + id + ' kaldırılsın mı?',
+      'Eşleştirmeler kaldırılır. Yakıt ve sürüş geçmişin korunur. Aracı daha sonra geri getirebilirsin.' +
+        (last ? ' Son araç kaldırılınca takip durur ve araç ekleme ekranı açılır.' : ''),
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Aracı kaldır',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              if (!removeCar(id)) {
+                Alert.alert('Devam eden sürüşün aracı kaldırılamaz.');
+                return;
+              }
+              if (!cars().length) {
+                void stopTracking().catch(() =>
+                  Alert.alert('Takip durdurulamadı. Ayarlardan kontrol et.'),
+                );
+                back();
+              }
+            } catch {
+              Alert.alert('Araç kaldırılamadı. Tekrar dene.');
+            }
+          },
+        },
+      ],
+    );
+  }
   function link(id: number) {
     const device = audioRoute();
     if (!device || device.uid !== route?.uid) {
@@ -212,10 +247,28 @@ export function FleetScreen({
                   {route &&
                     !routes.some((r) => r.carId === v.id && r.uid === route.uid) &&
                     button(route.name + ' ile eşleştir', () => link(v.id))}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => remove(v.id, v.name)}
+                    style={{ minHeight: 44, justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
+                  </Pressable>
                 </>
               )}
             </View>
           ))}
+        {!move && removedCars().length > 0 && (
+          <View style={card}>
+            <Text style={title}>Kaldırılan araçlar</Text>
+            {removedCars().map((v) =>
+              button(v.name + ' · #' + v.id + ' geri getir', () => {
+                restoreCar(v.id);
+                back();
+              }),
+            )}
+          </View>
+        )}
         {!move && (
           <Text style={detail}>
             Her araç için bir Benzin widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın

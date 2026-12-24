@@ -85,6 +85,7 @@ const STEPS = [
     CREATE INDEX fills_by_vehicle ON fill_up(carId,time);
     CREATE INDEX readings_by_vehicle ON odometer_reading(carId,time);
     CREATE INDEX levels_by_vehicle ON level_reading(carId,time);`,
+  `ALTER TABLE car ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

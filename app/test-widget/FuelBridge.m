@@ -40,6 +40,9 @@ RCT_EXPORT_METHOD(connected:(NSString *)value) {
   Class writer = NSClassFromString(@"FuelSnapshotWriter");
   [writer performSelectorOnMainThread:@selector(connected:) withObject:value waitUntilDone:NO];
 }
+RCT_EXPORT_METHOD(emptyGarage) {
+  [NSClassFromString(@"FuelSnapshotWriter") performSelectorOnMainThread:@selector(emptyGarage) withObject:nil waitUntilDone:NO];
+}
 RCT_EXPORT_METHOD(activate:(NSString *)value) {
   Class writer = NSClassFromString(@"FuelSnapshotWriter");
   if (writer) [writer performSelectorOnMainThread:@selector(activate:) withObject:value waitUntilDone:NO];

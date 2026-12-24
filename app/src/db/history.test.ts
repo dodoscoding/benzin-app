@@ -493,3 +493,36 @@ it('keeps an older unassigned trip for manual review', async () => {
   s.resolvePendingDrive(1, now + 121000);
   expect(s.fleet().riding).toBe(0);
 });
+
+it('removes the active car, its pairing and next drive choice but preserves its history', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, 0.5);
+  s.pairRoute(2, { uid: 'usb', name: 'USB' });
+  s.chooseNext(2);
+  expect(s.removeCar(2)).toBe(true);
+  expect(s.cars().map((v) => v.id)).toEqual([1]);
+  expect(s.fleet()).toMatchObject({ active: 1, nextCar: null });
+  expect(s.bindings()).toEqual([]);
+  expect(s.loadHistory(2)).toBeNull();
+  s.restoreCar(2);
+  expect(s.readHistory()?.levelReadings[0].level).toBe(0.5);
+});
+it('last car removal leaves a clean setup without overwriting archived records', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  expect(s.removeCar(1)).toBe(true);
+  expect(s.readHistory()).toBeNull();
+  expect(s.saveCar({ ...car, name: 'Second' })).toBeNull();
+  expect(s.cars()).toEqual([{ id: 2, name: 'Second' }]);
+  expect(s.removedCars()).toEqual([{ id: 1, name: car.name }]);
+  s.restoreCar(1);
+  expect(s.readHistory()?.car.name).toBe(car.name);
+});
+it('refuses removal of a car while recording its drive', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.removeCar(1)).toBe(false);
+  expect(s.fleet().riding).toBe(1);
+});

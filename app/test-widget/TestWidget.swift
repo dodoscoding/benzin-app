@@ -41,7 +41,7 @@ struct Entry: TimelineEntry {
   var percent = ""
   var low = false
   var car: UIImage?
-  var style = "sedan"
+  var gauge: GaugeArtwork?
   var stamp = ""
   var updated = ""
 }
@@ -54,7 +54,7 @@ struct Provider: AppIntentTimelineProvider {
   var fallbackIndex = 0
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
-          fraction:0.59,percent:"%59",car:UIImage(named:"sedan").map(centeredCar))
+          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",fraction:0.59,low:false))
   }
   func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
     let entry = read(configuration)
@@ -66,58 +66,84 @@ struct Provider: AppIntentTimelineProvider {
   func read(_ configuration: PickVehicle) -> Entry {
     let cars = Vehicle.all()
     let fallback = cars.indices.contains(fallbackIndex) ? cars[fallbackIndex].id : nil
-    guard let id = configuration.vehicle?.id ?? fallback else {
+    let selected = (configuration.vehicle?.id).flatMap { value in cars.first(where: { $0.id == value })?.id }
+    guard let id = selected ?? fallback else {
       return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle")
     }
     return readVehicle(id, name:configuration.vehicle?.name)
   }
-  func readVehicle(_ id:String, name:String?) -> Entry {
+  func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
       else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç") }
     var car: UIImage?
-    if let key = d["artKey"], !key.isEmpty {
+    if photo, let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
       if let art = FuelSnapshot.read("art."+id), art.starts(with:prefix) {
         car = UIImage(data:Data(art.dropFirst(prefix.count)))
       }
     }
-    if car == nil, let body = d["body"], !body.isEmpty {
+    if photo, car == nil, let body = d["body"], !body.isEmpty {
       car = UIImage(named:body)
     }
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:car.map(centeredCar),style:d["body"] ?? "sedan",stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
+                 low:d["low"] == "yes",car:car.map(centeredCar),gauge:photo ? nil : GaugeArtwork(style:d["body"] ?? "sedan",fraction:Double(d["fraction"] ?? ""),low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
+  }
+}
+
+// Compose the two gauge layers once, before WidgetKit archives the view.
+// Keep the full garage photo out of the home and lock screen timelines.
+struct GaugeArtwork {
+  let light: UIImage?
+  let dark: UIImage?
+
+  init(style: String, fraction: Double?, low: Bool) {
+    let body = ["sedan", "hatchback", "suv"].contains(style) ? style : "sedan"
+    let level = min(1, max(0, fraction ?? 0))
+    func render(_ theme: String) -> UIImage? {
+      guard let empty = UIImage(named: body + "-empty-" + theme) else { return nil }
+      let full = UIImage(named: body + (low ? "-low" : "-full-" + theme))
+      let size = CGSize(width: 150, height: 150 * empty.size.height / empty.size.width)
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      return UIGraphicsImageRenderer(size:size, format:format).image { renderer in
+        let bounds = CGRect(origin:.zero, size:size)
+        empty.draw(in:bounds)
+        guard level > 0, let full else { return }
+        renderer.cgContext.clip(to:CGRect(x:0,y:size.height*(1-level),width:size.width,height:size.height*level))
+        full.draw(in:bounds)
+      }
+    }
+    light = render("light")
+    dark = render("dark")
   }
 }
 
 struct FuelView: View {
-  @Environment(\.widgetFamily) var family
-  @Environment(\.colorScheme) var scheme
-  @Environment(\.widgetRenderingMode) var mode
   let entry: Entry
+  let small: Bool
+  let dark: Bool
   var body: some View {
-    let small = family == .systemSmall
-    let dark = scheme == .dark
-    let look = dark ? "dark" : "light"
     let ink = dark ? Color(red:0.945,green:0.96,blue:0.98) : Color(red:0.07,green:0.10,blue:0.14)
     let blue = dark ? Color(red:0.25,green:0.64,blue:1) : Color(red:0.04,green:0.39,blue:0.84)
     let amber = dark ? Color.orange : Color(red:0.66,green:0.35,blue:0)
     let digits = entry.range.replacingOccurrences(of:" km",with:"")
-    let width: CGFloat = small ? 128 : digits.count > 5 ? 116 : 158
+    let width: CGFloat = small ? 120 : digits.count > 5 ? 116 : 150
     ZStack(alignment:.topTrailing) {
-      ZStack(alignment:.bottom) {
-        Image(entry.style+"-empty-"+look).resizable().scaledToFit().opacity(mode == .accented ? 0.35 : 1)
-        Image(entry.style+(entry.low ? "-low" : "-full-"+look)).resizable().scaledToFit()
-          .mask(GeometryReader { g in
-            Rectangle().frame(height:g.size.height*(entry.fraction ?? 0)).frame(maxHeight:.infinity,alignment:.bottom)
-          })
-      }.frame(width:width).padding(.top,small ? 0 : 28)
-      VStack(alignment:.leading,spacing:0) {
+      Group {
+        if let car = dark ? entry.gauge?.dark : entry.gauge?.light {
+          Image(uiImage:car).resizable().scaledToFit()
+        } else {
+          Image(systemName:"car.side.fill").resizable().scaledToFit().foregroundStyle(blue)
+        }
+      }.frame(width:width,height:small ? 52 : 66).padding(.top,small ? 0 : 26)
+      VStack(alignment:.leading,spacing:2) {
         if !small { Text(entry.name).font(.system(size:15,weight:.semibold)) }
-        Spacer()
+        Spacer(minLength:0)
         if entry.fraction == nil {
-          Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range).font(.subheadline)
+          Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range)
+            .font(.system(size:14,weight:.medium)).lineLimit(2)
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
             Text(digits).font(.system(size:small ? (digits.count > 5 ? 24 : 33) : 38,weight:.semibold)).monospacedDigit()
@@ -125,14 +151,11 @@ struct FuelView: View {
           }.foregroundStyle(entry.low ? amber : ink)
           HStack(spacing:small ? 7 : 12) {
             Text(entry.percent).font(.system(size:15,weight:.bold)).foregroundStyle(entry.low ? amber : blue)
-            Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(.secondary)
+            Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(ink.opacity(0.72))
           }
         }
-      }.frame(maxWidth:.infinity,alignment:.leading)
-    }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(ink).padding(16)
-     .containerBackground(for:.widget) {
-       dark ? Color(red:0.07,green:0.09,blue:0.12) : Color(red:0.91,green:0.93,blue:0.95)
-     }
+      }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+    }.lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(ink).padding(small ? 14 : 16)
   }
 }
 
@@ -161,16 +184,24 @@ struct LockFuelView: View {
           ProgressView(value:entry.fraction ?? 0).progressViewStyle(.linear)
         }.lineLimit(1).minimumScaleFactor(0.7)
       }
-    }.privacySensitive().containerBackground(for:.widget) {Color.clear}
+    }.privacySensitive()
   }
 }
 struct WidgetContent: View {
   @Environment(\.widgetFamily) var family
+  @Environment(\.colorScheme) var scheme
   let entry: Entry
   var body: some View {
-    if family == .accessoryCircular || family == .accessoryRectangular {
-      LockFuelView(entry:entry)
-    } else { FuelView(entry:entry) }
+    let accessory = family == .accessoryCircular || family == .accessoryRectangular
+    let dark = scheme == .dark
+    Group {
+      if accessory { LockFuelView(entry:entry) }
+      else { FuelView(entry:entry,small:family == .systemSmall,dark:dark) }
+    }.containerBackground(for:.widget) {
+      if accessory { Color.clear }
+      else if dark { Color(red:0.07,green:0.09,blue:0.12) }
+      else { Color(red:0.91,green:0.93,blue:0.95) }
+    }
   }
 }
 struct TestWidget: Widget {
@@ -198,6 +229,7 @@ struct ActiveProvider: TimelineProvider {
   }
   func entry()->Entry {
     guard let data=FuelSnapshot.read("active"),let id=String(data:data,encoding:.utf8) else {return Entry(range:"Uygulamayı aç")}
+    guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:"Araç ekle") }
     return Provider().readVehicle(id,name:nil)
   }
 }
@@ -213,7 +245,7 @@ struct DriveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for:DriveAttributes.self) { context in
       let d = context.state.fields
-      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"])
+      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"],photo:true)
       let color = d["low"] == "yes" ? Color.orange : Color.mint
       HStack(spacing:12) {
         VStack(alignment:.leading,spacing:5) {
