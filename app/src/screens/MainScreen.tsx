@@ -299,6 +299,16 @@ export function MainScreen({
         )}
       </View>
       {garageImage ?? <CarSlides image={image} reduced={reduced} />}
+      <View
+        pointerEvents="none"
+        style={{
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: c.line,
+          opacity: 0.85,
+          marginTop: garageImage ? -20 : 4,
+          marginBottom: garageImage ? 20 : 12,
+        }}
+      />
       <TankBar
         litres={fuel?.litres ?? null}
         capacity={capacity}

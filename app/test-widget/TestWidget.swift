@@ -2,6 +2,33 @@ import SwiftUI
 import WidgetKit
 import UIKit
 
+// Fit the car itself, ignoring transparent padding and faint ground shadows.
+private func centeredCar(_ image: UIImage) -> UIImage {
+  guard let cg = image.cgImage else { return image }
+  let w = cg.width, h = cg.height
+  guard let mask = CGContext(data:nil, width:w, height:h, bitsPerComponent:8,
+                             bytesPerRow:w*4, space:CGColorSpaceCreateDeviceRGB(),
+                             bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+        let pixels = mask.data?.assumingMemoryBound(to: UInt8.self) else { return image }
+  let bounds = CGRect(x:0, y:0, width:w, height:h)
+  mask.draw(cg, in:bounds)
+  var left = w, top = h, right = -1, bottom = -1
+  for y in 0..<h {
+    for x in 0..<w where pixels[y * mask.bytesPerRow + 4*x + 3] > 96 {
+      left = min(left,x)
+      right = max(right,x)
+      top = min(top,y)
+      bottom = max(bottom,y)
+    }
+  }
+  guard right >= left, bottom >= top else { return image }
+  let pad = CGFloat(max(w,h)) * 0.012
+  let box = CGRect(x:left,y:top,width:right-left+1,height:bottom-top+1)
+    .insetBy(dx:-pad,dy:-pad).integral.intersection(bounds)
+  guard let crop = cg.cropping(to:box) else { return image }
+  return UIImage(cgImage:crop)
+}
+
 struct Entry: TimelineEntry {
   let date = Date()
   var name = "Benzin"
@@ -17,7 +44,7 @@ struct Entry: TimelineEntry {
 struct Provider: TimelineProvider {
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
-          fraction:0.59,percent:"%59",car:UIImage(named:"sedan"))
+          fraction:0.59,percent:"%59",car:UIImage(named:"sedan").map(centeredCar))
   }
   func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
     let entry = read()
@@ -41,7 +68,7 @@ struct Provider: TimelineProvider {
     }
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:car)
+                 low:d["low"] == "yes",car:car.map(centeredCar))
   }
 }
 
@@ -97,38 +124,32 @@ struct FuelView: View {
   let entry: Entry
   var body: some View {
     let small = family == .systemSmall
-    VStack(spacing:4) {
-      HStack(spacing:6) {
+    VStack(spacing:small ? 3 : 4) {
+      HStack(spacing:5) {
         Image(systemName:"fuelpump.fill").foregroundStyle(entry.low ? Color.orange : .cyan)
         Text(entry.name).font(.system(size:small ? 13 : 15,weight:.semibold))
         Spacer(minLength:0)
-      }
-      HStack(spacing:6) {
-        ZStack {
-          if let image = entry.car {
-            Image(uiImage:image).resizable().scaledToFit().shadow(color:.black.opacity(0.4),radius:3,y:3)
-          } else {
-            Image(systemName:"car.side.fill").resizable().scaledToFit().padding(10).foregroundStyle(.secondary)
-          }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity)
-        if !small {
-          VStack(alignment:.trailing,spacing:3) {
-            Text(entry.range).font(.system(size:25,weight:.bold,design:.rounded))
-            if !entry.remaining.isEmpty { Text(entry.remaining).font(.system(size:14,weight:.medium)) }
-            if !entry.last.isEmpty { Text(entry.last).font(.caption2).foregroundStyle(.secondary) }
-          }.frame(maxWidth:.infinity,alignment:.trailing)
+        if !small && !entry.last.isEmpty {
+          Text(entry.last).font(.system(size:12)).foregroundStyle(.secondary)
         }
-      }
-      Tank(entry:entry).frame(height:small ? 31 : 37)
-      if small {
-        HStack(spacing:3) {
-          Text(entry.range).font(.system(size:14,weight:.bold,design:.rounded))
-          Spacer(minLength:1)
-          Text(entry.remaining.replacingOccurrences(of:" kaldı",with:"")).font(.system(size:12)).foregroundStyle(.secondary)
+      }.font(.system(size:13))
+      ZStack {
+        if let image = entry.car {
+          Image(uiImage:image).resizable().scaledToFit()
+            .shadow(color:.black.opacity(0.35),radius:2,y:2)
+        } else {
+          Image(systemName:"car.side.fill").resizable().scaledToFit().padding(10).foregroundStyle(.secondary)
         }
+      }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.center)
+      Tank(entry:entry).frame(height:small ? 30 : 33)
+      HStack(spacing:3) {
+        Text(entry.range).font(.system(size:small ? 14 : 17,weight:.bold,design:.rounded))
+        Spacer(minLength:1)
+        Text(small ? entry.remaining.replacingOccurrences(of:" kaldı",with:"") : entry.remaining)
+          .font(.system(size:small ? 12 : 14)).foregroundStyle(.secondary)
       }
     }.lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.white)
-     .padding(.horizontal,small ? 12 : 16).padding(.vertical,11)
+     .padding(.horizontal,small ? 11 : 16).padding(.vertical,small ? 10 : 9)
      .containerBackground(for:.widget) {
        LinearGradient(colors:[Color(red:0.12,green:0.16,blue:0.22),Color(red:0.06,green:0.08,blue:0.11)],startPoint:.topLeading,endPoint:.bottomTrailing)
      }
