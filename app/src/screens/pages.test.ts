@@ -35,6 +35,9 @@ describe('where a tap on the widget leads', () => {
     expect(pageAfterWidgetTap('welcome', 'welcome', false)).toBe('welcome');
     expect(pageAfterWidgetTap('carForm', 'welcome', false)).toBe('welcome');
     expect(pageAfterWidgetTap('car', undefined, false)).toBeUndefined();
+    expect(pageAfterWidgetTap('settings', 'car', false)).toBe('car');
+    expect(pageAfterWidgetTap('locationIntro', 'car', false)).toBe('car');
+    expect(pageAfterWidgetTap('car', 'car', false)).toBe('car');
   });
 
   it('keeps a form that holds something typed', () => {
@@ -58,6 +61,7 @@ describe('the tutorial', () => {
   it('stays through a tap on the widget', () => {
     expect(pageAfterWidgetTap('tutorial', 'welcome', false)).toBe('tutorial');
     expect(pageAfterWidgetTap('tutorial', 'car', false)).toBe('tutorial');
+    expect(pageAfterWidgetTap('tutorial', 'car', true)).toBe('tutorial');
   });
 
   it('says "Geç" and "Sonraki", and "Aracını ekle" on the last of its pages', () => {
@@ -69,10 +73,6 @@ describe('the tutorial', () => {
   it('says "Kapat" and "Tamam" when it was reopened', () => {
     expect(tutorialButtons(0, 3, true)).toEqual({ skip: 'Kapat', button: 'Sonraki', next: 1 });
     expect(tutorialButtons(2, 3, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
-  });
-
-  it('keeps "Sonraki" while it has only one page', () => {
-    expect(tutorialButtons(0, 1, false)).toEqual({ skip: 'Geç', button: 'Sonraki' });
   });
 });
 

@@ -41,7 +41,7 @@ export function pageAfterTutorial(readCar: () => unknown): Destination {
 
 /**
  * The words on the tutorial's buttons, and the page the bottom one goes to. Without one it leaves the
- * tutorial. A tutorial of one page has nothing to finish yet, so it says "Sonraki".
+ * tutorial.
  */
 export function tutorialButtons(
   index: number,
@@ -50,7 +50,7 @@ export function tutorialButtons(
 ): { skip: string; button: string; next?: number } {
   const skip = reopened ? 'Kapat' : 'Geç';
   if (index < count - 1) return { skip, button: 'Sonraki', next: index + 1 };
-  return { skip, button: count === 1 ? 'Sonraki' : reopened ? 'Tamam' : 'Aracını ekle' };
+  return { skip, button: reopened ? 'Tamam' : 'Aracını ekle' };
 }
 
 /**

@@ -11,3 +11,15 @@ export function welcomeLevel(t: number, rest: number) {
 export function restLevel(screenHeight: number, buttonSpace: number) {
   return (screenHeight - buttonSpace - 24) / screenHeight;
 }
+
+/** The sentence grows no further with the text size: its longest word would not fit on a line. */
+export const SENTENCE_MAX_SCALE = 1.7;
+
+/**
+ * The star's width: 238 points on a 390 × 844 screen, and smaller with the screen. With larger text
+ * it gives the sentence its room.
+ */
+export function starWidth(width: number, height: number, fontScale: number) {
+  const textScale = Math.min(SENTENCE_MAX_SCALE, Math.max(1, fontScale));
+  return (238 * Math.min(width / 390, height / 844)) / textScale;
+}

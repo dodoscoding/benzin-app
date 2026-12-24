@@ -3,6 +3,9 @@ import { rangeDisplay } from './main';
 /** The example car of the tutorial. None of it is ever saved. */
 export const EXAMPLE = { tankLitres: 50, per100Km: 7.2 };
 
+/** Width over height of cars/sedan.png, which is 1036 × 320. */
+export const SEDAN_ASPECT = 1036 / 320;
+
 // Page 1 starts with 34 litres, and the whole road is 180 km long.
 const DRIVE_LITRES = 34;
 const DRIVE_KM = 180;

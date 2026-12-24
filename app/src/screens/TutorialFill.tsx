@@ -35,7 +35,7 @@ function Fill({ onTried, onSideways }: ExampleProps) {
   const at = useRef(FILL_FROM); // the level, also between two renders
   const hold = useRef<Hold | null>(null);
   const feel = useHapticQueue();
-  const { full, added, left, empty, level, km } = fillState(litres);
+  const { full, added, level, km } = fillState(litres);
 
   const pour = (to: number) => {
     const before = at.current;
@@ -119,20 +119,15 @@ function Fill({ onTried, onSideways }: ExampleProps) {
           {added}
         </Text>
       </View>
-      <View>
-        <TankBar
-          litres={litres}
-          capacity={EXAMPLE.tankLitres}
-          low={false}
-          estimated={!full}
-          reduced={reduced}
-          onSideways={onSideways}
-        />
-        <View accessible style={s.amounts}>
-          <Text style={[s.text, s.strong, { color: c.text }]}>{left}</Text>
-          <Text style={[s.text, { color: c.muted }]}>{empty}</Text>
-        </View>
-      </View>
+      <TankBar
+        litres={litres}
+        capacity={EXAMPLE.tankLitres}
+        low={false}
+        estimated={!full}
+        standing
+        reduced={reduced}
+        onSideways={onSideways}
+      />
       <View accessible style={s.fact}>
         <Text style={[s.text, s.strong, { color: c.text }]}>{level}</Text>
         <Text style={[s.text, { color: c.muted }]}>~{number(km)} km</Text>
@@ -181,13 +176,6 @@ const s = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
-  },
-  amounts: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    marginTop: 10,
-    marginHorizontal: 4,
   },
   fact: {
     flexDirection: 'row',

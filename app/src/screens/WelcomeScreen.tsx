@@ -16,7 +16,13 @@ import { dark } from './colors';
 import { ScreenLiquid } from './ScreenLiquid';
 import { Star } from './Star';
 import { useReducedMotion } from './useReducedMotion';
-import { restLevel, RISE_SECONDS, welcomeLevel } from './welcome';
+import {
+  restLevel,
+  RISE_SECONDS,
+  SENTENCE_MAX_SCALE,
+  starWidth,
+  welcomeLevel,
+} from './welcome';
 
 /** What a driver without a car sees first. Black in light and dark. */
 export function WelcomeScreen({
@@ -26,7 +32,7 @@ export function WelcomeScreen({
   onStart: () => void;
   onTestPage: () => void;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
   // A second tap, while the liquid rises, does nothing.
   const started = useRef(false);
@@ -58,8 +64,7 @@ export function WelcomeScreen({
     return () => animation.stop();
   }, [reduced, rise, shown]);
 
-  // As wide as 238 points on a 390 × 844 screen, and smaller with the screen.
-  const starWidth = 238 * Math.min(width / 390, height / 844);
+  const star = starWidth(width, height, fontScale);
   // The star starts near the middle of the screen, at 300/520 of its size.
   const starMoves = {
     transform: [
@@ -92,14 +97,14 @@ export function WelcomeScreen({
                   accessibilityHint="Sürüş testini açmak için basılı tut"
                   onLongPress={onTestPage}
                 >
-                  <Star width={starWidth} />
+                  <Star width={star} />
                 </Pressable>
               </Animated.View>
             )}
           </View>
           <Animated.View style={{ opacity: shown }}>
             {/* Larger than this, its longest word no longer fits on a line. */}
-            <Text accessibilityRole="header" maxFontSizeMultiplier={1.7} style={s.say}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={SENTENCE_MAX_SCALE} style={s.say}>
               Arabaya binmeden ne kadar yolun kaldığını gör.
             </Text>
           </Animated.View>

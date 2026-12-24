@@ -30,14 +30,14 @@ _Avoid_: Garage, home, dashboard
 
 **Opening** (Açılış):
 The brief branded moment that repeats when the driver opens the app after being away for a while. Liquid rises to the car's own fuel level and becomes the tank bar. It leads on by itself and asks nothing.
-_Avoid_: Front page, welcome screen (that is shown once), loading screen
+_Avoid_: Front page, welcome screen (that is shown while no car is saved), loading screen
 
 **Welcome screen** (Karşılama):
 The first screen while no car is saved: at every start until one is, and again after all data was deleted.
 _Avoid_: Front page, home, landing page, main screen
 
 **Tutorial** (Nasıl çalışır?):
-The few pages that explain how the estimate works. They are shown once to a new driver and can be opened again at any time. They always use the example car.
+The few pages that explain how the estimate works. They follow "Başla" on the welcome screen and can be opened again at any time. They always use the example car.
 _Avoid_: Help, guide, onboarding (that is the whole way from the welcome screen to the main screen)
 
 **Example car** (Örnek):

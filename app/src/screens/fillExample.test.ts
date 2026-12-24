@@ -7,8 +7,6 @@ describe('filling the example tank', () => {
     expect(fillState(14)).toEqual({
       full: false,
       added: '0,0 L',
-      left: '14,0 L kaldı',
-      empty: '36,0 L boş',
       level: 'Seviye tahmini',
       km: 190,
     });
@@ -35,8 +33,6 @@ describe('filling the example tank', () => {
     expect(fillState(50)).toEqual({
       full: true,
       added: '36,0 L',
-      left: '50,0 L kaldı',
-      empty: '0,0 L boş',
       level: 'Seviye kesin',
       km: 690,
     });

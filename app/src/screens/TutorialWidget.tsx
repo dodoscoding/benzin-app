@@ -18,7 +18,7 @@ import { HEIGHT } from './tank';
 import { TankBar } from './TankBar';
 import type { ExampleProps, TutorialPage } from './Tutorial';
 import { useReducedMotion } from './useReducedMotion';
-import { EXAMPLE } from './tutorialExample';
+import { EXAMPLE, SEDAN_ASPECT } from './tutorialExample';
 import { EXAMPLE_LITRES, exampleWidget, growFrom } from './widgetExample';
 
 const sedan = require('./cars/sedan.png');
@@ -206,17 +206,9 @@ function Widget({ onTried }: ExampleProps) {
               },
             ]}
           >
-            <View style={s.head}>
-              <Text maxFontSizeMultiplier={1.5} style={[s.mainName, { color: c.text }]}>
-                {content.name}
-              </Text>
-              <Text
-                maxFontSizeMultiplier={1.5}
-                style={[s.mark, { color: c.muted, borderColor: c.line }]}
-              >
-                Örnek
-              </Text>
-            </View>
+            <Text maxFontSizeMultiplier={1.5} style={[s.mainName, { color: c.text }]}>
+              {content.name}
+            </Text>
             <Image source={sedan} resizeMode="contain" style={s.car} />
             {/* The bar comes in with the screen, so that its liquid is seen rising. It can't be
                 touched: here it is part of a picture of the app. */}
@@ -305,29 +297,11 @@ const s = StyleSheet.create({
   ours: { backgroundColor: '#000' },
   other: { opacity: 0.6 },
   main: { padding: 20, gap: 10 },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  mainName: {
-    fontSize: 20,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    flexShrink: 1,
-  },
-  mark: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 11,
-    paddingVertical: 3,
-    fontSize: 13,
-  },
+  mainName: { fontSize: 20, fontWeight: '600', letterSpacing: -0.2 },
   car: {
     width: '88%',
     height: undefined,
-    aspectRatio: 1036 / 320,
+    aspectRatio: SEDAN_ASPECT,
     alignSelf: 'center',
   },
   go: {
