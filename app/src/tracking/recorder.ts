@@ -25,6 +25,11 @@ export class TripRecorder {
     this.moving = isMoving;
   }
 
+  /** Forgets the trip in progress, after its points were deleted or are about to be. */
+  reset(): void {
+    this.moving = false;
+  }
+
   point(point: TripPoint): void {
     if (this.moving) this.store.addPoint(point);
   }

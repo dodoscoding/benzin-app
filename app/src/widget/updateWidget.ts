@@ -2,7 +2,7 @@ import { readHistory, subscribe } from '../db/history';
 import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
 import FuelWidget from './FuelWidget';
-import { copyCarPictures, type CarPictures } from './pictures';
+import { copyCarPictures, deleteCarPictures, type CarPictures } from './pictures';
 import { NO_CAR, widgetContent } from './widgetContent';
 
 const copied = new Map<BodyType, CarPictures>();
@@ -34,6 +34,17 @@ function update(): void | Promise<void> {
   } catch (error) {
     report(error);
   }
+}
+
+/**
+ * Puts the widget back to asking for a car and removes the car pictures from the folder it shares
+ * with the app. Throws when it can't, unlike an ordinary update, so that deleting can say so.
+ */
+export function clearWidget(): void {
+  // First the content, so that the widget never points at a picture that is gone.
+  FuelWidget.updateSnapshot(NO_CAR);
+  copied.clear();
+  deleteCarPictures();
 }
 
 /**

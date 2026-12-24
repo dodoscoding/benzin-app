@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 import { widgetsDirectory } from 'expo-widgets';
 import type { BodyType } from '../db/rules';
 
@@ -46,4 +46,13 @@ export async function copyCarPictures(body: BodyType): Promise<CarPictures> {
     aspect = asset.height! / asset.width!;
   }
   return { ...(copied as Omit<CarPictures, 'aspect'>), aspect };
+}
+
+/** Removes the copies. They show only the body type, but that is part of the driver's car. */
+export function deleteCarPictures(): void {
+  const folder = new Directory(widgetsDirectory);
+  if (!folder.exists) return;
+  for (const file of folder.list()) {
+    if (file instanceof File && /^car-.*\.png$/.test(file.name)) file.delete();
+  }
 }

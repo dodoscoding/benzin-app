@@ -185,6 +185,11 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     },
     /** An open question, also just before it is due: iOS can show its notification a second early. */
     find,
+    /** Forgets what is held in memory, after the tables were emptied. */
+    forget(): void {
+      scheduled = undefined;
+      announce();
+    },
     /**
      * Calls the listener after every change, and when a question becomes due or expires. Timers stand
      * still while the phone sleeps, so read again when the app is opened. Returns a function that

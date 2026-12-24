@@ -12,6 +12,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
+import { deleteAllData } from './src/deleteAllData';
 import { readHistory } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
@@ -50,6 +51,7 @@ export default function App() {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
   const [error, setError] = useState(first.error);
+  const [deleting, setDeleting] = useState(false);
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());
@@ -102,6 +104,36 @@ export default function App() {
     setPage(undefined);
     setTap(undefined);
   };
+  const deleteData = () => {
+    setDeleting(true);
+    void deleteAllData().then((result) => {
+      setDeleting(false);
+      void refresh().catch((e) => setError(String(e)));
+      if (result === 'deleted') {
+        setError('');
+        setTap(undefined);
+        setPreview(undefined);
+        setPage('carForm');
+        return;
+      }
+      setPage('settings'); // to try again
+      if (result === 'incomplete') {
+        Alert.alert('Silme tamamlanmadı', 'Bazı veriler telefonda kalmış olabilir. Tekrar dene.');
+      } else {
+        Alert.alert('Hiçbir şey silinmedi', 'Takip durdurulamadı. Tekrar dene.');
+      }
+    });
+  };
+  // In place of every page: the screens that read the history must be gone before it is deleted,
+  // also when a tap on a notification or the widget asks for one meanwhile.
+  if (deleting) {
+    return (
+      <View style={styles.screen}>
+        <StatusBar style="dark" />
+        <Text accessibilityRole="alert">Siliniyor…</Text>
+      </View>
+    );
+  }
   if (page === 'car') {
     return (
       <CarScreens
@@ -137,7 +169,7 @@ export default function App() {
   }
   if (page === 'locationIntro') return <LocationIntro onDone={() => setPage('car')} />;
 
-  if (page === 'settings') return <SettingsScreen onExit={leave} />;
+  if (page === 'settings') return <SettingsScreen onDelete={deleteData} onExit={leave} />;
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =

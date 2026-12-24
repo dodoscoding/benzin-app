@@ -34,8 +34,26 @@ function chooseWhatToShare() {
   ]);
 }
 
+function confirmDeletion(onDelete: () => void) {
+  Alert.alert(
+    'Tüm veriler silinsin mi?',
+    'Aracın, yolculukların, konum kayıtların, yakıt ve km girişlerin, istasyon soruları ve bildirimleri silinir. Takip durur. Bu işlem geri alınamaz.',
+    [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Sil', style: 'destructive', onPress: onDelete },
+    ],
+  );
+}
+
 /** The "Ayarlar" page. A plain stand-in until the final settings screen (#17) replaces it. */
-export function SettingsScreen({ onExit }: { onExit: () => void }) {
+export function SettingsScreen({
+  onDelete,
+  onExit,
+}: {
+  /** Deletes all data. The driver has confirmed it. */
+  onDelete: () => void;
+  onExit: () => void;
+}) {
   const c = useColors();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -45,6 +63,7 @@ export function SettingsScreen({ onExit }: { onExit: () => void }) {
           Ayarlar
         </Text>
         <Button title="Verileri paylaş" onPress={chooseWhatToShare} />
+        <Button title="Tüm verileri sil" color="#d70015" onPress={() => confirmDeletion(onDelete)} />
         <Button title="Geri" onPress={onExit} />
       </ScrollView>
     </SafeAreaView>
