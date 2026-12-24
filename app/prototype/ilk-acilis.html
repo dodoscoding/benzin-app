@@ -1,0 +1,345 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Do not ship; rewrite the winner in the app.
+     Question: which opening should FueLLog have, and does the way from welcome to main screen feel right?
+     Three openings, switchable via ?variant=A|B|C (bottom bar or arrow keys). The welcome screen follows the opening.
+     A Tank: the whole screen is the tank, tilts and shrinks into the tank bar.
+     B Road: the star drives across, fills the tank bar behind it and pulls the black away.
+     C Star: the star itself is the gauge, then opens like a window onto the main screen.
+     ?yakit=yeni|normal|az|dolu|bilinmiyor  &tema=koyu|acik  &adim=acilis|karsilama|o1|o2|o3|arac|konum|ana
+     Car setup (#17) and location (#62) are sketches, only here so the path can be judged as one. -->
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FueLLog ilk açılış prototipi</title>
+<style>
+:root{--ground:#12171f;--raised:#1f2733;--line:#323d4c;--ink:#f1f5fa;--muted:#a3b0c1;--blue:#3fa4ff;--on-blue:#03172c;--amber:#f5ab3d;--on-amber:#2b1900;--stage:#080b10;color-scheme:dark}
+:root[data-theme=light]{--ground:#e8edf3;--raised:#fafcfe;--line:#c5cfdb;--ink:#121a24;--muted:#4e5c6d;--blue:#0a63d6;--on-blue:#f4f9ff;--amber:#a85a00;--on-amber:#fff8ee;--stage:#cfd8e2;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--stage);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+svg{display:block;flex-shrink:0}img,canvas{display:block}
+small{font-size:13px;color:var(--muted)}
+.wide{font-stretch:expanded;font-variation-settings:"wdth" 132;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+main{display:flex;justify-content:center;align-items:center;gap:clamp(32px,7vw,100px);min-height:100vh;padding:14px 16px 78px}
+
+.phone{position:relative;width:390px;height:844px;flex-shrink:0;border-radius:54px;overflow:hidden;background:var(--ground);box-shadow:0 0 0 9px #05070b,0 0 0 11px #5d6775;isolation:isolate;user-select:none;-webkit-user-select:none}
+.status{position:absolute;inset:0 0 auto;height:50px;padding:16px 32px 0;font-weight:600;z-index:30;pointer-events:none}
+.onblack{color:#fff}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:5px;background:currentColor;z-index:30;pointer-events:none}
+.overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20}
+.screen{position:absolute;inset:0;padding:58px 22px 34px;overflow:hidden auto;scrollbar-width:none;display:flex;flex-direction:column}
+.screen::-webkit-scrollbar{display:none}
+.btn{min-height:52px;border-radius:26px;display:flex;flex:1;align-items:center;justify-content:center;gap:9px;font-weight:600;background:var(--raised);transition:background .25s,color .25s}
+.btn.main{background:var(--blue);color:var(--on-blue)}
+.btns{display:flex;gap:10px;flex-shrink:0}
+.big{font-size:31px;line-height:1.14;font-weight:660;letter-spacing:-.035em;text-wrap:balance}
+.lead{font-size:17px;line-height:1.42;color:var(--muted);margin-top:10px;text-wrap:pretty}
+.num{font-size:66px;line-height:1;font-weight:640;letter-spacing:-.05em;white-space:nowrap}.num span{font-size:20px;font-weight:500;letter-spacing:0;margin-left:.2em}
+
+/* welcome */
+.welcome{background:#000;color:#fff;padding:0}
+.welcome canvas{position:absolute;inset:0;width:100%;height:100%}
+.welcome .say{position:absolute;left:26px;right:26px;bottom:44px;display:flex;flex-direction:column;gap:24px;transition:opacity .45s}
+.welcome .say.hide{opacity:0}
+.welcome h1{font-size:33px}
+.welcome .btn{flex:none;min-height:58px;border-radius:29px;font-size:17px;background:#fff;color:#000}
+.welcome.A .say{gap:66px}
+
+/* tutorial */
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0 -6px 12px;flex-shrink:0}
+.dots{display:flex}.dots button{height:44px;padding:0 4px;display:grid;place-items:center}
+.dots button:after{content:'';width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .25s}.dots [aria-current=true]:after{width:26px;background:var(--ink)}
+.skip{color:var(--muted);font-weight:600;min-height:44px;padding:0 8px}
+.play{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:14px 0}
+.example{border:1px solid var(--line);border-radius:20px;padding:3px 11px;font-size:13px;color:var(--muted)}
+.hint{color:var(--muted);text-align:center;min-height:21px}
+.road{position:relative;margin:0 -22px;height:168px;touch-action:pan-y;cursor:grab;outline-offset:-3px}.road:active{cursor:grabbing}
+.road img{position:absolute;width:236px;left:22px;bottom:37px;transform:scaleX(-1);pointer-events:none}
+.road i{position:absolute;inset:auto 0 0;height:42px;background:var(--raised)}
+.road i:after{content:'';position:absolute;left:0;right:0;top:25px;height:3px;background:repeating-linear-gradient(90deg,var(--muted) 0 26px,transparent 26px 56px);background-position-x:var(--x,0)}
+.saved{display:flex;align-items:center;gap:12px;min-height:48px;opacity:0;transform:translateY(8px);transition:.3s}.saved.on{opacity:1;transform:none}.saved svg{color:var(--blue)}.saved small{display:block}.saved b{font-weight:600}
+.tank{width:100%;height:136px;border-radius:38px;background:var(--raised);flex-shrink:0}
+.pump{min-height:64px;border-radius:32px;flex:none;touch-action:none;transition:transform .12s,background .2s}.pump svg{color:var(--blue)}.pump.down{transform:scale(.97);background:var(--line)}
+.fact{font-weight:600}.fact span:last-child{color:var(--muted);font-weight:400}
+
+.block{display:block;margin-top:4px}
+
+/* home screen with the widget */
+.springboard{position:relative;flex:1;max-height:430px;min-height:300px;border-radius:38px;background:var(--stage);overflow:hidden;padding:20px}
+.w{position:relative;display:flex;flex-direction:column;width:100%;height:158px;border-radius:26px;background:var(--ground);padding:14px 17px;text-align:left}
+.w .name{font-weight:650}.w .end{margin-top:auto}.w .num{font-size:37px}.w .num span{font-size:15px}.w .pct{color:var(--blue);font-weight:650;margin-right:8px}
+.gauge{position:absolute;right:14px;top:40px;width:152px}.gauge img{width:100%}
+.gauge .empty{filter:grayscale(1) brightness(.42) contrast(.9)}[data-theme=light] .gauge .empty{filter:grayscale(1) brightness(1.25) contrast(.45);opacity:.5}
+.gauge .full{position:absolute;inset:0;clip-path:inset(32% 0 0 0);filter:sepia(1) hue-rotate(176deg) saturate(3.6) brightness(1.02)}[data-theme=light] .gauge .full{filter:sepia(1) hue-rotate(176deg) saturate(3) brightness(.95)}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:20px;justify-items:center}.apps i{width:54px;height:54px;border-radius:13px;background:var(--raised);opacity:.6}.apps .us{background:#000;opacity:1;display:grid;place-items:center}
+.mini{position:absolute;inset:0;background:var(--ground);padding:20px;border-radius:38px;display:flex;flex-direction:column;gap:10px;clip-path:inset(20px 20px calc(100% - 178px) 20px round 26px);opacity:0;pointer-events:none;transition:clip-path .42s cubic-bezier(.2,.8,.2,1),opacity .12s}
+.mini.on{clip-path:inset(0 0 0 0 round 38px);opacity:1}.mini img{width:88%;margin:auto}
+
+/* sketches: car setup and location */
+.field{display:flex;justify-content:space-between;align-items:center;min-height:50px;border-bottom:1px solid var(--line)}.field b{font-weight:600}
+.seg{display:flex;background:var(--raised);border-radius:22px;padding:4px}.seg button{flex:1;text-align:center;min-height:40px;border-radius:18px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+.eighths{display:flex;gap:4px;flex:1}.eighths i{flex:1;height:30px;border-radius:5px;background:var(--raised)}.eighths i.on{background:var(--blue)}
+.round{width:46px;height:46px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font-size:24px;line-height:1}
+.sketch{border:1px dashed var(--muted);border-radius:9px;padding:2px 8px;font-size:12px;color:var(--muted)}
+
+/* main screen, from birlesik.html */
+.name{font-size:20px;font-weight:650;letter-spacing:-.2px}
+.help{width:44px;height:44px;display:grid;place-items:center;margin:0 -10px 0 0;color:var(--muted)}
+.car{height:240px;margin:10px -22px 0;flex-shrink:0;display:grid;align-items:end;justify-items:center;padding-bottom:22px}.car img{width:92%}
+.ana .dots{justify-content:center;margin-bottom:8px}.ana .dots i{width:8px;height:8px;border-radius:4px;background:var(--line);margin:12px}.ana .dots i:first-child{width:22px;background:var(--ink)}
+.amounts{margin:10px 4px 14px;font-weight:600}.amounts span:last-child{color:var(--muted);font-weight:400}
+.go{min-height:56px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.go .num{font-size:25px;letter-spacing:-.03em}.go .num span{font-size:14px}.low .go .num{color:var(--amber)}
+.last{display:flex;align-items:center;gap:12px;padding:9px 0;margin-bottom:auto}.last svg{color:var(--blue)}.last small{display:block}.last>span{flex:1}.last em{color:var(--blue);font-style:normal;font-weight:600}
+.low .fuel{background:var(--amber);color:var(--on-amber);flex:1.7}
+
+/* beside the phone: not part of the design */
+aside{width:320px;display:grid;gap:18px}aside h2{font-size:15px;margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:36px;padding:0 13px;border-radius:18px;background:var(--ground)}.chips [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+.replay{min-height:46px;border-radius:23px;background:var(--blue);color:var(--on-blue);font-weight:600;text-align:center;width:100%}
+.log{background:var(--ground);border-radius:14px;padding:12px 14px;min-height:118px}.log div:first-child{font-weight:600}.log div+div{color:var(--muted);font-size:13px}
+.switch{position:fixed;z-index:60;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#fff;color:#000;border-radius:26px;box-shadow:0 4px 22px #0009;font-weight:600;white-space:nowrap}
+.switch button{width:50px;height:46px;display:grid;place-items:center}.switch span{min-width:168px;text-align:center}
+@media(max-width:839px){
+  main{flex-direction:column;padding:0 0 40px;gap:28px}.phone{align-self:flex-start;border-radius:0;box-shadow:none}.status,.home{display:none}
+  .switch{bottom:auto;top:max(6px,env(safe-area-inset-top));opacity:.92}.switch button{height:40px}.switch span{min-width:140px;font-size:14px}aside{width:auto;padding:0 20px;justify-self:stretch}
+}
+.calm *{transition:none!important}
+</style>
+<main><div class="phone"></div><aside></aside></main>
+<nav class="switch" aria-label="Açılış seçenekleri"><button data-do="turn" data-v="-1" aria-label="Önceki açılış"><svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 5-7 7 7 7"/></svg></button><span></span><button data-do="turn" data-v="1" aria-label="Sonraki açılış"><svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 5 7 7-7 7"/></svg></button></nav>
+<script type="module">
+const $=q=>document.querySelector(q),phone=$('.phone')
+const VAR={A:'Depo',B:'Yol',C:'Yıldız'},FUEL={yeni:'Yeni kullanıcı',normal:'Normal',az:'Az yakıt',dolu:'Dolu',bilinmiyor:'Bilinmiyor'}
+const CAR={sedan:'cars/sedan.png',hatchback:'cars/hatchback.png',suv:'cars/suv.png'}
+const STEPS={karsilama:'Karşılama',o1:'Öğretici 1',o2:'Öğretici 2',o3:'Öğretici 3',arac:'Araç (taslak)',konum:'Konum (taslak)',ana:'Ana ekran'}
+const q=new URLSearchParams(location.search),pick=(k,o,d)=>Object.hasOwn(o,q.get(k))?q.get(k):d
+let variant=pick('variant',VAR,'A'),fuel=pick('yakit',FUEL,'yeni'),theme=pick('tema',{koyu:1,acik:1},'koyu'),step=pick('adim',{acilis:1,...STEPS},'acilis')
+let slow=false,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,reopened=false,eighth=5,body='sedan',log=[]
+const CAP=50,AVG=7.2,LEVEL={yeni:null,normal:34,az:6,dolu:50,bilinmiyor:null}
+let litres=LEVEL[fuel]
+const tr=(n,d=1)=>n.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d})
+const km=l=>Math.round(l*100/AVG/10)*10,low=()=>litres!==null&&km(litres)<100
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,p)=>a+(b-a)*p,part=(t,a,b)=>clamp((t-a)/(b-a))
+const out=p=>1-(1-p)**3,inout=p=>p<.5?4*p**3:1-(2-2*p)**3/2
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()
+const I={pump:'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',meter:'M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6',h:'M3 21 7 3m14 18L17 3M12 3v3m0 4v4m0 4v3',c:'M3 21V4h11v17m0-13h7v13M2 21h20M7 8h3m-3 4h3m-3 4h3',next:'m9 6 6 6-6 6',ok:'m5 13 4 4L19 7',help:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2q-1.1.6-1.1 1.8M12 16.6v.1'}
+const icon=(k,w=22)=>`<svg viewBox="0 0 24 24" width="${w}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[k]}"/></svg>`
+
+/* ---- the logo, traced from docs/brand/benzin-logo.png on its own 1254 grid ---- */
+const STAR='M605 394L652 506 929 318 748 612 843 668 687 712 643 860 592 767 384 932 506 690 384 637 531 574Z',STAR2=new Path2D(STAR)
+const LEAN=.853 // turn that lays the long axis flat, pointing right
+function star(g,x,y,size,rot=0,color='#fff'){g.save();g.translate(x,y);g.rotate(rot);g.scale(size/1254,size/1254);g.translate(-627,-627);g.lineWidth=24;g.lineJoin='round';g.fillStyle=g.strokeStyle=color;g.fill(STAR2);g.stroke(STAR2);g.restore()}
+
+/* ---- one clock for everything, so slow motion slows everything ---- */
+const loops=new Set();let clock=0,prev=0
+function loop(f){f.t0=clock;loops.add(f);return()=>loops.delete(f)}
+const advance=dt=>{clock+=dt;for(const f of [...loops])f(clock-f.t0,dt)}
+// ?kare=0.8 freezes the page at that second, to compare single frames.
+const freeze=q.has('kare')?+q.get('kare'):null
+if(freeze===null)requestAnimationFrame(function tick(ms){const dt=Math.min(.1,(ms-(prev||ms))/1000)*(slow?.25:1);prev=ms;advance(dt);requestAnimationFrame(tick)})
+const HAP={soft:['Çok hafif tık',8],light:['Hafif tık',12],firm:['Belirgin tık',25],tick1:['Tık (zayıf)',6],tick2:['Tık (orta)',12],tick3:['Tık (güçlü)',20],success:['Başarı vuruşu',[18,60,34]]}
+function hap(k){navigator.vibrate?.(HAP[k][1]);note('Titreşim: '+HAP[k][0])}
+function note(s){log.unshift(s);log.length=Math.min(log.length,5);const l=$('.log');if(l)l.innerHTML=log.map(x=>`<div>${x}</div>`).join('')}
+function fitCanvas(c){const W=c.clientWidth,H=c.clientHeight,k=Math.max(2,devicePixelRatio);c.width=W*k;c.height=H*k;const g=c.getContext('2d');g.scale(k,k);return {g,W,H}}
+
+/* ---- liquid: a row of springs, as in the approved tank bar ---- */
+const N=30
+class Surface{
+  d=new Float32Array(N);v=new Float32Array(N);acc=0
+  center(a){let m=0;for(const x of a)m+=x/N;for(let i=0;i<N;i++)a[i]-=m}
+  kick(f){for(let i=0;i<N;i++)this.v[i]+=f*Math.sin(i*.42+1);this.center(this.v)}
+  run(dt,each){this.acc=Math.min(this.acc+dt*60,12);while(this.acc>=1){this.acc--;each?.();const o=this.d.slice();for(let i=0;i<N;i++){const a=o[Math.max(0,i-1)],b=o[Math.min(N-1,i+1)];this.v[i]=(this.v[i]-.022*o[i]+.21*(a+b-2*o[i]))*.965;this.d[i]=clamp(o[i]+this.v[i],-46,46)}this.center(this.d)}}
+  at(i,t,back){const s=i/(N-1)*136,z=back?1.9:0;return this.d[i]*(back?.6:1)+(calm?0:Math.sin(t*1.7+s*.055+z)*2.6+Math.sin(t*1.1-s*.09+z*2)*1.5)}
+}
+/* Fills from a wavy line at y0 downwards, in whatever way the context is turned. */
+function pour(g,s,t,len,y0,scale=1,color){
+  for(const back of [1,0]){g.globalAlpha*=back?.4:1;const y=i=>y0-s.at(i,t,back)*scale-(back?6:0),x=i=>(i/(N-1)-.5)*len
+    g.beginPath();g.moveTo(x(0),y0+3000);g.lineTo(x(0),y(0));for(let i=0;i<N-1;i++)g.quadraticCurveTo(x(i),y(i),(x(i)+x(i+1))/2,(y(i)+y(i+1))/2);g.lineTo(x(N-1),y(N-1));g.lineTo(x(N-1),y0+3000);g.closePath();g.fillStyle=color;g.fill();if(back)g.globalAlpha/=.4}
+}
+function marks(g,W,H,f,label,color){g.fillStyle=color;for(const p of [.25,.5,.75])g.fillRect(W*p-1,H-(p===.5?22:14),2,p===.5?22:14)
+  if(label){g.font='650 56px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';try{g.fontStretch='expanded'}catch{}g.textBaseline='middle';g.fillText(label,f<.3?W*f+20:22,H/2-3)}}
+/* The tank bar. `state` gives {f,label,low}; `hold` lets an opening place the liquid itself. */
+function tank(c,state){
+  const {g,W,H}=fitCanvas(c),s=new Surface(),T={x:0,hold:null,s,drops:[]}
+  const stop=loop((t,dt)=>{if(!c.isConnected)return stop()
+    const {f,label,low}=state(),to=T.hold??f,fill=css(low?'--amber':'--blue'),on=css(low?'--on-amber':'--on-blue')
+    s.run(dt,()=>{const dv=to-T.x;T.x=calm||T.hold!==null?to:T.x+dv*.055;if(Math.abs(dv)>.01)for(let i=0;i<N;i++)s.v[i]+=dv*2.2*Math.sin(i*.5+t*5);T.drops=T.drops.filter(b=>(b.y-=.5+b.r*.16)>-6)})
+    g.clearRect(0,0,W,H);marks(g,W,H,f,label,css('--ink'));if(T.x<=0)return
+    const shape=()=>{g.translate(0,H/2);g.rotate(Math.PI/2)}
+    const flat=T.x>.995
+    g.save();g.save();if(flat){g.fillStyle=fill;g.fillRect(0,0,W,H)}else{shape();pour(g,s,t,H,-T.x*W,1,fill)}g.restore()
+    g.fillStyle=on;g.globalAlpha=.28;for(const b of T.drops)if(b.x<T.x*W-6){g.beginPath();g.arc(b.x+Math.sin(b.y*.12)*2,b.y,b.r,0,7);g.fill()}g.globalAlpha=1
+    g.beginPath();g.rect(0,0,T.x*W,H);g.clip();marks(g,W,H,f,label,on);g.restore()})
+  const at=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]};let px=null
+  const push=(x,y,f)=>{for(let i=0;i<N;i++)s.v[i]+=f*Math.exp(-(((i/(N-1)*H-y)/24)**2));s.center(s.v);T.bubble(x,y)}
+  T.bubble=(x,y)=>{if(T.drops.length<26)T.drops.push({x:x+(Math.random()-.5)*26,y:y+(Math.random()-.5)*20,r:1.5+Math.random()*3.5})}
+  c.onpointerdown=e=>{const[x,y]=at(e);px=x;push(x,y,5)};c.onpointermove=e=>{if(px===null)return;const[x,y]=at(e);push(x,y,clamp((x-px)*.42,-7,7));px=x};c.onpointerup=c.onpointerleave=()=>px=null
+  return T
+}
+
+/* ---- pages ---- */
+const top=n=>`<div class="top"><div class="dots">${[1,2,3].map(i=>`<button data-do="step" data-v="o${i}" aria-label="Sayfa ${i}" aria-current="${i===n}"></button>`).join('')}</div><button class="skip" data-do="leave">${reopened?'Kapat':'Geç'}</button></div>`
+const next=(v,label)=>`<div class="btns"><button class="btn next" data-do="${v}">${label}</button></div>`
+const range=(l,cls='')=>`<span class="num wide ${cls}">~<b style="font-weight:inherit">${km(l)}</b><span>km</span></span>`
+const PAGE={
+karsilama:()=>`<div class="screen welcome ${variant}"><canvas></canvas><div class="say hide"><h1 class="big wide">Arabaya binmeden ne kadar yolun kaldığını gör.</h1><button class="btn" data-do="begin">Başla</button></div></div>`,
+o1:()=>`<div class="screen">${top(1)}<h1 class="big wide">Sen sadece sür.</h1><p class="lead">Yolculukların kendiliğinden kaydedilir. Yol aldıkça menzilin azalır.</p>
+  <div class="play"><div class="row"><div><small>Tahmini menzil</small>${range(34).replace("num wide","num wide block")}</div><span class="example">Örnek</span></div>
+  <div class="road" role="slider" tabindex="0" aria-label="Arabayı sür" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0"><i></i><img src="${CAR.sedan}" alt=""></div>
+  <div style="position:relative"><p class="hint" style="position:absolute;inset:12px 0 auto">Arabayı sağa sürükle</p><div class="saved">${icon('h',24)}<span><b></b><small>Yolculuk kaydedildi</small></span></div></div></div>${next('step" data-v="o2','Sonraki')}</div>`,
+o2:()=>`<div class="screen">${top(2)}<h1 class="big wide">Yakıt alınca gir.</h1><p class="lead">Depoyu tam doldurduğunda seviye kesinleşir. Doldurdukça uygulama aracını tanır.</p>
+  <div class="play"><div class="row"><div><small>Alınan yakıt</small><span class="num wide block"><b style="font-weight:inherit">0,0</b><span>L</span></span></div><span class="example">Örnek</span></div>
+  <canvas class="tank" role="img" aria-label="Örnek depo"></canvas><div class="row fact"><span>Seviye tahmini</span><span>~190 km</span></div>
+  <button class="btn pump">${icon('pump',24)}<span>Doldurmak için basılı tut</span></button></div>${next('step" data-v="o3','Sonraki')}</div>`,
+o3:()=>`<div class="screen">${top(3)}<h1 class="big wide">Çıkmadan önce bak.</h1><p class="lead">Tahmini menzilin uygulamada ve ana ekranındaki widget'ta.</p>
+  <div class="play" style="gap:12px"><div class="springboard"><button class="w" data-do="widget" aria-label="Örnek widget: tahmini menzil yaklaşık 470 km. Uygulamayı aç"><span class="name">C 200</span><span class="gauge"><img class="empty" src="${CAR.sedan}" alt=""><img class="full" src="${CAR.sedan}" alt=""></span><span class="end">${range(34)}<br><span class="pct">%68</span><small>08:46</small></span></button>
+  <div class="apps"><i class="us"><svg viewBox="300 290 660 670" width="34"><path d="${STAR}" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/></svg></i>${'<i></i>'.repeat(7)}</div>
+  <div class="mini"><div class="row"><span class="name">C 200</span><span class="example">Örnek</span></div><img src="${CAR.sedan}" alt=""><canvas class="tank"></canvas><div class="row"><span>Tahmini menzil</span><span style="font-size:0">${range(34).replace('num wide','num wide" style="font-size:25px')}</span></div></div></div>
+  <p class="hint">Widget'a dokun</p></div>${next('leave',reopened?'Tamam':'Aracını ekle')}</div>`,
+arac:()=>`<div class="screen"><div class="top"><span class="sketch">Taslak, #17</span></div><h1 class="big wide">Aracını ekle</h1>
+  <div class="play" style="gap:16px"><img src="${CAR[body]}" alt="" style="width:82%;margin:0 auto;height:130px;object-fit:contain;object-position:bottom">
+  <div class="seg">${[['sedan','Sedan'],['hatchback','Hatchback'],['suv','SUV']].map(([k,l])=>`<button data-do="body" data-v="${k}" aria-pressed="${body===k}">${l}</button>`).join('')}</div>
+  <div><div class="field">Araç adı<b>C 200</b></div><div class="field">Depo kapasitesi<b>50 L</b></div><div class="field">Ortalama tüketim<b>7,2 L/100 km</b></div></div>
+  <p class="fact">Yakıt göstergen ne gösteriyor?</p><div class="row"><button class="round" data-do="eighth" data-v="-1" aria-label="Azalt">−</button><span class="eighths" role="img" aria-label="${eighth} bölü 8">${[1,2,3,4,5,6,7,8].map(i=>`<i class="${i<=eighth?'on':''}"></i>`).join('')}</span><button class="round" data-do="eighth" data-v="1" aria-label="Artır">+</button></div></div>${next('savecar','Kaydet').replace('next','main')}</div>`,
+konum:()=>`<div class="screen"><div class="top"><span class="sketch">Taslak, #62</span></div><h1 class="big wide">Yolculukların kendiliğinden kaydedilsin.</h1><p class="lead">Bunun için konum izninde “Her Zaman” seçeneği gerekir. Uygulama kapalıyken de yolculuğun başladığını böyle anlarız.</p>
+  <div class="play"><svg viewBox="0 0 346 220" width="100%" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M24 196C24 120 120 150 130 96S230 70 236 120s86 20 86-92" stroke="var(--raised)" stroke-width="30"/><path d="M24 196C24 120 120 150 130 96S230 70 236 120s86 20 86-92" stroke="var(--blue)" stroke-width="7"/><circle cx="24" cy="196" r="11" fill="var(--ink)"/><circle cx="322" cy="28" r="11" fill="var(--ink)"/></svg><p class="fact" style="text-align:center">Konumların telefonunda kalır.</p></div>
+  <div class="btns" style="flex-direction:column;gap:4px"><button class="btn main" data-do="done" style="flex:none">Devam</button><button class="skip" data-do="done" style="text-align:center">Şimdi değil</button></div></div>`,
+ana:()=>{const l=litres;return `<div class="screen ana ${low()?'low':''}"><div class="row" style="align-items:flex-start"><div><h1 class="name">C 200</h1><small>Güncelleme 08:46</small></div><button class="help" data-do="reopen" aria-label="Nasıl çalışır?">${icon('help',25)}</button></div>
+  <div class="car"><img src="${CAR[body]}" alt="Aracın"></div><div class="dots"><i></i><i></i><i></i></div><canvas class="tank" role="img" aria-label="Depo"></canvas>
+  <div class="row amounts">${l===null?'<span>&nbsp;</span>':`<span>${tr(l)} L kaldı</span><span>${tr(CAP-l)} L boş</span>`}</div><div class="row go">${l===null?'<span>Yakıt seviyesi bilinmiyor</span>':`<span>Tahmini menzil</span>${range(l)}`}</div>
+  <div class="last">${icon('c')}<span><b style="font-weight:600">18,4 km</b><small>Son yolculuk, bugün 08:12</small></span><em>Tümü</em></div><div class="btns"><button class="btn fuel" data-do="none">${icon('pump')}Yakıt ekle</button><button class="btn" data-do="none">${icon('meter')}Km gir</button></div></div>`}
+}
+let mainTank,hero
+function show(s){
+  step=s;endOpening=null;phone.innerHTML=`<div class="status row ${s==='karsilama'?'onblack':''}"><span>9:41</span><span>5G</span></div>${PAGE[s]()}<span class="home ${s==='karsilama'?'onblack':''}"></span>`
+  document.documentElement.dataset.theme=theme==='acik'?'light':'dark';document.body.classList.toggle('calm',calm)
+  WIRE[s]?.();panel()
+}
+const ready=()=>$('.next')?.classList.add('main')
+const WIRE={
+karsilama(){hero=welcome($('.welcome canvas'));let hold;const c=$('.welcome canvas');c.onpointerdown=()=>hold=setTimeout(()=>note('Logo basılı tutuldu: geliştirici sayfası'),700);c.onpointerup=c.onpointerleave=()=>clearTimeout(hold)},
+o1(){
+  const r=$('.road'),car=$('.road img'),n=$('.num b'),W=r.clientWidth-236-34;let x=0,from=null,shown=470,trip=0
+  const set=v=>{x=clamp(v);car.style.left=22+x*W-(x*10)+'px';r.style.setProperty('--x',-x*620+'px');const d=Math.round(x*180),now=Math.round((470-d)/10)*10;if(now!==shown){shown=now;n.textContent=now;hap('tick1')}r.setAttribute('aria-valuenow',d);r.setAttribute('aria-valuetext',`${d} km yol, menzil yaklaşık ${now} km`)}
+  const save=()=>{const d=Math.round(x*180);if(d<5||d===trip)return;trip=d;$('.hint').textContent='';$('.saved b').textContent=d+' km';$('.saved').classList.add('on');hap('light');ready()}
+  r.onpointerdown=e=>{from=[e.clientX,x];r.setPointerCapture(e.pointerId)};r.onpointermove=e=>{if(from)set(from[1]+(e.clientX-from[0])/scale()/W)};r.onpointerup=r.onpointercancel=()=>{from=null;save()}
+  r.onkeydown=e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(k){e.preventDefault();e.stopPropagation();set(x+k/18);save()}}},
+o2(){
+  let l=14,down=false,last=0,full=false;const T=tank($('.tank'),()=>({f:l/CAP,label:(full?'%':'~%')+Math.round(l/CAP*100),low:false})),b=$('.pump'),n=$('.num b'),f=document.querySelectorAll('.fact span')
+  T.x=l/CAP
+  const add=a=>{if(full)return;l=Math.min(CAP,l+a);n.textContent=tr(l-14);f[1].textContent=`~${km(l)} km`
+    const s=Math.floor((l-14)/2.4);if(s>last){last=s;hap(l<26?'tick1':l<38?'tick2':'tick3')}
+    if(Math.random()<.4)T.bubble(T.x*T.W*.8||120,120)
+    if(l===CAP){full=true;down=false;b.classList.remove('down');b.disabled=true;b.innerHTML=icon('ok',24)+'<span>Depo doldu</span>';f[0].textContent='Seviye kesin';T.s.kick(3);hap('success');ready()}}
+  const stop=loop((t,dt)=>{if(!b.isConnected)return stop();if(down)add(dt*15)})
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(!full){down=true;b.classList.add('down')}};b.onpointerup=b.onpointercancel=()=>{down=false;b.classList.remove('down')}
+  b.onclick=e=>{if(e.detail===0)add(6)};b.oncontextmenu=e=>e.preventDefault()},
+ana(){mainTank=tank($('.tank'),()=>({f:litres===null?0:litres/CAP,label:litres===null?null:'%'+Math.round(litres/CAP*100),low:low()}))}
+}
+
+/* ---- welcome: each opening ends in its own welcome screen ---- */
+function welcome(c){
+  const {g,W,H}=fitCanvas(c),s=new Surface(),o=document.createElement('canvas'),h={from:0};o.width=c.width;o.height=c.height;const og=o.getContext('2d');og.scale(c.width/W,c.width/W)
+  const say=$('.say');let done=false;s.kick(2)
+  const stop=loop((t,dt)=>{if(!c.isConnected)return stop();if(h.jump||calm){t+=9}
+    s.run(dt);const p=inout(part(t,.25,1.25)),blue='#3fa4ff';if(p>.62)say.classList.remove('hide')
+    if(t>1.25&&!done){done=true;if(!h.jump)hap('soft')}
+    g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H)
+    if(variant==='A'){g.save();g.translate(W/2,0);pour(g,s,t,W*1.05,H-H*.17*out(part(t,.35,1.2))+(t<.35?40:0),1.5,blue);g.restore();star(g,W/2,mix(H/2,H*.33,p),mix(300,520,p))}
+    if(variant==='B'){const y=mix(H/2,H*.34,p),x=mix(W/2,W*.6,p),b=130
+      g.save();g.beginPath();g.rect(0,y-b/2,W,b);g.clip();g.translate(0,y);g.rotate(Math.PI/2);pour(g,s,t,b,-x*part(p,.1,1)+(p<.1?30:0),1.2,blue);g.restore();star(g,x,y,mix(300,470,p),LEAN*p)}
+    if(variant==='C'){const S=mix(300,H*1.22,p),x=mix(W/2,W*.56,p),y=mix(H/2,H*.335,p);og.clearRect(0,0,W,H);star(og,x,y,S);og.save();og.globalCompositeOperation='source-atop';og.translate(x,0);const f=.62*out(part(t,.4,1.5));pour(og,s,t,W*1.7,y+S*.26-S*.52*f,2.2,blue);og.restore();g.drawImage(o,0,0,W,H)}
+  });return h}
+
+/* ---- the opening, for a driver who already has a car ---- */
+const scale=()=>phone.getBoundingClientRect().width/phone.clientWidth
+function place(el){const a=phone.getBoundingClientRect(),b=el.getBoundingClientRect(),k=scale();return{x:(b.left-a.left)/k,y:(b.top-a.top)/k,w:b.width/k,h:b.height/k}}
+function layer(){const c=document.createElement('canvas');c.className='overlay';phone.append(c);return[c,fitCanvas(c)]}
+let endOpening=null
+function open(){
+  reopened=false;log=[]
+  if(fuel==='yeni'){show('karsilama');note('İlk açılış: karşılamaya geçer');return}
+  show('ana');const[c,{g,W,H}]=layer(),T=mainTank,r=place($('.tank')),known=litres!==null,f=known?litres/CAP:0,s=new Surface()
+  const liquid=css(low()?'--amber':'--blue'),raised=css('--raised'),label=known?'%'+Math.round(f*100):null,bar=$('.status'),home=$('.home')
+  bar.classList.add('onblack');home.classList.add('onblack');T.x=f
+  const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const og=o.getContext('2d');og.scale(c.width/W,c.width/W)
+  let felt=false,over=false,gone=0;const feel=()=>{if(!felt){felt=true;hap('soft')}}
+  const clear=()=>{bar.classList.remove('onblack');home.classList.remove('onblack')}
+  const stop=loop((t,dt)=>{
+    if(!c.isConnected)return stop()
+    if(over){gone+=dt;c.style.opacity=1-gone/.12;if(gone>.12){c.remove();stop()}return}
+    s.run(dt);g.globalAlpha=1;g.clearRect(0,0,W,H)
+    if(calm){g.fillStyle='#000';g.fillRect(0,0,W,H);star(g,W/2,H/2,300);c.style.opacity=1-part(t,.6,.9);if(t>.75)clear();if(t>.9){feel();finish(t)}return}
+    ({A:tilt,B:road,C:window_})[variant](t)
+  })
+  function finish(t){over=true;clear();T.hold=null;feel();note(`Açılış ${tr(t)} sn sürdü`)}
+  endOpening=()=>{if(over)return;T.x=f;T.hold=null;over=true;clear();note('Açılış dokunuşla geçildi')}
+  c.onpointerdown=()=>endOpening()
+  let turned=false
+  // A: the phone is the tank. It tilts and shrinks into the tank bar.
+  function tilt(t){
+    const m=inout(part(t,.85,1.6)),a=m*Math.PI/2,x=mix(0,r.x,m),y=mix(0,r.y,m),w=mix(W,r.w,m),h=mix(H,r.h,m),fill=known?f*out(part(t,.2,.85)):.5*out(part(t,.2,.85))*(1-part(t,.9,1.4))
+    if(m>0&&!turned){turned=true;s.kick(5)}if(m>.5)clear();if(m===1)feel()
+    c.style.opacity=1-part(t,1.75,1.95);g.save();g.beginPath();g.roundRect(x,y,w,h,mix(phone.clientWidth>=innerWidth?0:54,38,m));g.clip()
+    g.fillStyle='#000';g.fillRect(x,y,w,h);g.globalAlpha=part(m,.35,1);g.fillStyle=raised;g.fillRect(x,y,w,h);g.globalAlpha=1
+    const la=part(m,.75,1);if(la){g.save();g.globalAlpha=la;g.translate(x,y);marks(g,w,h,f,label,css('--ink'));g.restore()}
+    const half=Math.abs(w/2*Math.sin(a))+Math.abs(h/2*Math.cos(a)),y0=half-fill*2*half
+    if(fill>0){g.save();g.translate(x+w/2,y+h/2);g.rotate(a);if(fill>.995&&m>.5){g.fillStyle=liquid;g.fillRect(-2000,-2000,4000,4000)}else pour(g,s,t,mix(W*1.1,r.h,m**4)+m*(1-m)*1400,y0,mix(2.2,1,m),liquid);g.restore()}
+    if(la&&f){g.save();g.globalAlpha=la;g.translate(x,y);g.beginPath();g.rect(0,0,f*w,h);g.clip();marks(g,w,h,f,label,css(low()?'--on-amber':'--on-blue'));g.restore()}
+    const float=Math.min(0,Math.max(150,H-fill*H-10)-H/2)*(1-m);g.globalAlpha=1-part(m,.25,.6);star(g,x+w/2,y+h/2+float,mix(300,120,m),Math.sin(t*4)*.05*part(t,.6,.9));g.restore()
+    if(t>=1.95)finish(t)
+  }
+  // B: the star drives. Liquid stays behind it up to the level, the black goes with it.
+  function road(t){
+    const a=inout(part(t,.18,.6)),b=part(t,.6,1.5)**1.35,my=r.y+r.h/2,x0=r.x+6,sx=t<.6?mix(W/2,x0,a):mix(x0,W+330,b),sy=mix(H/2,my,a)+Math.sin(a*Math.PI)*46
+    const inside=(sx-r.x)/r.w;T.hold=known?clamp(Math.min(f,inside)):0
+    if(b>0&&known&&inside>=f&&!turned){turned=true;T.s.kick(4);feel()}
+    const lean=.42,edge=y=>sx-(y-sy)*lean
+    g.fillStyle='#000';g.beginPath();if(b===0)g.rect(0,0,W,H);else{g.moveTo(edge(0),0);g.lineTo(W+900,0);g.lineTo(W+900,H);g.lineTo(edge(H),H);g.closePath()}g.fill()
+    if(sx>W*.62)clear();star(g,sx,sy,mix(300,330,a),mix(0,LEAN,a)-Math.sin(a*Math.PI)*.5);if(t>=1.5)finish(t)
+  }
+  // C: the star is the gauge, then a window that opens onto the main screen.
+  function window_(t){
+    const p=part(t,.95,1.6),S=300*Math.pow(22,p**1.5),y=H/2,fill=f*out(part(t,.15,.8));if(t>.8)feel()
+    g.fillStyle='#000';g.fillRect(0,0,W,H);g.globalCompositeOperation='destination-out';star(g,W/2,y,S,p*.35);g.globalCompositeOperation='source-over'
+    og.clearRect(0,0,W,H);star(og,W/2,y,S,p*.35);if(known){og.save();og.globalCompositeOperation='source-atop';og.translate(W/2,0);pour(og,s,t,Math.max(W,S)*1.1,y+S*.235-S*.47*fill+(fill?0:20),S/300,liquid);og.restore()}
+    g.globalAlpha=1-part(p,.12,.6);g.drawImage(o,0,0,W,H)
+    if(label){g.globalAlpha=part(t,.3,.5)*(1-part(p,0,.25));g.fillStyle='#fff';g.textAlign='center';g.font='650 44px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';try{g.fontStretch='expanded'}catch{}g.fillText('%'+Math.round(fill*100),W/2,y+134);g.textAlign='left'}
+    if(p>.7){clear();if(!turned){turned=true;T.s.kick(4)}}if(t>=1.6)finish(t)
+  }
+}
+/* From black into the app: liquid rises over the welcome screen and drains off the tutorial. */
+function sweep(to){
+  if(calm)return show(to);const[c,{g,W,H}]=layer(),s=new Surface();s.kick(4);let half=false
+  const stop=loop((t,dt)=>{s.run(dt);if(t>.42&&!half){half=true;const keep=c;show(to);phone.append(keep)}
+    const f=t<.42?inout(part(t,0,.4)):1-inout(part(t,.48,.95));g.clearRect(0,0,W,H);g.save();g.translate(W/2,0);pour(g,s,t,W*1.05,H+20-f*(H+70),2,'#3fa4ff');g.restore();if(t>.95){c.remove();stop()}})
+}
+
+const chips=(k,o,cur)=>`<div class="chips">${Object.entries(o).map(([v,l])=>`<button data-do="${k}" data-v="${v}" aria-pressed="${v===cur}">${l}</button>`).join('')}</div>`
+function panel(){
+  $('.switch span').textContent=`${variant}  ${VAR[variant]}`
+  $('aside').innerHTML=`<div><button class="replay" data-do="replay">Açılışı oynat</button></div><div><h2>Kim açıyor?</h2>${chips('fuel',FUEL,fuel)}</div><div><h2>Adım</h2>${chips('jump',STEPS,step)}</div>
+  <div><h2>Görünüm</h2><div class="chips"><button data-do="slow" aria-pressed="${slow}">Ağır çekim</button><button data-do="calm" aria-pressed="${calm}">Hareketi azalt</button><button data-do="theme" aria-pressed="${theme==='acik'}">Açık tema</button></div></div>
+  <div><h2>Ne oldu?</h2><div class="log" aria-live="polite">${log.map(x=>`<div>${x}</div>`).join('')}</div></div>`
+  const u=new URL(location);u.search=new URLSearchParams({variant,yakit:fuel,tema:theme,adim:step});history.replaceState(null,'',u)
+}
+const DO={
+  turn(v){const k=Object.keys(VAR);variant=k[(k.indexOf(variant)+ +v+3)%3];open()},replay:open,
+  fuel(v){fuel=v;litres=LEVEL[v];open()},jump(v){reopened=false;if(v==='ana'&&fuel==='yeni'){litres=eighth/8*CAP}show(v);if(hero&&v==='karsilama')hero.jump=true},
+  slow(){slow=!slow;panel()},calm(){calm=!calm;document.body.classList.toggle('calm',calm);panel()},theme(){theme=theme==='acik'?'koyu':'acik';const s=step;show(s);if(s==='karsilama')hero.jump=true},
+  begin(){hap('firm');sweep('o1')},step(v){show(v)},leave(){if(reopened){reopened=false;show('ana');mainTank.x=litres/CAP||0}else show('arac')},reopen(){reopened=true;show('o1')},
+  widget(){if($('.mini').classList.contains('on'))return;hap('light');$('.mini').classList.add('on');$('.hint').textContent='Uygulama açıldı';tank($('.mini .tank'),()=>({f:.68,label:'%68',low:false}));ready()},
+  body(v){body=v;show('arac')},eighth(v){eighth=clamp(eighth+ +v,0,8);show('arac')},savecar(){litres=eighth/8*CAP;show('konum')},done(){show('ana')},none(){note('Bu düğme prototipte çalışmaz')}
+}
+onclick=e=>{const b=e.target.closest('[data-do]');if(b)DO[b.dataset.do](b.dataset.v)}
+onkeydown=e=>{if(!e.target.matches('input,textarea,[contenteditable],[role=slider]')&&/^Arrow(Left|Right)$/.test(e.key))DO.turn(e.key==='ArrowLeft'?-1:1)}
+// A phone's browser leaves less height than the app gets, so the whole screen is scaled down to fit.
+let fitted=0
+const fit=()=>{const small=innerWidth<840;if(small&&fitted===innerWidth)return;fitted=innerWidth
+  const z=Math.min(1,small?innerHeight/780:(innerHeight-114)/844),w=small?innerWidth/z:390,h=small?innerHeight/z:844
+  Object.assign(phone.style,{width:w+'px',height:h+'px',transform:`scale(${z})`,transformOrigin:'0 0',marginRight:(z-1)*w+'px',marginBottom:(z-1)*h+'px'})}
+onresize=fit;fit()
+step==='acilis'||step==='karsilama'?open():DO.jump(step)
+if(freeze!==null)(window.ilerle=s=>{for(let i=0;i<s*60;i++)advance(1/60)})(freeze) // ilerle(0.5) in the console goes on from there
+</script></html>

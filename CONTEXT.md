@@ -28,6 +28,22 @@ _Avoid_: Reserve, empty
 The first screen follows the [approved combined design](app/prototype/birlesik.html). The car and its tank bar appear above the range.
 _Avoid_: Garage, home, dashboard
 
+**Opening** (Açılış):
+The brief branded moment that repeats when the driver opens the app after being away for a while. Liquid rises to the car's own fuel level and becomes the tank bar. It leads on by itself and asks nothing.
+_Avoid_: Front page, welcome screen (that is shown once), loading screen
+
+**Welcome screen** (Karşılama):
+The first screen a new driver sees, once, before adding a car.
+_Avoid_: Front page, home, landing page, main screen
+
+**Tutorial** (Nasıl çalışır?):
+The few pages that explain how the estimate works. They are shown once to a new driver and can be opened again at any time. They always use the example car.
+_Avoid_: Help, guide, onboarding (that is the whole way from the welcome screen to the main screen)
+
+**Example car** (Örnek):
+The made-up car in the tutorial. It is always marked as an example and never shows or changes the driver's own numbers.
+_Avoid_: Demo car, sample car, preview
+
 **Tank bar**:
 The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level.
 _Avoid_: Progress bar, slider, fuel gauge (the dial is on the fuel page)
