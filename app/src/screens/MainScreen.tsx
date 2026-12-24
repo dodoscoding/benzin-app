@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from './colors';
-import { TankBar, useReducedMotion } from './TankBar';
-import { clock, date, number, type Drive, isHighway } from './trips';
+import type { Fuel } from 'fuel-engine';
+import { TankBar } from './TankBar';
+import { useReducedMotion } from './useReducedMotion';
+import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
 import { useLocalDay } from './useLocalDay';
 import { fuelDisplay, updateText } from './main';
 
@@ -175,7 +177,7 @@ type Props = Entries & {
   image: ImageSourcePropType;
   updatedAt: number | null;
   /** Null when the fuel level is unknown. */
-  fuel: { litres: number; rangeKm: number } | null;
+  fuel: Pick<Fuel, 'litres' | 'rangeKm'> | null;
   capacity: number;
   lastTrip?: Drive;
   /** Station questions. They go below the range, so the car and the tank bar stay in view. */
@@ -207,10 +209,8 @@ export function MainScreen({
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
   const updated = updateText(updatedAt, now);
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
   const day = lastTrip && date(lastTrip.startedAt);
-  const when = day === date(now) ? 'bugün' : day === date(yesterday.getTime()) ? 'dün' : day;
+  const when = day === date(now) ? 'bugün' : day === date(dayBefore(now)) ? 'dün' : day;
   return (
     <ScrollView
       contentContainerStyle={s.page}
@@ -240,7 +240,7 @@ export function MainScreen({
       </Pressable>
       <CarSlides image={image} reduced={reduced} />
       <TankBar
-        level={fuel?.litres ?? null}
+        litres={fuel?.litres ?? null}
         capacity={capacity}
         low={low}
         reduced={reduced}

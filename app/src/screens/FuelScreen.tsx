@@ -5,7 +5,7 @@ import { EntryButtons, Icon } from './MainScreen';
 import { FuelDial } from './FuelDial';
 import { useColors } from './colors';
 import { useLocalDay } from './useLocalDay';
-import { fuelDate, fuelPageData } from './fuelPage';
+import { fuelDate, fuelPageData, tankPercent } from './fuelPage';
 import type { Fill } from './entries';
 import { number } from './trips';
 
@@ -18,14 +18,7 @@ type Props = {
   onReading: () => void;
 };
 
-export function FuelScreen({
-  estimate,
-  tankLitres,
-  fillUps,
-  back,
-  onFill,
-  onReading,
-}: Props) {
+export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onReading }: Props) {
   const c = useColors();
   const now = useLocalDay();
   const data = useMemo(() => fuelPageData(estimate, fillUps, now), [estimate, fillUps, now]);
@@ -58,7 +51,7 @@ export function FuelScreen({
                   ? 'Tahmini menzil ' +
                     number(fuel.rangeKm) +
                     ' kilometre, depo yüzde ' +
-                    Math.round((fuel.litres / tankLitres) * 100) +
+                    tankPercent(fuel.litres, tankLitres) +
                     ' dolu, ' +
                     number(fuel.litres, 1) +
                     ' litre'

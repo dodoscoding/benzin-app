@@ -10,7 +10,7 @@ export const arcLength = radius * sweep;
 
 /** Where the arcs and the mark stand, as parts of the tank. */
 export type Levels = { lowest: number; level: number; highest: number };
-export const empty: Levels = { lowest: 0, level: 0, highest: 0 };
+export const emptyLevels: Levels = { lowest: 0, level: 0, highest: 0 };
 export const glideMs = 900;
 
 /** Null when the level is unknown: only the empty arc is drawn then. */
@@ -37,7 +37,7 @@ export function glide(from: Levels, to: Levels, ms: number): Levels {
 }
 
 /** The dash lengths of the two arcs and the line of the mark. */
-export function place({ lowest, level, highest }: Levels) {
+export function dialPlaces({ lowest, level, highest }: Levels) {
   const angle = Math.PI / 2 + half + sweep * level;
   const x = (r: number) => centre.x + r * Math.cos(angle);
   const y = (r: number) => centre.y + r * Math.sin(angle);

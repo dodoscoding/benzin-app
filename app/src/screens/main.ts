@@ -1,5 +1,6 @@
-import { fuelDate } from './fuelPage';
-import { clock, date, number, type Drive } from './trips';
+import type { Fuel } from 'fuel-engine';
+import { fuelDate, tankPercent } from './fuelPage';
+import { clock, date, dayBefore, number, type Drive } from './trips';
 
 export function rangeDisplay(km: number) {
   const rounded = Math.round(km / 10) * 10;
@@ -7,19 +8,19 @@ export function rangeDisplay(km: number) {
 }
 
 /** The tank bar. A null level is unknown, which is not the same as an empty tank. */
-export function tankDisplay(level: number | null, capacity: number) {
-  if (level === null) return { target: 0, percent: null, label: 'Depo seviyesi bilinmiyor' };
-  const target = Math.min(1, Math.max(0, level / capacity));
-  const percent = Math.round(target * 100);
+export function tankDisplay(litres: number | null, capacity: number) {
+  if (litres === null) return { target: 0, percent: null, label: 'Yakıt seviyesi bilinmiyor' };
+  const target = Math.min(1, Math.max(0, litres / capacity));
+  const percent = tankPercent(litres, capacity);
   return {
     target,
     percent: '%' + percent,
-    label: 'Depo yüzde ' + percent + ' dolu, ' + number(level, 1) + ' litre',
+    label: 'Depo yüzde ' + percent + ' dolu, ' + number(litres, 1) + ' litre',
   };
 }
 
 /** What the main screen says about the fuel. An unknown level has no numbers and isn't low. */
-export function fuelDisplay(fuel: { litres: number; rangeKm: number } | null, capacity: number) {
+export function fuelDisplay(fuel: Pick<Fuel, 'litres' | 'rangeKm'> | null, capacity: number) {
   if (!fuel) return { low: false, km: null, litres: null };
   return {
     ...rangeDisplay(fuel.rangeKm),
@@ -33,15 +34,9 @@ export function fuelDisplay(fuel: { litres: number; rangeKm: number } | null, ca
 /** Names the day when it isn't today. Null without any history, as there is nothing to date. */
 export function updateText(updatedAt: number | null, now: number) {
   if (updatedAt === null) return null;
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
   const day = date(updatedAt);
   const when =
-    day === date(now)
-      ? ''
-      : day === date(yesterday.getTime())
-        ? 'dün '
-        : fuelDate(updatedAt, now) + ' ';
+    day === date(now) ? '' : day === date(dayBefore(now)) ? 'dün ' : fuelDate(updatedAt, now) + ' ';
   return 'Güncelleme ' + when + clock(updatedAt);
 }
 

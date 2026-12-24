@@ -4,19 +4,20 @@ import Svg, { Line, Path } from 'react-native-svg';
 import type { Fuel } from 'fuel-engine';
 import { number } from './trips';
 import { useColors } from './colors';
-import { useReducedMotion } from './TankBar';
-import { arc, arcLength, dialLevels, empty, glide, place, type Levels } from './dial';
+import { useReducedMotion } from './useReducedMotion';
+import { tankPercent } from './fuelPage';
+import { arc, arcLength, dialLevels, dialPlaces, emptyLevels, glide, type Levels } from './dial';
 
 /** The drawn part of the dial, apart from the texts so that only it redraws while it moves. */
 function Arcs({ target, color }: { target: Levels | null; color: string }) {
   const c = useColors();
   const reduced = useReducedMotion();
   // An unknown level counts as empty, so the dial fills from empty once it is known.
-  const { lowest, level, highest } = target ?? empty;
+  const { lowest, level, highest } = target ?? emptyLevels;
   const unknown = !target;
-  const [shown, setShown] = useState(empty);
+  const [shown, setShown] = useState(emptyLevels);
   // What is on screen, so that a new target is approached from there.
-  const onScreen = useRef(empty);
+  const onScreen = useRef(emptyLevels);
   useEffect(() => {
     if (reduced === undefined) return;
     const from = onScreen.current;
@@ -32,7 +33,7 @@ function Arcs({ target, color }: { target: Levels | null; color: string }) {
     return () => cancelAnimationFrame(raf);
   }, [lowest, level, highest, unknown, reduced]);
   // Nothing is placed before the Reduce Motion setting is read.
-  const places = target && reduced !== undefined ? place(reduced ? target : shown) : null;
+  const places = target && reduced !== undefined ? dialPlaces(reduced ? target : shown) : null;
   return (
     <Svg width="100%" height="100%" viewBox="0 0 300 250" fill="none">
       <Path d={arc} stroke={c.line} strokeWidth={13} />
@@ -106,7 +107,7 @@ export function FuelDial({ fuel, tankLitres }: { fuel: Fuel | null; tankLitres: 
               <Text style={{ fontSize: 17, letterSpacing: 0 }}> km</Text>
             </Text>
             <Text style={[{ color, fontWeight: '600', fontSize: 20 }]}>
-              %{Math.round((fuel.litres * 100) / tankLitres)}
+              %{tankPercent(fuel.litres, tankLitres)}
             </Text>
           </View>
           <Text

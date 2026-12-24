@@ -1,5 +1,5 @@
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LEVEL_NAMES, levelName, stepLevel } from './carFields';
+import { LEVEL_NAMES, levelName, stepLevel } from './level';
 import { useColors } from './colors';
 
 const LABEL = 'Yakıt seviyesi';

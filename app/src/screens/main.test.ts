@@ -17,7 +17,7 @@ describe('Combined main screen', () => {
     expect(tankDisplay(null, 50)).toEqual({
       target: 0,
       percent: null,
-      label: 'Depo seviyesi bilinmiyor',
+      label: 'Yakıt seviyesi bilinmiyor',
     });
     expect(tankDisplay(0, 50)).toEqual({
       target: 0,

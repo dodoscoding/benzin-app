@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import type { Fuel } from 'fuel-engine';
-import { dialLevels, glide, glideMs, place } from './dial';
+import { dialLevels, glide, glideMs, dialPlaces } from './dial';
 
 // The prototype's arc: radius 134 from (43, 235) clockwise to (257, 235).
 const arcLength = 594.1;
@@ -14,7 +14,7 @@ const fuel = (lowest: number, litres: number, highest: number): Fuel => ({
 });
 /** Where the arcs end as parts of the whole arc, and the point on the arc that the mark crosses. */
 function places(lowest: number, litres: number, highest: number) {
-  const { solid, faded, mark } = place(dialLevels(fuel(lowest, litres, highest), 50)!);
+  const { solid, faded, mark } = dialPlaces(dialLevels(fuel(lowest, litres, highest), 50)!);
   return {
     solid: solid / arcLength,
     faded: faded / arcLength,
@@ -40,7 +40,7 @@ it('marks the end of the arc when exactly full', () => {
   expect(places(50, 50, 50)).toEqual(close({ solid: 1, faded: 1, x: 257, y: 235 }));
 });
 it('crosses the arc with the mark', () => {
-  const { mark } = place(dialLevels(fuel(20, 25, 30), 50)!);
+  const { mark } = dialPlaces(dialLevels(fuel(20, 25, 30), 50)!);
   // At half a tank the mark stands upright, across a stroke from y 13.8 to 26.8.
   expect(mark.x1).toBeCloseTo(mark.x2);
   expect(Math.min(mark.y1, mark.y2)).toBeLessThan(13.8);
