@@ -1,4 +1,14 @@
 import Foundation
+import ActivityKit
+
+struct DriveAttributes: ActivityAttributes {
+  struct ContentState: Codable, Hashable {
+    let vehicle: String
+    let fields: [String:String]
+    let revision: Date
+  }
+}
+
 import Security
 import WidgetKit
 import UIKit
@@ -35,6 +45,40 @@ class FuelSnapshotWriter: NSObject {
     if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
     return status == errSecSuccess
   }
+  private static var vehicle = ""
+  @MainActor private static var updates: Task<Void,Never>?
+  @objc static func connected(_ id: String) {
+    queue.async {
+      vehicle = id
+      refresh()
+    }
+  }
+  private static func refresh() {
+    let id = vehicle
+    let fields = FuelSnapshot.read("current."+id).flatMap {
+      try? JSONDecoder().decode([String:String].self,from:$0)
+    }
+    DispatchQueue.main.async {
+      let previous = updates
+      updates = Task { @MainActor in
+        await previous?.value
+        let activities = Activity<DriveAttributes>.activities
+        guard !id.isEmpty, let fields else {
+          for activity in activities { await activity.end(nil,dismissalPolicy:.immediate) }
+          return
+        }
+        let state = DriveAttributes.ContentState(vehicle:id,fields:fields,revision:Date())
+        let content = ActivityContent(state:state,staleDate:nil)
+        if let active = activities.first {
+          await active.update(content)
+          for other in activities.dropFirst() { await other.end(nil,dismissalPolicy:.immediate) }
+        } else if UIApplication.shared.applicationState == .active && ActivityAuthorizationInfo().areActivitiesEnabled {
+          do { _ = try Activity.request(attributes:DriveAttributes(),content:content,pushType:nil) }
+          catch { NSLog("Benzin Activity: %@",error.localizedDescription) }
+        }
+      }
+    }
+  }
   @objc static func activate(_ id:String) {
     queue.async {
       if write(Data(id.utf8),to:"active") {
@@ -66,6 +110,7 @@ class FuelSnapshotWriter: NSObject {
       }
       if let data = try? JSONEncoder().encode(fields), write(data,to:"current."+id) {
         WidgetCenter.shared.reloadAllTimelines()
+        if vehicle == id { refresh() }
       }
     }
   }

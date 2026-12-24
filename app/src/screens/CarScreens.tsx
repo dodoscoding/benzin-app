@@ -80,7 +80,7 @@ export function CarScreens({
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
   useEffect(() => {
-    if (connected && !entry && page === 'main') onSwitch?.(connected);
+    if (connected && !entry) onSwitch?.(connected);
   }, [connected, entry, page, onSwitch]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);

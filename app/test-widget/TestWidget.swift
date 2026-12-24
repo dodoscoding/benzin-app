@@ -1,4 +1,5 @@
 import SwiftUI
+import ActivityKit
 import WidgetKit
 import UIKit
 import AppIntents
@@ -97,7 +98,8 @@ struct Provider: AppIntentTimelineProvider {
       if let art = FuelSnapshot.read("art."+id), art.starts(with:prefix) {
         car = UIImage(data:Data(art.dropFirst(prefix.count)))
       }
-    } else if let body = d["body"], !body.isEmpty {
+    }
+    if car == nil, let body = d["body"], !body.isEmpty {
       car = UIImage(named:body)
     }
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
@@ -203,11 +205,14 @@ struct LockFuelView: View {
         }.gaugeStyle(.accessoryCircular)
       } else {
         VStack(alignment:.leading,spacing:3) {
-          Label(entry.name,systemImage:"fuelpump.fill").font(.caption.bold())
+          HStack(spacing:4) {
+            Image(systemName:"car.fill")
+            Text(entry.name).font(.caption.bold())
+          }
           HStack {
             Text(entry.range).font(.headline)
             Spacer()
-            Text(entry.percent).font(.subheadline.monospacedDigit())
+            Text(entry.remaining.replacingOccurrences(of:" kaldı",with:"")).font(.caption.monospacedDigit())
           }
           ProgressView(value:entry.fraction ?? 0).progressViewStyle(.linear)
         }.lineLimit(1).minimumScaleFactor(0.7)
@@ -260,7 +265,40 @@ struct ActiveWidget: Widget {
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
   }
 }
+struct DriveActivity: Widget {
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for:DriveAttributes.self) { context in
+      let d = context.state.fields
+      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"])
+      let color = d["low"] == "yes" ? Color.orange : Color.mint
+      HStack(spacing:12) {
+        VStack(alignment:.leading,spacing:5) {
+          Label(d["name"] ?? "Benzin",systemImage:"car.fill").font(.subheadline.bold()).foregroundStyle(color)
+          Text(d["range"] ?? "").font(.title.bold().monospacedDigit())
+          Text([d["remaining"],d["percent"]].compactMap{$0}.filter{!$0.isEmpty}.joined(separator:" · ")).font(.caption.bold())
+          ProgressView(value:Double(d["fraction"] ?? "") ?? 0).tint(color)
+          if let last = d["last"], !last.isEmpty { Text(last).font(.caption).foregroundStyle(.secondary) }
+        }.lineLimit(1).minimumScaleFactor(0.7)
+        if let image = entry.car {
+          Image(uiImage:image).resizable().scaledToFit().frame(width:136,height:90)
+        } else { Image(systemName:"car.side.fill").font(.largeTitle) }
+      }.foregroundStyle(.white).padding(16).activityBackgroundTint(Color(red:0.06,green:0.09,blue:0.13))
+    } dynamicIsland: { context in
+      let d = context.state.fields
+      return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) { Text(d["name"] ?? "Benzin").lineLimit(1) }
+        DynamicIslandExpandedRegion(.trailing) { Text(d["range"] ?? "").bold() }
+        DynamicIslandExpandedRegion(.bottom) {
+          HStack { Text(d["remaining"] ?? ""); Spacer(); Text(d["last"] ?? "") }.font(.caption)
+        }
+      } compactLeading: { Image(systemName:"fuelpump.fill").foregroundStyle(.mint) }
+        compactTrailing: { Text(d["range"] ?? "").font(.caption2) }
+        minimal: { Image(systemName:"car.fill") }
+    }
+  }
+}
+
 @main
 struct BenzinWidgets: WidgetBundle {
-  var body: some Widget { TestWidget(); SecondWidget(); ActiveWidget() }
+  var body: some Widget { TestWidget(); SecondWidget(); ActiveWidget(); DriveActivity() }
 }

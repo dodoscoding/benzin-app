@@ -16,6 +16,10 @@ RCT_EXPORT_MODULE()
 - (void)routeChanged:(NSNotification *)note {
   [self sendEventWithName:@"BenzinAudioRoute" body:nil];
 }
+RCT_EXPORT_METHOD(connected:(NSString *)value) {
+  Class writer = NSClassFromString(@"FuelSnapshotWriter");
+  [writer performSelectorOnMainThread:@selector(connected:) withObject:value waitUntilDone:NO];
+}
 RCT_EXPORT_METHOD(activate:(NSString *)value) {
   Class writer = NSClassFromString(@"FuelSnapshotWriter");
   if (writer) [writer performSelectorOnMainThread:@selector(activate:) withObject:value waitUntilDone:NO];
@@ -23,7 +27,8 @@ RCT_EXPORT_METHOD(activate:(NSString *)value) {
 // Observe the system's active output only. Never activate audio or request a microphone.
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(route) {
   for (AVAudioSessionPortDescription *port in AVAudioSession.sharedInstance.currentRoute.outputs) {
-    if ([port.portType isEqualToString:AVAudioSessionPortCarAudio] ||
+    if ([port.portType isEqualToString:AVAudioSessionPortUSBAudio] ||
+        [port.portType isEqualToString:AVAudioSessionPortCarAudio] ||
         [port.portType isEqualToString:AVAudioSessionPortBluetoothA2DP] ||
         [port.portType isEqualToString:AVAudioSessionPortBluetoothHFP] ||
         [port.portType isEqualToString:AVAudioSessionPortBluetoothLE]) {

@@ -10,6 +10,7 @@ export function observeVehicle(onChange: (id: number | undefined) => void) {
     const id = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
     const token = id ? uid + ':' + id : undefined;
     if (token !== last) {
+      module?.connected?.(id ? String(id) : '');
       last = token;
       onChange(id);
     }
@@ -19,11 +20,18 @@ export function observeVehicle(onChange: (id: number | undefined) => void) {
     ? new NativeEventEmitter(module).addListener('BenzinAudioRoute', update)
     : undefined;
   const state = AppState.addEventListener('change', (s) => {
-    if (s === 'active') update();
+    if (s === 'active') reconnect();
   });
+  function reconnect() {
+    const before = last;
+    update();
+    if (before === last) module?.connected?.(last?.split(':').pop() ?? '');
+  }
+  const timer = setInterval(update, 3000);
   const unsubscribe = subscribe(update);
-  update();
+  reconnect();
   return () => {
+    clearInterval(timer);
     event?.remove();
     state.remove();
     unsubscribe();
