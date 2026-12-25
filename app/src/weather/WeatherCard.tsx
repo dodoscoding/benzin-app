@@ -28,9 +28,14 @@ const measurement = (front: number, rear: number, temperature: number | null) =>
   time: Date.now(),
 });
 
+/** Starts afresh for another car: its tyres must neither show up nor be saved for this one. */
 export function WeatherCard() {
-  const c = useColors();
   const car = fleet().active;
+  return <CarWeather key={car} car={car} />;
+}
+
+function CarWeather({ car }: { car: number }) {
+  const c = useColors();
   const [weather, setWeather] = useState<Forecast>();
   const [tyres, setTyres] = useState<Tyres>(() => readTyres(car));
   const [editing, setEditing] = useState<'label' | 'measured'>();
