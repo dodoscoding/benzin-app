@@ -34,7 +34,7 @@ export function TankMarks({
       <Text
         x={0}
         y={0}
-        transform={'translate(' + labelX + ' ' + (height - 52) + ') scale(1.22 1)'}
+        transform={'translate(' + labelX + ' ' + (height - 30) + ') scale(1.22 1)'}
         fontWeight="600"
         fontSize={56}
       >

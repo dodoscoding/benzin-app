@@ -1,4 +1,5 @@
 import { fillUps, odometerReadings, readHistory, setNotMyCar, subscribe } from '../db/history';
+import { readRoute } from '../tracking/store';
 import type { HistorySource } from './historySource';
 
 /** The history stored on the phone. Only for use once a car is saved, which can't be undone. */
@@ -12,4 +13,5 @@ export const storedSource: HistorySource = {
   addFillUp: fillUps.add,
   addOdometerReading: odometerReadings.add,
   setNotMyCar,
+  readRoute,
 };

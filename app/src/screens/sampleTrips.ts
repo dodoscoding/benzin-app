@@ -35,3 +35,19 @@ export function sampleTrips(): Drive[] {
     drive(6, 4, 19, 5, 43, 24.6, 38, 2.07),
   ];
 }
+
+/** A made-up road for a sample trip, about as long as the trip. */
+export function sampleRoute({ id }: { id: number | null }) {
+  const trip = sampleTrips().find((sample) => sample.id === id);
+  if (!trip) return [];
+  const turn = trip.id! * 1.7;
+  let latitude = 35.18,
+    longitude = 33.36;
+  return Array.from({ length: 90 }, (_, i) => {
+    const heading = turn + 1.1 * Math.sin(i / 11 + turn) + 0.7 * Math.sin(i / 4.3 + 2 * turn);
+    const step = trip.distanceKm / 90 / 111;
+    latitude += step * Math.sin(heading);
+    longitude += (step * Math.cos(heading)) / 0.82;
+    return { latitude, longitude };
+  });
+}

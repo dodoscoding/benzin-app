@@ -14,7 +14,7 @@ export type Trip = {
   averageMovingKmh: number;
 };
 
-const MAX_ACCURACY_M = 50;
+export const MAX_ACCURACY_M = 50;
 const MIN_TRIP_KM = 0.5;
 const DRIVING_MPS = 7; // about 25 km/h: faster than walking or running
 const MIN_DRIVING_POINTS = 3;

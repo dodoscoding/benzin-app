@@ -1,0 +1,286 @@
+<!doctype html>
+<!-- Draws the road scenes behind the car. `npm run scenes` saves them; nothing here ships in the app. -->
+<canvas id="out"></canvas>
+<script>
+const W = 1206, H = 1500; // 402 x 500 points at 3x
+const HORIZON = 960, VPX = 880; // the car's wheels stand at y = 1290
+
+const frag = `precision highp float;
+uniform int scene; uniform vec2 size; uniform float hz, vpx;
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<7;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+float ridged(vec2 p){ float s=0.,a=.5; for(int i=0;i<7;i++){ float n=1.-abs(2.*noise(p)-1.); s+=a*n*n; p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
+vec3 ramp(float t, vec3 a, vec3 b, vec3 c, vec3 d){
+  return t<.4?mix(a,b,smoothstep(0.,.4,t)): t<.8?mix(b,c,smoothstep(.4,.8,t)):mix(c,d,smoothstep(.8,1.,t)); }
+float skyline(float x, float f, float seed){ return fbm(vec2(x*f+seed,seed*1.7)); }
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+  vec2 u=vec2((p.x-vpx)/size.x,(hz-p.y)/size.x); // origin at the vanishing point, y up
+  vec3 col; float t=clamp(p.y/hz,0.,1.);
+  if(p.y<hz){
+    if(scene==0){
+      col=ramp(t,vec3(.055,.092,.140),vec3(.120,.185,.255),vec3(.290,.375,.455),vec3(.640,.600,.560));
+      float c=fbm(vec2(u.x*2.2,u.y*5.+u.x*.4)+7.), c2=fbm(vec2(u.x*5.,u.y*11.)+c*2.);
+      col=mix(col,col*.55,smoothstep(.40,.75,c)); col+=vec3(.10,.12,.15)*smoothstep(.5,.85,c2)*t;
+      col+=vec3(.75,.40,.17)*exp(-dot(u*vec2(2.6,7.),u*vec2(2.6,7.)))*.65;
+    } else if(scene==1){
+      col=ramp(t,vec3(.105,.200,.345),vec3(.275,.440,.640),vec3(.620,.700,.810),vec3(.985,.800,.720));
+      float c=fbm(vec2(u.x*2.,u.y*7.)+3.); col=mix(col,vec3(.93,.80,.82),smoothstep(.5,.85,c)*.42*t);
+    } else if(scene==2){
+      col=ramp(t,vec3(.120,.105,.255),vec3(.420,.200,.390),vec3(.930,.420,.300),vec3(1.,.760,.400));
+      float c=fbm(vec2(u.x*1.6+u.y*1.2,u.y*8.)+vec2(11.,2.)), e=fbm(vec2(u.x*4.,u.y*17.)+c*2.);
+      float m=smoothstep(.47,.72,c*.72+e*.32);
+      col=mix(col,mix(vec3(.30,.13,.30),vec3(1.,.50,.33),smoothstep(.15,.75,t)),m*.72);
+      col+=vec3(1.,.55,.25)*pow(max(0.,1.-length((u-vec2(-.24,.050))*vec2(1.,1.25))*1.5),4.)*.75;
+      float d=length(u-vec2(-.24,.050)); col=mix(col,vec3(1.,.95,.78),smoothstep(.034,.030,d)); col+=vec3(1.,.7,.35)*exp(-d*22.)*.6;
+    } else {
+      col=ramp(t,vec3(.012,.020,.060),vec3(.030,.055,.135),vec3(.075,.125,.240),vec3(.200,.260,.370));
+      vec2 r=mat2(.80,.60,-.60,.80)*(u-vec2(-.26,.45));
+      float band=exp(-r.y*r.y*32.), n=fbm(r*vec2(5.,9.)+5.), dust=fbm(r*vec2(7.,15.)+n*2.+9.);
+      col+=band*(vec3(.21,.20,.32)*n*1.25+vec3(.26,.17,.20)*pow(n,3.)*1.6)*(1.-.75*smoothstep(.45,.72,dust)*exp(-r.y*r.y*160.));
+      for(int k=0;k<3;k++){ float s=k==0?5.:k==1?9.:17.; vec2 g=p/s, id=floor(g); float h=hash(id+float(k)*31.);
+        float th=k==0?.90:k==1?.965:.985; th-=band*.05;
+        if(h>th){ vec2 o=fract(g)-.5-.3*(vec2(hash(id+1.),hash(id+2.))-.5); float b=pow(hash(id+3.),2.);
+          col+=(k==2?1.1:.75)*(.25+b)*mix(vec3(.75,.85,1.),vec3(1.,.88,.72),hash(id+4.))*exp(-dot(o,o)*s*s*(k==2?.32:.7)); } }
+    }
+    // mountains, far to near
+    for(int k=0;k<3;k++){
+      float fk=float(k), x=u.x; float hgt; vec3 m, fog;
+      if(scene==0){ hgt=.115-.032*fk; hgt*=.5+skyline(x,2.2+fk*1.5,3.+fk*9.); m=vec3(.075,.105,.140)*(1.05-.28*fk); fog=vec3(.36,.40,.44); }
+      else if(scene==1){ hgt=k==0?.42*(.32+.85*ridged(vec2(x*1.25+4.3,1.7)))*(1.-.42*exp(-x*x*9.)):k==1?.20*(.30+.9*ridged(vec2(x*2.+8.,4.))):.075*(.5+skyline(x,3.,5.)); m=vec3(.6,.7,.82); fog=vec3(.90,.80,.80); }
+      else if(scene==2){ hgt=k==0?.13*(.25+ridged(vec2(x*2.3+1.4,6.)))*smoothstep(-.33,.10,x):k==1?.215*(.16+ridged(vec2(x*2.6+3.,2.)))*smoothstep(-.10,.33,x):.13*(.3+skyline(x,4.,8.))*smoothstep(.02,.40,x);
+        m=k==0?vec3(.56,.27,.36):k==1?vec3(.33,.155,.27):vec3(.15,.085,.165); fog=vec3(1.,.60,.38); }
+      else { hgt=k==0?.215*(.28+.9*ridged(vec2(x*1.5+2.,3.3)))*(1.-.4*exp(-x*x*10.)):k==1?.10*(.3+ridged(vec2(x*2.4+6.,2.))):.05*(.5+skyline(x,4.,2.)); m=vec3(.050,.075,.140)*(1.-.30*fk); fog=vec3(.145,.200,.310); }
+      float e=smoothstep(-.0009,.0009,hgt-u.y);
+      if(e>0.){
+        vec3 q=m;
+        if(scene==1&&k<2){ // snow on rock, lit from the left
+          vec2 s=vec2(x*(k==0?1.25:2.),0.)*3.; float n=ridged(vec2(x*7.,u.y*8.)+fk*5.), n2=ridged(vec2(x*7.+.05,u.y*8.+.03)+fk*5.);
+          float lit=smoothstep(-.05,.07,n-n2); float rock=smoothstep(.50,.66,fbm(vec2(x*20.,u.y*34.)+fk*3.)+.12*(1.-u.y/hgt));
+          q=mix(vec3(.36,.47,.66),vec3(.98,.88,.86),lit*.85); q=mix(q,vec3(.25,.31,.43),rock*.62);
+        } else if(scene==3&&k==0){ float n=ridged(vec2(x*7.,u.y*8.)),n2=ridged(vec2(x*7.+.05,u.y*8.+.03)); q+=vec3(.07,.09,.13)*smoothstep(-.03,.08,n-n2); }
+        else if(scene==2){ float n=ridged(vec2(x*8.,u.y*10.)+fk*4.),n2=ridged(vec2(x*8.-.05,u.y*10.+.02)+fk*4.); q+=vec3(.20,.075,.03)*smoothstep(-.02,.09,n-n2)*(1.-.28*fk); }
+        q=mix(fog,q,smoothstep(-.02,scene==1?.15:.105-.02*fk,u.y)*(scene==1?.88:.92)); col=mix(col,q,e);
+      }
+    }
+  } else {
+    float d=(p.y-hz)/size.x, z=.36/(d+.0035);            // distance, 1 near the bottom
+    float bend=scene==1?-.030:scene==2?.034:scene==3?-.034:.020;
+    float X=(u.x-bend*(z*z*.0035)/(1.+z*z*.0035)*6.*d*0.-bend*smoothstep(.10,.0,d)*2.)/(d+.0035); // across the road
+    vec2 g=vec2(X,z); float L=-3.75,R=1.55, px=1.6/(size.x*(d+.0035));
+    float road=smoothstep(L-px-.03,L+px,X)*smoothstep(R+px+.03,R-px,X);
+    float grain=noise(g*vec2(120.,60.)), patchy=fbm(g*vec2(.9,.55)+3.), fine=fbm(g*vec2(14.,5.));
+    float dist=smoothstep(.16,.0,d);
+    vec3 tar, side; float line=0.;
+    float w=.050; line=max(line,smoothstep(w+px,w-px*.2,abs(X-(L+.28)))); line=max(line,smoothstep(w+px,w-px*.2,abs(X-(R-.22))));
+    line=max(line,smoothstep(w+px,w-px*.2,abs(X+1.12))*step(.42,fract(z*.33)));
+    line*=.72+.4*fine;
+    if(scene==0){ tar=vec3(.060,.076,.096)*(.75+.5*patchy)+.018*grain; side=vec3(.030,.045,.050)*(.6+.9*fine); tar=mix(tar,vec3(.50,.53,.55),line*.55);
+      col=mix(side,tar,road); col=mix(col,vec3(.33,.36,.39),dist*.62); }
+    else if(scene==1){
+      float tr=0.; tr=max(tr,smoothstep(.34,.10,abs(X+2.55)));tr=max(tr,smoothstep(.34,.10,abs(X+1.70)));tr=max(tr,smoothstep(.34,.10,abs(X+.45)));tr=max(tr,smoothstep(.34,.10,abs(X-.45)));
+      vec3 snow=mix(vec3(.66,.76,.90),vec3(.93,.93,.97),smoothstep(.30,.72,fbm(g*vec2(1.6,1.1))+.10*fine));
+      float wear=smoothstep(.34,.60,tr*.62+fine*.34+patchy*.12);
+      tar=mix(snow*.93,vec3(.235,.285,.365)*(.8+.5*fine),wear*.52); 
+      float bank=smoothstep(R,R+.35,X)+smoothstep(L,L-.35,X); side=mix(snow*.78,snow*1.02,clamp(bank,0.,1.));
+      col=mix(side,tar,road); col+=.05*step(.985,hash(floor(p/2.)))*(1.-road); col=mix(col,vec3(.90,.83,.85),dist*.55); }
+    else if(scene==2){
+      tar=vec3(.150,.110,.130)*(.72+.55*patchy)+.035*grain; tar+=vec3(.46,.215,.085)*exp(-pow((u.x+.24)*2.6,2.))*(.35+.65*smoothstep(.40,.0,d))*(.55+.8*fine);
+      tar=mix(tar,vec3(1.,.80,.60),line*.70); side=mix(vec3(.20,.105,.085),vec3(.40,.215,.115),fbm(g*vec2(6.,2.)))*(.6+.8*fine);
+      vec3 sea=mix(vec3(.93,.52,.36),vec3(.27,.14,.27),smoothstep(0.,.16,d));
+      float gl=fbm(vec2(u.x*30.,z*3.)); sea+=vec3(1.,.62,.30)*exp(-pow((u.x+.24)*11.,2.))*smoothstep(.40,.62,gl)*1.1;
+      float shore=smoothstep(L-.62,L-.50,X+.12*fine); side=mix(sea,side,X<-1.?shore:1.);
+      col=mix(side,tar,road); col=mix(col,vec3(1.,.62,.40),dist*.30*(X<L?.3:1.)); }
+    else { tar=vec3(.052,.066,.105)*(.7+.55*patchy)+.018*grain; tar=mix(tar,vec3(.50,.56,.68),line*.62); side=vec3(.026,.038,.062)*(.5+1.1*fine);
+      tar+=vec3(.035,.05,.085)*exp(-u.x*u.x*5.); col=mix(side,tar,road); col=mix(col,vec3(.125,.170,.265),dist*.55); }
+  }
+  gl_FragColor=vec4(col,1.);
+}`;
+
+let seed = 1;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const lerp = (a, b, t) => a + (b - a) * t;
+const canvas = (w = W, h = H) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+function base(scene) {
+  const c = canvas(), gl = c.getContext('webgl', { preserveDrawingBuffer: true });
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'], [gl.FRAGMENT_SHADER, frag]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a'); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const u = (n) => gl.getUniformLocation(prog, n);
+  gl.uniform1i(u('scene'), scene); gl.uniform2f(u('size'), W, H); gl.uniform1f(u('hz'), HORIZON); gl.uniform1f(u('vpx'), VPX);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  return c;
+}
+
+/** Where a point beside the road lands: X across as in the shader, d down from the horizon. */
+const bends = [0.02, -0.03, 0.034, -0.034];
+const at = (scene, X, d) => {
+  const s = Math.min(1, Math.max(0, 1 - d / 0.1)), k = s * s * (3 - 2 * s);
+  return [VPX + W * (X * (d + 0.0035) + bends[scene] * k * 2), HORIZON + d * W];
+};
+
+function pine(g, x, y, h, dark, snow) {
+  const w = h * (0.17 + rnd() * 0.05), tiers = Math.max(7, Math.min(26, Math.round(h / 13)));
+  g.fillStyle = dark; g.fillRect(x - h * 0.012, y - h * 0.1, h * 0.024, h * 0.11);
+  for (let i = tiers; i >= 0; i--) {
+    const t = i / tiers, ty = y - h + h * 0.93 * t, tw = w * (0.07 + 0.93 * t) * (0.82 + rnd() * 0.3), th = (h / tiers) * 2.1;
+    const lean = (rnd() - 0.5) * tw * 0.2;
+    const shape = (k, dy) => {
+      g.beginPath(); g.moveTo(x, ty - th * 0.6);
+      g.quadraticCurveTo(x + tw * 0.32, ty + th * 0.12, x + tw * k + lean, ty + th * 0.5 + dy);
+      g.quadraticCurveTo(x + tw * 0.4, ty + th * 0.34 + dy, x, ty + th * 0.52 + dy);
+      g.quadraticCurveTo(x - tw * 0.4, ty + th * 0.34 + dy, x - tw * k + lean, ty + th * 0.5 + dy);
+      g.quadraticCurveTo(x - tw * 0.32, ty + th * 0.12, x, ty - th * 0.6); g.fill();
+    };
+    g.fillStyle = dark; shape(1, 0);
+    if (snow) {
+      g.fillStyle = snow;
+      for (const s of [-1, 1]) if (rnd() < 0.8) {
+        const a = 0.12 + rnd() * 0.3, b = 0.62 + rnd() * 0.34, th2 = th * (0.1 + rnd() * 0.13);
+        g.beginPath(); g.moveTo(x + s * tw * a, ty + th * 0.04);
+        g.quadraticCurveTo(x + s * tw * lerp(a, b, 0.6), ty + th * 0.08, x + s * tw * b + lean, ty + th * 0.42);
+        g.quadraticCurveTo(x + s * tw * lerp(a, b, 0.5), ty + th * 0.16 + th2, x + s * tw * a, ty + th * 0.04); g.fill();
+      }
+    }
+  }
+}
+
+function glow(g, x, y, r, color, a = 1) {
+  const f = g.createRadialGradient(x, y, 0, x, y, r);
+  f.addColorStop(0, `rgba(${color},${a})`); f.addColorStop(0.18, `rgba(${color},${a * 0.42})`);
+  f.addColorStop(0.5, `rgba(${color},${a * 0.09})`); f.addColorStop(1, `rgba(${color},0)`);
+  g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+
+/** Trees along both sides, far to near. */
+function forest(g, scene, { count, from, to, size, tint, snow, gapL = 0.5, gapR = 0.35 }) {
+  const trees = [];
+  for (let i = 0; i < count; i++) {
+    const d = from + (to - from) * Math.pow(i / count, 2.3), left = rnd() < 0.55;
+    const X = left ? -3.75 - gapL - Math.pow(rnd(), 1.5) * 9 : 1.55 + gapR + Math.pow(rnd(), 1.5) * 9;
+    const [x, y] = at(scene, X, d);
+    trees.push([x, y, (d + 0.0035) * W * size * (0.65 + rnd() * 0.6), d]);
+  }
+  for (const [x, y, h, d] of trees) if (x > -h && x < W + h) {
+    const t = Math.min(1, Math.pow(d / to, 0.55));
+    pine(g, x, y, h, tint(t), snow && snow(t));
+  }
+}
+const rgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
+
+function rail(g, scene, X, color, top) {
+  // posts and a beam
+  for (let i = 0; i < 40; i++) {
+    const d = 0.36 / (1 + i * 0.7), [x, y] = at(scene, X, d), h = d * W * 0.36;
+    g.fillStyle = color; g.fillRect(x - h * 0.05, y - h, h * 0.1, h);
+  }
+  for (const [a, b, c] of [[0.36, 0.2, color], [0.36, 0.325, top]]) {
+    g.beginPath();
+    const ds = Array.from({ length: 80 }, (_, i) => 0.44 * Math.pow(i / 79, 2));
+    ds.forEach((d, i) => { const [x, y] = at(scene, X, d); g[i ? 'lineTo' : 'moveTo'](x, y - d * W * a); });
+    ds.reverse().forEach((d) => { const [x, y] = at(scene, X, d); g.lineTo(x, y - d * W * b); });
+    g.fillStyle = c; g.fill();
+  }
+}
+
+function lamps(g, scene, X, side, count) {
+  for (let i = count; i >= 0; i--) {
+    const d = 0.30 / (1 + i * 0.85), [x, y] = at(scene, X, d), h = d * W * 2.25, arm = side * h * 0.24;
+    g.strokeStyle = rgb([70, 82, 96], [14, 20, 28], Math.min(1, d * 5)); g.lineWidth = Math.max(1.2, h * 0.016); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h * 0.93); g.quadraticCurveTo(x, y - h, x + arm, y - h); g.stroke();
+    g.save(); g.globalCompositeOperation = 'lighter';
+    glow(g, x + arm, y - h, Math.max(26, h * 0.62), '255,176,92', 0.62);
+    glow(g, x + arm, y - h, Math.max(6, h * 0.09), '255,236,205', 1);
+    g.restore();
+  }
+}
+
+/** Lights of the cars ahead. */
+function traffic(g, scene) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [X, d, c] of [[-0.35, 0.028, '255,46,32'], [0.4, 0.052, '255,46,32'], [-2.3, 0.022, '255,240,214'], [-2.5, 0.040, '255,240,214'], [-0.2, 0.012, '255,60,40'], [-2.2, 0.010, '255,240,214']]) {
+    for (const s of [-0.34, 0.34]) { const [x, y] = at(scene, X + s, d); glow(g, x, y - d * W * 0.32, 16 + d * W * 1.5, c, 0.95); glow(g, x, y - d * W * 0.32, 4 + d * W * 0.22, '255,235,225', 0.8); }
+  }
+  g.restore();
+}
+
+/** Mirrors what stands above the horizon in the wet road. */
+function wet(c, strength) {
+  const src = canvas(), s = src.getContext('2d'), drop = 540;
+  s.filter = 'blur(5px)'; s.save(); s.translate(0, 2 * HORIZON); s.scale(1, -1); s.drawImage(c, 0, 0); s.restore();
+  // smear downwards, as rough water does
+  const smear = canvas(), m = smear.getContext('2d');
+  for (let i = 0; i < 26; i++) { m.globalAlpha = 1 / (i + 1); m.drawImage(src, 0, (i - 7) * 9); }
+  m.globalAlpha = 0.55; m.globalCompositeOperation = 'lighter'; m.filter = 'contrast(1.6) brightness(.8)'; m.drawImage(src, 0, 0);
+  const g = c.getContext('2d'), out = canvas(), o = out.getContext('2d');
+  for (let y = 0; y < drop; y += 2) {
+    const k = y / drop, dx = Math.sin(y * 0.33 + 5 * Math.sin(y * 0.071)) * (1 + 9 * k) + (rnd() - 0.5) * 9 * k;
+    o.drawImage(smear, 40, HORIZON + y, W - 80, 2, dx - 40, HORIZON + y, W + 80, 2);
+  }
+  o.globalCompositeOperation = 'destination-in';
+  const f = o.createLinearGradient(0, HORIZON, 0, H); f.addColorStop(0, 'rgba(0,0,0,.95)'); f.addColorStop(0.5, 'rgba(0,0,0,.72)'); f.addColorStop(1, 'rgba(0,0,0,.35)');
+  o.fillStyle = f; o.fillRect(0, 0, W, H);
+  g.save(); g.beginPath(); g.moveTo(...at(0, 1.6, 0)); g.lineTo(...at(0, 1.6, 0.02)); g.lineTo(...at(0, 1.6, 0.05)); g.lineTo(...at(0, 1.6, 0.1)); g.lineTo(...at(0, 1.6, 0.5));
+  g.lineTo(...at(0, -3.8, 0.5)); g.lineTo(...at(0, -3.8, 0.1)); g.lineTo(...at(0, -3.8, 0.05)); g.lineTo(...at(0, -3.8, 0.02)); g.lineTo(...at(0, -3.8, 0)); g.clip();
+  g.globalCompositeOperation = 'screen'; g.globalAlpha = strength; g.drawImage(out, 0, 0); g.restore();
+}
+
+function trails(g, scene) {
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (const [X, c, n] of [[-0.55, '255,40,30', 3], [0.75, '255,54,34', 3], [-3.0, '255,226,180', 3], [-1.75, '255,238,210', 3]]) for (let k = 0; k < n; k++) {
+    const lift = 0.20 + k * 0.05 + rnd() * 0.02, XX = X + (rnd() - 0.5) * 0.12;
+    for (const [w, a] of [[0.075, 0.07], [0.03, 0.2], [0.0085, 0.85]]) {
+      const ds = Array.from({ length: 90 }, (_, i) => 0.44 * Math.pow(i / 89, 2));
+      const edge = (d, s) => { const [x, y] = at(scene, XX, d); return [x + s * (0.5 + w * (d + 0.0035) * W), y - d * W * lift]; };
+      g.beginPath(); ds.forEach((d) => g.lineTo(...edge(d, -1))); ds.reverse().forEach((d) => g.lineTo(...edge(d, 1)));
+      const f = g.createLinearGradient(0, HORIZON, 0, HORIZON + 0.36 * W);
+      f.addColorStop(0, `rgba(${c},${a})`); f.addColorStop(0.5, `rgba(${c},${a * 0.75})`); f.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = f; g.fill();
+    }
+  }
+  g.restore();
+}
+
+function mist(g, color, y, h, a) {
+  const f = g.createLinearGradient(0, y - h, 0, y + h * 0.7); f.addColorStop(0, `rgba(${color},0)`); f.addColorStop(0.6, `rgba(${color},${a})`); f.addColorStop(1, `rgba(${color},0)`);
+  g.fillStyle = f; g.fillRect(0, y - h, W, h * 1.7);
+}
+
+function draw(name) {
+  const scene = ['rain', 'snow', 'sunset', 'night'].indexOf(name);
+  seed = 77 + scene * 1000;
+  const c = canvas(), g = c.getContext('2d'); g.drawImage(base(scene), 0, 0);
+  if (name === 'rain') {
+    forest(g, 0, { count: 150, from: 0.004, to: 0.15, size: 1.75, tint: (t) => rgb([92, 106, 118], [14, 24, 30], t) });
+    mist(g, '150,160,170', HORIZON, 95, 0.34);
+    lamps(g, 0, -4.15, 1, 13); lamps(g, 0, 1.95, -1, 5); traffic(g, 0);
+    wet(c, 0.95); rail(g, 0, -4.0, '#27333f', '#5c6d7c'); rail(g, 0, 1.8, '#27333f', '#5c6d7c');
+  } else if (name === 'snow') {
+    mist(g, '245,215,212', HORIZON - 20, 150, 0.4);
+    mist(g, '250,222,214', HORIZON, 60, 0.42);
+    forest(g, 1, { count: 260, from: 0.003, to: 0.19, size: 2.0, gapL: 0.6, gapR: 0.5, tint: (t) => rgb([148, 164, 190], [38, 62, 84], t), snow: (t) => rgb([214, 216, 230], [206, 222, 242], t) });
+  } else if (name === 'sunset') {
+    forest(g, 2, { count: 46, from: 0.004, to: 0.12, size: 0.95, gapL: 900, gapR: 0.7, tint: (t) => rgb([150, 74, 74], [44, 24, 40], t) });
+    rail(g, 2, -4.0, '#5b3440', '#f0a271');
+  } else {
+    forest(g, 3, { count: 170, from: 0.004, to: 0.16, size: 1.8, tint: (t) => rgb([34, 50, 82], [7, 12, 24], t) });
+    mist(g, '90,120,175', HORIZON, 70, 0.24); trails(g, 3);
+  }
+  // fine grain hides banding in the sky
+  const px = g.getImageData(0, 0, W, H), a = px.data;
+  for (let i = 0; i < a.length; i += 4) { const n = (rnd() - 0.5) * 5; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
+  g.putImageData(px, 0, 0);
+  const out = document.getElementById('out'); out.width = W; out.height = H; out.getContext('2d').drawImage(c, 0, 0);
+  return out.toDataURL('image/jpeg', 0.84);
+}
+</script>

@@ -10,6 +10,10 @@ The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bund
 | --- | --- | --- |
 | ![Sedan](app/src/screens/cars/sedan.png) | ![Hatchback](app/src/screens/cars/hatchback.png) | ![SUV](app/src/screens/cars/suv.png) |
 
+## Road scenes
+
+The rainy, snowy, sunset and night roads behind the car are drawn by our own code in `app/scripts/scenes`, so no picture rights are involved. `npm run scenes -w app` draws them again.
+
 ## Language
 
 **Range** (Menzil):
@@ -63,6 +67,10 @@ _Avoid_: Span (that is in km and also covers consumption), error, tolerance
 **Car image**:
 The picture that stands for the user's car. Version one uses a side view for each body type. The longer-term goal is a picture of the exact model.
 _Avoid_: Avatar, vehicle photo
+
+**Scene** (Tema):
+The road behind the car on the main screen, chosen by the driver: sunset, rain, snow, night or none ("Sade"). It doesn't follow the real weather.
+_Avoid_: Wallpaper, skin, dark mode (that follows the phone)
 
 **Close-up** (Yakından görünüm):
 The enlarged car image on the main screen. The rear runs off the screen, but the roof and wheels are never cut.

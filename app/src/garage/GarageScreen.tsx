@@ -14,7 +14,17 @@ import {
 } from 'react-native';
 import storage from 'expo-sqlite/kv-store';
 import { useColors } from '../screens/colors';
-import { findCar, loadBase, paint, readFinish, red, validColor, type Finish } from './garage';
+import { CarShadow } from '../screens/SceneBackground';
+import {
+  findCar,
+  loadBase,
+  paint,
+  readFinish,
+  red,
+  validColor,
+  wheelLine,
+  type Finish,
+} from './garage';
 
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
@@ -24,6 +34,11 @@ import { setArtwork } from '../widget/artwork';
 import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
+/** Where the wheels are in each picture that stood on a road. */
+const wheels = new Map<string, number>();
+/** Where they come to stand, whatever the picture. */
+const WHEELS_AT = 0.86;
+
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -52,10 +67,14 @@ const colors = [
 export function GarageImage({
   finish,
   shareWithWidget = false,
+  standing = false,
 }: {
   finish: Finish;
   shareWithWidget?: boolean;
+  /** On a road: with a shadow, and every car's wheels at the same height. */
+  standing?: boolean;
 }) {
+  const [height, setHeight] = useState(0);
   const { id, color } = finish;
   const renderedKey = id + ':' + color;
   const [base, setBase] = useState<{ id: string; png: string }>();
@@ -102,6 +121,7 @@ export function GarageImage({
     const timer = setTimeout(() => {
       try {
         const png = paint(base.png, color);
+        if (standing && !wheels.has(id)) wheels.set(id, wheelLine(base.png));
         const uri = 'data:image/png;base64,' + png;
         setImage({ id, color, uri });
         recent.set(id + ':' + color, uri);
@@ -112,7 +132,7 @@ export function GarageImage({
       }
     }, 60);
     return () => clearTimeout(timer);
-  }, [base, id, color, shareWithWidget]);
+  }, [base, id, color, shareWithWidget, standing]);
   useEffect(() => {
     if (base && image?.id === base.id)
       void storage.setItemAsync(cacheKey + '.' + base.id, base.id + ':' + base.png).catch(() => {});
@@ -130,14 +150,25 @@ export function GarageImage({
     );
   if (image?.id !== id || image.color !== color)
     return <ActivityIndicator style={{ height: 160 }} />;
+  const line = standing ? (wheels.get(id) ?? WHEELS_AT) : WHEELS_AT;
   return (
-    <Image
-      accessibilityLabel={findCar(id)?.name}
-      source={{ uri: image.uri }}
-      resizeMode="contain"
-      style={{ width: '100%', aspectRatio: 1.5, maxHeight: 230 }}
-      onError={() => fail(true)}
-    />
+    <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      {standing && height > 0 && (
+        <CarShadow width={height * 1.4} bottom={height * (1 - WHEELS_AT) + 7} />
+      )}
+      <Image
+        accessibilityLabel={findCar(id)?.name}
+        source={{ uri: image.uri }}
+        resizeMode="contain"
+        style={{
+          width: '100%',
+          aspectRatio: 1.5,
+          maxHeight: 230,
+          transform: [{ translateY: height * (WHEELS_AT - line) }],
+        }}
+        onError={() => fail(true)}
+      />
+    </View>
   );
 }
 

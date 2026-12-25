@@ -68,6 +68,17 @@ export function paint(source: string, color: string) {
   return fromByteArray(encode(png, { zlib: { level: 1 } }));
 }
 
+/** The lowest row of the car's wheels, as a share of the picture's height. */
+export function wheelLine(source: string): number {
+  const { data, width, height } = decode(toByteArray(source));
+  for (let y = height - 1; y > 0; y--) {
+    let solid = 0;
+    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 200) solid++;
+    if (solid >= 8) return (y + 1) / height;
+  }
+  return 1;
+}
+
 export async function loadBase(id: string, root: string, signal: AbortSignal) {
   const car = findCar(id);
   if (!car) throw Error('Unknown vehicle');

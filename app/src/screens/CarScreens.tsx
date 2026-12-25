@@ -147,6 +147,7 @@ export function CarScreens({
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           trips={trips}
+          readRoute={source.readRoute}
           back={back}
           onSetExcluded={source.setNotMyCar}
         />
@@ -164,7 +165,17 @@ export function CarScreens({
           vehicles={vehicles}
           onSwitch={onSwitch}
           name={name}
-          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget={!previewFinish} />}
+          garageImage={
+            finish &&
+            ((standing) => (
+              <GarageImage
+                key={activeId}
+                finish={finish}
+                shareWithWidget={!previewFinish}
+                standing={standing}
+              />
+            ))
+          }
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}

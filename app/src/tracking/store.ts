@@ -2,7 +2,7 @@ import { beginDrive } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
-import type { Trip, TripPoint } from './trip';
+import { MAX_ACCURACY_M, type Position, type Trip, type TripPoint } from './trip';
 
 export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 
@@ -53,6 +53,15 @@ export const tripStore: TripStore = {
     changed();
   },
 };
+
+/** The accurate points of a trip, without the walk to and from the car. */
+export function readRoute(trip: { id: number | null; startedAt: number; endedAt: number }) {
+  return db.getAllSync<Position>(
+    `SELECT latitude, longitude FROM trip_point
+     WHERE tripId IS ? AND accuracy BETWEEN 0 AND ? AND time BETWEEN ? AND ? ORDER BY time`,
+    [trip.id, MAX_ACCURACY_M, trip.startedAt, trip.endedAt],
+  );
+}
 
 export function listTrips(): SavedTrip[] {
   return db.getAllSync<SavedTrip>(
