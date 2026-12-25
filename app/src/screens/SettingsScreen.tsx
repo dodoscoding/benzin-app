@@ -1,4 +1,5 @@
 import { Alert, Linking, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { CarLinkCard } from '../carLink/CarLinkCard';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
@@ -142,6 +143,7 @@ export function SettingsScreen({
             () => void Linking.openSettings().catch(() => Alert.alert('Ayarlar açılamadı')),
           )}
         </View>
+        <CarLinkCard />
         <View style={card}>
           <Text style={title}>Verilerim</Text>
           <Text style={detail}>

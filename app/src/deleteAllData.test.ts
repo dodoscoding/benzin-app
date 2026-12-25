@@ -95,6 +95,8 @@ const removeTraces = vi.fn(async () => void calls.push('removeTraces'));
 vi.mock('../modules/location-traces', () => ({ removeLocationTraces: removeTraces }));
 
 const updateTimeline = vi.fn<(entries: { props: object }[]) => void>();
+const forgetLink = vi.fn(async () => {});
+vi.mock('./carLink/stored', () => ({ forgetLink }));
 vi.mock('../modules/car-route', () => ({ carRoute: null }));
 vi.mock('react-native', () => ({
   NativeModules: {},
