@@ -22,7 +22,7 @@ type Light = {
 };
 const lights: Record<Road, Light> = {
   sunset: {
-    tone: '#d9a48f',
+    tone: '#efc9b3',
     edge: '#ffc98a',
     from: { x: -1.3, y: -0.7 },
     shadow: '#140508',
@@ -31,7 +31,7 @@ const lights: Record<Road, Light> = {
     mirror: 0,
   },
   rain: {
-    tone: '#93a4b8',
+    tone: '#adbbcb',
     edge: '#a9c6de',
     from: { x: 0, y: -0.9 },
     shadow: '#02060b',
@@ -49,7 +49,7 @@ const lights: Record<Road, Light> = {
     mirror: 0,
   },
   night: {
-    tone: '#7686b4',
+    tone: '#929fc8',
     edge: '#7f9be6',
     from: { x: 0.6, y: -0.9 },
     shadow: '#010207',

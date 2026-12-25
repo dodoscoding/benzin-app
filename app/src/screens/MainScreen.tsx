@@ -355,12 +355,12 @@ export function MainScreen({
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
-      <View style={[s.top, road && { paddingBottom: garageImage ? 38 : 30 }]}>
+      <View style={[s.top, road && { paddingBottom: garageImage ? 38 : 22 }]}>
         {road && (
           <SceneBackground
             scene={road}
             width={width}
-            wheels={garageImage ? 70 : 102}
+            wheels={garageImage ? 70 : 94}
             side={!garageImage}
             mirrored={!!garageImage && mirrored}
           />
@@ -492,22 +492,24 @@ export function MainScreen({
               <CarSlides image={image} reduced={reduced} road={road} />
             )}
           </Animated.View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tema seç"
-            accessibilityValue={{ text: SCENE_NAMES[scene] }}
-            onPress={() => setChoosing(true)}
-            style={({ pressed }) => [
-              s.pill,
-              s.theme,
-              { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
-            ]}
-          >
-            <Icon name="scene" color={top.text} size={18} />
-            <Text style={[s.pillText, { color: top.text }]}>Tema</Text>
-          </Pressable>
         </View>
         {road && <SceneWeather scene={road} width={width} reduced={reduced} />}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tema seç"
+          hitSlop={4}
+          accessibilityValue={{ text: SCENE_NAMES[scene] }}
+          onPress={() => setChoosing(true)}
+          style={({ pressed }) => [
+            s.pill,
+            s.theme,
+            { bottom: road ? 33 : garageImage ? 26 : 0 },
+            { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Icon name="scene" color={top.text} size={18} />
+          <Text style={[s.pillText, { color: top.text }]}>Tema</Text>
+        </Pressable>
       </View>
       <View style={[s.sheet, road && [s.onRoad, { backgroundColor: c.bg }]]}>
         {!road && (
@@ -658,7 +660,7 @@ const s = StyleSheet.create({
   },
   pillText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   notice: { alignSelf: 'flex-start', marginTop: 8 },
-  theme: { position: 'absolute', right: 0, top: 8 },
+  theme: { position: 'absolute', right: 14, minHeight: 40 },
   name: { marginTop: -8, paddingTop: 8 },
   help: {
     width: 44,
