@@ -145,8 +145,8 @@ function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Pro
           const time = ms / 1000;
           setShown({
             pose,
-            front: wave(drawn, pose.along, time, false, true, pose.across),
-            back: wave(drawn, pose.along, time, true, true, pose.across),
+            front: wave(drawn, pose.along, time, false, 1, pose.across),
+            back: wave(drawn, pose.along, time, true, 1, pose.across),
           });
         }
         if (pose.rested && !felt.current) {

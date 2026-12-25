@@ -51,8 +51,8 @@ export function ScreenLiquid({
     if (!height || reduced === undefined) return;
     const draw = () =>
       setFrame({
-        front: wave(liquid, height, time.current, false, !reduced, width),
-        back: wave(liquid, height, time.current, true, !reduced, width),
+        front: wave(liquid, height, time.current, false, reduced ? 0 : 1, width),
+        back: wave(liquid, height, time.current, true, reduced ? 0 : 1, width),
       });
     const arrive = () => {
       if (rested.current) return;

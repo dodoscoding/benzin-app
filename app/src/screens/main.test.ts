@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rangeDisplay, latestTrip, tankDisplay, fuelDisplay, updateText } from './main';
-import { createLiquid, settled, splash, step, wave } from './tank';
+import { createLiquid, settled, splash, step, sway, wave } from './tank';
 import { setTripExcluded } from './trips';
 
 describe('Combined main screen', () => {
@@ -132,10 +132,17 @@ describe('Combined main screen', () => {
     expect(settled(liquid)).toBe(true);
     expect(liquid.fraction).toBe(1);
   });
+  it('ends the idle waves softly, so that an open screen stops drawing', () => {
+    expect(sway(0)).toBe(1);
+    expect(sway(6)).toBe(1);
+    expect(sway(7)).toBe(0.5);
+    expect(sway(8)).toBe(0);
+    expect(sway(600)).toBe(0);
+  });
   it('rests without idle waves for Reduce Motion but still reacts to a touch', () => {
     const liquid = createLiquid();
     liquid.fraction = 0.68;
-    const still = (time: number) => wave(liquid, 346, time, false, false);
+    const still = (time: number) => wave(liquid, 346, time, false, 0);
     expect(still(1)).toBe(still(2));
     expect(wave(liquid, 346, 1)).not.toBe(wave(liquid, 346, 2));
     const resting = still(1);
