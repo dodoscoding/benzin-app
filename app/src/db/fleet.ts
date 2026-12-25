@@ -89,11 +89,20 @@ export function resolvePendingDrive(id: number, now = Date.now()) {
     'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
   )?.time;
   if (first == null || now < first || now - first > 120000) return;
-  const result = db.runSync(
-    'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=? AND archived=0)',
-    [id, id],
-  );
-  if (result.changes) changed();
+  let claimed = 0;
+  db.withTransactionSync(() => {
+    claimed = db.runSync(
+      'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=? AND archived=0)',
+      [id, id],
+    ).changes;
+    // A stop at a station right at the start belongs to the same car.
+    if (claimed)
+      db.runSync(
+        'UPDATE station_question SET carId=? WHERE carId=0 AND stoppedAt IN (SELECT time FROM trip_point WHERE tripId IS NULL)',
+        [id],
+      );
+  });
+  if (claimed) changed();
 }
 
 export function removedCars() {
