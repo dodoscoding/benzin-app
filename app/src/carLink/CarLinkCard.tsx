@@ -32,7 +32,15 @@ async function newProof(): Promise<bmw.Proof> {
   return { verifier, challenge: base64url(hash) };
 }
 
-type Login = { clientId: string; deviceCode: string; code: string; url: string; proof: bmw.Proof };
+type Login = {
+  clientId: string;
+  deviceCode: string;
+  code: string;
+  url: string;
+  proof: bmw.Proof;
+  /** Once approved. BMW takes the code only once, so a later step that failed goes on from here. */
+  tokens?: bmw.Tokens;
+};
 
 /** Saves the car's value for the active car and says what happened. */
 function save(value: CarFuel): string {
@@ -98,7 +106,8 @@ export function CarLinkCard() {
   const approved = () =>
     run(async () => {
       const { clientId: id, deviceCode, proof } = login!;
-      const tokens = await bmw.finishLogin(id, deviceCode, proof);
+      const tokens = login!.tokens ?? (await bmw.finishLogin(id, deviceCode, proof));
+      setLogin({ ...login!, tokens });
       const vins = await bmw.ownCars(tokens.access);
       if (vins.length === 0) throw new LinkError('Bu hesapta ana kullanıcısı olduğun araç yok.');
       if (vins.length === 1) return keep(id, vins[0]!, tokens);
