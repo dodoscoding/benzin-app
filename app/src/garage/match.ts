@@ -14,6 +14,15 @@ export function indexLabel(label: string) {
   const key = words.replace(/[^a-z0-9]/g, '');
   return { key, series };
 }
+/**
+ * How long a model without an end year counts as sold. The lists leave the year out for cars still
+ * on sale, but also for old ones where it isn't known. Of those with one, 96% were sold this long at
+ * most.
+ */
+const OPEN_END_YEARS = 8;
+export const soldIn = (year: number, { from, to }: { from: number; to: number }) =>
+  from > 0 && from <= year && year <= (to || from + OPEN_END_YEARS);
+
 export function vehicleQuery(text: string) {
   const clean = normalized(text)
     .replace(/\bbmw(?=\d)/g, 'bmw ')
