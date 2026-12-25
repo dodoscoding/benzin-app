@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { TripPoint } from '../tracking/trip';
 import type { StationNotifier } from './stationQuestions';
 
@@ -60,6 +60,7 @@ const PARK = at(0, 10, 3);
 async function launch({ moving = true, car = true } = {}) {
   vi.resetModules();
   const history = await import('../db/history');
+  const fleet = await import('../db/fleet');
   const { tripStore } = await import('../tracking/store');
   const { TripRecorder } = await import('../tracking/recorder');
   const { nearestStation } = await import('./nearestStation');
@@ -74,6 +75,7 @@ async function launch({ moving = true, car = true } = {}) {
   recorder.resume(moving, Date.now());
   return {
     ...history,
+    ...fleet,
     tripStore,
     questions,
     notifier,
@@ -856,4 +858,101 @@ it('starts and keeps recording when the questions cannot be read at launch', asy
   expect(app.tripStore.openPoints()).toHaveLength(ARRIVE.length);
   expect(log).toHaveBeenCalled();
   log.mockClear();
+});
+
+describe('with two cars', () => {
+  /** Car 1 is on screen. `next` is the car of the next drive, if the driver has said so. */
+  async function twoCars(next: number | null) {
+    const app = await launch();
+    app.addCar({ ...CAR, name: 'Duster' }, null);
+    app.selectCar(1);
+    app.chooseNext(next);
+    return app;
+  }
+  const carOf = (app: Awaited<ReturnType<typeof launch>>) => {
+    const [question] = app.notifier.schedule.mock.calls[0];
+    return app.questions.find(question.id)?.carId;
+  };
+
+  it('asks about the car that is driven, not the one on screen', async () => {
+    const app = await twoCars(2);
+    app.play(...ARRIVE, PARK);
+    clock(3 * MINUTE);
+    expect(app.scheduled()).toEqual([[0, 3 * MINUTE]]);
+    expect(app.asked()).toEqual([]); // no card with the other car
+    const { id } = app.notifier.schedule.mock.calls[0][0];
+    expect(app.questions.find(id)).toMatchObject({ id, carId: 2 }); // for a tapped notification
+
+    // The fuel would go to the car on screen.
+    const fillUp = { time: STOP, litres: 20, full: true };
+    expect(app.questions.addFillUp(id, fillUp)).toBe('questionClosed');
+    const listener = vi.fn();
+    app.questions.subscribe(listener);
+    app.selectCar(2);
+    expect(listener).toHaveBeenCalled();
+    expect(app.asked()).toEqual([0]);
+    expect(app.questions.addFillUp(id, fillUp)).toBeNull();
+    expect(app.readHistory()?.fillUps).toMatchObject([fillUp]);
+    expect(app.loadHistory(1)?.fillUps).toEqual([]);
+  });
+
+  it('closes a question only for a fill-up typed for the same car', async () => {
+    const app = await twoCars(2);
+    app.play(...ARRIVE, PARK);
+    clock(3 * MINUTE);
+    app.fillUps.add({ time: STOP, litres: 20, full: true });
+    expect(carOf(app)).toBe(2);
+    app.selectCar(2);
+    app.fillUps.add({ time: STOP, litres: 20, full: true });
+    expect(app.asked()).toEqual([]);
+    expect(await app.cancelled()).toEqual([0]);
+  });
+
+  it('asks when the car is not known yet, and gives the question to the car of the trip', async () => {
+    const app = await twoCars(null);
+    app.play(...ARRIVE, PARK);
+    clock(5 * MINUTE);
+    expect(app.scheduled()).toEqual([[0, 3 * MINUTE]]);
+    for (const id of [2, 1]) {
+      app.selectCar(id);
+      expect(app.asked()).toEqual([0]);
+    }
+    app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+    app.assignTrip(app.pending()[0].id, 2);
+    expect(app.asked()).toEqual([]);
+    app.selectCar(2);
+    expect(app.asked()).toEqual([0]);
+  });
+
+  it('gives the question to the car whose sound system connects during the drive', async () => {
+    const app = await twoCars(null);
+    app.play(...ARRIVE, PARK);
+    expect(carOf(app)).toBe(0);
+    app.resolvePendingDrive(2);
+    expect(carOf(app)).toBe(2);
+  });
+
+  it('closes the question of a trip that is given to a car as "Başka araç"', async () => {
+    const app = await twoCars(null);
+    app.play(...ARRIVE, PARK);
+    app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+    app.assignTrip(app.pending()[0].id, 2, true);
+    expect(carOf(app)).toBeUndefined();
+  });
+
+  it('deletes a question after 7 days also while the other car is on screen', async () => {
+    const app = await twoCars(2);
+    app.play(...ARRIVE, PARK);
+    clock(WEEK);
+    app.questions.read();
+    expect(kept()).toBe(0);
+  });
+
+  it('hides the question of a removed car', async () => {
+    const app = await twoCars(2);
+    app.play(...ARRIVE, PARK);
+    app.recorder.motion(false, at(5 * MINUTE, 10, 0));
+    app.removeCar(2);
+    expect(carOf(app)).toBeUndefined();
+  });
 });

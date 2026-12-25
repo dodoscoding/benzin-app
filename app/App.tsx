@@ -121,10 +121,13 @@ function Dashboard() {
     () =>
       onQuestionTapped((id) => {
         onTapped();
-        setTap({ question: stationQuestions.find(id) });
+        const question = stationQuestions.find(id);
+        if (question?.carId) switchTo(question.carId); // the answer is saved for the car on screen
+        // Without a car yet, only the card is shown, so that the driver sees which car gets the fuel.
+        setTap({ question: question?.carId ? question : undefined });
         openCar();
       }),
-    [openCar, onTapped],
+    [openCar, onTapped, switchTo],
   );
 
   // The widget opens the app by its URL. The URL is not read, so one from elsewhere can only show

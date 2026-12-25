@@ -1,7 +1,8 @@
 import { fleet, removedCars, restoreCar } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
 import { autoPhoto } from '../garage/autoPhoto';
-import { findCar, red } from '../garage/garage';
+import { photoFor, photoWhileTyping } from '../garage/formPhoto';
+import { findCar } from '../garage/garage';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -60,6 +61,8 @@ export function CarForm({
   const [modelHint, setModelHint] = useState('');
   const [garage, openGarage] = useState(false);
   const [finish, select] = useState(() => (!adding && readHistory() ? savedFinish() : undefined));
+  /** The picture that was saved or picked. One that only follows the typed name gives way to it. */
+  const [chosen, setChosen] = useState(finish);
   const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -69,10 +72,9 @@ export function CarForm({
     setFields({ ...fields, ...changed });
     setError('');
   };
-  function matchPhoto(name: string, year?: number, clear = false) {
-    const photo = autoPhoto(name, year);
-    if (photo && photo.id !== finish?.id) select({ id: photo.id, color: red });
-    else if (!photo && clear) select(undefined);
+  function choosePhoto(photo: typeof finish) {
+    select(photo);
+    setChosen(photo);
   }
   function save(confirmed: boolean) {
     try {
@@ -117,7 +119,7 @@ export function CarForm({
             average: String(item.average).replace('.', ','),
             name: fields.name.trim() ? fields.name : item.label,
           });
-          matchPhoto(item.label, item.from, true);
+          choosePhoto(photoFor(item.label, item.from, [finish, chosen]));
           setModelHint('');
           setSpec(item);
           setPicker(false);
@@ -133,7 +135,7 @@ export function CarForm({
           const name = queryFor(item.name, item.year);
           setModelHint(name);
           setSpec(undefined);
-          matchPhoto(name, undefined, true);
+          choosePhoto(photoFor(name, undefined, [finish, chosen]));
           change({
             name:
               fields.name && fields.name !== model?.name && fields.name !== modelHint
@@ -158,7 +160,7 @@ export function CarForm({
           )
             change({ name: car.name });
           if (choice.id !== finish?.id) setSpec(undefined);
-          select(choice);
+          choosePhoto(choice);
           openGarage(false);
         }}
       />
@@ -206,7 +208,7 @@ export function CarForm({
             <Pressable
               accessibilityRole="button"
               style={{ minHeight: 44, justifyContent: 'center' }}
-              onPress={() => select(undefined)}
+              onPress={() => choosePhoto(undefined)}
             >
               <Text style={{ color: c.accent }}>Genel kasa görseline dön</Text>
             </Pressable>
@@ -248,7 +250,7 @@ export function CarForm({
                 onChangeText={(text) => {
                   if (key !== 'name') setSpec(undefined);
                   else {
-                    matchPhoto(text, undefined, !spec && autoPhoto(fields.name)?.id === finish?.id);
+                    select(photoWhileTyping(text, finish, chosen));
                     if (autoPhoto(text)) setModelHint(text);
                   }
                   change({ [key]: text });

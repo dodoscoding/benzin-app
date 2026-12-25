@@ -377,3 +377,17 @@ it('stays off after the driver paused it, also at the next launch, until it is s
   expect(library.start).toHaveBeenCalled();
   expect(stored.size).toBe(0);
 });
+
+it('reads the position for the weather only when iOS allows it, and stores none', async () => {
+  const getCurrentPosition = vi.fn(async () => ({ coords: { latitude: 35.1, longitude: 33.9 } }));
+  Object.assign(library, { getCurrentPosition });
+  const { currentPlace } = await import('./tracker');
+  for (const status of ['NotDetermined', 'Denied'] as const) {
+    library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS[status] }));
+    expect(await currentPlace()).toBeNull();
+  }
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+  library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS.WhenInUse }));
+  expect(await currentPlace()).toEqual({ latitude: 35.1, longitude: 33.9 });
+  expect(getCurrentPosition).toHaveBeenCalledWith(expect.objectContaining({ persist: false }));
+});

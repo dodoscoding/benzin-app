@@ -1,24 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tyreAdvice, weatherAdvice, type Day } from './advice';
+import { readPressure, tyreAdvice, weatherAdvice, type Day } from './advice';
 import { forecast } from './forecast';
 
 const NOW = Date.parse('2026-12-25T10:00:00Z');
 const DAY = 86_400_000;
 const MILD: Day = { min: 10, max: 20, rain: 0, snow: 0, gusts: 20 };
 
-describe('tyreAdvice', () => {
-  it('asks for a first check', () => {
-    expect(tyreAdvice(null, null, NOW)).toMatch(/Lastiklere baktım/);
+describe('tyres', () => {
+  const label = { front: 2.3, rear: 2.1, unit: 'bar' as const };
+  const measured = { front: 2.3, rear: 1.8, temperature: 22, time: NOW - DAY };
+
+  it('reads bar and psi, and refuses what could be neither', () => {
+    expect(readPressure('2,3')).toEqual({ bar: 2.3, unit: 'bar' });
+    expect(readPressure('33')!.bar).toBeCloseTo(2.28, 2);
+    for (const text of ['', '0', '10', '200', 'abc']) expect(readPressure(text)).toBeNull();
   });
 
-  it('estimates the loss when it has cooled', () => {
-    const check = { time: NOW - DAY, temperature: 22 };
-    expect(tyreAdvice(check, 11, NOW)).toMatch(/11° soğudu.*0,1 bar/);
-    expect(tyreAdvice(check, 18, NOW)).toBeNull();
+  it('asks for the car’s own value before judging', () => {
+    expect(tyreAdvice({ measured }, 20, NOW)[0]).toMatch(/etiket/);
   });
 
-  it('asks again after a month, also without a temperature', () => {
-    expect(tyreAdvice({ time: NOW - 31 * DAY, temperature: null }, 5, NOW)).toMatch(/31 gündür/);
+  it('compares each axle with the label', () => {
+    const [front, rear] = tyreAdvice({ label, measured }, 22, NOW);
+    expect(front).toMatch(/Uygun/);
+    expect(rear).toMatch(/1,8 bar, olması gereken 2,1 bar\. Eksik/);
+  });
+
+  it('keeps the target and estimates the loss when it has cooled', () => {
+    const lines = tyreAdvice({ label, measured }, 8, NOW);
+    expect(lines[0]).toMatch(/tahminen 2,1 bar, olması gereken 2,3 bar/);
+    expect(lines.at(-1)).toMatch(/14° soğudu/);
+  });
+
+  it('asks again after a month', () => {
+    const old = { ...measured, temperature: null, time: NOW - 31 * DAY };
+    expect(tyreAdvice({ label, measured: old }, 5, NOW).at(-1)).toMatch(/31 gün/);
   });
 });
 

@@ -1,26 +1,65 @@
 /** Car tips from the coming days' weather. Temperatures in °C, rain in mm, snow in cm, wind in km/h. */
 export type Day = { min: number; max: number; rain: number; snow: number; gusts: number };
 
-/** The driver's last look at the tyres, and the temperature then if it was known. */
-export type TyreCheck = { time: number; temperature: number | null };
+export type Unit = 'bar' | 'psi';
+/** Pressures in bar, front and rear. */
+export type Axles = { front: number; rear: number };
+export type Measurement = Axles & { time: number; temperature: number | null };
+/** `label` is what the car's maker asks for, copied by the driver from the car. */
+export type Tyres = { label?: Axles & { unit: Unit }; measured?: Measurement };
 
 export const TYRE_CHECK_DAYS = 30;
-/** Tyres lose about 1 psi (0.07 bar) for every 10 °F (5.6 °C) the air cools. */
-const BAR_PER_DEGREE = 0.069 / 5.6;
-/** A smaller loss is within what a gauge can tell. */
-const NOTABLE_DROP = 8;
+const BAR_PER_PSI = 0.0689476;
+/** Tyres lose about 1 psi for every 10 °F (5.6 °C) the air cools. */
+const BAR_PER_DEGREE = BAR_PER_PSI / 5.6;
+/** A smaller difference is within what a gauge can tell. */
+const TOLERANCE = 0.1;
 
-/** What the tyres need, from the time and temperature of the last check. */
-export function tyreAdvice(check: TyreCheck | null, temperature: number | null, now: number) {
-  if (!check) return 'Lastik basıncını lastikler soğukken ölç, sonra “Lastiklere baktım”a dokun.';
-  if (check.temperature !== null && temperature !== null) {
-    const drop = check.temperature - temperature;
-    if (drop >= NOTABLE_DROP)
-      return `Hava son kontrolden beri ${Math.round(drop)}° soğudu. Basınç yaklaşık ${(drop * BAR_PER_DEGREE).toFixed(1).replace('.', ',')} bar düşmüş olabilir, lastikleri ölç.`;
-  }
-  const days = Math.floor((now - check.time) / 86_400_000);
-  if (days >= TYRE_CHECK_DAYS) return `Lastiklere ${days} gündür bakılmadı. Basıncı ölç.`;
+/**
+ * A typed pressure. Cars show either bar or psi, and the two can't be confused: no tyre of a car
+ * takes 10 bar or 10 psi.
+ */
+export function readPressure(text: string): { bar: number; unit: Unit } | null {
+  const value = Number(text.trim().replace(',', '.'));
+  if (value >= 1 && value <= 5) return { bar: value, unit: 'bar' };
+  if (value >= 15 && value <= 75) return { bar: value * BAR_PER_PSI, unit: 'psi' };
   return null;
+}
+
+export const showPressure = (bar: number, unit: Unit) =>
+  unit === 'bar'
+    ? `${bar.toFixed(1).replace('.', ',')} bar`
+    : `${Math.round(bar / BAR_PER_PSI)} psi`;
+
+/**
+ * What to do with the tyres today. The label's value holds for cold tyres in any weather, so the
+ * temperature never changes the target, only what the tyres are likely to hold by now.
+ */
+export function tyreAdvice(tyres: Tyres, temperature: number | null, now: number): string[] {
+  const { label, measured } = tyres;
+  if (!label) return ['Önce arabanın etiketindeki ön ve arka basıncı gir.'];
+  if (!measured) return ['Lastikler soğukken ölç ve ölçtüğünü gir.'];
+  const change =
+    measured.temperature !== null && temperature !== null
+      ? (temperature - measured.temperature) * BAR_PER_DEGREE
+      : 0;
+  const moved = Math.abs(change) >= TOLERANCE;
+  const lines = (['front', 'rear'] as const).map((axle) => {
+    const name = axle === 'front' ? 'Ön' : 'Arka';
+    const likely = measured[axle] + change;
+    const off = likely - label[axle];
+    const about = moved ? 'tahminen ' : '';
+    const text = `${name}: ${about}${showPressure(likely, label.unit)}, olması gereken ${showPressure(label[axle], label.unit)}.`;
+    if (Math.abs(off) <= TOLERANCE + 1e-9) return `${text} Uygun.`;
+    return `${text} ${off < 0 ? 'Eksik, hava bas.' : 'Fazla, lastik soğukken indir.'}`;
+  });
+  if (moved)
+    lines.push(
+      `Ölçümden beri hava ${Math.round(Math.abs(temperature! - measured.temperature!))}° ${change < 0 ? 'soğudu' : 'ısındı'}. Yeniden ölç.`,
+    );
+  const days = Math.floor((now - measured.time) / 86_400_000);
+  if (days >= TYRE_CHECK_DAYS) lines.push(`Son ölçümün üzerinden ${days} gün geçti. Yeniden ölç.`);
+  return lines;
 }
 
 export function weatherAdvice(days: readonly Day[]): string[] {

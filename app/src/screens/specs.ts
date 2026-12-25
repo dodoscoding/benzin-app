@@ -1,4 +1,4 @@
-import { indexLabel, vehicleQuery } from '../garage/match';
+import { indexLabel, soldIn, vehicleQuery } from '../garage/match';
 import rows from './fuelSpecs.json';
 export type Spec = {
   label: string;
@@ -17,7 +17,11 @@ function buildIndex() {
         .replace(/^BMW BMW /, 'BMW ')
         .replace('3 Series (E90)', '3 Series Sedan (E90)'),
       from: +from,
-      to: +to || (String(label).includes('(E90)') && from === 2005 ? 2008 : 0),
+      to:
+        +to ||
+        (String(label).includes('(E90)') && from === 2005 ? 2008 : 0) ||
+        // The F40 took its place. Rows called F20 that start later are of that one.
+        (/\(F2[01]\)/.test(String(label)) && +from < 2019 ? 2019 : 0),
       tank: +tank,
       average: +average,
     }));
@@ -62,9 +66,12 @@ export function findSpecs(query: string): Spec[] {
   const q = vehicleQuery(query);
   if (!q.searchable) return [];
   index ??= buildIndex();
-  return index.filter(
-    (s) => (!q.year || (s.from <= q.year && q.year <= (s.to || s.from))) && q.matches(s),
-  );
+  const { year } = q;
+  if (!year) return index.filter(q.matches);
+  const hits = index.filter((s) => soldIn(year, s) && q.matches(s));
+  // Those known to be sold that year come first: without an end year it is only likely.
+  const isKnown = (s: Spec) => s.to > 0 || s.from === year;
+  return [...hits.filter(isKnown), ...hits.filter((s) => !isKnown(s))];
 }
 export function queryFor(name: string, year?: number) {
   return [

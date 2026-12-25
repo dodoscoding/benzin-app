@@ -175,6 +175,25 @@ async function start(): Promise<void> {
   await BackgroundGeolocation.start();
 }
 
+/**
+ * Roughly where the phone is now, or null without location access. Never opens an iOS window, and
+ * the position is not stored.
+ */
+export async function currentPlace(): Promise<{ latitude: number; longitude: number } | null> {
+  await prepared();
+  const { status, enabled } = await BackgroundGeolocation.getProviderState();
+  const { Always, WhenInUse } = BackgroundGeolocation.AuthorizationStatus;
+  if (!enabled || (status !== Always && status !== WhenInUse)) return null;
+  const { coords } = await BackgroundGeolocation.getCurrentPosition({
+    samples: 1,
+    persist: false,
+    timeout: 15,
+    maximumAge: 600_000,
+    desiredAccuracy: 1000,
+  });
+  return { latitude: coords.latitude, longitude: coords.longitude };
+}
+
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
   try {

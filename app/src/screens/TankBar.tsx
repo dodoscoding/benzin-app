@@ -95,7 +95,9 @@ export function TankBar({
     const animate = (ms: number) => {
       if (!last) last = ms - 17;
       const steps = Math.min(6, Math.floor((ms - last) * 0.06));
-      if (steps > 0) {
+      // Drawing is what costs battery. At rest the surface moves less than half a point in 4 steps.
+      const resting = liquid.fraction === target && settled(liquid);
+      if (steps >= (resting ? 4 : 1)) {
         last = steps === 6 ? ms : last + steps / 0.06;
         const t = ms / 1000;
         if (reduced) liquid.fraction = target;
