@@ -1,22 +1,17 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
-import { carRoute, type AudioRoute } from '../../modules/car-route';
+
+export type AudioRoute = { uid: string; name: string };
 
 /**
- * The native part of the "Benzin Test" project (test-widget), which has its own widgets and drive
- * card. Other builds don't have it: they read the car's sound system through modules/car-route and
- * have the widget of widget/FuelWidget.tsx.
+ * The app's side of widget-extension: it fills the widgets, shows the drive card and knows the
+ * sound system the phone plays through. Missing only where the app runs without its own iOS build.
  */
-export const testBridge = NativeModules.FuelBridge;
+export const bridge = NativeModules.FuelBridge;
 
 export function currentRoute(): AudioRoute | null {
-  return (testBridge ? testBridge.route?.() : carRoute?.current()) ?? null;
+  return bridge?.route?.() ?? null;
 }
 
-/** Whether this build can tell which car it is connected to. */
-export const canReadRoute = Boolean(testBridge ?? carRoute);
-
 export function onRouteChanged(listener: () => void): { remove(): void } | undefined {
-  if (testBridge)
-    return new NativeEventEmitter(testBridge).addListener('BenzinAudioRoute', listener);
-  return carRoute?.addListener('changed', listener);
+  if (bridge) return new NativeEventEmitter(bridge).addListener('BenzinAudioRoute', listener);
 }

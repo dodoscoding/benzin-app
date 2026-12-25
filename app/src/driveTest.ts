@@ -4,13 +4,14 @@ import { createStationQuestions, withStationQuestions } from './stations/station
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
-import { onTrackingWake, prepareTracking } from './tracking/tracker';
-import { currentRoute, testBridge as bridge } from './tracking/routeSource';
+import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
+import { bridge, currentRoute } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
 import { onArtwork } from './widget/artwork';
+import { currentWarning, keepWarning } from './widget/warning';
 
 const listeners = new Set<() => void>();
 
@@ -26,7 +27,7 @@ export const stationQuestions = createStationQuestions(nearestStation, stationNo
 
 let lastActive: number | undefined;
 const sent = new Map<number, { signature: string; photo: string }>();
-/** For the widgets of the test project. widget/updateWidget.ts keeps the app's own up to date. */
+/** Leaves what the widgets and the drive card of widget-extension show, for every car. */
 function publishWidget() {
   if (!bridge) return;
   try {
@@ -38,11 +39,14 @@ function publishWidget() {
     }
     if (!vehicles.length) {
       bridge.emptyGarage();
+      keepWarning(undefined);
       lastActive = undefined;
       return;
     }
+    const warning = currentWarning();
     for (const { id } of vehicles) {
-      const data = snapshot(id === active ? readHistory() : loadHistory(id), savedFinish(id));
+      const history = id === active ? readHistory() : loadHistory(id);
+      const data = snapshot(history, savedFinish(id), warning);
       const previous = sent.get(id);
       const signature = JSON.stringify({ ...data, photo: '', catalog });
       const newPhoto = !!data.photo && previous?.photo !== data.artKey;
@@ -54,6 +58,7 @@ function publishWidget() {
         photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
       });
     }
+    keepWarning(warning);
     if (active !== lastActive && vehicles.length) {
       bridge.activate?.(String(active));
       lastActive = active;
@@ -71,6 +76,7 @@ export const prepareDriveTest = () => {
   setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);
+  onLocationProblemChanged(publishWidget);
   publishWidget();
   onTrackingWake(checkVehicle);
   startVehicleChecks();

@@ -1,4 +1,4 @@
-import { widgetContent } from './widgetContent';
+import { widgetTimeline } from './widgetContent';
 import type { CarHistory } from '../fuel/historySource';
 import { fuelState } from '../fuel/fuelState';
 import { fuelDisplay, latestTrip, tankDisplay } from '../screens/main';
@@ -6,7 +6,12 @@ import { number } from '../screens/trips';
 
 import { artworkFor } from './artwork';
 import type { Finish } from '../garage/garage';
-export function snapshot(history: CarHistory | null, finish?: Finish) {
+
+/**
+ * What the widgets show of a car, as texts. `later` holds the texts that change by themselves
+ * after midnight, because the app may not run by then.
+ */
+export function snapshot(history: CarHistory | null, finish?: Finish, warning?: string) {
   if (!history)
     return {
       ...artworkFor(),
@@ -18,16 +23,28 @@ export function snapshot(history: CarHistory | null, finish?: Finish) {
       range: 'Aracını ekle',
       remaining: '',
       last: '',
+      label: '',
+      later: '',
     };
   const { estimate, trips } = fuelState(history);
   const display = fuelDisplay(estimate.fuel, history.car.tankLitres);
   const tank = tankDisplay(estimate.fuel?.litres ?? null, history.car.tankLitres);
   const trip = latestTrip(trips);
-  const { stamp, updated, range } = widgetContent(history, Date.now());
+  const [now, ...later] = widgetTimeline(history, Date.now(), warning);
+  const { stamp, updated, range, label } = now!.content;
   return {
     ...artworkFor(finish),
     stamp,
     updated,
+    label,
+    later: JSON.stringify(
+      later.map(({ at, content }) => ({
+        at: at / 1000,
+        stamp: content.stamp,
+        updated: content.updated,
+        label: content.label,
+      })),
+    ),
     body: history.car.bodyType,
     fraction: tank.percent === null ? '' : String(tank.target),
     percent: tank.percent ?? '',

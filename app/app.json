@@ -29,6 +29,7 @@
     },
     "plugins": [
       "./plugins/withEmbeddedJs",
+      "./plugins/withFuelWidgets",
       "expo-sqlite",
       [
         "expo-notifications",
@@ -48,24 +49,6 @@
               }
             ]
           }
-        }
-      ],
-      [
-        "expo-widgets",
-        {
-          "widgets": [
-            {
-              "name": "FuelWidget",
-              "displayName": "FueLLog",
-              "description": "Tahmini yakıt durumu",
-              "ios": {
-                "supportedFamilies": [
-                  "systemSmall",
-                  "systemMedium"
-                ]
-              }
-            }
-          ]
         }
       ],
       [
