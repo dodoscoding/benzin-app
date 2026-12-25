@@ -17,6 +17,8 @@ import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import { PapersCard } from '../due/PapersCard';
+import { PapersScreen } from '../due/PapersScreen';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
@@ -103,7 +105,7 @@ export function CarScreens({
     () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
     [activeId, previewFinish],
   );
-  const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
+  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
@@ -136,6 +138,9 @@ export function CarScreens({
           onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
         />
       )}
+      {activeId !== undefined && (
+        <PapersCard carId={activeId} onOpen={() => setPage('papers')} />
+      )}
     </>
   );
   const screens = (
@@ -151,6 +156,8 @@ export function CarScreens({
           back={back}
           onSetExcluded={source.setNotMyCar}
         />
+      ) : page === 'papers' && activeId !== undefined ? (
+        <PapersScreen carId={activeId} back={back} />
       ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}

@@ -84,6 +84,10 @@ _Avoid_: Category, segment, class
 The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
 _Avoid_: GPS, location service
 
+**Due date** (Seyrüsefer / Sigorta):
+The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or insurance, as the driver entered it.
+_Avoid_: Expiry, renewal date, deadline
+
 ### Fuel history
 
 **City trip / Highway trip** (Şehir içi / Şehir dışı):
