@@ -10,6 +10,7 @@ import { deleteGarage } from './garage/garageStore';
 import { removeAllNotifications } from './stations/notifications';
 import { setPaused } from './tracking/pause';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
+import { forgetTyreChecks } from './weather/tyreStore';
 import { clearWidget } from './widget/updateWidget';
 
 /** 'incomplete': something may be left. 'nothingDeleted': tracking could not be stopped. */
@@ -65,6 +66,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
   await attempt('car account', forgetLink);
+  await attempt('tyre checks', forgetTyreChecks);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
   if (emptied) await attempt('widget', clearWidget);
   else await attempt('tracking', goOn);
