@@ -26,8 +26,25 @@ export const clock = (ms: number) =>
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
 let lastActive: number | undefined;
-const sent = new Map<number, { signature: string; photo: string }>();
-/** Leaves what the widgets and the drive card of widget-extension show, for every car. */
+/** While only the trip in progress changes, the widgets are redrawn this often at most. */
+const TRIP_UPDATE_MS = 10 * 60_000;
+type Sent = {
+  signature: string;
+  photo: string;
+  /** What it showed then apart from the trip in progress. */
+  finished: string;
+  /** When the widgets were last redrawn, and whether they have yet to show what came after. */
+  redrawnAt: number;
+  behind: boolean;
+};
+const sent = new Map<number, Sent>();
+/**
+ * Leaves what the widgets and the drive card of widget-extension show, for every car.
+ *
+ * iOS only redraws widgets so many times a day, so new points of a trip in progress go out marked
+ * `quiet` for a while: the drive card shows them, but the widgets wait. They need no timer to catch
+ * up later: the end of the trip is a change too.
+ */
 function publishWidget() {
   if (!bridge) return;
   try {
@@ -50,11 +67,27 @@ function publishWidget() {
       const previous = sent.get(id);
       const signature = JSON.stringify({ ...data, photo: '', catalog });
       const newPhoto = !!data.photo && previous?.photo !== data.artKey;
-      if (previous?.signature === signature && !newPhoto) continue;
+      const finished = JSON.stringify([
+        { ...history, trips: history?.trips.filter((trip) => trip.id !== null) },
+        data.artKey,
+        warning,
+        catalog,
+      ]);
+      const now = Date.now();
+      // A clock that was moved back doesn't count as too soon.
+      const soon =
+        !!previous && now >= previous.redrawnAt && now - previous.redrawnAt < TRIP_UPDATE_MS;
+      const quiet = soon && !newPhoto && previous.finished === finished;
+      if (previous?.signature === signature && !newPhoto && (quiet || !previous.behind)) continue;
       if (!newPhoto) data.photo = '';
-      bridge.publish(JSON.stringify({ ...data, vehicle: String(id), catalog }));
+      bridge.publish(
+        JSON.stringify({ ...data, vehicle: String(id), catalog, ...(quiet && { quiet: 'yes' }) }),
+      );
       sent.set(id, {
         signature,
+        finished,
+        redrawnAt: quiet ? previous.redrawnAt : now,
+        behind: quiet,
         photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
       });
     }
