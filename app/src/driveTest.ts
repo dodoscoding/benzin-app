@@ -5,7 +5,7 @@ import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
 import { onTrackingWake, prepareTracking } from './tracking/tracker';
-import { NativeModules } from 'react-native';
+import { currentRoute, testBridge as bridge } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
@@ -26,14 +26,12 @@ export const stationQuestions = createStationQuestions(nearestStation, stationNo
 
 let lastActive: number | undefined;
 const sent = new Map<number, { signature: string; photo: string }>();
+/** For the widgets of the test project. widget/updateWidget.ts keeps the app's own up to date. */
 function publishWidget() {
+  if (!bridge) return;
   try {
-    const bridge = NativeModules.FuelBridge;
     const active = fleet().active;
     const vehicles = cars();
-    if (!bridge) {
-      return;
-    }
     const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
     for (const id of sent.keys()) {
       if (!vehicles.some((v) => v.id === id)) sent.delete(id);
@@ -70,7 +68,7 @@ const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestio
 });
 
 export const prepareDriveTest = () => {
-  setRouteReader(() => NativeModules.FuelBridge?.route?.() ?? null);
+  setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);
   publishWidget();

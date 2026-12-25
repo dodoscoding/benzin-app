@@ -240,6 +240,7 @@ export function MainScreen({
   onReading,
   onExitPreview,
   tankRef,
+  onHelp,
 }: Props) {
   const c = useColors();
   const reduced = useReducedMotion();
@@ -323,6 +324,16 @@ export function MainScreen({
             }}
           >
             <Icon name="next" color={c.accent} />
+          </Pressable>
+        )}
+        {onHelp && (
+          <Pressable
+            accessibilityLabel="Nasıl çalışır?"
+            accessibilityRole="button"
+            onPress={onHelp}
+            style={({ pressed }) => [s.help, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Icon name="help" size={24} color={c.text} />
           </Pressable>
         )}
         {onSettings && (
@@ -541,8 +552,6 @@ const s = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8, paddingBottom: 4 },
   name: { marginTop: -8, paddingTop: 8 },
   help: {
-    position: 'absolute',
-    right: 11,
     width: 44,
     height: 44,
     alignItems: 'center',

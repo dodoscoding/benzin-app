@@ -22,10 +22,7 @@ import { changed } from '../db/changes';
 import { setArtwork } from '../widget/artwork';
 
 import { fleet } from '../db/fleet';
-const selectedKey = (id: number) =>
-  id === 1 ? 'garage.v1.selection' : 'garage.v1.selection.' + id;
-const colorKey = (id: string) => 'garage.v1.color.' + id;
-const cacheKey = 'garage.v1.base';
+import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
 export function savedFinish(id = fleet().active) {
   try {

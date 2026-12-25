@@ -1,28 +1,28 @@
-import { AppState, NativeModules, NativeEventEmitter } from 'react-native';
+import { AppState } from 'react-native';
 import { audioRoute, bindings, fleet, selectCar, resolvePendingDrive } from '../db/fleet';
 import { subscribe } from '../db/changes';
+import { canReadRoute, onRouteChanged, testBridge as bridge } from './routeSource';
 
 let listener: ((id: number | undefined) => void) | undefined;
 let last: string | undefined;
 let connected: number | undefined;
 let started = false;
-const bridge = NativeModules.FuelBridge;
 
 // No screen is needed. Check before the recorder pins the first point to a car.
 export function checkVehicle(force = false) {
-  if (!bridge) return;
+  if (!canReadRoute) return;
   try {
     const uid = audioRoute()?.uid;
     const matched = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
-    const id = matched ?? (Number(bridge.shortcutVehicle?.()) || undefined);
+    const id = matched ?? (Number(bridge?.shortcutVehicle?.()) || undefined);
     const token = id ? (uid ?? 'shortcut') + ':' + id : '';
     const changed = token !== last;
     last = token;
     connected = id;
-    if (changed || force) bridge.connected(id ? String(id) : '');
+    if (changed || force) bridge?.connected(id ? String(id) : '');
     if (matched) resolvePendingDrive(matched);
     if (!changed) return;
-    if (id && AppState.currentState === 'background') bridge.activate(String(id));
+    if (id && AppState.currentState === 'background') bridge?.activate(String(id));
     if (listener) listener(id);
     else if (id && fleet().active !== id) selectCar(id);
   } catch (error) {
@@ -31,10 +31,10 @@ export function checkVehicle(force = false) {
 }
 
 export function startVehicleChecks() {
-  if (started || !bridge) return;
+  if (started || !canReadRoute) return;
   started = true;
   const update = () => checkVehicle();
-  const route = new NativeEventEmitter(bridge).addListener('BenzinAudioRoute', update);
+  const route = onRouteChanged(update);
   const state = AppState.addEventListener('change', (s) => {
     if (s === 'active') checkVehicle(true);
   });
@@ -44,7 +44,7 @@ export function startVehicleChecks() {
       Object.fromEntries(bindings().map((b) => [b.uid, String(b.carId)])),
     );
     if (routes !== saved) {
-      bridge.routes(routes);
+      bridge?.routes(routes);
       saved = routes;
       update();
     }
@@ -57,7 +57,7 @@ export function startVehicleChecks() {
   return () => {
     clearInterval(timer);
     unsubscribe();
-    route.remove();
+    route?.remove();
     state.remove();
     last = undefined;
     connected = undefined;

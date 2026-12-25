@@ -224,8 +224,11 @@ class FuelSnapshotWriter: NSObject {
   @objc static func emptyGarage() {
     queue.async {
       vehicle = ""
+      // Everything the widgets kept, also names and pictures of cars that are gone.
+      var everything = FuelSnapshot.query("")
+      everything.removeValue(forKey:kSecAttrAccount as String)
+      SecItemDelete(everything as CFDictionary)
       _ = write(Data("[]".utf8),to:"cars")
-      SecItemDelete(FuelSnapshot.query("active") as CFDictionary)
       refresh()
       WidgetCenter.shared.reloadAllTimelines()
     }

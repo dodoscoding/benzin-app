@@ -2,7 +2,7 @@ import { removedCars, restoreCar } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
 import { autoPhoto } from '../garage/autoPhoto';
 import { findCar, red } from '../garage/garage';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -40,11 +40,14 @@ const BODY_TYPES: [BodyType, string][] = [
 export function CarForm({
   onSaved,
   onExit,
+  onTyped,
   adding = false,
 }: {
   adding?: boolean;
   onSaved: () => void;
   onExit?: () => void;
+  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  onTyped?: (typed: boolean) => void;
 }) {
   const c = useColors();
   const [picker, setPicker] = useState(false);
@@ -56,7 +59,9 @@ export function CarForm({
   const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => () => onTyped?.(false), [onTyped]);
   const change = (changed: Partial<CarFields>) => {
+    onTyped?.(true);
     setFields({ ...fields, ...changed });
     setError('');
   };

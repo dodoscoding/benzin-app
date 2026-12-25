@@ -4,6 +4,7 @@ import BackgroundGeolocation, {
 } from 'react-native-background-geolocation';
 import { readHistory } from '../db/history';
 import { locationProblem, trackingLevel, type LocationProblem } from './locationProblem';
+import { isPaused, setPaused } from './pause';
 import type { TripRecorder } from './recorder';
 import type { TripPoint } from './trip';
 
@@ -176,6 +177,11 @@ async function start(): Promise<void> {
 
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
+  try {
+    setPaused(false);
+  } catch (error) {
+    console.warn('Tracking choice not cleared', error); // starting now is what counts
+  }
   await prepared();
   try {
     await inTurn(async () => {
@@ -228,7 +234,7 @@ export async function stopTrackingThen<T>(
 
 /**
  * Starts tracking by itself once a car is saved and access is "Always", so no iOS window can open.
- * With anything less, only the driver starts it, on the page that explains why. Call at launch, also
+ * Not after the driver switched it off. With anything less, only the driver starts it, on the page that explains why. Call at launch, also
  * one without a screen, and when the app returns to the front.
  */
 export async function startTrackingIfAllowed(): Promise<void> {
@@ -242,6 +248,7 @@ export async function startTrackingIfAllowed(): Promise<void> {
 
 async function startIfAllowed(): Promise<void> {
   await prepared();
+  if (isPaused()) return;
   if (!readHistory()) return;
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
@@ -287,6 +294,12 @@ export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
       motionRefused: false, // trips are still recorded without it
     }),
   );
+}
+
+/** Switches tracking off until the driver switches it on again. */
+export async function pauseTracking(): Promise<void> {
+  setPaused(true);
+  await stopTracking();
 }
 
 export async function stopTracking(): Promise<void> {

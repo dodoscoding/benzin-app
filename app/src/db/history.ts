@@ -42,10 +42,11 @@ export function readHistory(): SavedHistory | null {
   return cached;
 }
 
-export function loadHistory(id = fleet().active): SavedHistory | null {
+/** A removed car's history is only read when asked for. */
+export function loadHistory(id = fleet().active, removedToo = false): SavedHistory | null {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const car = db.getFirstSync<SavedCar>(
-    `SELECT name, bodyType, tankLitres, averageConsumption FROM car WHERE archived=0 AND id=${id}`,
+    `SELECT name, bodyType, tankLitres, averageConsumption FROM car WHERE id=${id}${removedToo ? '' : ' AND archived=0'}`,
   );
   if (!car) return null;
   const trips = db

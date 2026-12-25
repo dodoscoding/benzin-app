@@ -3,29 +3,35 @@ import {
   openingAfter,
   openingNow,
   openingPage,
-  pageAfterCarForm,
   pageAfterTutorial,
   pageAfterWidgetTap,
-  startStep,
   tutorialButtons,
   type OpeningMemory,
 } from './pages';
 
-const broken = () => {
-  throw new Error('broken');
+const garage = (car: unknown, removed = 0) => ({ readCar: () => car, countRemoved: () => removed });
+const broken = {
+  readCar: () => {
+    throw new Error('broken');
+  },
+  countRemoved: () => 0,
 };
 
 describe('where the app opens', () => {
   it('is the main screen once a car is saved', () => {
-    expect(openingPage(() => ({ car: {} }))).toEqual({ page: 'car', error: '' });
+    expect(openingPage(garage({ car: {} }))).toBe('car');
   });
 
   it('is the welcome screen without a car', () => {
-    expect(openingPage(() => null)).toEqual({ page: 'welcome', error: '' });
+    expect(openingPage(garage(null))).toBe('welcome');
   });
 
-  it('is the test page with the error when the read fails', () => {
-    expect(openingPage(broken)).toEqual({ page: undefined, error: 'Error: broken' });
+  it('is the form that offers the removed cars once every car was removed', () => {
+    expect(openingPage(garage(null, 1))).toBe('setup');
+  });
+
+  it('is the page to try again when the read fails', () => {
+    expect(openingPage(broken)).toBe('failed');
   });
 });
 
@@ -61,14 +67,14 @@ describe('when the opening plays', () => {
 
   it('is not over another page or an open form', () => {
     expect(openingNow({ ...back, busy: true })).toBeUndefined();
-    for (const page of ['tutorial', 'settings', 'carForm', 'levelForm', 'locationIntro'] as const) {
+    for (const page of ['tutorial', 'settings', 'setup', 'editForm', 'locationIntro'] as const) {
       expect(openingNow({ ...back, page })).toBeUndefined();
     }
   });
 
-  it('is not without a car, or on the test page, which a failed read opens', () => {
-    expect(openingNow({ ...start, page: openingPage(() => null).page })).toBeUndefined();
-    expect(openingNow({ ...start, page: openingPage(broken).page })).toBeUndefined();
+  it('is not without a car, or after a failed read', () => {
+    expect(openingNow({ ...start, page: openingPage(garage(null)) })).toBeUndefined();
+    expect(openingNow({ ...start, page: openingPage(broken) })).toBeUndefined();
   });
 });
 
@@ -123,34 +129,41 @@ describe('the opening over a run of the app', () => {
 
 describe('where a tap on the widget leads', () => {
   it('leaves the test page and an untouched form for where the app opens', () => {
-    expect(pageAfterWidgetTap(undefined, 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap('carForm', 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap('levelForm', 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap(undefined, 'welcome', false)).toBe('welcome');
+    for (const page of [
+      'debug',
+      'setup',
+      'addCar',
+      'editForm',
+      'settingsEdit',
+      'settings',
+      'fleet',
+      'records',
+      'locationIntro',
+      'car',
+    ] as const) {
+      expect(pageAfterWidgetTap(page, 'car', false)).toBe('car');
+    }
     expect(pageAfterWidgetTap('welcome', 'welcome', false)).toBe('welcome');
-    expect(pageAfterWidgetTap('carForm', 'welcome', false)).toBe('welcome');
-    expect(pageAfterWidgetTap('car', undefined, false)).toBeUndefined();
-    expect(pageAfterWidgetTap('settings', 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap('locationIntro', 'car', false)).toBe('car');
-    expect(pageAfterWidgetTap('car', 'car', false)).toBe('car');
+    expect(pageAfterWidgetTap('setup', 'welcome', false)).toBe('welcome');
+    expect(pageAfterWidgetTap('car', 'failed', false)).toBe('failed');
   });
 
   it('keeps a form that holds something typed', () => {
-    expect(pageAfterWidgetTap('carForm', 'car', true)).toBe('carForm');
-    expect(pageAfterWidgetTap('levelForm', 'car', true)).toBe('levelForm');
-    expect(pageAfterWidgetTap(undefined, 'car', true)).toBe('car');
-    expect(pageAfterWidgetTap('carForm', 'welcome', true)).toBe('carForm');
+    for (const page of ['setup', 'addCar', 'editForm', 'settingsEdit'] as const) {
+      expect(pageAfterWidgetTap(page, 'car', true)).toBe(page);
+    }
+    expect(pageAfterWidgetTap('debug', 'car', true)).toBe('car');
   });
 });
 
 describe('the tutorial', () => {
   it('leads to the car form without a car, and to the main screen with one', () => {
-    expect(pageAfterTutorial(() => null)).toEqual({ page: 'carForm', error: '' });
-    expect(pageAfterTutorial(() => ({}))).toEqual({ page: 'car', error: '' });
+    expect(pageAfterTutorial(garage(null))).toBe('setup');
+    expect(pageAfterTutorial(garage({}))).toBe('car');
   });
 
-  it('is left for the test page with the error when the read fails', () => {
-    expect(pageAfterTutorial(broken)).toEqual({ page: undefined, error: 'Error: broken' });
+  it('is left for the page to try again when the read fails', () => {
+    expect(pageAfterTutorial(broken)).toBe('failed');
   });
 
   it('stays through a tap on the widget', () => {
@@ -169,34 +182,4 @@ describe('the tutorial', () => {
     expect(tutorialButtons(0, 3, true)).toEqual({ skip: 'Kapat', button: 'Sonraki', next: 1 });
     expect(tutorialButtons(2, 3, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
   });
-});
-
-describe('where leaving the car form leads', () => {
-  it('is the welcome screen without a car', () => {
-    expect(pageAfterCarForm('carForm', () => null)).toEqual({ page: 'welcome', error: '' });
-  });
-
-  it('is the test page with a car', () => {
-    expect(pageAfterCarForm('carForm', () => ({}))).toEqual({ page: undefined, error: '' });
-  });
-
-  it('is the test page with the error when the read fails', () => {
-    expect(pageAfterCarForm('carForm', broken)).toEqual({
-      page: undefined,
-      error: 'Error: broken',
-    });
-  });
-
-  it('is the main screen for the level form, which needs no read', () => {
-    expect(pageAfterCarForm('levelForm', broken)).toEqual({ page: 'car', error: '' });
-  });
-});
-
-it.each([
-  [null, true, 'needsCar'],
-  [null, false, 'needsCar'],
-  [{}, true, 'explain'],
-  [{}, false, 'start'],
-] as const)('"Takibi başlat" with car %o, never asked %s: %s', (car, neverAsked, step) => {
-  expect(startStep(car, neverAsked)).toBe(step);
 });

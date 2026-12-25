@@ -1,17 +1,8 @@
 import { stopTracking } from '../tracking/tracker';
+import { onRouteChanged, testBridge } from '../tracking/routeSource';
 import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
 import { useEffect, useReducer } from 'react';
-import {
-  Alert,
-  AppState,
-  NativeModules,
-  NativeEventEmitter,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, AppState, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { subscribe } from '../db/changes';
 import {
   assignTrip,
@@ -44,10 +35,7 @@ export function FleetScreen({
   const [, refresh] = useReducer((v: number) => v + 1, 0);
   useEffect(() => {
     const stop = subscribe(refresh);
-    const bridge = NativeModules.FuelBridge;
-    const listener = bridge?.addListener
-      ? new NativeEventEmitter(bridge).addListener('BenzinAudioRoute', () => refresh())
-      : undefined;
+    const listener = onRouteChanged(refresh);
     const state = AppState.addEventListener('change', refresh);
     return () => {
       state.remove();
@@ -190,8 +178,9 @@ export function FleetScreen({
               </Text>
               <Text style={detail}>
                 Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
-                için takibi ve “Her Zaman” konum iznini aç. Kilit ekranına “Aktif araç” widget’ını
-                ekle. Sadece şarj eden kablo tanınmaz.
+                için takibi ve “Her Zaman” konum iznini aç.
+                {testBridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
+                kablo tanınmaz.
               </Text>
               {route && (
                 <Text style={title}>
@@ -200,19 +189,20 @@ export function FleetScreen({
                     : 'Eşleşme bekleniyor'}
                 </Text>
               )}
-              {button('Kilit ekranı bildirimlerini kontrol et', async () => {
-                const current = await getPermissionsAsync();
-                const status =
-                  current.granted || !current.canAskAgain
-                    ? current
-                    : await requestPermissionsAsync();
-                Alert.alert(
-                  status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
-                  status.granted
-                    ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
-                    : 'Ayarlar → Bildirimler → Benzin Test bölümünden kilit ekranı bildirimlerini açabilirsin.',
-                );
-              })}
+              {testBridge &&
+                button('Kilit ekranı bildirimlerini kontrol et', async () => {
+                  const current = await getPermissionsAsync();
+                  const status =
+                    current.granted || !current.canAskAgain
+                      ? current
+                      : await requestPermissionsAsync();
+                  Alert.alert(
+                    status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
+                    status.granted
+                      ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
+                      : 'Ayarlar → Bildirimler → Benzin Test bölümünden kilit ekranı bildirimlerini açabilirsin.',
+                  );
+                })}
               {button('Bağlantıyı yenile', refresh)}
             </View>
           </>
@@ -271,8 +261,9 @@ export function FleetScreen({
         )}
         {!move && (
           <Text style={detail}>
-            Her araç için bir Benzin widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın
-            gösterileceğini seç.
+            {testBridge
+              ? 'Her araç için bir Benzin widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın gösterileceğini seç.'
+              : 'Widget, ana ekranda açık olan aracı gösterir.'}
           </Text>
         )}
       </ScrollView>

@@ -3,6 +3,7 @@ import { readHistory, subscribe } from '../db/history';
 import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
 import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
+import { testBridge } from '../tracking/routeSource';
 import FuelWidget from './FuelWidget';
 import { copyCarImages, deleteCarImages, type CarImages } from './pictures';
 import { locationWarning, NO_CAR, widgetTimeline } from './widgetContent';
@@ -112,6 +113,7 @@ function update(): void | Promise<void> {
  * with the app. Throws when it can't, unlike an ordinary update, so that deleting can say so.
  */
 export function clearWidget(): void {
+  if (testBridge) return; // its widgets are emptied by the change itself
   // A new car may be there already, when a deletion that was interrupted is finished at a launch.
   if (readHistory()) return;
   // First the content, so that the widget never points at a picture that is gone.
@@ -125,6 +127,7 @@ export function clearWidget(): void {
  * current content. Not tied to React, so it also works when iOS launches the app in the background.
  */
 export function startWidgetUpdates() {
+  if (testBridge) return; // the test project has its own widgets, see driveTest.ts
   subscribe(update);
   onLocationProblemChanged(update);
   return update();
