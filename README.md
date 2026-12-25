@@ -24,7 +24,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Drive card | While the phone is connected to a paired car's sound system, a Live Activity on the lock screen shows that car's fuel and range. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
-| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and shows a card on the main screen meanwhile. |
+| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance: on the card on the main screen, which always shows both, or under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and the card turns amber meanwhile. |
 | Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
