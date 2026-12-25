@@ -3,11 +3,12 @@ import { Pressable, Text, View } from 'react-native';
 import { db } from '../db/database';
 import { fleet } from '../db/fleet';
 import { useColors } from '../screens/colors';
+import { currentPlace } from '../tracking/tracker';
 import { tyreAdvice, weatherAdvice } from './advice';
 import { forecast, type Forecast } from './forecast';
 import { readTyreCheck, saveTyreCheck } from './tyreStore';
 
-/** The last point of any trip. No new position is asked for. */
+/** For when the phone's position can't be read now: the last point of any trip. */
 const lastPlace = () =>
   db.getFirstSync<{ latitude: number; longitude: number }>(
     'SELECT latitude, longitude FROM trip_point ORDER BY time DESC LIMIT 1',
@@ -25,17 +26,20 @@ export function WeatherCard() {
   const [status, setStatus] = useState('');
 
   const look = () => {
-    const place = lastPlace();
-    if (!place) return setStatus('Önce bir yolculuk kaydedilmeli, konum oradan alınıyor.');
     setBusy(true);
     setStatus('Bekle…');
-    forecast(place.latitude, place.longitude)
-      .then((result) => {
-        setWeather(result);
-        setNow(Date.now());
-        setStatus('');
-      })
-      .catch(() => setStatus('Hava durumu alınamadı.'))
+    const run = async () => {
+      const place = (await currentPlace().catch(() => null)) ?? lastPlace();
+      if (!place)
+        return setStatus(
+          'Konumun alınamadı. Yukarıdan takibi başlat veya iPhone ayarlarında konum iznini aç.',
+        );
+      setWeather(await forecast(place.latitude, place.longitude));
+      setNow(Date.now());
+      setStatus('');
+    };
+    run()
+      .catch(() => setStatus('Hava durumu alınamadı. İnternetini kontrol edip tekrar dene.'))
       .finally(() => setBusy(false));
   };
 
@@ -85,7 +89,7 @@ export function WeatherCard() {
       {action('Hava durumuna göre öneri al', look)}
       {action('Lastiklere baktım', checked)}
       <Text style={detail}>
-        Öneri alırken son yolculuğunun yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir.
+        Öneri alırken yaklaşık konumun (10 km kadar) Open-Meteo’ya gönderilir.
       </Text>
       {!!status && (
         <Text accessibilityRole="alert" style={{ color: c.amber }}>
