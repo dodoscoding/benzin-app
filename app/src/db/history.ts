@@ -163,11 +163,14 @@ export function addAnswer(fillUp: FillUp, closeQuestion: () => void) {
   });
 }
 
-/** Whether a fill-up from this period was typed by hand. An answer to a station question was not. */
-export function hasTypedFillUp(from: number, to: number): boolean {
+/**
+ * Whether a fill-up of this car from this period was typed by hand, or of any car for 0. An answer to
+ * a station question was not.
+ */
+export function hasTypedFillUp(carId: number, from: number, to: number): boolean {
   const typed =
-    'SELECT id FROM fill_up WHERE carId=(SELECT active FROM fleet) AND answersQuestion = 0 AND time BETWEEN ? AND ?';
-  return db.getFirstSync(typed, [from, to]) !== null;
+    'SELECT id FROM fill_up WHERE ? IN (0, carId) AND answersQuestion = 0 AND time BETWEEN ? AND ?';
+  return db.getFirstSync(typed, [carId, from, to]) !== null;
 }
 
 export const odometerReadings = entries<OdometerReading, OdometerProblem>(
