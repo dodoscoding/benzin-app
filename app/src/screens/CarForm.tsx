@@ -1,4 +1,4 @@
-import { removedCars, restoreCar } from '../db/fleet';
+import { fleet, removedCars, restoreCar } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
 import { autoPhoto } from '../garage/autoPhoto';
 import { findCar, red } from '../garage/garage';
@@ -21,6 +21,7 @@ import type { BodyType } from '../db/rules';
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
 import { useColors } from './colors';
 import { LevelGauge } from './LevelGauge';
+import { askToRemoveCar } from './removeCarDialog';
 
 import { SpecPicker } from './SpecPicker';
 import { queryFor, type Spec } from './specs';
@@ -40,12 +41,15 @@ const BODY_TYPES: [BodyType, string][] = [
 export function CarForm({
   onSaved,
   onExit,
+  onRemoved,
   onTyped,
   adding = false,
 }: {
   adding?: boolean;
   onSaved: () => void;
   onExit?: () => void;
+  /** Offers to remove the car, and is called once it is gone. */
+  onRemoved?: () => void;
   /** Says whether the form holds something typed, which a tap on the widget must not lose. */
   onTyped?: (typed: boolean) => void;
 }) {
@@ -310,6 +314,17 @@ export function CarForm({
               style={{ alignItems: 'center', minHeight: 44 }}
             >
               <Text style={{ color: c.accent }}>Vazgeç</Text>
+            </Pressable>
+          )}
+          {onRemoved && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                askToRemoveCar(fleet().active, readHistory()?.car.name ?? 'Araç', onRemoved)
+              }
+              style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}
+            >
+              <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
             </Pressable>
           )}
         </ScrollView>
