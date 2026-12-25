@@ -31,7 +31,7 @@ export function LocationIntro({ onDone }: { onDone: () => void }) {
         <Text style={[s.text, { color: c.text }]}>
           Bunun için konum iznini “Her Zaman” olarak vermen gerekiyor.
         </Text>
-        <Text style={[s.text, { color: c.text }]}>Konumların telefonunda kalır.</Text>
+        <Text style={[s.text, { color: c.text }]}>Konum kayıtların telefonunda kalır.</Text>
         <Button title="Devam" onPress={allow} disabled={asking} />
         <Button title="Şimdi değil" onPress={onDone} disabled={asking} />
       </ScrollView>

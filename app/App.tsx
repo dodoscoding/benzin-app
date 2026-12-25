@@ -300,7 +300,9 @@ function Dashboard() {
   if (page === 'setup' || page === 'editForm' || page === 'settingsEdit')
     return (
       <CarForm
+        key={page} // the form of a removed car must not become the next one's
         onTyped={onTyped}
+        onRemoved={page === 'setup' ? undefined : openCar}
         onSaved={page === 'setup' ? firstCarSaved : home}
         onExit={
           page === 'setup' ? undefined : page === 'settingsEdit' ? () => setPage('settings') : home

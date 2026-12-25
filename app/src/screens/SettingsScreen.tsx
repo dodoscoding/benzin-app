@@ -1,5 +1,7 @@
 import { Alert, Linking, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { CarLinkCard } from '../carLink/CarLinkCard';
+import { ObdCard } from '../obd/ObdCard';
+import { WeatherCard } from '../weather/WeatherCard';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
@@ -144,6 +146,8 @@ export function SettingsScreen({
           )}
         </View>
         <CarLinkCard />
+        <ObdCard />
+        <WeatherCard />
         <View style={card}>
           <Text style={title}>Verilerim</Text>
           <Text style={detail}>

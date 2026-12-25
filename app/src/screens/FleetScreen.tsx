@@ -1,4 +1,3 @@
-import { stopTracking } from '../tracking/tracker';
 import { bridge, onRouteChanged } from '../tracking/routeSource';
 import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
 import { useEffect, useReducer } from 'react';
@@ -13,7 +12,6 @@ import {
   fleet,
   pairRoute,
   pending,
-  removeCar,
   removedCars,
   restoreCar,
   selectCar,
@@ -22,6 +20,7 @@ import {
 import { DueDates } from '../due/DueDates';
 import { clock, date, number } from './trips';
 import { useColors } from './colors';
+import { askToRemoveCar } from './removeCarDialog';
 
 export function FleetScreen({
   back,
@@ -67,37 +66,6 @@ export function FleetScreen({
       <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{name}</Text>
     </Pressable>
   );
-  function remove(id: number, name: string) {
-    const last = all.length === 1;
-    Alert.alert(
-      name + ' · #' + id + ' kaldırılsın mı?',
-      'Eşleştirmeler kaldırılır. Yakıt ve sürüş geçmişin korunur. Aracı daha sonra geri getirebilirsin.' +
-        (last ? ' Son araç kaldırılınca takip durur ve araç ekleme ekranı açılır.' : ''),
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        {
-          text: 'Aracı kaldır',
-          style: 'destructive',
-          onPress: () => {
-            try {
-              if (!removeCar(id)) {
-                Alert.alert('Devam eden sürüşün aracı kaldırılamaz.');
-                return;
-              }
-              if (!cars().length) {
-                void stopTracking().catch(() =>
-                  Alert.alert('Takip durdurulamadı. Ayarlardan kontrol et.'),
-                );
-                back();
-              }
-            } catch {
-              Alert.alert('Araç kaldırılamadı. Tekrar dene.');
-            }
-          },
-        },
-      ],
-    );
-  }
   function link(id: number) {
     const device = audioRoute();
     if (!device || device.uid !== route?.uid) {
@@ -166,46 +134,6 @@ export function FleetScreen({
             {riding === null &&
               nextCar !== null &&
               button('Sıradaki sürüş · ' + label(nextCar) + ' · İptal et', () => chooseNext(null))}
-            <View style={card}>
-              <Text style={title}>Bluetooth, USB ve CarPlay</Text>
-              <Text style={detail}>
-                {route
-                  ? 'Ses çıkışı · ' + route.name
-                  : 'Araç ses sistemini iPhone’da ses çıkışı olarak seç, sonra bağlantıyı yenile.'}
-              </Text>
-              <Text style={detail}>
-                Yalnızca eşleştirdiğin ses çıkışı sürüş başında tanınır. Birden çok araç varsa
-                tanınmayan sürüşler sen seçene kadar yakıt hesabına katılmaz.
-              </Text>
-              <Text style={detail}>
-                Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
-                için takibi ve “Her Zaman” konum iznini aç.
-                {bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
-                kablo tanınmaz.
-              </Text>
-              {route && (
-                <Text style={title}>
-                  {routes.find((r) => r.uid === route.uid)
-                    ? 'Bağlı · ' + label(routes.find((r) => r.uid === route.uid)!.carId)
-                    : 'Eşleşme bekleniyor'}
-                </Text>
-              )}
-              {bridge &&
-                button('Kilit ekranı bildirimlerini kontrol et', async () => {
-                  const current = await getPermissionsAsync();
-                  const status =
-                    current.granted || !current.canAskAgain
-                      ? current
-                      : await requestPermissionsAsync();
-                  Alert.alert(
-                    status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
-                    status.granted
-                      ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
-                      : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
-                  );
-                })}
-              {button('Bağlantıyı yenile', refresh)}
-            </View>
           </>
         )}
         {all
@@ -241,7 +169,7 @@ export function FleetScreen({
                   <DueDates carId={v.id} />
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => remove(v.id, v.name)}
+                    onPress={() => askToRemoveCar(v.id, v.name, (anyLeft) => anyLeft || back())}
                     style={{ minHeight: 44, justifyContent: 'center' }}
                   >
                     <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
@@ -259,6 +187,48 @@ export function FleetScreen({
                 back();
               }),
             )}
+          </View>
+        )}
+        {!move && (
+          <View style={card}>
+            <Text style={title}>Bluetooth, USB ve CarPlay</Text>
+            <Text style={detail}>
+              {route
+                ? 'Ses çıkışı · ' + route.name
+                : 'Araç ses sistemini iPhone’da ses çıkışı olarak seç, sonra bağlantıyı yenile.'}
+            </Text>
+            <Text style={detail}>
+              Yalnızca eşleştirdiğin ses çıkışı sürüş başında tanınır. Birden çok araç varsa
+              tanınmayan sürüşler sen seçene kadar yakıt hesabına katılmaz.
+            </Text>
+            <Text style={detail}>
+              Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
+              için takibi ve “Her Zaman” konum iznini aç.
+              {bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
+              kablo tanınmaz.
+            </Text>
+            {route && (
+              <Text style={title}>
+                {routes.find((r) => r.uid === route.uid)
+                  ? 'Bağlı · ' + label(routes.find((r) => r.uid === route.uid)!.carId)
+                  : 'Eşleşme bekleniyor'}
+              </Text>
+            )}
+            {bridge &&
+              button('Kilit ekranı bildirimlerini kontrol et', async () => {
+                const current = await getPermissionsAsync();
+                const status =
+                  current.granted || !current.canAskAgain
+                    ? current
+                    : await requestPermissionsAsync();
+                Alert.alert(
+                  status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
+                  status.granted
+                    ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
+                    : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
+                );
+              })}
+            {button('Bağlantıyı yenile', refresh)}
           </View>
         )}
         {!move && (
