@@ -86,6 +86,14 @@ const STEPS = [
     CREATE INDEX readings_by_vehicle ON odometer_reading(carId,time);
     CREATE INDEX levels_by_vehicle ON level_reading(carId,time);`,
   `ALTER TABLE car ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
+  // The last valid day of a car's papers, as the driver's calendar says it: YYYY-MM-DD.
+  `CREATE TABLE due_date (
+     carId INTEGER NOT NULL,
+     kind TEXT NOT NULL,
+     day TEXT NOT NULL,
+     daysBefore INTEGER NOT NULL,
+     PRIMARY KEY (carId, kind)
+   );`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

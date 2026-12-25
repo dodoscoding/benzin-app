@@ -24,6 +24,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Drive card | While the phone is connected to a paired car's sound system, a Live Activity on the lock screen shows that car's fuel and range. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
+| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and shows a card on the main screen meanwhile. |
 | Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
@@ -125,7 +126,8 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
-| [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
+| [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. Also runs every notification task one at a time |
+| [Due dates](app/src/due) | The seyrüsefer and insurance dates of each car, their card and their notifications |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
 | [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history or to the location warning. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |
 | [Widget](app/src/widget/FuelWidget.tsx) and [its pictures](app/src/widget/pictures.ts) | Lay out the widget and copy the car pictures to where it can read them. [A script](app/scripts/widget-cars.mjs) makes the small, coloured copies from the main screen's pictures |

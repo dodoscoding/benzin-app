@@ -88,6 +88,7 @@ async function history() {
       VALUES (${now}, ${now}, 35.111, 33.222);
     INSERT INTO latest_stop (id, stoppedAt, latitude, longitude)
       VALUES (1, ${now}, 35.111, 33.222);
+    INSERT INTO due_date (carId, kind, day, daysBefore) VALUES (1, 'sigorta', '2027-03-31', 15);
   `);
   return s;
 }
@@ -126,6 +127,7 @@ it('holds the car, the trips with their marks and every entry', async () => {
         ],
         odometerReadings: [{ km: 1000 }, { km: 1100 }],
         levelReadings: [{ level: 0.5 }],
+        dueDates: [{ kind: 'sigorta', day: '2027-03-31', daysBefore: 15 }],
       },
     ],
   });

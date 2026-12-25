@@ -1,4 +1,5 @@
 import { loadHistory } from '../db/history';
+import { dueDates } from '../due/store';
 import { db } from '../db/database';
 import type { SavedTrip } from '../tracking/store';
 import type { TripPoint } from '../tracking/trip';
@@ -61,5 +62,8 @@ function exportCar(carId: number, removed: boolean) {
     fillUps: history.fillUps.map(({ time, litres, full }) => ({ time, litres, full })),
     odometerReadings: history.odometerReadings.map(({ time, km }) => ({ time, km })),
     levelReadings: history.levelReadings.map(({ time, level }) => ({ time, level })),
+    dueDates: dueDates()
+      .filter((due) => due.carId === carId)
+      .map(({ kind, day, daysBefore }) => ({ kind, day, daysBefore })),
   };
 }

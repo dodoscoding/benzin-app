@@ -17,6 +17,7 @@ import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import { DueCard } from '../due/DueCard';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
@@ -130,6 +131,7 @@ export function CarScreens({
   const cards = (
     <>
       {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
+      {onFleet && <DueCard onOpen={onFleet} />}
       {questions && (
         <StationCards
           questions={questions}

@@ -19,6 +19,7 @@ import {
   selectCar,
   unpair,
 } from '../db/fleet';
+import { DueDates } from '../due/DueDates';
 import { clock, date, number } from './trips';
 import { useColors } from './colors';
 
@@ -237,6 +238,7 @@ export function FleetScreen({
                   {route &&
                     !routes.some((r) => r.carId === v.id && r.uid === route.uid) &&
                     button(route.name + ' ile eşleştir', () => link(v.id))}
+                  <DueDates carId={v.id} />
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => remove(v.id, v.name)}
