@@ -1,6 +1,7 @@
 import { removedCars, restoreCar } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
-import { findCar } from '../garage/garage';
+import { autoPhoto } from '../garage/autoPhoto';
+import { findCar, red } from '../garage/garage';
 import { useState } from 'react';
 import {
   Alert,
@@ -59,6 +60,11 @@ export function CarForm({
     setFields({ ...fields, ...changed });
     setError('');
   };
+  function matchPhoto(name: string, year?: number, clear = false) {
+    const photo = autoPhoto(name, year);
+    if (photo && photo.id !== finish?.id) select({ id: photo.id, color: red });
+    else if (!photo && clear) select(undefined);
+  }
   function save(confirmed: boolean) {
     try {
       const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
@@ -94,7 +100,7 @@ export function CarForm({
   if (picker)
     return (
       <SpecPicker
-        initial={model ? queryFor(model.name, model.year) : modelHint || queryFor(fields.name)}
+        initial={modelHint || (model ? queryFor(model.name) : queryFor(fields.name))}
         close={() => setPicker(false)}
         choose={(item) => {
           change({
@@ -102,6 +108,8 @@ export function CarForm({
             average: String(item.average).replace('.', ','),
             name: fields.name.trim() ? fields.name : item.label,
           });
+          matchPhoto(item.label, item.from, true);
+          setModelHint('');
           setSpec(item);
           setPicker(false);
         }}
@@ -116,7 +124,7 @@ export function CarForm({
           const name = queryFor(item.name, item.year);
           setModelHint(name);
           setSpec(undefined);
-          select(undefined);
+          matchPhoto(name, undefined, true);
           change({
             name:
               fields.name && fields.name !== model?.name && fields.name !== modelHint
@@ -230,6 +238,10 @@ export function CarForm({
                 placeholderTextColor={c.muted}
                 onChangeText={(text) => {
                   if (key !== 'name') setSpec(undefined);
+                  else {
+                    matchPhoto(text, undefined, !spec && autoPhoto(fields.name)?.id === finish?.id);
+                    if (autoPhoto(text)) setModelHint(text);
+                  }
                   change({ [key]: text });
                 }}
                 keyboardType={keyboard}

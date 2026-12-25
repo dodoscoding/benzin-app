@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Image,
   NativeModules,
   Button,
@@ -13,17 +14,9 @@ import {
 } from 'react-native';
 import storage from 'expo-sqlite/kv-store';
 import { useColors } from '../screens/colors';
-import {
-  findCar,
-  loadBase,
-  paint,
-  readFinish,
-  red,
-  search,
-  validColor,
-  type Finish,
-} from './garage';
+import { findCar, loadBase, paint, readFinish, red, validColor, type Finish } from './garage';
 
+import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
 import { setArtwork } from '../widget/artwork';
@@ -180,16 +173,20 @@ export function Garage({
   const [id, choose] = useState(initial?.id);
   const [color, setColor] = useState(initial?.color ?? red);
   const car = findCar(id);
-  const results = useMemo(() => search(query), [query]);
+  const meter = car && 'provider' in car && car.provider === 'Meter';
+  const [kktc, setKktc] = useState(false);
+  const [choice, pick] = useState<ModelChoice>();
+  const [year, setYear] = useState('');
+  const results = useMemo(() => browse(query, kktc), [query, kktc]);
   const [limit, setLimit] = useState(20);
   const models = useMemo(
     () =>
-      onModel
+      onModel && !kktc
         ? searchModels(query).filter(
             (m) => !results.some((r) => m.name === r.name && m.year === r.year),
           )
         : [],
-    [query, results, onModel],
+    [query, results, onModel, kktc],
   );
 
   const input = {
@@ -225,6 +222,17 @@ export function Garage({
             {car.name === 'Ford Transit' && (
               <Text style={{ color: c.muted }}>Bu aracın kasası doğrulanmadı.</Text>
             )}
+            <Text
+              accessibilityRole="link"
+              style={{ color: c.muted }}
+              onPress={() =>
+                Linking.openURL(
+                  meter ? 'https://carimage.dev/' : 'https://carimageryapi.com/',
+                ).catch(() => {})
+              }
+            >
+              Görsel · {meter ? 'Car Image API' : 'CarImagery'}
+            </Text>
             <Button title="Başka araç seç" onPress={() => choose(undefined)} />
             <View
               style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}
@@ -273,7 +281,7 @@ export function Garage({
               {!validColor(color)
                 ? 'Örnek renk kodu #225297'
                 : color === red
-                  ? 'CarImagery · Ön çapraz'
+                  ? 'Ön çapraz'
                   : 'Yaklaşık renk · Telefonda oluşturuldu'}
             </Text>
             <Button
@@ -282,8 +290,62 @@ export function Garage({
               onPress={() => onSave({ id: car.id, color })}
             />
           </>
+        ) : choice ? (
+          <>
+            <Text style={heading}>
+              {choice.make} {choice.model}
+            </Text>
+            <TextInput
+              accessibilityLabel="Model yılı"
+              placeholder="Model yılı"
+              placeholderTextColor={c.muted}
+              style={input}
+              value={year}
+              onChangeText={(v) => setYear(v.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              maxLength={4}
+            />
+            <Text style={{ color: c.muted }}>Bu modelde genel kasa görseli kullanılır.</Text>
+            <Button
+              title="Modeli seç"
+              disabled={year.length !== 4 || +year < 1900 || +year > new Date().getFullYear() + 1}
+              onPress={() =>
+                onModel?.({
+                  name: choice.make + ' ' + choice.model,
+                  year: +year,
+                  from: +year,
+                  to: +year,
+                })
+              }
+            />
+            <Button title="Listeye dön" onPress={() => pick(undefined)} />
+          </>
         ) : (
           <>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {['Global', 'KKTC'].map((label, index) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: kktc === (index === 1) }}
+                  style={{
+                    ...input,
+                    flex: 1,
+                    borderWidth: 1,
+                    borderColor: kktc === (index === 1) ? c.text : 'transparent',
+                  }}
+                  onPress={() => {
+                    setKktc(index === 1);
+                    setLimit(20);
+                  }}
+                >
+                  <Text style={{ textAlign: 'center', color: c.text, fontWeight: '600' }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={{ color: c.muted }}>{results.length} araç · Araç görselleri</Text>
             <TextInput
               accessibilityLabel="Araç ara"
               placeholder="Marka, model veya yıl"
@@ -306,6 +368,11 @@ export function Garage({
                 accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}
                 onPress={() => {
+                  if (item.choice) {
+                    pick(item.choice);
+                    setYear(item.choice.year ?? '');
+                    return;
+                  }
                   let value: string | null;
                   try {
                     value = storage.getItemSync(colorKey(item.id));
@@ -323,7 +390,7 @@ export function Garage({
                 }}
               >
                 <Text style={{ flex: 1, color: c.text, fontSize: 17 }}>{item.name}</Text>
-                <Text style={{ color: c.muted }}>{item.year}</Text>
+                <Text style={{ color: c.muted }}>{item.year ?? 'Yıl seç ›'}</Text>
               </Pressable>
             ))}
             {!!models.length && (

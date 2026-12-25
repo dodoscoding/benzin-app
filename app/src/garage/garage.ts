@@ -1,3 +1,4 @@
+import { bundledPhoto } from './references';
 import { fromByteArray, toByteArray } from 'base64-js';
 import { decode, encode } from 'fast-png';
 import { indexLabel, vehicleQuery } from './match';
@@ -17,9 +18,10 @@ export function readFinish(raw: string | null): Finish | undefined {
   }
 }
 
-export function search(query: string) {
+export function search(query: string, kktcOnly = false) {
   const q = vehicleQuery(query);
-  return catalog.filter(({ name, year }) => {
+  return catalog.filter(({ name, year, kktc }) => {
+    if (kktcOnly && !kktc) return false;
     if (q.year && q.year !== year) return false;
     const alias = name.replace('A-Class', 'A Serisi').replace('Mercedes-Benz', 'Mercedes');
     return q.matches(indexLabel(name)) || q.matches(indexLabel(alias));
@@ -69,6 +71,7 @@ export function paint(source: string, color: string) {
 export async function loadBase(id: string, root: string, signal: AbortSignal) {
   const car = findCar(id);
   if (!car) throw Error('Unknown vehicle');
+  if ('png' in car && car.png === 'bundle:' + car.id) return bundledPhoto(car.id);
   const url = root ? root.replace(/\/$/, '') + '/' + id + '.png' : car.png;
   const response = await fetch(url, { signal });
   if (!response.ok) throw Error('Missing PNG');

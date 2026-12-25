@@ -1,6 +1,6 @@
 import { useOpening } from './src/screens/useOpening';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Settings, Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
@@ -34,6 +34,19 @@ function firstPage() {
 }
 
 export default function App() {
+  const [testing, setTesting] = useState(
+    () => __DEV__ && Settings.get('FueLLogTest') === 'local',
+  );
+  if (__DEV__ && testing) {
+    const { ApiPreview } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- exclude local API from release
+      require('./src/simulation/ApiPreview') as typeof import('./src/simulation/ApiPreview');
+    return <ApiPreview onExit={() => setTesting(false)} />;
+  }
+  return <Dashboard />;
+}
+
+function Dashboard() {
   const [page, setPage] = useState<
     | 'car'
     | 'fleet'

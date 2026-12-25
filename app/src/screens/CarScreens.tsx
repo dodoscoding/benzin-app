@@ -57,6 +57,7 @@ export function CarScreens({
   riding,
   vehicles,
   activeId,
+  previewFinish,
   onSwitch,
   connected,
   onRename,
@@ -85,6 +86,7 @@ export function CarScreens({
   waiting?: number;
   riding?: number | null;
   activeId?: number;
+  previewFinish?: import('../garage/garage').Finish;
   onSwitch?: (id: number) => void;
   connected?: number;
   vehicles?: { id: number; name: string }[];
@@ -97,7 +99,10 @@ export function CarScreens({
   onHelp?: () => void;
 }) {
   const c = useColors();
-  const finish = useMemo(() => (activeId ? savedFinish(activeId) : undefined), [activeId]);
+  const finish = useMemo(
+    () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
+    [activeId, previewFinish],
+  );
   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
@@ -159,7 +164,7 @@ export function CarScreens({
           vehicles={vehicles}
           onSwitch={onSwitch}
           name={name}
-          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget />}
+          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget={!previewFinish} />}
           onSettings={onSettings}
           onRecords={onRecords}
           tracking={tracking}

@@ -18,7 +18,7 @@ describe('Garaj', () => {
         .map((x) => x.year)
         .sort(),
     ).toEqual([2008, 2023]);
-    for (const term of ['Mercedes A serisi', 'VW golf', 'Škoda'])
+    for (const term of ['Mercedes A serisi', 'VW golf', 'Škoda Octavia', 'Škoda Superb'])
       expect(search(term)).toHaveLength(1);
   });
   it('rejects stale, corrupt and invalid preferences', () => {
@@ -47,8 +47,10 @@ describe('Garaj', () => {
   it('loads the selected CDN image without a key or a server setting', async () => {
     const urls = new Set(catalog.map((car) => car.png));
     expect(urls.size).toBe(catalog.length);
-    for (const url of urls)
+    for (const url of urls) {
+      if (url.startsWith('bundle:')) continue;
       expect(url).toMatch(/^https:\/\/api\.carimageryapi\.com\/img\/[a-f0-9]{2}\/[a-f0-9]+\.png$/);
+    }
     const car = search('C180 2012')[0];
     const signal = new AbortController().signal;
     const fetcher = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
