@@ -252,6 +252,8 @@ class FuelSnapshotWriter: NSObject {
       guard var fields = try? JSONDecoder().decode([String:String].self, from: Data(text.utf8)) else { return }
       let id = fields.removeValue(forKey:"vehicle") ?? "1"
       let art = "art." + id
+      // Only the drive card shows this now: iOS redraws widgets so many times a day, see driveTest.ts.
+      let quiet = fields.removeValue(forKey:"quiet") != nil
       if let catalog = fields.removeValue(forKey:"catalog") {
         let data = Data(catalog.utf8)
         if FuelSnapshot.read("cars") != data { _ = write(data,to:"cars") }
@@ -270,7 +272,7 @@ class FuelSnapshotWriter: NSObject {
         _ = write(Data((key+"\n").utf8) + thumbnail, to:art)
       }
       if let data = try? JSONEncoder().encode(fields), write(data,to:"current."+id) {
-        WidgetCenter.shared.reloadAllTimelines()
+        if !quiet { WidgetCenter.shared.reloadAllTimelines() }
         if vehicle == id { refresh() }
       }
     }
