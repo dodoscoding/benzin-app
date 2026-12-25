@@ -77,13 +77,25 @@ export function settled({ displacement, velocity, drops }: Liquid) {
   return drops.length === 0 && displacement.every(calm) && velocity.every(calm);
 }
 
-/** `width` is the way the liquid fills, `across` how wide it is drawn over that way. */
+const SWAY_SECONDS = 6;
+const FADE_SECONDS = 2;
+/**
+ * How much of the idle waves is left, from 1 to 0, this long after the bar began to move. They
+ * end, because drawing them for as long as the screen is open warms the phone.
+ */
+export const sway = (seconds: number) =>
+  Math.max(0, Math.min(1, (SWAY_SECONDS + FADE_SECONDS - seconds) / FADE_SECONDS));
+
+/**
+ * `width` is the way the liquid fills, `across` how wide it is drawn over that way, and `idle` the
+ * size of the waves it makes by itself, from 0 to 1.
+ */
 export function wave(
   liquid: Liquid,
   width: number,
   time: number,
   back = false,
-  idle = true,
+  idle = 1,
   across = HEIGHT,
 ) {
   const shift = back ? 1.9 : 0;
@@ -96,8 +108,9 @@ export function wave(
     const ripple =
       full || !idle
         ? 0
-        : Math.sin(time * 1.7 + y * 0.055 + shift) * 2.6 +
-          Math.sin(time * 1.1 - y * 0.09 + shift * 2) * 1.5;
+        : (Math.sin(time * 1.7 + y * 0.055 + shift) * 2.6 +
+            Math.sin(time * 1.1 - y * 0.09 + shift * 2) * 1.5) *
+          idle;
     const gap = back && !full ? 6 : 0;
     return Math.max(0, x + liquid.displacement[i] * (back ? 0.6 : 1) + ripple + gap);
   };

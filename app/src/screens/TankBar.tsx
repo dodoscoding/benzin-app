@@ -3,7 +3,7 @@ import { AppState, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
 import { useColors } from './colors';
 import { tankDisplay } from './main';
-import { createLiquid, FULL, HEIGHT, settled, splash, step, still, wave } from './tank';
+import { createLiquid, FULL, HEIGHT, settled, splash, step, still, sway, wave } from './tank';
 
 /** The quarter marks and the percentage, as drawn once on the bar and once on its liquid. */
 export function TankMarks({
@@ -87,13 +87,19 @@ export function TankBar({
     // Under the opening the liquid already stands where the opening lands.
     if (ref) still(liquid, target);
     // With Reduce Motion the liquid rests until it is touched.
-    const idle = !reduced && target > 0 && target < FULL;
+    const idles = !reduced && target > 0 && target < FULL;
     let last = 0,
+      // When the idle waves began, and whether they grow again from a surface at rest.
+      since = 0,
+      grow = false,
       raf = 0,
       // Not yet 'active' at launch, or for a whole drive when iOS starts the app in the background.
       active = AppState.currentState === 'active';
     const animate = (ms: number) => {
       if (!last) last = ms - 17;
+      if (!since) since = ms;
+      const seconds = (ms - since) / 1000;
+      const idle = idles ? sway(seconds) * (grow ? Math.min(1, seconds) : 1) : 0;
       const steps = Math.min(6, Math.floor((ms - last) * 0.06));
       // Drawing is what costs battery. At rest the surface moves less than half a point in 4 steps.
       const resting = liquid.fraction === target && settled(liquid);
@@ -103,17 +109,20 @@ export function TankBar({
         if (reduced) liquid.fraction = target;
         for (let i = steps - 1; i >= 0; i--) step(liquid, target, t - i / 60);
         setFrame({
-          front: wave(liquid, width, t, false, !reduced),
-          back: wave(liquid, width, t, true, !reduced),
+          front: wave(liquid, width, t, false, idle),
+          back: wave(liquid, width, t, true, idle),
           bubbles: liquid.drops.map(({ x, y, r }) => ({ x: x + Math.sin(y * 0.12) * 2, y, r })),
         });
       }
-      const moving = idle || liquid.fraction !== target || !settled(liquid);
+      const ended = !idles || sway(seconds) === 0;
+      const moving = !ended || liquid.fraction !== target || !settled(liquid);
+      if (ended) grow = true;
       raf = moving ? requestAnimationFrame(animate) : 0;
     };
     const start = () => {
       if (raf || !active) return;
       last = 0;
+      since = 0;
       raf = requestAnimationFrame(animate);
     };
     const stop = () => {
