@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
-import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
-import { scatter, type Scene } from './scenes';
-
-type Road = Exclude<Scene, 'plain'>;
+import Svg, { Path } from 'react-native-svg';
+import { scatter, type Road, type Scene } from './scenes';
 
 /** Drawn by scripts/scenes, so they are free to use. */
 export const sceneImages = {
@@ -11,6 +9,13 @@ export const sceneImages = {
   rain: require('./scenes/rain.jpg'),
   snow: require('./scenes/snow.jpg'),
   night: require('./scenes/night.jpg'),
+};
+/** The same roads seen straight from the side, for the drawn cars. */
+const sideImages = {
+  sunset: require('./scenes/sunset-side.jpg'),
+  rain: require('./scenes/rain-side.jpg'),
+  snow: require('./scenes/snow-side.jpg'),
+  night: require('./scenes/night-side.jpg'),
 };
 /** The colour at the top of each picture, which goes on above it. */
 const skies = { sunset: '#201c42', rain: '#0f1926', snow: '#1c355a', night: '#04060f' };
@@ -24,11 +29,17 @@ export function SceneBackground({
   scene,
   width,
   wheels,
+  side,
+  mirrored,
 }: {
   scene: Road;
   width: number;
   /** How far the car's wheels stand above the parent's lower edge. */
   wheels: number;
+  /** The car is seen from the side instead of from the front corner. */
+  side: boolean;
+  /** The car faces the other way than in most photos. */
+  mirrored: boolean;
 }) {
   const scale = Math.max(1, width / IMAGE.width);
   const size = { width: IMAGE.width * scale, height: IMAGE.height * scale };
@@ -40,44 +51,17 @@ export function SceneBackground({
     >
       <Image
         accessible={false}
-        source={sceneImages[scene]}
+        source={(side ? sideImages : sceneImages)[scene]}
         style={[
           size,
           {
             position: 'absolute',
             left: (width - size.width) / 2,
             bottom: wheels - ROAD_BELOW_WHEELS * scale,
+            transform: [{ scaleX: mirrored ? -1 : 1 }],
           },
         ]}
       />
-    </View>
-  );
-}
-
-/** A soft shadow, without which the car floats above the road. */
-export function CarShadow({ width, bottom }: { width: number; bottom: number }) {
-  const height = width * 0.17;
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: 'absolute', alignSelf: 'center', bottom: bottom - height * 0.4 }}
-    >
-      <Svg width={width} height={height}>
-        <Defs>
-          <RadialGradient id="shadow" cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor="#000" stopOpacity={0.8} />
-            <Stop offset="0.6" stopColor="#000" stopOpacity={0.5} />
-            <Stop offset="1" stopColor="#000" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse
-          cx={width / 2}
-          cy={height / 2}
-          rx={width / 2}
-          ry={height / 2}
-          fill="url(#shadow)"
-        />
-      </Svg>
     </View>
   );
 }

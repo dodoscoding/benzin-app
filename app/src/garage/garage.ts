@@ -3,6 +3,7 @@ import { fromByteArray, toByteArray } from 'base64-js';
 import { decode, encode } from 'fast-png';
 import { indexLabel, vehicleQuery } from './match';
 import catalog from './catalog.json';
+import { stanceFrom, type Stance } from '../screens/stance';
 
 export { catalog };
 export type Finish = { id: string; color: string };
@@ -68,15 +69,17 @@ export function paint(source: string, color: string) {
   return fromByteArray(encode(png, { zlib: { level: 1 } }));
 }
 
-/** The lowest row of the car's wheels, as a share of the picture's height. */
-export function wheelLine(source: string): number {
+/** Finds where a garage photo's wheels touch the ground, or undefined when it can't tell. */
+export function readStance(source: string): Stance | undefined {
   const { data, width, height } = decode(toByteArray(source));
-  for (let y = height - 1; y > 0; y--) {
-    let solid = 0;
-    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 200) solid++;
-    if (solid >= 8) return (y + 1) / height;
+  // The lowest solid pixel of every column. The soft shadow in some photos isn't solid.
+  const lowest: number[] = [];
+  for (let x = 0; x < width; x++) {
+    let y = height - 1;
+    while (y >= 0 && data[(y * width + x) * 4 + 3] <= 200) y--;
+    lowest.push(y);
   }
-  return 1;
+  return stanceFrom(lowest, width, height);
 }
 
 export async function loadBase(id: string, root: string, signal: AbortSignal) {

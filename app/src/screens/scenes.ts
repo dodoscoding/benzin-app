@@ -2,6 +2,9 @@
 export const SCENES = ['sunset', 'rain', 'snow', 'night', 'plain'] as const;
 export type Scene = (typeof SCENES)[number];
 
+/** A scene with a road. */
+export type Road = Exclude<Scene, 'plain'>;
+
 export const SCENE_NAMES: Record<Scene, string> = {
   sunset: 'Gün batımı',
   rain: 'Yağmurlu yol',

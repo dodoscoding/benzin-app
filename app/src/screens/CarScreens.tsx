@@ -167,12 +167,13 @@ export function CarScreens({
           name={name}
           garageImage={
             finish &&
-            ((standing) => (
+            ((road, onMirrored) => (
               <GarageImage
                 key={activeId}
                 finish={finish}
                 shareWithWidget={!previewFinish}
-                standing={standing}
+                road={road}
+                onMirrored={onMirrored}
               />
             ))
           }

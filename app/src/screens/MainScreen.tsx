@@ -21,9 +21,11 @@ import Svg, { Path } from 'react-native-svg';
 import storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useColors } from './colors';
-import { CarShadow, SceneBackground, SceneWeather } from './SceneBackground';
+import { SceneBackground, SceneWeather } from './SceneBackground';
 import { ScenePicker } from './ScenePicker';
-import { SCENE_NAMES, sceneFrom, type Scene } from './scenes';
+import { StandingCar, STANDING_HEIGHT } from './StandingCar';
+import { sideStance } from './stance';
+import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
 import type { Fuel } from 'fuel-engine';
 import { TankBar } from './TankBar';
 import { useReducedMotion } from './useReducedMotion';
@@ -86,8 +88,7 @@ function CarSlides({
 }: {
   image: ImageSourcePropType;
   reduced?: boolean;
-  /** Whether the car stands on a road, and needs a shadow there. */
-  road: boolean;
+  road?: Road;
 }) {
   const c = useColors();
   const dot = road ? onScene.text : c.text,
@@ -97,8 +98,10 @@ function CarSlides({
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const source = Image.resolveAssetSource(image);
   const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
-  const height = 256,
+  const height = road ? STANDING_HEIGHT : 256,
     ground = 26;
+  // Enlarged, it would no longer fit the road.
+  const views = road ? slides.slice(0, 2) : slides;
   // The largest size that still shows the roof and the wheels.
   const close = (height - ground) / ratio;
   const whole = Math.min(width * 0.97, close);
@@ -126,11 +129,24 @@ function CarSlides({
           scrollEventThrottle={32}
         >
           {width > 0 &&
-            slides.map((label, i) => {
+            views.map((label, i) => {
+              if (road)
+                return (
+                  <StandingCar
+                    key={label}
+                    source={image}
+                    label={label}
+                    stance={sideStance}
+                    width={width}
+                    ratio={ratio}
+                    road={road}
+                    side
+                    mirrored={i === 1}
+                  />
+                );
               const size = i === 2 ? close : whole;
               return (
                 <View key={label} style={{ width, height, overflow: 'hidden' }}>
-                  {road && i < 2 && <CarShadow width={whole * 0.98} bottom={ground + 8} />}
                   <Image
                     source={image}
                     accessibilityLabel={label}
@@ -152,7 +168,7 @@ function CarSlides({
         </ScrollView>
       </View>
       <View style={s.dots}>
-        {slides.map((label, i) => (
+        {views.map((label, i) => (
           <Pressable
             key={label}
             accessibilityRole="button"
@@ -217,8 +233,8 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 
 type Props = Entries & {
   name: string;
-  /** Given whether it stands on a road. */
-  garageImage?: (standing: boolean) => ReactNode;
+  /** Given the road it stands on, and how to say that it faces the other way. */
+  garageImage?: (road: Road | undefined, onMirrored: (mirrored: boolean) => void) => ReactNode;
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -277,6 +293,7 @@ export function MainScreen({
   const c = useColors();
   const { width } = useWindowDimensions();
   const [scene, setScene] = useState(savedScene);
+  const [mirrored, setMirrored] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const road = scene === 'plain' ? undefined : scene;
   // The colours of what stands on the road; everything below it keeps the theme's own.
@@ -339,7 +356,15 @@ export function MainScreen({
     >
       <StatusBar style={road ? 'light' : 'auto'} />
       <View style={[s.top, road && { paddingBottom: garageImage ? 38 : 30 }]}>
-        {road && <SceneBackground scene={road} width={width} wheels={garageImage ? 70 : 96} />}
+        {road && (
+          <SceneBackground
+            scene={road}
+            width={width}
+            wheels={garageImage ? 70 : 102}
+            side={!garageImage}
+            mirrored={!!garageImage && mirrored}
+          />
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Pressable
             style={{ flex: 1 }}
@@ -456,13 +481,16 @@ export function MainScreen({
         <View>
           <Animated.View
             style={{
+              marginHorizontal: road && garageImage ? -22 : 0,
               opacity: progress,
               transform: [
                 { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
               ],
             }}
           >
-            {garageImage?.(!!road) ?? <CarSlides image={image} reduced={reduced} road={!!road} />}
+            {garageImage?.(road, setMirrored) ?? (
+              <CarSlides image={image} reduced={reduced} road={road} />
+            )}
           </Animated.View>
           <Pressable
             accessibilityRole="button"

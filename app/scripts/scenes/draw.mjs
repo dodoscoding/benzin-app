@@ -11,8 +11,10 @@ const browser = await chromium.launch({
 const page = await browser.newPage();
 await page.goto(new URL('scenes.html', import.meta.url).href);
 for (const name of ['rain', 'snow', 'sunset', 'night']) {
-  const url = await page.evaluate((scene) => globalThis.draw(scene), name);
-  const file = new URL(`../../src/screens/scenes/${name}.jpg`, import.meta.url);
-  writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
+  for (const side of [false, true]) {
+    const url = await page.evaluate((args) => globalThis.draw(...args), [name, side]);
+    const file = `../../src/screens/scenes/${name}${side ? '-side' : ''}.jpg`;
+    writeFileSync(new URL(file, import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
+  }
 }
 await browser.close();
