@@ -51,11 +51,11 @@
             {
               "name": "FuelWidget",
               "displayName": "Benzin",
-              "description": "Tahmini yakıt durumu",
+              "description": "Araç, bağlantı ve sürüş bilgileri",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium", "accessoryRectangular", "accessoryInline", "accessoryCircular"
                 ]
               }
             }

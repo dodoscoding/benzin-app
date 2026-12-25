@@ -1,0 +1,352 @@
+diff --git a/app/App.tsx b/app/App.tsx
+index 562fa33..e130042 100644
+--- a/app/App.tsx
++++ b/app/App.tsx
+@@ -1,6 +1,6 @@
+ import { useOpening } from './src/screens/useOpening';
+ import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+-import { Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
++import { Settings, Alert, AppState, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+ import { StatusBar } from 'expo-status-bar';
+ import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
+ import { listTrips, type SavedTrip } from './src/tracking/store';
+@@ -34,6 +34,19 @@ function firstPage() {
+ }
+ 
+ export default function App() {
++  const [testing, setTesting] = useState(
++    () => __DEV__ && Settings.get('FueLLogTest') === 'local',
++  );
++  if (__DEV__ && testing) {
++    const { ApiPreview } =
++      // eslint-disable-next-line @typescript-eslint/no-require-imports -- exclude local API from release
++      require('./src/simulation/ApiPreview') as typeof import('./src/simulation/ApiPreview');
++    return <ApiPreview onExit={() => setTesting(false)} />;
++  }
++  return <Dashboard />;
++}
++
++function Dashboard() {
+   const [page, setPage] = useState<
+     | 'car'
+     | 'fleet'
+diff --git a/app/src/screens/CarScreens.tsx b/app/src/screens/CarScreens.tsx
+index 6776f6c..56924e7 100644
+--- a/app/src/screens/CarScreens.tsx
++++ b/app/src/screens/CarScreens.tsx
+@@ -57,6 +57,7 @@ export function CarScreens({
+   riding,
+   vehicles,
+   activeId,
++  previewFinish,
+   onSwitch,
+   connected,
+   onRename,
+@@ -85,6 +86,7 @@ export function CarScreens({
+   waiting?: number;
+   riding?: number | null;
+   activeId?: number;
++  previewFinish?: import('../garage/garage').Finish;
+   onSwitch?: (id: number) => void;
+   connected?: number;
+   vehicles?: { id: number; name: string }[];
+@@ -97,7 +99,10 @@ export function CarScreens({
+   onHelp?: () => void;
+ }) {
+   const c = useColors();
+-  const finish = useMemo(() => (activeId ? savedFinish(activeId) : undefined), [activeId]);
++  const finish = useMemo(
++    () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
++    [activeId, previewFinish],
++  );
+   const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
+   const [entry, setEntry] = useState<OpenEntry>();
+   const tankBar = useRef<ComponentRef<typeof View>>(null);
+@@ -159,7 +164,7 @@ export function CarScreens({
+           vehicles={vehicles}
+           onSwitch={onSwitch}
+           name={name}
+-          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget />}
++          garageImage={finish && <GarageImage key={activeId} finish={finish} shareWithWidget={!previewFinish} />}
+           onSettings={onSettings}
+           onRecords={onRecords}
+           tracking={tracking}
+diff --git a/app/src/simulation/ApiPreview.tsx b/app/src/simulation/ApiPreview.tsx
+new file mode 100644
+index 0000000..a27c0f8
+--- /dev/null
++++ b/app/src/simulation/ApiPreview.tsx
+@@ -0,0 +1,92 @@
++import { useEffect, useState } from 'react';
++import { ActivityIndicator, Button, View } from 'react-native';
++import { memorySource } from '../fuel/historySource';
++import { CarScreens } from '../screens/CarScreens';
++import { createClient, type Snapshot } from './api';
++
++const photos = [
++  { id: 'bmw-3-series-sedan-2023', color: '#235990' },
++  { id: 'mercedes-benz-c-class-2024', color: '#90969b' },
++  { id: 'mazda-3-2025', color: '#b31b28' },
++];
++
++function sourceFor({ model, ml }: Snapshot['cars'][number]) {
++  return memorySource({
++    car: {
++      name: model.name,
++      bodyType: 'sedan',
++      tankLitres: model.capacity,
++      averageConsumption: model.average,
++    },
++    trips: [],
++    fillUps: [],
++    odometerReadings: [],
++    levelReadings: [{ time: Date.now(), level: ml / (1000 * model.capacity) }],
++  });
++}
++
++export function ApiPreview({ onExit }: { onExit: () => void }) {
++  const [id, select] = useState(1);
++  const [attempt, retry] = useState(0);
++  const [failed, fail] = useState(false);
++  const [fleet, setFleet] =
++    useState<{ id: number; name: string; source: ReturnType<typeof sourceFor> }[]>();
++  useEffect(() => {
++    const controller = new AbortController();
++    const client = createClient();
++    const timer = setTimeout(() => controller.abort(), 8000);
++    let active = true;
++    client
++      .sync(controller.signal)
++      .then(({ snapshot }) => {
++        if (active)
++          setFleet(
++            snapshot.cars.map((car, index) => ({
++              id: index + 1,
++              name: car.model.name,
++              source: sourceFor(car),
++            })),
++          );
++      })
++      .catch(() => {
++        if (active) fail(true);
++      })
++      .finally(() => {
++        clearTimeout(timer);
++        void client.disconnect(new AbortController().signal)?.catch(() => {});
++      });
++    return () => {
++      active = false;
++      clearTimeout(timer);
++      controller.abort();
++    };
++  }, [attempt]);
++  if (!fleet)
++    return (
++      <View style={{ flex: 1, justifyContent: 'center' }}>
++        {failed ? (
++          <Button
++            title="Yerel sunucuya yeniden bağlan"
++            onPress={() => {
++              fail(false);
++              retry(attempt + 1);
++            }}
++          />
++        ) : (
++          <ActivityIndicator />
++        )}
++        <Button title="Testten çık" onPress={onExit} />
++      </View>
++    );
++  return (
++    <CarScreens
++      key={id}
++      source={fleet[id - 1].source}
++      activeId={id}
++      previewFinish={photos[id - 1]}
++      vehicles={fleet}
++      onSwitch={select}
++      onExit={onExit}
++    />
++  );
++}
+diff --git a/app/src/simulation/api.ts b/app/src/simulation/api.ts
+new file mode 100644
+index 0000000..553762e
+--- /dev/null
++++ b/app/src/simulation/api.ts
+@@ -0,0 +1,114 @@
++import { initial, models, type Action } from './fuel';
++
++export type Snapshot = { revision: string; cars: ReturnType<typeof initial>[] };
++export type Fault = 'expired' | 'quota' | 'invalid' | 'offline';
++export class BadData extends Error {}
++export class Quota extends Error {}
++export class Stale extends Error {}
++export function validate(value: Snapshot): Snapshot {
++  if (
++    typeof value?.revision !== 'string' ||
++    !value.revision ||
++    !Array.isArray(value.cars) ||
++    value.cars.length !== models.length
++  )
++    throw new BadData();
++  models.forEach((model, i) => {
++    const t = value.cars[i];
++    if (
++      t?.model?.name !== model.name ||
++      typeof t.engineRunning !== 'boolean' ||
++      (t.engineRunning && t.ml === 0) ||
++      t.model.capacity !== model.capacity ||
++      t.model.average !== model.average ||
++      t.model.percent !== model.percent ||
++      ![t.ml, t.used, t.added, t.last].every(Number.isSafeInteger) ||
++      t.ml < 0 ||
++      t.ml > model.capacity * 1000 ||
++      t.used < 0 ||
++      t.added < 0 ||
++      t.ml + t.used !== initial(model).ml + t.added ||
++      t.last > t.added ||
++      -t.last > t.used
++    )
++      throw new BadData();
++  });
++  return value;
++}
++export function createClient() {
++  const base = 'http://127.0.0.1:8792';
++  let token = '';
++  let resume = 0;
++  async function request(
++    path: string,
++    method: string,
++    signal: AbortSignal,
++    headers: Record<string, string> = {},
++    body?: string,
++  ) {
++    return fetch(base + path, {
++      method,
++      signal,
++      headers: { 'X-Benzin-Test': '1', ...headers },
++      body,
++    });
++  }
++  async function sync(
++    signal: AbortSignal,
++    change?: { index: number; action: Action; revision: string },
++    fault?: Fault,
++  ) {
++    if (Date.now() < resume) throw new Quota();
++    let renewed = false;
++    for (let attempt = 0; attempt < 2; attempt++) {
++      if (!token) {
++        const session = await request('/session', 'POST', signal);
++        if (!session.ok) throw new Error();
++        const result = await session.json();
++        if (!result.token || typeof result.token !== 'string') throw new BadData();
++        token = result.token;
++      }
++      const headers: Record<string, string> = { Authorization: 'Bearer ' + token };
++      if (fault && !attempt) headers['X-Test-Fault'] = fault;
++      if (change) {
++        headers['If-Match'] = change.revision;
++        headers['Content-Type'] = 'application/json';
++      }
++      const path = change ? '/vehicles/' + ['bmw', 'mercedes', 'mazda'][change.index] : '/vehicles';
++      const res = await request(
++        path,
++        change ? 'POST' : 'GET',
++        signal,
++        headers,
++        change ? JSON.stringify({ action: change.action }) : undefined,
++      );
++      if (res.status === 401) {
++        token = '';
++        renewed = true;
++        continue;
++      }
++      if (res.status === 429) {
++        resume = Date.now() + 1000 * (Number(res.headers.get('Retry-After')) || 5);
++        throw new Quota();
++      }
++      if (res.status === 409) throw new Stale();
++      if (!res.ok) throw new Error();
++      let snapshot;
++      try {
++        snapshot = validate(await res.json());
++      } catch {
++        throw new BadData();
++      }
++      return { snapshot, renewed };
++    }
++    throw new Error();
++  }
++  return {
++    sync,
++    disconnect(signal: AbortSignal) {
++      const old = token;
++      token = '';
++      if (old) return request('/session', 'DELETE', signal, { Authorization: 'Bearer ' + old });
++    },
++  };
++}
+diff --git a/app/src/simulation/fuel.ts b/app/src/simulation/fuel.ts
+new file mode 100644
+index 0000000..d3c597a
+--- /dev/null
++++ b/app/src/simulation/fuel.ts
+@@ -0,0 +1,55 @@
++// Example scenarios, not specifications for a particular vehicle or model year.
++export const models = [
++  { name: 'BMW 320i', capacity: 59, percent: 65, average: 7.2 },
++  { name: 'Mercedes C200', capacity: 66, percent: 48, average: 8.1 },
++  { name: 'Mazda 3', capacity: 51, percent: 72, average: 6.4 },
++] as const;
++type Model = (typeof models)[number];
++export type Action = 'start' | 'stop' | 'reset' | 'fill' | 'add10' | 10 | 50;
++export function initial(model: Model) {
++  return {
++    model,
++    engineRunning: false,
++    ml: model.capacity * model.percent * 10,
++    used: 0,
++    added: 0,
++    last: 0,
++  };
++}
++type Tank = ReturnType<typeof initial>;
++const perKm = (model: Model) => Math.round(model.average * 10); // mL/km
++export function step(tank: Tank, action: Action): Tank {
++  if (action === 'reset') return initial(tank.model);
++  if (action === 'start' || action === 'stop')
++    return { ...tank, engineRunning: action === 'start' && tank.ml > 0 };
++  if (typeof action === 'number') {
++    const spent = Math.min(tank.ml, action * perKm(tank.model));
++    return {
++      ...tank,
++      engineRunning: tank.ml > spent,
++      ml: tank.ml - spent,
++      used: tank.used + spent,
++      last: -spent,
++    };
++  }
++  const room = tank.model.capacity * 1000 - tank.ml;
++  const added = action === 'fill' ? room : Math.min(room, 10000);
++  return {
++    ...tank,
++    engineRunning: false,
++    ml: tank.ml + added,
++    added: tank.added + added,
++    last: added,
++  };
++}
++export function metrics(t: Tank, cents: number) {
++  const rate = perKm(t.model);
++  return {
++    percent: t.ml / (t.model.capacity * 10),
++    range: Math.floor(t.ml / rate),
++    km: t.used / rate,
++    tripKm: Math.max(0, -t.last / rate),
++    cost: Math.round((t.used * cents) / 1000) / 100,
++    lastCost: Math.round((Math.abs(t.last) * cents) / 1000) / 100,
++  };
++}

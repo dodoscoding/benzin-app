@@ -1,7 +1,7 @@
 import { TripRecorder } from './tracking/recorder';
-import { listTrips, markWidgetSent, tripStore } from './tracking/store';
+import { markWidgetSent, tripStore } from './tracking/store';
 import { prepareTracking } from './tracking/tracker';
-import FuelWidget from './widget/FuelWidget';
+import { publish } from './widget/publish';
 
 const listeners = new Set<() => void>();
 
@@ -13,16 +13,31 @@ export function onTripsChanged(listener: () => void): () => void {
 export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
-const recorder = new TripRecorder(tripStore, () => {
-  const trips = listTrips();
-  const now = Date.now();
-  FuelWidget.updateSnapshot({
-    trips: trips.length,
-    lastKm: trips[0].distanceKm.toFixed(1),
-    sentAt: clock(now),
-  });
-  markWidgetSent(now);
-  listeners.forEach((listener) => listener());
-});
+let lastUpdate = 0;
+const recorder = new TripRecorder(
+  {
+    ...tripStore,
+    addPoint(point) {
+      tripStore.addPoint(point);
+      if (Date.now() - lastUpdate > 30000) {
+        lastUpdate = Date.now();
+        try {
+          publish();
+        } catch (error) {
+          console.warn(error);
+        }
+      }
+    },
+  },
+  () => {
+    try {
+      publish();
+      markWidgetSent(Date.now());
+    } catch (error) {
+      console.warn(error);
+    }
+    listeners.forEach((listener) => listener());
+  },
+);
 
 export const prepareDriveTest = () => prepareTracking(recorder);

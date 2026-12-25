@@ -1,6 +1,7 @@
 import { openDatabaseSync } from 'expo-sqlite';
 import type { TripStore } from './recorder';
-import type { Trip, TripPoint } from './trip';
+import { selected } from '../vehicle';
+import { summariseTrip, type Trip, type TripPoint } from './trip';
 
 export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 
@@ -27,12 +28,39 @@ db.execSync(`
   );
 `);
 
+for (const table of ['trip', 'trip_point']) {
+  if (
+    !db
+      .getAllSync<{ name: string }>('PRAGMA table_info(' + table + ')')
+      .some((c) => c.name === 'vehicleId')
+  )
+    db.execSync('ALTER TABLE ' + table + ' ADD COLUMN vehicleId TEXT');
+}
+
+export function vehicleTrips(id?: string) {
+  const key = id ?? null;
+  const last = db.getFirstSync<Trip>(
+    'SELECT * FROM trip WHERE vehicleId IS ? ORDER BY id DESC LIMIT 1',
+    key,
+  );
+  const count =
+    db.getFirstSync<{ n: number }>('SELECT COUNT(*) n FROM trip WHERE vehicleId IS ?', key)?.n ?? 0;
+  const owner = db.getFirstSync<{ vehicleId: string | null }>(
+    'SELECT vehicleId FROM trip_point WHERE tripId IS NULL ORDER BY time LIMIT 1',
+  );
+  return {
+    last,
+    count,
+    current: owner?.vehicleId === key ? summariseTrip(tripStore.openPoints()) : null,
+  };
+}
+
 export const tripStore: TripStore = {
   addPoint(p) {
     db.runSync(
-      `INSERT OR IGNORE INTO trip_point (id, time, latitude, longitude, accuracy, speed)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [p.id, p.time, p.latitude, p.longitude, p.accuracy, p.speed],
+      `INSERT OR IGNORE INTO trip_point (id, time, latitude, longitude, accuracy, speed, vehicleId)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [p.id, p.time, p.latitude, p.longitude, p.accuracy, p.speed, selected()?.id ?? null],
     );
   },
   openPoints() {
@@ -48,8 +76,8 @@ export const tripStore: TripStore = {
         return;
       }
       const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (startedAt, endedAt, distanceKm, averageMovingKmh)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT INTO trip (startedAt, endedAt, distanceKm, averageMovingKmh, vehicleId)
+         VALUES (?, ?, ?, ?, (SELECT vehicleId FROM trip_point WHERE tripId IS NULL ORDER BY time LIMIT 1))`,
         [trip.startedAt, trip.endedAt, trip.distanceKm, trip.averageMovingKmh],
       );
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);

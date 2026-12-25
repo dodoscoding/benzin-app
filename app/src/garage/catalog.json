@@ -1,0 +1,1258 @@
+[
+  {
+    "id": "volkswagen-golf-2017",
+    "name": "Volkswagen Golf",
+    "year": 2017,
+    "png": "https://api.carimageryapi.com/img/a0/a06709d7477afb37f2a533cca1c5107dfef4f8fb.png",
+    "kktc": true
+  },
+  {
+    "id": "toyota-corolla-2025",
+    "name": "Toyota Corolla",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/ea/eaa62b847bc09acd057b10a4611d22aa3dcc9d89.png",
+    "kktc": true
+  },
+  {
+    "id": "honda-civic-si-2025",
+    "name": "Honda Civic Si",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/6a/6ab4bcdb5546a64095245ae51d6d826ad2aae1a5.png"
+  },
+  {
+    "id": "bmw-3-series-sedan-2023",
+    "name": "BMW 3 Series Sedan",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/57/5736102aba03c5e1ad0d9d6b5aff215da65d0338.png"
+  },
+  {
+    "id": "audi-a3-sportback-2025",
+    "name": "Audi A3 Sportback",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/bb/bb6e8e6e386d037bb9946fcb49bb1d6902fd2245.png",
+    "kktc": true
+  },
+  {
+    "id": "mercedes-benz-a-class-2022",
+    "name": "Mercedes-Benz A-Class",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/c0/c0fa8c09bc663c941c2abd8dd2929c5f07511c9e.png",
+    "kktc": true
+  },
+  {
+    "id": "volkswagen-polo-2021",
+    "name": "Volkswagen Polo",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/da/daaaacfc9b1a09ff55ea76b953c95ff20f71ae10.png",
+    "kktc": true
+  },
+  {
+    "id": "ford-focus-2021",
+    "name": "Ford Focus",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/9f/9f0a580c6d020abd65b3328d794eb012ac143b19.png",
+    "kktc": true
+  },
+  {
+    "id": "volkswagen-passat-2019",
+    "name": "Volkswagen Passat",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/b7/b72e4c55081e93af77abb2811913fa4c6ca29d84.png"
+  },
+  {
+    "id": "nissan-qashqai-2022",
+    "name": "Nissan Qashqai",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/03/03b7f18fdcc40e2a60a38a6d841100e8cea31112.png",
+    "kktc": true
+  },
+  {
+    "id": "hyundai-tucson-2024",
+    "name": "Hyundai Tucson",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/58/588d8098ac0a08c6fff4feb182082541d04849cc.png",
+    "kktc": true
+  },
+  {
+    "id": "kia-sportage-2025",
+    "name": "Kia Sportage",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/2b/2b865314033c916acf58deb328c0a485746b64ad.png",
+    "kktc": true
+  },
+  {
+    "id": "skoda-octavia-2025",
+    "name": "Skoda Octavia",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/72/7201cc9052648f88ddcec917b6be08b89e0b1637.png"
+  },
+  {
+    "id": "renault-megane-sedan-2020",
+    "name": "Renault Megane Sedan",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/2e/2eff4e6fc1942127a2c8939fc13ac1c88bd28aaa.png"
+  },
+  {
+    "id": "peugeot-208-2020",
+    "name": "Peugeot 208",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/1e/1eb1b508c5e9de44163c7d2f11fd38d791b5f9aa.png"
+  },
+  {
+    "id": "toyota-rav4-2018",
+    "name": "Toyota RAV4",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/c1/c18cf491c032c3509b46c8f4291091c005e7845b.png",
+    "kktc": true
+  },
+  {
+    "id": "tesla-model-3-2024",
+    "name": "Tesla Model 3",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/bb/bbd63b8f7b8dc42af663f795b580973edb0deb0b.png"
+  },
+  {
+    "id": "ford-fiesta-st-2018",
+    "name": "Ford Fiesta ST",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/ce/ceb45d88267b8c7530cd195b32e49289d120b8d9.png"
+  },
+  {
+    "id": "hyundai-i20-2024",
+    "name": "Hyundai i20",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/7f/7f4e94527a2088c00aec4f9e8d26ba5e337bd16a.png"
+  },
+  {
+    "id": "dacia-sandero-2020",
+    "name": "Dacia Sandero",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/e8/e89ab9f979b65af2fca6257480b2580fa2cea234.png"
+  },
+  {
+    "id": "toyota-yaris-2014",
+    "name": "Toyota Yaris",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/79/795e94d973549d8dfc74790d4358ca260d413b80.png",
+    "kktc": true
+  },
+  {
+    "id": "renault-clio-rs-2013",
+    "name": "Renault Clio RS",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/1f/1fd439ae30e5bd90f7a279c1577a0ce4fa30f101.png"
+  },
+  {
+    "id": "jeep-cherokee-kl-2014",
+    "name": "Jeep Cherokee KL",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/9f/9f0f2a6e8ced58870aacb60bb7e3a8cc7107b195.png"
+  },
+  {
+    "id": "honda-jazz-fit-2013",
+    "name": "Honda Jazz / Fit",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/57/5714f2da309e8e3763905293079167ee841c007f.png",
+    "kktc": true
+  },
+  {
+    "id": "ford-transit-2018",
+    "name": "Ford Transit",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/64/64529df0daaba3350e898080e17b3f2fb6fe6d1b.png"
+  },
+  {
+    "id": "mercedes-benz-c-180-coup-2012",
+    "name": "Mercedes-Benz C 180 Coupé",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/6b/6b9e3c13cad27e00676b2c088ca2aaa73fcf3f21.png"
+  },
+  {
+    "id": "toyota-prius-2020",
+    "name": "Toyota Prius",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/2f/2fdbdfb54c0de0578ceac03cd2c9833ae6e0ca67.png",
+    "kktc": true
+  },
+  {
+    "id": "toyota-land-cruiser-2026",
+    "name": "Toyota Land Cruiser",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/fe/feb2150346655fc8ee751ac8b1a60789540f5330.png",
+    "kktc": true
+  },
+  {
+    "id": "toyota-hilux-2020",
+    "name": "Toyota Hilux",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/fc/fce3a506e8aaf3b3f84641ce7910ea989d0996e7.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-note-2013",
+    "name": "Nissan Note",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/b8/b87d76ff5f161fa42b597b1dd3e6b793588e6ef4.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-micra-2021",
+    "name": "Nissan Micra",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/5c/5cffd5da9d0031f8903407314de7d3397938cab9.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-x-trail-2025",
+    "name": "Nissan X-Trail",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/ce/ce435668dcd15ca514a6f3c203e12dec66869244.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-leaf-2019",
+    "name": "Nissan Leaf",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/8f/8fc5d62582af90f7ebe6d6385bc2095cf6148b0d.png",
+    "kktc": true
+  },
+  {
+    "id": "honda-cr-v-2026",
+    "name": "Honda CR-V",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/7e/7ef7391cc3bed4c8eef3050a032e89cefb71589c.png",
+    "kktc": true
+  },
+  {
+    "id": "mazda-2-2025",
+    "name": "Mazda 2",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/bd/bd5ce2c735b89abd8b306e697eb5c9f82a982301.png",
+    "kktc": true
+  },
+  {
+    "id": "mazda-cx-3-2020",
+    "name": "Mazda CX-3",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/45/451430a264c0bbbf95a611637d0d8e53c00d1e10.png",
+    "kktc": true
+  },
+  {
+    "id": "mazda-cx-5-2026",
+    "name": "Mazda CX-5",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/50/50e953b76d779f9543725bf34fbb9dc84edf3df9.png",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-swift-2023",
+    "name": "Suzuki Swift",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/18/1873117cad0f267b3faa4b386fff96b0c4a0a108.png",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-alto-2012",
+    "name": "Suzuki Alto",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/3c/3c18450486565efdf2895f1e249100fe36b8c377.png",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-jimny-2001",
+    "name": "Suzuki Jimny",
+    "year": 2001,
+    "png": "https://api.carimageryapi.com/img/0a/0a23b7a46491eebac964724d9259320087473962.png",
+    "kktc": true
+  },
+  {
+    "id": "mitsubishi-outlander-2025",
+    "name": "Mitsubishi Outlander",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/ae/ae93aba057620e4db4b63d54447d6f7872071356.png"
+  },
+  {
+    "id": "mitsubishi-l200-2004",
+    "name": "Mitsubishi L200",
+    "year": 2004,
+    "png": "https://api.carimageryapi.com/img/f8/f8e23e4cfd68af7e924332ac05a06ef905a33f85.png",
+    "kktc": true
+  },
+  {
+    "id": "subaru-forester-2010",
+    "name": "Subaru Forester",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/90/90cf7bed4e319ecc76d82f7b111c129c76106b02.png"
+  },
+  {
+    "id": "ford-ranger-2025",
+    "name": "Ford Ranger",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/7d/7df35c39c80f1d8993bd18afb9964be5d19e1e16.png",
+    "kktc": true
+  },
+  {
+    "id": "ford-mustang-2024",
+    "name": "Ford Mustang",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/51/51cbd15391634dbd26cf03169dfe2a104ad39ac7.png"
+  },
+  {
+    "id": "jeep-wrangler-2009",
+    "name": "Jeep Wrangler",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/22/2206a7600e31732dcc4937f40e7c7dbc8a703532.png"
+  },
+  {
+    "id": "land-rover-range-rover-2019",
+    "name": "Land Rover Range Rover",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/67/670f85c78050c315bd9b74ef8f04fcf5f1e82dac.png"
+  },
+  {
+    "id": "hyundai-elantra-2023",
+    "name": "Hyundai Elantra",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/bb/bb58db0d161641ff6fb8a76574ccfd09b5933860.png"
+  },
+  {
+    "id": "hyundai-kona-2025",
+    "name": "Hyundai Kona",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/52/525da735b27166b20bef30c22b6007346065490e.png"
+  },
+  {
+    "id": "kia-picanto-2011",
+    "name": "Kia Picanto",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/bb/bb2bf72facefdaed0558a6d2c17ea60274452618.png"
+  },
+  {
+    "id": "bmw-1-series-2022",
+    "name": "BMW 1 Series",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/20/20190593e668bdd5d4e0046578f3067a15b63bcd.png",
+    "kktc": true
+  },
+  {
+    "id": "mercedes-benz-c-class-2024",
+    "name": "Mercedes-Benz C-Class",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/16/16a7b685d37b51fe2926793eecf666efcc0596d9.png",
+    "kktc": true
+  },
+  {
+    "id": "mercedes-benz-gla-2026",
+    "name": "Mercedes-Benz GLA",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/5b/5b53f3c4c6544ecb879e627f8a01567ca60fc34a.png"
+  },
+  {
+    "id": "audi-q3-2023",
+    "name": "Audi Q3",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/3b/3b8bb5150bf224e17783913614a3c45c0eb5e80a.png"
+  },
+  {
+    "id": "audi-q5-2025",
+    "name": "Audi Q5",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/60/60f45827de2b1db2d0787a269d0d9219b09cec18.png"
+  },
+  {
+    "id": "volkswagen-jetta-2018",
+    "name": "Volkswagen Jetta",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/84/84baa91ab755ea13407206195a127022f8e6d043.png"
+  },
+  {
+    "id": "volkswagen-beetle-2015",
+    "name": "Volkswagen Beetle",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/9a/9a665b719bfa078260928be792c62663bc115ae7.png"
+  },
+  {
+    "id": "tesla-model-s-2022",
+    "name": "Tesla Model S",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/96/96fd298b88be46e7ccb6ba4e1bc38f534ef938bf.png"
+  },
+  {
+    "id": "tesla-model-x-2021",
+    "name": "Tesla Model X",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/5a/5a61b043a95057359c3776028ea194093ee71681.png"
+  },
+  {
+    "id": "fiat-tipo-2020",
+    "name": "Fiat Tipo",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/5d/5d3195473a3c1ea02ed10b9cd1523c32ca9cf93a.png"
+  },
+  {
+    "id": "renault-clio-2026",
+    "name": "Renault Clio",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/c5/c5900ae132659332e7a5b44a1f1520b17a57450d.png"
+  },
+  {
+    "id": "renault-megane-2025",
+    "name": "Renault Megane",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/75/753aebd3e04d875f78195bfed36354766b0aa29e.png"
+  },
+  {
+    "id": "dacia-duster-2026",
+    "name": "Dacia Duster",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/27/271821ebea71aa91456701bfb43f00a372aa07c8.png"
+  },
+  {
+    "id": "opel-astra-2022",
+    "name": "Opel Astra",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/e3/e34c392eaa773e00ee55cafd22ec960c64822e65.png"
+  },
+  {
+    "id": "opel-corsa-2025",
+    "name": "Opel Corsa",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/85/851236ede8a200bbba645a8c6a376301d118832e.png"
+  },
+  {
+    "id": "peugeot-3008-2026",
+    "name": "Peugeot 3008",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/91/91b66e71da3f7cf62117c06fe3d41b0f88236ae3.png"
+  },
+  {
+    "id": "peugeot-2008-2022",
+    "name": "Peugeot 2008",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/26/26ddf894556dcdd08714ac05e690abdaf78c181b.png"
+  },
+  {
+    "id": "fiat-doblo-2022",
+    "name": "Fiat Doblo",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/9a/9a856322d98239d2fd45536b623407b6399a510f.png"
+  },
+  {
+    "id": "fiat-linea-2011",
+    "name": "Fiat Linea",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/cd/cda1847bcbe18b9f3df91ac76097e872ae41e6ee.png"
+  },
+  {
+    "id": "renault-fluence-2012",
+    "name": "Renault Fluence",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/75/75f3f419bb7181e3aba83c6c4e6ac52fa5f21ce8.png"
+  },
+  {
+    "id": "renault-symbol-2012",
+    "name": "Renault Symbol",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/e4/e43fb74e62e12c816d8843afb6dcf3bf8176bb97.png"
+  },
+  {
+    "id": "renault-kangoo-2023",
+    "name": "Renault Kangoo",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/08/0845491a7792cf73aaa4f50b2a260020278d7540.png"
+  },
+  {
+    "id": "tesla-model-y-2026",
+    "name": "Tesla Model Y",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/cb/cb11caf6f4a69fa646f2bc7a272aa6aac988bc8b.png"
+  },
+  {
+    "id": "honda-civic-2024",
+    "name": "Honda Civic",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/3b/3b9b27d21cd510c777a3636f9f3a4c6a8c0d2db9.png",
+    "kktc": true
+  },
+  {
+    "id": "hyundai-i10-2021",
+    "name": "Hyundai i10",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/21/2147f32e2758fb0750f657f5c43f36b7007c584f.png"
+  },
+  {
+    "id": "hyundai-accent-2009",
+    "name": "Hyundai Accent",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/ac/ace9839a7a8575fe520700238ad502a68b19e86c.png"
+  },
+  {
+    "id": "seat-leon-2025",
+    "name": "SEAT Leon",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/03/031f049f816c9eaf9d39cfb25dd8a975132530f7.png"
+  },
+  {
+    "id": "seat-ibiza-2021",
+    "name": "SEAT Ibiza",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/2f/2f51e0f266249fe7b94ccda3d7dbf16667f1ba8b.png"
+  },
+  {
+    "id": "citroen-c3-2026",
+    "name": "Citroen C3",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/56/5699704f72d906549978bdf6351177d0e728479a.png"
+  },
+  {
+    "id": "citroen-c4-2024",
+    "name": "Citroen C4",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/e3/e32fcb01579d8819a7c136c7de2726508b9b3e23.png"
+  },
+  {
+    "id": "citroen-berlingo-2009",
+    "name": "Citroen Berlingo",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/4d/4d90c85c0f1078ce054e3fbda757c526a5a57a5b.png"
+  },
+  {
+    "id": "ford-kuga-2026",
+    "name": "Ford Kuga",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/2d/2d8013be05343204df18d52c3c2bc1a4a9b1b0ca.png"
+  },
+  {
+    "id": "ford-puma-2025",
+    "name": "Ford Puma",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/2d/2d42ec7a467db482530aca2f727e872767ac9d7a.png"
+  },
+  {
+    "id": "volkswagen-tiguan-2026",
+    "name": "Volkswagen Tiguan",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/67/67eb558b08c55eac6c49566f9115bd895d1aa223.png"
+  },
+  {
+    "id": "volkswagen-caddy-2024",
+    "name": "Volkswagen Caddy",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/f3/f3ef852d33057c7cf91726534a9c28313b6077fd.png"
+  },
+  {
+    "id": "volkswagen-t-roc-2024",
+    "name": "Volkswagen T-Roc",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/a8/a8c89a4db2536537a499b177c3d22854b7c95c05.png"
+  },
+  {
+    "id": "toyota-c-hr-2026",
+    "name": "Toyota C-HR",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/46/46a8ed0850480b78f39f85929138dba6aec926e5.png",
+    "kktc": true
+  },
+  {
+    "id": "skoda-superb-2026",
+    "name": "Skoda Superb",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/b9/b97a5f9b9a352ed7d43e3f7e1e9cf9a7e91d70cf.png"
+  },
+  {
+    "id": "kia-ceed-2025",
+    "name": "Kia Ceed",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/91/91320e320e18f2dd81766488a2761800a8c0221c.png"
+  },
+  {
+    "id": "kia-stonic-2025",
+    "name": "Kia Stonic",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/42/4259533f372bc1783b6484ad91fc637fcad2cbd9.png"
+  },
+  {
+    "id": "nissan-juke-2024",
+    "name": "Nissan Juke",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/ae/aee27691a1c967d2993e3252c27ce82938db0952.png",
+    "kktc": true
+  },
+  {
+    "id": "audi-a4-2024",
+    "name": "Audi A4",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/80/80182b4cb763e3e17de97aafd318b67c8a62f56a.png"
+  },
+  {
+    "id": "audi-a6-2023",
+    "name": "Audi A6",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/93/9393a1810aa58362fcd6f6eeb726011df1690a01.png"
+  },
+  {
+    "id": "bmw-5-series-2026",
+    "name": "BMW 5 Series",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/07/07f460dbb123a3d116e01a1862f282c58e5c82dc.png"
+  },
+  {
+    "id": "bmw-x1-2025",
+    "name": "BMW X1",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/c4/c49ebf4028670bbfe0f942c821c0e1eeec7ffd4b.png"
+  },
+  {
+    "id": "bmw-x3-2026",
+    "name": "BMW X3",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/37/372fdc9470995ea2e376ce0656e9cfc16137ca53.png"
+  },
+  {
+    "id": "mercedes-benz-e-class-2026",
+    "name": "Mercedes-Benz E-Class",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/3b/3b6d0922677cccbd3f824fcebb7edc0fed1ecbe6.png"
+  },
+  {
+    "id": "volvo-xc40-2020",
+    "name": "Volvo XC40",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/74/74a67a40af9fec8e0a43025158a68cf6a7611ba3.png"
+  },
+  {
+    "id": "volvo-xc60-2025",
+    "name": "Volvo XC60",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/fb/fb6b046dd9174ae17648f325d67b083b7f328eef.png"
+  },
+  {
+    "id": "suzuki-vitara-2026",
+    "name": "Suzuki Vitara",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/63/637e797706c2f64a50b6f4378a6c36dde8cf933a.png"
+  },
+  {
+    "id": "mazda-3-2025",
+    "name": "Mazda 3",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/e1/e1d3d72b8173dfef4275b69ced74edf3079faa06.png",
+    "kktc": true
+  },
+  {
+    "id": "mini-cooper-2025",
+    "name": "Mini Cooper",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/93/93b4f77e6104ef835244d2e03210412949856302.png"
+  },
+  {
+    "id": "toyota-aygo-2020",
+    "name": "Toyota Aygo",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/6b/6b0f0815dfe3b763ae346e30f2852c9148cc8888.png",
+    "kktc": true
+  },
+  {
+    "id": "toyota-auris-2019",
+    "name": "Toyota Auris",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/76/766a0d2e85c721242f7d414ff7b7738a19337b31.png",
+    "kktc": true
+  },
+  {
+    "id": "toyota-avensis-2018",
+    "name": "Toyota Avensis",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/c5/c5ae3128d5657bb1783599e1c4056b32b4dc82d8.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-navara-2006",
+    "name": "Nissan Navara",
+    "year": 2006,
+    "png": "https://api.carimageryapi.com/img/ee/ee9f9889a48fe1ea189ce6dc4fefd0f9efe1d82f.png",
+    "kktc": true
+  },
+  {
+    "id": "nissan-patrol-1998",
+    "name": "Nissan Patrol",
+    "year": 1998,
+    "png": "https://api.carimageryapi.com/img/8f/8ff041a4a80a150b956967390adae05e138d035c.png",
+    "kktc": true
+  },
+  {
+    "id": "mazda-cx-30-2024",
+    "name": "Mazda CX-30",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/19/19b649ac06c2cd839d1fd8fb42051c31c4085ad1.png",
+    "kktc": true
+  },
+  {
+    "id": "mazda-6-2022",
+    "name": "Mazda 6",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/5b/5b3e9c0008c10b4e38ed1194dffc52b10cb90ff4.png",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-ignis-2022",
+    "name": "Suzuki Ignis",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/11/1124757d184ade0969559c939252506e10042d59.png",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-sx4-2024",
+    "name": "Suzuki SX4",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/f6/f68fc4384291cf1851c614a8d7411676fd747c14.png",
+    "kktc": true
+  },
+  {
+    "id": "mitsubishi-asx-2017",
+    "name": "Mitsubishi ASX",
+    "year": 2017,
+    "png": "https://api.carimageryapi.com/img/1b/1be28878201fcd9ba46d53659e2661ec5b0db72e.png",
+    "kktc": true
+  },
+  {
+    "id": "mitsubishi-colt-2023",
+    "name": "Mitsubishi Colt",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/a0/a0dd78cec18e930628008c75d39d2f9cc4e1d261.png",
+    "kktc": true
+  },
+  {
+    "id": "mitsubishi-lancer-2016",
+    "name": "Mitsubishi Lancer",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/d0/d08c0389b0ee4942736f933176b3d57d158934b1.png",
+    "kktc": true
+  },
+  {
+    "id": "ford-fiesta-2022",
+    "name": "Ford Fiesta",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/74/747e2c23298094f248e17f7039e77aa68a1bb70d.png",
+    "kktc": true
+  },
+  {
+    "id": "hyundai-santa-fe-2025",
+    "name": "Hyundai Santa Fe",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/2b/2bf2ccbd2f6d61cf0868206a1b83667555784c35.png"
+  },
+  {
+    "id": "kia-niro-2021",
+    "name": "Kia Niro",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/97/9786c3d13e91c39051fbbafb0a6a4bad588fcff0.png"
+  },
+  {
+    "id": "bmw-x5-2025",
+    "name": "BMW X5",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/03/03f1b9de901f6a3cbff48abea483d1f41928e0a3.png",
+    "kktc": true
+  },
+  {
+    "id": "mercedes-benz-cla-2025",
+    "name": "Mercedes-Benz CLA",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/87/87e6b84c76bf6434c4e8905e329a4d3f6c8e5ca8.png",
+    "kktc": true
+  },
+  {
+    "id": "mercedes-benz-glc-2026",
+    "name": "Mercedes-Benz GLC",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/4b/4b61a76a43c63abd099fbabb395823306a31c310.png",
+    "kktc": true
+  },
+  {
+    "id": "volkswagen-touareg-2026",
+    "name": "Volkswagen Touareg",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/64/64a219e675b7ac706b22dc7f9bd3e8e5af7c645a.png"
+  },
+  {
+    "id": "volkswagen-t-cross-2024",
+    "name": "Volkswagen T-Cross",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/43/43c2efab3ca25463a1b462eaf227ff0e50a19181.png"
+  },
+  {
+    "id": "renault-captur-2026",
+    "name": "Renault Captur",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/14/14c92fc6ef0c8c339c87f02c582c9190684328a8.png"
+  },
+  {
+    "id": "peugeot-308-2025",
+    "name": "Peugeot 308",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/54/548eedcb943a7fcdc35103c1bda8dee0acddadec.png"
+  },
+  {
+    "id": "mg-zs-2026",
+    "name": "MG ZS",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/ec/ec9b3fe8ceb005d292ec88970541685032fbc9ae.png"
+  },
+  {
+    "id": "mg-hs-2025",
+    "name": "MG HS",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/43/433e00a04893e4644bc12e1777795506c95cc1ee.png"
+  },
+  {
+    "id": "toyota-vitz-2018",
+    "name": "Toyota Vitz",
+    "year": 2018,
+    "png": "bundle:toyota-vitz-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "honda-fit-2019",
+    "name": "Honda Fit",
+    "year": 2019,
+    "png": "bundle:honda-fit-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "mazda-demio-2017",
+    "name": "Mazda Demio",
+    "year": 2017,
+    "png": "bundle:mazda-demio-2017",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-aqua-2018",
+    "name": "Toyota Aqua",
+    "year": 2018,
+    "png": "bundle:toyota-aqua-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "honda-vezel-2019",
+    "name": "Honda Vezel",
+    "year": 2019,
+    "png": "bundle:honda-vezel-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "nissan-march-2019",
+    "name": "Nissan March",
+    "year": 2019,
+    "png": "bundle:nissan-march-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-corolla-axio-2018",
+    "name": "Toyota Corolla Axio",
+    "year": 2018,
+    "png": "bundle:toyota-corolla-axio-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-corolla-fielder-2018",
+    "name": "Toyota Corolla Fielder",
+    "year": 2018,
+    "png": "bundle:toyota-corolla-fielder-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-raize-2022",
+    "name": "Toyota Raize",
+    "year": 2022,
+    "png": "bundle:toyota-raize-2022",
+    "provider": "Meter",
+    "kktc": true
+  },
+  {
+    "id": "toyota-yaris-cross-2022",
+    "name": "Toyota Yaris Cross",
+    "year": 2022,
+    "png": "bundle:toyota-yaris-cross-2022",
+    "provider": "Meter",
+    "kktc": true
+  },
+  {
+    "id": "toyota-passo-2018",
+    "name": "Toyota Passo",
+    "year": 2018,
+    "png": "bundle:toyota-passo-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-harrier-2018",
+    "name": "Toyota Harrier",
+    "year": 2018,
+    "png": "bundle:toyota-harrier-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-prius-alpha-2017",
+    "name": "Toyota Prius Alpha",
+    "year": 2017,
+    "png": "bundle:toyota-prius-alpha-2017",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-sienta-2018",
+    "name": "Toyota Sienta",
+    "year": 2018,
+    "png": "bundle:toyota-sienta-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-noah-2019",
+    "name": "Toyota Noah",
+    "year": 2019,
+    "png": "bundle:toyota-noah-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-voxy-2019",
+    "name": "Toyota Voxy",
+    "year": 2019,
+    "png": "bundle:toyota-voxy-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-alphard-2018",
+    "name": "Toyota Alphard",
+    "year": 2018,
+    "png": "bundle:toyota-alphard-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "mazda-axela-2018",
+    "name": "Mazda Axela",
+    "year": 2018,
+    "png": "bundle:mazda-axela-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "nissan-serena-2018",
+    "name": "Nissan Serena",
+    "year": 2018,
+    "png": "bundle:nissan-serena-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "nissan-ad-2019",
+    "name": "Nissan AD",
+    "year": 2019,
+    "png": "bundle:nissan-ad-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "honda-freed-2018",
+    "name": "Honda Freed",
+    "year": 2018,
+    "png": "bundle:honda-freed-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "honda-insight-2019",
+    "name": "Honda Insight",
+    "year": 2019,
+    "png": "bundle:honda-insight-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "honda-hr-v-2019",
+    "name": "Honda HR-V",
+    "year": 2019,
+    "png": "bundle:honda-hr-v-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-hustler-2018",
+    "name": "Suzuki Hustler",
+    "year": 2018,
+    "png": "bundle:suzuki-hustler-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-wagon-r-2018",
+    "name": "Suzuki Wagon R",
+    "year": 2018,
+    "png": "bundle:suzuki-wagon-r-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "suzuki-spacia-2018",
+    "name": "Suzuki Spacia",
+    "year": 2018,
+    "png": "bundle:suzuki-spacia-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "daihatsu-mira-2016",
+    "name": "Daihatsu Mira",
+    "year": 2016,
+    "png": "bundle:daihatsu-mira-2016",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "mitsubishi-mirage-2019",
+    "name": "Mitsubishi Mirage",
+    "year": 2019,
+    "png": "bundle:mitsubishi-mirage-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "lexus-ct-2018",
+    "name": "Lexus CT",
+    "year": 2018,
+    "png": "bundle:lexus-ct-2018",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "lexus-nx-2019",
+    "name": "Lexus NX",
+    "year": 2019,
+    "png": "bundle:lexus-nx-2019",
+    "provider": "CarImagery",
+    "kktc": true
+  },
+  {
+    "id": "toyota-camry-2025",
+    "name": "Toyota Camry",
+    "year": 2025,
+    "png": "bundle:toyota-camry-2025",
+    "provider": "Meter"
+  },
+  {
+    "id": "toyota-corolla-cross-2024",
+    "name": "Toyota Corolla Cross",
+    "year": 2024,
+    "png": "bundle:toyota-corolla-cross-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "honda-accord-2024",
+    "name": "Honda Accord",
+    "year": 2024,
+    "png": "bundle:honda-accord-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "ford-f-150-2024",
+    "name": "Ford F-150",
+    "year": 2024,
+    "png": "bundle:ford-f-150-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "chevrolet-silverado-1500-2024",
+    "name": "Chevrolet Silverado 1500",
+    "year": 2024,
+    "png": "bundle:chevrolet-silverado-1500-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "chevrolet-equinox-2025",
+    "name": "Chevrolet Equinox",
+    "year": 2025,
+    "png": "bundle:chevrolet-equinox-2025",
+    "provider": "Meter"
+  },
+  {
+    "id": "nissan-rogue-2024",
+    "name": "Nissan Rogue",
+    "year": 2024,
+    "png": "bundle:nissan-rogue-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "toyota-tacoma-2024",
+    "name": "Toyota Tacoma",
+    "year": 2024,
+    "png": "bundle:toyota-tacoma-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "toyota-highlander-2023",
+    "name": "Toyota Highlander",
+    "year": 2023,
+    "png": "bundle:toyota-highlander-2023",
+    "provider": "Meter"
+  },
+  {
+    "id": "toyota-fortuner-2019",
+    "name": "Toyota Fortuner",
+    "year": 2019,
+    "png": "bundle:toyota-fortuner-2019",
+    "provider": "CarImagery"
+  },
+  {
+    "id": "nissan-sentra-2024",
+    "name": "Nissan Sentra",
+    "year": 2024,
+    "png": "bundle:nissan-sentra-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "nissan-altima-2024",
+    "name": "Nissan Altima",
+    "year": 2024,
+    "png": "bundle:nissan-altima-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "ford-explorer-2024",
+    "name": "Ford Explorer",
+    "year": 2024,
+    "png": "bundle:ford-explorer-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "ford-escape-2024",
+    "name": "Ford Escape",
+    "year": 2024,
+    "png": "bundle:ford-escape-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "kia-sorento-2024",
+    "name": "Kia Sorento",
+    "year": 2024,
+    "png": "bundle:kia-sorento-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "kia-rio-2019",
+    "name": "Kia Rio",
+    "year": 2019,
+    "png": "bundle:kia-rio-2019",
+    "provider": "CarImagery"
+  },
+  {
+    "id": "kia-ev6-2024",
+    "name": "Kia EV6",
+    "year": 2024,
+    "png": "bundle:kia-ev6-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "hyundai-ioniq-5-2024",
+    "name": "Hyundai Ioniq 5",
+    "year": 2024,
+    "png": "bundle:hyundai-ioniq-5-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "byd-atto-3-2024",
+    "name": "BYD Atto 3",
+    "year": 2024,
+    "png": "bundle:byd-atto-3-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "byd-seal-2024",
+    "name": "BYD Seal",
+    "year": 2024,
+    "png": "bundle:byd-seal-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "byd-dolphin-2024",
+    "name": "BYD Dolphin",
+    "year": 2024,
+    "png": "bundle:byd-dolphin-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "byd-song-plus-2024",
+    "name": "BYD Song Plus",
+    "year": 2024,
+    "png": "bundle:byd-song-plus-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "byd-qin-plus-2024",
+    "name": "BYD Qin Plus",
+    "year": 2024,
+    "png": "bundle:byd-qin-plus-2024",
+    "provider": "CarImagery"
+  },
+  {
+    "id": "byd-seagull-2025",
+    "name": "BYD Seagull",
+    "year": 2025,
+    "png": "bundle:byd-seagull-2025",
+    "provider": "Meter"
+  },
+  {
+    "id": "volkswagen-id-4-2024",
+    "name": "Volkswagen ID.4",
+    "year": 2024,
+    "png": "bundle:volkswagen-id-4-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "lexus-rx-2024",
+    "name": "Lexus RX",
+    "year": 2024,
+    "png": "bundle:lexus-rx-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "subaru-crosstrek-2024",
+    "name": "Subaru Crosstrek",
+    "year": 2024,
+    "png": "bundle:subaru-crosstrek-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "ram-1500-2024",
+    "name": "Ram 1500",
+    "year": 2024,
+    "png": "bundle:ram-1500-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "toyota-4runner-2024",
+    "name": "Toyota 4Runner",
+    "year": 2024,
+    "png": "bundle:toyota-4runner-2024",
+    "provider": "Meter"
+  },
+  {
+    "id": "jeep-grand-cherokee-2024",
+    "name": "Jeep Grand Cherokee",
+    "year": 2024,
+    "png": "bundle:jeep-grand-cherokee-2024",
+    "provider": "Meter"
+  }
+]
