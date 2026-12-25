@@ -21,10 +21,10 @@ const identifier = (questionId: number) => `station-question-${questionId}`;
 let queue: Promise<unknown> = Promise.resolve();
 
 /** One at a time, so that a cancel right after a schedule comes last. */
-function run(task: () => Promise<unknown>): void {
+export function run(task: () => Promise<unknown>): void {
   queue = queue
     .then(task)
-    .catch((error) => console.error('Station notification failed', error));
+    .catch((error) => console.error('Notification failed', error));
 }
 
 export const stationNotifier: StationNotifier = {

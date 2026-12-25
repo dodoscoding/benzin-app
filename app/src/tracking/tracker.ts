@@ -4,6 +4,7 @@ import BackgroundGeolocation, {
 } from 'react-native-background-geolocation';
 import { readHistory } from '../db/history';
 import { locationProblem, trackingLevel, type LocationProblem } from './locationProblem';
+import { isPaused, setPaused } from './pause';
 import type { TripRecorder } from './recorder';
 import type { TripPoint } from './trip';
 
@@ -18,6 +19,10 @@ function toPoint(location: Location): TripPoint {
   };
 }
 
+let vehicleCheck = () => {};
+export function onTrackingWake(check: () => void) {
+  vehicleCheck = check;
+}
 let ready: Promise<unknown> | undefined;
 let recorder: TripRecorder | undefined;
 /** Set while data is deleted and until tracking starts again: what still arrives is dropped. */
@@ -78,6 +83,7 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     app: { stopOnTerminate: false, startOnBoot: true },
     logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
   });
+  vehicleCheck();
   try {
     tripRecorder.resume(state.isMoving, Date.now());
   } catch (error) {
@@ -85,13 +91,22 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
   }
   BackgroundGeolocation.onLocation(
     (location) => {
-      if (!location.sample && !dropping) tripRecorder.point(toPoint(location));
+      if (!location.sample && !dropping) {
+        vehicleCheck();
+        tripRecorder.point(toPoint(location));
+      }
     },
     // Without this, the library passes errors such as "no position" to the handler above.
     (error) => console.warn('Location error', error),
   );
   BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
-    if (!dropping) tripRecorder.motion(isMoving, toPoint(location));
+    if (!dropping) {
+      vehicleCheck();
+      tripRecorder.motion(isMoving, toPoint(location));
+    }
+  });
+  BackgroundGeolocation.onActivityChange?.(() => {
+    if (!dropping) vehicleCheck();
   });
   BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
 }
@@ -160,8 +175,32 @@ async function start(): Promise<void> {
   await BackgroundGeolocation.start();
 }
 
+/**
+ * Roughly where the phone is now, or null without location access. Never opens an iOS window, and
+ * the position is not stored.
+ */
+export async function currentPlace(): Promise<{ latitude: number; longitude: number } | null> {
+  await prepared();
+  const { status, enabled } = await BackgroundGeolocation.getProviderState();
+  const { Always, WhenInUse } = BackgroundGeolocation.AuthorizationStatus;
+  if (!enabled || (status !== Always && status !== WhenInUse)) return null;
+  const { coords } = await BackgroundGeolocation.getCurrentPosition({
+    samples: 1,
+    persist: false,
+    timeout: 15,
+    maximumAge: 600_000,
+    desiredAccuracy: 1000,
+  });
+  return { latitude: coords.latitude, longitude: coords.longitude };
+}
+
 /** Shows the iOS permission prompts the first time. */
 export async function startTracking(): Promise<void> {
+  try {
+    setPaused(false);
+  } catch (error) {
+    console.warn('Tracking choice not cleared', error); // starting now is what counts
+  }
   await prepared();
   try {
     await inTurn(async () => {
@@ -214,7 +253,7 @@ export async function stopTrackingThen<T>(
 
 /**
  * Starts tracking by itself once a car is saved and access is "Always", so no iOS window can open.
- * With anything less, only the driver starts it, on the page that explains why. Call at launch, also
+ * Not after the driver switched it off. With anything less, only the driver starts it, on the page that explains why. Call at launch, also
  * one without a screen, and when the app returns to the front.
  */
 export async function startTrackingIfAllowed(): Promise<void> {
@@ -228,6 +267,7 @@ export async function startTrackingIfAllowed(): Promise<void> {
 
 async function startIfAllowed(): Promise<void> {
   await prepared();
+  if (isPaused()) return;
   if (!readHistory()) return;
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
@@ -273,4 +313,19 @@ export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
       motionRefused: false, // trips are still recorded without it
     }),
   );
+}
+
+/** Switches tracking off until the driver switches it on again. */
+export async function pauseTracking(): Promise<void> {
+  setPaused(true);
+  await stopTracking();
+}
+
+export async function stopTracking(): Promise<void> {
+  await inTurn(async () => {
+    await ready;
+    await BackgroundGeolocation.stop();
+    dropping = true;
+    recorder?.resume(false, Date.now());
+  });
 }

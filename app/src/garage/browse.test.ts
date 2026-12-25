@@ -1,0 +1,12 @@
+import { expect, it } from 'vitest';
+import { browse } from './browse';
+
+it('retains the two previous BMW records alongside global and local picks', () => {
+  const all = browse('', false);
+  expect(new Set(all.map((r) => r.id)).size).toBe(188);
+  expect(all.filter((r) => !r.choice)).toHaveLength(188);
+  expect(browse('', true)).toHaveLength(80);
+  expect(browse('Demio 2017', true)[0].id).toBe('mazda-demio-2017');
+  expect(browse('BMW 3 2008', false)[0].id).toBe('bmw-3-series-e90-2008');
+  expect(browse('BMW 118i', false)[0].id).toBe('bmw-118i-f40-2020');
+});

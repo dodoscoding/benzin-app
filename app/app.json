@@ -14,7 +14,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "FueLLog, yolculuk mesafesini ölçmek için konumunuzu kullanır.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog, yolculukları uygulama kapalıyken de algılamak için konumunuzu kullanır. Konum verisi telefonunuzda kalır.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog, yolculukları uygulama kapalıyken de algılamak için konumunuzu kullanır. Konum kayıtlarınız telefonunuzda kalır.",
+        "NSBluetoothAlwaysUsageDescription": "FueLLog, depo seviyesini okumak için OBD adaptörüne Bluetooth ile bağlanır.",
         "NSMotionUsageDescription": "FueLLog, yolculuğun başladığını ve bittiğini anlamak için hareket verisini kullanır.",
         "UIBackgroundModes": [
           "location",
@@ -29,6 +30,7 @@
     },
     "plugins": [
       "./plugins/withEmbeddedJs",
+      "./plugins/withFuelWidgets",
       "expo-sqlite",
       [
         "expo-notifications",
@@ -48,24 +50,6 @@
               }
             ]
           }
-        }
-      ],
-      [
-        "expo-widgets",
-        {
-          "widgets": [
-            {
-              "name": "FuelWidget",
-              "displayName": "FueLLog",
-              "description": "Tahmini yakıt durumu",
-              "ios": {
-                "supportedFamilies": [
-                  "systemSmall",
-                  "systemMedium"
-                ]
-              }
-            }
-          ]
         }
       ],
       [

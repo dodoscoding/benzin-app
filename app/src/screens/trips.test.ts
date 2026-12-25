@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { setTripExcluded, number, duration, groupTrips, road, tripTimes, type Drive } from './trips';
+import {
+  firstPeriod,
+  periodBars,
+  setTripExcluded,
+  totals,
+  number,
+  duration,
+  groupTrips,
+  road,
+  tripTimes,
+  type Drive,
+} from './trips';
 
 const today = new Date(2026, 0, 1, 12).getTime();
 const trip: Drive = {
@@ -64,5 +75,45 @@ describe('Trips', () => {
   it('formats distance and fuel with Turkish decimals', () => {
     expect(number(18.4, 1)).toBe('18,4');
     expect(number(1.5, 2)).toBe('1,50');
+  });
+
+  it('adds a day to its bar and leaves out trips from another car', () => {
+    const before = new Date(2025, 11, 30, 8).getTime();
+    const data = [
+      trip,
+      { ...trip, id: 2 },
+      { ...trip, id: 3, excluded: true },
+      { ...trip, id: 4, startedAt: before },
+    ];
+    const bars = periodBars(data, 'week', today);
+    expect(bars).toHaveLength(7);
+    expect(bars.map((b) => b.km)).toEqual([0, 0, 0, 0, 88, 0, 176]);
+    expect(bars[6].title).toBe('Bugün');
+    expect(periodBars(data, 'month', today)).toHaveLength(30);
+  });
+  it('gives every month since the first trip a bar', () => {
+    const first = { ...trip, startedAt: new Date(2025, 1, 14).getTime() };
+    const bars = periodBars([trip, first], 'all', today);
+    expect(bars).toHaveLength(12);
+    expect([bars[0].km, bars[11].km]).toEqual([88, 88]);
+    expect(periodBars([trip], 'all', today)).toHaveLength(6);
+  });
+  it('opens on the shortest period with a trip', () => {
+    const ago = (days: number) => [
+      { ...trip, startedAt: new Date(2026, 0, 1 - days, 12).getTime() },
+    ];
+    expect(firstPeriod([], today)).toBe('week');
+    expect(firstPeriod(ago(6), today)).toBe('week');
+    expect(firstPeriod(ago(7), today)).toBe('month');
+    expect(firstPeriod(ago(40), today)).toBe('all');
+  });
+  it('adds up the own trips and has no average without a distance', () => {
+    const sum = totals([
+      trip,
+      { ...trip, id: 2, distanceKm: 12, fuelLitres: 1 },
+      { ...trip, id: 3, excluded: true },
+    ]);
+    expect(sum).toMatchObject({ count: 2, km: 100, litres: 6, average: 6, elapsed: 180 * 60000 });
+    expect(totals([]).average).toBeNull();
   });
 });

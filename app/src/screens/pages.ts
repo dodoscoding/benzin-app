@@ -1,29 +1,42 @@
-/** Which page App shows. Without one it is the test page. */
+/** Which page App shows. */
 export type Page =
   | 'welcome'
   | 'tutorial'
   | 'car'
-  | 'carForm'
-  | 'levelForm'
+  | 'setup'
   | 'locationIntro'
+  | 'fleet'
+  | 'addCar'
+  | 'editForm'
   | 'settings'
-  | undefined;
+  | 'settingsEdit'
+  | 'records'
+  | 'debug'
+  | 'failed';
 
-type Destination = { page: Page; error: string };
+/** What decides the page: the active car, and how many cars were removed but can come back. */
+type Garage = { readCar: () => unknown; countRemoved: () => number };
 
-/** A failed read of the history opens the test page, which shows the error. */
-function pageByCar(readCar: () => unknown, choose: (car: unknown) => Page): Destination {
+/**
+ * Where the app opens: the main screen, or the welcome screen while there is no car. A driver who
+ * removed every car knows the app already, and gets the form that offers those cars again.
+ */
+export function openingPage({ readCar, countRemoved }: Garage): Page {
   try {
-    return { page: choose(readCar()), error: '' };
-  } catch (e) {
-    return { page: undefined, error: String(e) };
+    if (readCar()) return 'car';
+    return countRemoved() > 0 ? 'setup' : 'welcome';
+  } catch {
+    return 'failed';
   }
 }
 
-/** Where the app opens: the main screen, or the welcome screen while there is no car. */
-export function openingPage(readCar: () => unknown): Destination {
-  return pageByCar(readCar, (car) => (car ? 'car' : 'welcome'));
+/** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
+export function pageAfterTutorial(garage: Garage): Page {
+  const page = openingPage(garage);
+  return page === 'welcome' ? 'setup' : page;
 }
+
+const FORMS: Page[] = ['setup', 'addCar', 'editForm', 'settingsEdit'];
 
 /**
  * A tap on the widget leads where the app opens, except away from the tutorial or a form with typed
@@ -31,12 +44,7 @@ export function openingPage(readCar: () => unknown): Destination {
  */
 export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean): Page {
   if (current === 'tutorial') return current;
-  return typed && (current === 'carForm' || current === 'levelForm') ? current : opening;
-}
-
-/** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
-export function pageAfterTutorial(readCar: () => unknown): Destination {
-  return pageByCar(readCar, (car) => (car ? 'car' : 'carForm'));
+  return typed && FORMS.includes(current) ? current : opening;
 }
 
 /**
@@ -51,27 +59,6 @@ export function tutorialButtons(
   const skip = reopened ? 'Kapat' : 'Geç';
   if (index < count - 1) return { skip, button: 'Sonraki', next: index + 1 };
   return { skip, button: reopened ? 'Tamam' : 'Aracını ekle' };
-}
-
-/**
- * Where "Vazgeç" leads. The level form returns to the main screen, the car form to the test page it
- * was opened from, and without a car to the welcome screen.
- */
-export function pageAfterCarForm(
-  form: 'carForm' | 'levelForm',
-  readCar: () => unknown,
-): Destination {
-  if (form === 'levelForm') return { page: 'car', error: '' };
-  return pageByCar(readCar, (car) => (car ? undefined : 'welcome'));
-}
-
-/**
- * What the test page's "Takibi başlat" does. Without a car nothing is recorded, and iOS may only ask
- * after the explanation.
- */
-export function startStep(car: unknown, neverAsked: boolean): 'needsCar' | 'explain' | 'start' {
-  if (!car) return 'needsCar';
-  return neverAsked ? 'explain' : 'start';
 }
 
 /**

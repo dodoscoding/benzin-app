@@ -1,11 +1,12 @@
-import Storage from 'expo-sqlite/kv-store';
 import { readHistory, subscribe } from '../db/history';
 import type { BodyType } from '../db/rules';
 import { markWidgetSent } from '../tracking/store';
-import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
+import { onLocationProblemChanged } from '../tracking/tracker';
+import { bridge } from '../tracking/routeSource';
 import FuelWidget from './FuelWidget';
 import { copyCarImages, deleteCarImages, type CarImages } from './pictures';
-import { locationWarning, NO_CAR, widgetTimeline } from './widgetContent';
+import { currentWarning, keepWarning } from './warning';
+import { NO_CAR, widgetTimeline } from './widgetContent';
 
 const copied = new Map<BodyType, CarImages>();
 
@@ -16,29 +17,7 @@ let last: { at: number; finished: string } | undefined;
 /** Whether the widget was asked for a car, and there has been none since. */
 let askedForCar = false;
 
-/** The location warning the widget was last sent with, kept for the next launch. */
-const WARNING_KEY = 'widgetWarning';
-
 const report = (error: unknown) => console.error('Widget not updated', error);
-
-// Keeping the warning is only a convenience, so a store that fails is never in the widget's way.
-function keptWarning(): string | undefined {
-  try {
-    return Storage.getItemSync(WARNING_KEY) ?? undefined;
-  } catch (error) {
-    console.warn('Widget warning not read', error);
-  }
-}
-
-function keepWarning(warning: string | undefined) {
-  if (warning === keptWarning()) return;
-  try {
-    if (warning) Storage.setItemSync(WARNING_KEY, warning);
-    else Storage.removeItemSync(WARNING_KEY);
-  } catch (error) {
-    console.warn('Widget warning not kept', error);
-  }
-}
 
 /**
  * Takes the place of everything an earlier car left on the widget, later texts included. The next
@@ -59,9 +38,6 @@ function askForCar(): void {
  *
  * New points of a trip in progress are held back for a while. They need no timer to get out later:
  * the end of the trip is a change too. A change of the location warning is not held back.
- *
- * Right after a launch iOS has not answered about location yet. Until it has, the widget keeps the
- * warning it was last sent with, so that an update time doesn't take its place for a moment.
  */
 function update(): void | Promise<void> {
   try {
@@ -82,8 +58,7 @@ function update(): void | Promise<void> {
         return update();
       }, report);
     }
-    const problem = currentLocationProblem();
-    const warning = problem === undefined ? keptWarning() : locationWarning(problem);
+    const warning = currentWarning();
     const now = Date.now();
     const finished = JSON.stringify({
       ...history,
@@ -112,6 +87,7 @@ function update(): void | Promise<void> {
  * with the app. Throws when it can't, unlike an ordinary update, so that deleting can say so.
  */
 export function clearWidget(): void {
+  if (bridge) return; // those widgets are emptied by the change itself, see driveTest.ts
   // A new car may be there already, when a deletion that was interrupted is finished at a launch.
   if (readHistory()) return;
   // First the content, so that the widget never points at a picture that is gone.
@@ -125,6 +101,7 @@ export function clearWidget(): void {
  * current content. Not tied to React, so it also works when iOS launches the app in the background.
  */
 export function startWidgetUpdates() {
+  if (bridge) return; // widget-extension has the widgets, see driveTest.ts
   subscribe(update);
   onLocationProblemChanged(update);
   return update();

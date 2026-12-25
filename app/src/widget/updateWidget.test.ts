@@ -51,6 +51,8 @@ const kvStore = {
   removeItemSync: vi.fn((key: string) => void stored.delete(key)),
 };
 vi.mock('expo-sqlite/kv-store', () => ({ default: kvStore }));
+const native: { FuelBridge?: object } = {};
+vi.mock('react-native', () => ({ NativeModules: native }));
 const copyCarImages = vi.fn(async (body: string) => ({ low: body + '.png' }));
 vi.mock('./pictures', () => ({ copyCarImages }));
 
@@ -404,4 +406,17 @@ it('sends the widget and notes when, although the warning cannot be kept', async
   expect(sent()).toEqual({ label: 'Aracını eklemek için aç' });
   expect(log).toHaveBeenCalled();
   log.mockRestore();
+});
+
+it('leaves the widgets of widget-extension alone', async () => {
+  native.FuelBridge = {};
+  try {
+    vi.resetModules();
+    const { startWidgetUpdates, clearWidget } = await import('./updateWidget');
+    await startWidgetUpdates();
+    clearWidget();
+    expect(updateTimeline).not.toHaveBeenCalled();
+  } finally {
+    delete native.FuelBridge;
+  }
 });

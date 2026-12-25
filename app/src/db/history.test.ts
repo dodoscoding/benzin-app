@@ -45,7 +45,8 @@ async function launch() {
   const storage = await import('./history');
   const tracking = await import('../tracking/store');
   const { storedSource } = await import('../fuel/storedSource');
-  return { ...storage, ...tracking, storedSource };
+  const vehicles = await import('./fleet');
+  return { ...storage, ...tracking, ...vehicles, storedSource };
 }
 
 /** One point every 10 s at 72 km/h, which is 0.2 km a point. */
@@ -377,4 +378,151 @@ it('says so when only the car could be saved, and saving again adds one reading'
   expect(s.saveCarAndLevel(car, 0.5)).toBeNull();
   expect(s.readHistory()?.levelReadings).toHaveLength(1);
   log.mockRestore();
+});
+
+it('keeps existing records separate when adding vehicles and changing the active car', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.odometerReadings.add({ time: now, km: 100000 });
+  s.fillUps.add({ time: now, litres: 40, full: true });
+  expect(s.addCar({ ...car, name: 'Polo', tankLitres: 30 }, 0.5)).toBeNull();
+  expect(s.readHistory()?.fillUps).toEqual([]);
+  expect(s.readHistory()?.levelReadings[0].level).toBe(0.5);
+  expect(s.odometerReadings.add({ time: now, km: 12 })).toBeNull();
+  s.fillUps.remove(1);
+  expect(s.odometerReadings.change(1, { time: now, km: 12 })).toBe('notFound');
+  expect(s.addCar({ ...car, name: 'Golf' }, null)).toBeNull();
+  expect(s.cars()).toHaveLength(3);
+  s.selectCar(1);
+  const again = await launch();
+  expect(again.readHistory()?.fillUps[0].litres).toBe(40);
+  expect(again.readHistory()?.odometerReadings[0].km).toBe(100000);
+  expect(again.loadHistory(2)?.odometerReadings[0].km).toBe(12);
+  expect(again.loadHistory(3)?.levelReadings).toEqual([]);
+});
+
+const finished = { startedAt: now - HOUR, endedAt: now, distanceKm: 10, averageMovingKmh: 40 };
+it('does not charge unknown drives to either car until assigned, and allows correction', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.setRouteReader(() => {
+    throw Error('unavailable');
+  });
+  drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
+  expect(s.fleet().riding).toBe(0);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.pending()).toHaveLength(1);
+  expect(s.loadHistory(1)?.trips).toHaveLength(0);
+  expect(s.loadHistory(2)?.trips).toHaveLength(0);
+  s.assignTrip(1, 2);
+  expect(s.readHistory()?.trips).toHaveLength(1);
+  expect(s.pending()).toHaveLength(0);
+  s.assignTrip(1, 1);
+  expect(s.readHistory()?.trips).toHaveLength(0);
+  expect(s.loadHistory(1)?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+});
+it('pins the audio route at the first point even if disconnected or relaunched', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  const device = { name: 'CarPlay', uid: 'one' };
+  s.pairRoute(1, device);
+  s.setRouteReader(() => device);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  expect(s.fleet().riding).toBe(1);
+  const again = await launch();
+  again.setRouteReader(() => null);
+  again.tripStore.addPoint(drive(now - HOUR, 2)[1]);
+  again.tripStore.closeOpenPoints(finished);
+  expect(again.loadHistory(1)?.trips).toHaveLength(1);
+  expect(again.loadHistory(2)?.trips).toHaveLength(0);
+});
+it('honors manual choice once over a paired device, and does not reuse it', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  const device = { name: 'BT', uid: 'one' };
+  s.pairRoute(1, device);
+  s.setRouteReader(() => device);
+  s.chooseNext(2);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  expect(s.fleet().riding).toBe(2);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.fleet().nextCar).toBeNull();
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.fleet().riding).toBe(1);
+});
+
+it('upgrades an existing v3 car, its open trip and fuel records without moving them to a new car', async () => {
+  sqlite.exec(`CREATE TABLE car(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT,bodyType TEXT,tankLitres REAL,averageConsumption REAL);
+ INSERT INTO car VALUES(1,'Mercedes','sedan',59,6.8);
+ CREATE TABLE fill_up(id INTEGER PRIMARY KEY,time INTEGER,litres REAL,full INTEGER,answersQuestion INTEGER);
+ INSERT INTO fill_up VALUES(7,10,29.5,0,0);
+ CREATE TABLE odometer_reading(id INTEGER PRIMARY KEY,time INTEGER,km INTEGER);
+ CREATE TABLE level_reading(id INTEGER PRIMARY KEY,time INTEGER,level REAL);
+ CREATE TABLE trip(id INTEGER PRIMARY KEY,startedAt INTEGER,endedAt INTEGER,distanceKm REAL,averageMovingKmh REAL,notMyCar INTEGER);
+ CREATE TABLE trip_point(id TEXT,tripId INTEGER,time INTEGER,latitude REAL,longitude REAL,accuracy REAL,speed REAL);
+ INSERT INTO trip_point VALUES('p',NULL,1,41,29,5,20);
+ CREATE TABLE station_question(id INTEGER PRIMARY KEY,stoppedAt INTEGER);
+ PRAGMA user_version=3;`);
+  const s = await launch();
+  expect(s.fleet()).toMatchObject({ active: 1, riding: 1 });
+  expect(s.readHistory()?.car.name).toBe('Mercedes');
+  s.addCar({ ...car, name: 'Golf' }, null);
+  expect(s.readHistory()?.fillUps).toHaveLength(0);
+  expect(s.loadHistory(1)?.fillUps).toEqual([{ id: 7, time: 10, litres: 29.5, full: false }]);
+});
+
+it('resolves a late car connection once, without moving a pinned trip', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.fleet().riding).toBe(0);
+  s.resolvePendingDrive(1, now + 30000);
+  expect(s.fleet().riding).toBe(1);
+  s.resolvePendingDrive(2, now + 40000);
+  expect(s.fleet().riding).toBe(1);
+});
+it('keeps an older unassigned trip for manual review', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  s.resolvePendingDrive(1, now + 121000);
+  expect(s.fleet().riding).toBe(0);
+});
+
+it('removes the active car, its pairing and next drive choice but preserves its history', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, 0.5);
+  s.pairRoute(2, { uid: 'usb', name: 'USB' });
+  s.chooseNext(2);
+  expect(s.removeCar(2)).toBe(true);
+  expect(s.cars().map((v) => v.id)).toEqual([1]);
+  expect(s.fleet()).toMatchObject({ active: 1, nextCar: null });
+  expect(s.bindings()).toEqual([]);
+  expect(s.loadHistory(2)).toBeNull();
+  s.restoreCar(2);
+  expect(s.readHistory()?.levelReadings[0].level).toBe(0.5);
+});
+it('last car removal leaves a clean setup without overwriting archived records', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  expect(s.removeCar(1)).toBe(true);
+  expect(s.readHistory()).toBeNull();
+  expect(s.saveCar({ ...car, name: 'Second' })).toBeNull();
+  expect(s.cars()).toEqual([{ id: 2, name: 'Second' }]);
+  expect(s.removedCars()).toEqual([{ id: 1, name: car.name }]);
+  s.restoreCar(1);
+  expect(s.readHistory()?.car.name).toBe(car.name);
+});
+it('refuses removal of a car while recording its drive', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.removeCar(1)).toBe(false);
+  expect(s.fleet().riding).toBe(1);
 });

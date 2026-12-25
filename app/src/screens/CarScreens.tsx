@@ -1,3 +1,4 @@
+import { savedFinish, GarageImage } from '../garage/GarageScreen';
 import {
   type ComponentRef,
   useEffect,
@@ -16,6 +17,8 @@ import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import { PapersCard } from '../due/PapersCard';
+import { PapersScreen } from '../due/PapersScreen';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
@@ -47,7 +50,20 @@ export function CarScreens({
   onOpened,
   onBusy,
   onFillUpTyped,
-  onEnterLevel,
+  onSettings,
+  onRecords,
+  tracking,
+  onFleet,
+  onMove,
+  waiting,
+  riding,
+  vehicles,
+  activeId,
+  previewFinish,
+  onSwitch,
+  connected,
+  onRename,
+  onEditCar,
   onAllowLocation,
   onHelp,
   onExit,
@@ -64,15 +80,32 @@ export function CarScreens({
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
-  onEnterLevel?: () => void;
+  onSettings?: () => void;
+  onRecords?: () => void;
+  tracking?: 'on' | 'off' | 'limited';
+  onFleet?: () => void;
+  onMove?: (id: number) => void;
+  waiting?: number;
+  riding?: number | null;
+  activeId?: number;
+  previewFinish?: import('../garage/garage').Finish;
+  onSwitch?: (id: number) => void;
+  connected?: number;
+  vehicles?: { id: number; name: string }[];
+  onRename?: () => void;
+  onEditCar?: () => void;
+  onExit?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
   /** Opens the tutorial. Without it, as in the previews, there is no question mark. */
   onHelp?: () => void;
-  onExit: () => void;
 }) {
   const c = useColors();
-  const [page, setPage] = useState<'main' | 'fuel' | 'trips'>('main');
+  const finish = useMemo(
+    () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
+    [activeId, previewFinish],
+  );
+  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
@@ -81,6 +114,9 @@ export function CarScreens({
     if (tap) setPage('main');
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
+  useEffect(() => {
+    if (connected && !entry) onSwitch?.(connected);
+  }, [connected, entry, page, onSwitch]);
   const busy = page !== 'main' || entry !== undefined;
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const history = useSyncExternalStore(source.subscribe, source.read);
@@ -102,13 +138,26 @@ export function CarScreens({
           onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
         />
       )}
+      {activeId !== undefined && (
+        <PapersCard carId={activeId} onOpen={() => setPage('papers')} />
+      )}
     </>
   );
   const screens = (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
       {page === 'trips' ? (
-        <TripsScreen trips={trips} back={back} onSetExcluded={source.setNotMyCar} />
+        <TripsScreen
+          onSettings={onSettings}
+          tracking={tracking}
+          onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
+          trips={trips}
+          readRoute={source.readRoute}
+          back={back}
+          onSetExcluded={source.setNotMyCar}
+        />
+      ) : page === 'papers' && activeId !== undefined ? (
+        <PapersScreen carId={activeId} back={back} />
       ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}
@@ -119,7 +168,36 @@ export function CarScreens({
         />
       ) : (
         <MainScreen
+          activeId={activeId}
+          vehicles={vehicles}
+          onSwitch={onSwitch}
           name={name}
+          garageImage={
+            finish &&
+            ((road, onMirrored) => (
+              <GarageImage
+                key={activeId}
+                finish={finish}
+                shareWithWidget={!previewFinish}
+                road={road}
+                onMirrored={onMirrored}
+              />
+            ))
+          }
+          onSettings={onSettings}
+          onRecords={onRecords}
+          tracking={tracking}
+          onFleet={onFleet}
+          fleetNotice={
+            waiting
+              ? waiting + ' sürüş için araç seç'
+              : riding != null && vehicles && vehicles.length > 1
+                ? 'Sürüş · ' +
+                  (vehicles.find((v) => v.id === riding)?.name ?? 'Park edince araç seç')
+                : undefined
+          }
+          onRename={onRename}
+          onEditCar={onEditCar}
           image={images[bodyType]}
           updatedAt={updatedAt}
           fuel={fuel}
@@ -128,7 +206,7 @@ export function CarScreens({
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
-          onEnterLevel={onEnterLevel ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
+          onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
           onHelp={onHelp}

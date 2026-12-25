@@ -1,12 +1,16 @@
 import Storage from 'expo-sqlite/kv-store';
+import { forgetLink } from './carLink/stored';
 import { removeLocationTraces } from '../modules/location-traces';
 import { changed } from './db/changes';
 import { compactDatabase, emptyTables } from './db/deleteAll';
 import { readHistory } from './db/history';
 import { stationQuestions } from './driveTest';
 import { deleteExportFiles } from './export/exportFile';
+import { deleteGarage } from './garage/garageStore';
 import { removeAllNotifications } from './stations/notifications';
+import { setPaused } from './tracking/pause';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
+import { forgetTyreChecks } from './weather/tyreStore';
 import { clearWidget } from './widget/updateWidget';
 
 /** 'incomplete': something may be left. 'nothingDeleted': tracking could not be stopped. */
@@ -50,6 +54,9 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   };
   const emptied = await attempt('history', emptyTables);
   if (emptied) {
+    // First: a car saved from here on may come with a new picture.
+    await attempt('garage', deleteGarage);
+    await attempt('tracking choice', () => setPaused(false));
     await attempt('station questions in memory', () => stationQuestions.forget());
     await attempt('history in memory', changed);
   }
@@ -58,6 +65,8 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('what the library left behind', removeLocationTraces);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
+  await attempt('car account', forgetLink);
+  await attempt('tyre checks', forgetTyreChecks);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
   if (emptied) await attempt('widget', clearWidget);
   else await attempt('tracking', goOn);

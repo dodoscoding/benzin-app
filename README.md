@@ -20,9 +20,11 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | --- | --- |
 | Automatic trip recording | After the driver allows location access, the app records distance, start and end times, and average moving speed in the background. |
 | When tracking can't work | A card on the main screen names the problem (location not allowed, location services off, not "Always", Precise Location off, or motion access off) and leads to where it can be fixed. |
-| Home Screen widget | Small and medium. Shows the car filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The medium size adds the car's name. The numbers and the time need a known fuel level. It is updated after every trip and entry, and during a trip at most every 10 minutes. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the time. |
+| Widgets | On the Home Screen (small and medium) and the lock screen (round and rectangular), for iOS 17 and later. **Aracım** and **İkinci aracım** show a car you choose, **Aktif araç** the one open in the app. They show the car, with its garage photo if it has one, filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The numbers and the time need a known fuel level. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the time. |
+| Drive card | While the phone is connected to a paired car's sound system, a Live Activity on the lock screen shows that car's fuel and range. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. The setup screen is a plain form for now. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
+| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance: on the card on the main screen, which always shows both, or under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and the card turns amber meanwhile. |
 | Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
@@ -53,8 +55,14 @@ cd app
 npx expo run:ios --device
 ```
 
+To install a test build beside the released app, or over an earlier test build, give it its own identifier and name, and create the iOS project again:
+
+```sh
+BENZIN_APP_ID=com.example.benzin BENZIN_APP_NAME="Benzin Test" npx expo prebuild --platform ios --clean
+```
+
 1. Open FueLLog. The first time, it opens on the welcome screen. Tap **Başla**, then **Geç** or **Sonraki** past the tutorial, and [save your car](#use-your-own-car). The page that follows explains why the app needs your location. Tap **Devam**, allow motion access and set location access to **Always**. **Şimdi değil** skips this: fill-ups and km entries still work, but no trips are recorded. If your car was saved before this page existed, tap **İzin ver** on the card on the main screen instead: it opens that page. Hold the car name to reach **Sürüş testi**, where **Takip açık** means tracking is on. Once a car is saved and access is **Always**, tracking also starts by itself when the app opens.
-2. Add the **FueLLog** widget to your Home Screen. Note your car’s trip meter reading before you leave.
+2. Add the **Aracım** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 
 The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
@@ -118,7 +126,8 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
-| [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. The only file that uses `expo-notifications` |
+| [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. Also runs every notification task one at a time |
+| [Due dates](app/src/due) | The seyrüsefer and insurance dates of each car, their card and their notifications |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
 | [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history or to the location warning. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |
 | [Widget](app/src/widget/FuelWidget.tsx) and [its pictures](app/src/widget/pictures.ts) | Lay out the widget and copy the car pictures to where it can read them. [A script](app/scripts/widget-cars.mjs) makes the small, coloured copies from the main screen's pictures |

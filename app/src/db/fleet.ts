@@ -1,0 +1,139 @@
+import { db } from './database';
+import { changed } from './changes';
+
+export function fleet() {
+  return (
+    db.getFirstSync<{ active: number; riding: number | null; nextCar: number | null }>(
+      'SELECT active,riding,nextCar FROM fleet',
+    ) ?? { active: 1, riding: null, nextCar: null }
+  );
+}
+export function cars() {
+  return db.getAllSync<{ id: number; name: string }>(
+    'SELECT id,name FROM car WHERE archived=0 ORDER BY id',
+  );
+}
+export function selectCar(id: number) {
+  db.runSync(
+    'UPDATE fleet SET active=? WHERE EXISTS(SELECT 1 FROM car WHERE id=? AND archived=0)',
+    [id, id],
+  );
+  changed();
+}
+export function chooseNext(id: number | null) {
+  if (id !== null && !cars().some((c) => c.id === id)) return;
+  db.runSync('UPDATE fleet SET nextCar=? WHERE riding IS NULL', [id]);
+  changed();
+}
+export type Route = { uid: string; name: string };
+let routeReader: () => Route | null = () => null;
+export function setRouteReader(reader: () => Route | null) {
+  routeReader = reader;
+}
+export function audioRoute() {
+  try {
+    return routeReader() ?? null;
+  } catch {
+    return null;
+  }
+}
+export function bindings() {
+  return db.getAllSync<{ carId: number; uid: string; name: string }>('SELECT * FROM paired_route');
+}
+export function pairRoute(carId: number, route: Route) {
+  if (!route.uid || !cars().some((c) => c.id === carId)) return;
+  db.runSync('INSERT OR REPLACE INTO paired_route(carId,uid,name) VALUES(?,?,?)', [
+    carId,
+    route.uid,
+    route.name,
+  ]);
+  changed();
+}
+export function unpair(uid: string) {
+  db.runSync('DELETE FROM paired_route WHERE uid=?', [uid]);
+  changed();
+}
+// 0 is unassigned. Set the owner once per drive, including across a relaunch.
+export function beginDrive() {
+  const state = fleet();
+  if (state.riding !== null) return;
+  const all = cars();
+  const uid = all.length > 1 ? audioRoute()?.uid : undefined;
+  const owner =
+    state.nextCar ??
+    (all.length <= 1 ? state.active : (bindings().find((b) => b.uid === uid)?.carId ?? 0));
+  db.runSync('UPDATE fleet SET riding=?', [owner]);
+}
+export function pending() {
+  return db.getAllSync<{ id: number; startedAt: number; distanceKm: number }>(
+    'SELECT id,startedAt,distanceKm FROM trip WHERE carId=0 ORDER BY startedAt DESC',
+  );
+}
+export function assignTrip(trip: number, owner: number, excluded = false) {
+  if (!cars().some((c) => c.id === owner)) return;
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE trip SET carId=?,notMyCar=? WHERE id=?', [owner, Number(excluded), trip]);
+    db.runSync(
+      'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',
+      [owner, trip],
+    );
+  });
+  changed();
+}
+
+// A route can settle after GPS has already recorded the first few points.
+// Only claim an unassigned, newly started drive. Never move a saved or pinned trip.
+export function resolvePendingDrive(id: number, now = Date.now()) {
+  if (fleet().riding !== 0) return;
+  const first = db.getFirstSync<{ time: number | null }>(
+    'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
+  )?.time;
+  if (first == null || now < first || now - first > 120000) return;
+  let claimed = 0;
+  db.withTransactionSync(() => {
+    claimed = db.runSync(
+      'UPDATE fleet SET riding=? WHERE riding=0 AND nextCar IS NULL AND EXISTS (SELECT 1 FROM car WHERE id=? AND archived=0)',
+      [id, id],
+    ).changes;
+    // A stop at a station right at the start belongs to the same car.
+    if (claimed)
+      db.runSync(
+        'UPDATE station_question SET carId=? WHERE carId=0 AND stoppedAt IN (SELECT time FROM trip_point WHERE tripId IS NULL)',
+        [id],
+      );
+  });
+  if (claimed) changed();
+}
+
+export function removedCars() {
+  return db.getAllSync<{ id: number; name: string }>(
+    'SELECT id,name FROM car WHERE archived=1 ORDER BY id',
+  );
+}
+
+export function removeCar(id: number) {
+  if (!cars().some((c) => c.id === id) || fleet().riding === id) return false;
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE car SET archived=1 WHERE id=?', [id]);
+    db.runSync('DELETE FROM paired_route WHERE carId=?', [id]);
+    db.runSync('UPDATE fleet SET nextCar=NULL WHERE nextCar=?', [id]);
+    // Reserve a fresh ID for setup when the garage is empty. Never reuse a history.
+    db.runSync(
+      `UPDATE fleet SET active=COALESCE(
+      (SELECT MIN(id) FROM car WHERE archived=0),
+      (SELECT MAX(id)+1 FROM car)) WHERE active=?`,
+      [id],
+    );
+  });
+  changed();
+  return true;
+}
+
+export function restoreCar(id: number) {
+  if (!removedCars().some((c) => c.id === id)) return;
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE car SET archived=0 WHERE id=?', [id]);
+    db.runSync('UPDATE fleet SET active=?', [id]);
+  });
+  changed();
+}

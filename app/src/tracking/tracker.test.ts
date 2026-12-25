@@ -45,6 +45,15 @@ const library = {
 };
 vi.mock('react-native-background-geolocation', () => ({ default: library }));
 
+const stored = new Map<string, string>();
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: {
+    getItemSync: (key: string) => stored.get(key) ?? null,
+    setItemSync: (key: string, value: string) => void stored.set(key, value),
+    removeItemSync: (key: string) => void stored.delete(key),
+  },
+}));
+
 const car = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
 const recorder = { resume: vi.fn(), point: vi.fn(), motion: vi.fn() };
 
@@ -58,6 +67,7 @@ async function launch() {
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
+  stored.clear();
   vi.resetAllMocks();
   library.ready.mockImplementation(async () => ({ isMoving: false }));
   library.start.mockImplementation(async () => {});
@@ -259,9 +269,7 @@ it.each(['launch', 'Devam'] as const)(
     library.getProviderState.mockResolvedValueOnce({ ...provider(), status: STATUS.NotDetermined });
     await (when === 'launch' ? app.prepare() : app.startTracking());
     expect(library.stop).toHaveBeenCalledOnce();
-    expect(library.stop.mock.invocationCallOrder[0]).toBeLessThan(
-      next.mock.invocationCallOrder[0],
-    );
+    expect(library.stop.mock.invocationCallOrder[0]).toBeLessThan(next.mock.invocationCallOrder[0]);
   },
 );
 
@@ -329,4 +337,57 @@ it.each([
   library.getState.mockResolvedValue({ enabled: true });
   library.getProviderState.mockResolvedValue(provider(state));
   expect(await app.trackingStatus()).toBe('off');
+});
+
+it('checks the vehicle before recording motion and real GPS points without a screen', async () => {
+  const app = await launch();
+  const check = vi.fn();
+  app.onTrackingWake(check);
+  await app.prepare();
+  const location = {
+    uuid: 'here',
+    timestamp: new Date().toISOString(),
+    coords: { latitude: 41, longitude: 29, accuracy: 3, speed: 11 },
+  };
+  library.onMotionChange.mock.calls[0][0]({ isMoving: true, location });
+  library.onLocation.mock.calls[0][0]({ ...location, sample: true });
+  library.onLocation.mock.calls[0][0](location);
+  expect(check).toHaveBeenCalledTimes(3);
+  expect(check.mock.invocationCallOrder[1]).toBeLessThan(
+    recorder.motion.mock.invocationCallOrder[0],
+  );
+  expect(check.mock.invocationCallOrder[2]).toBeLessThan(
+    recorder.point.mock.invocationCallOrder[0],
+  );
+});
+
+it('stays off after the driver paused it, also at the next launch, until it is started again', async () => {
+  const app = await launch();
+  app.saveCar(car);
+  void app.prepare();
+  await app.pauseTracking();
+  expect(library.stop).toHaveBeenCalled();
+  await app.startTrackingIfAllowed();
+  const next = await launch();
+  void next.prepare();
+  await next.startTrackingIfAllowed();
+  expect(library.start).not.toHaveBeenCalled();
+  await next.startTracking();
+  await next.startTrackingIfAllowed();
+  expect(library.start).toHaveBeenCalled();
+  expect(stored.size).toBe(0);
+});
+
+it('reads the position for the weather only when iOS allows it, and stores none', async () => {
+  const getCurrentPosition = vi.fn(async () => ({ coords: { latitude: 35.1, longitude: 33.9 } }));
+  Object.assign(library, { getCurrentPosition });
+  const { currentPlace } = await import('./tracker');
+  for (const status of ['NotDetermined', 'Denied'] as const) {
+    library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS[status] }));
+    expect(await currentPlace()).toBeNull();
+  }
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+  library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS.WhenInUse }));
+  expect(await currentPlace()).toEqual({ latitude: 35.1, longitude: 33.9 });
+  expect(getCurrentPosition).toHaveBeenCalledWith(expect.objectContaining({ persist: false }));
 });

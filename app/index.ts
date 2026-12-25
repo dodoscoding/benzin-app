@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import App from './App';
 import { finishDeletion } from './src/deleteAllData';
 import { prepareDriveTest } from './src/driveTest';
+import { startDueReminders } from './src/due/reminders';
 import { deleteLeftoverExports } from './src/export/exportFile';
 import { prepareNotifications } from './src/stations/notifications';
 import { startTrackingIfAllowed } from './src/tracking/tracker';
@@ -21,5 +22,6 @@ startIfAllowed();
 // The driver may have allowed "Always" in iOS Settings meanwhile.
 AppState.addEventListener('change', (state) => state === 'active' && startIfAllowed());
 prepareNotifications();
+startDueReminders();
 
 registerRootComponent(App);

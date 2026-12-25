@@ -10,6 +10,10 @@ The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bund
 | --- | --- | --- |
 | ![Sedan](app/src/screens/cars/sedan.png) | ![Hatchback](app/src/screens/cars/hatchback.png) | ![SUV](app/src/screens/cars/suv.png) |
 
+## Road scenes
+
+The rainy, snowy, sunset and night roads behind the car are drawn by our own code in `app/scripts/scenes`, so no picture rights are involved. `npm run scenes -w app` draws them again. They use the camera of the garage photos, which were all taken from nearly the same place, and a second set seen from the side goes with the three drawn cars.
+
 ## Language
 
 **Range** (Menzil):
@@ -64,6 +68,10 @@ _Avoid_: Span (that is in km and also covers consumption), error, tolerance
 The picture that stands for the user's car. Version one uses a side view for each body type. The longer-term goal is a picture of the exact model.
 _Avoid_: Avatar, vehicle photo
 
+**Scene** (Tema):
+The road behind the car on the main screen, chosen by the driver: sunset, rain, snow, night or none ("Sade"). It doesn't follow the real weather.
+_Avoid_: Wallpaper, skin, dark mode (that follows the phone)
+
 **Close-up** (Yakından görünüm):
 The enlarged car image on the main screen. The rear runs off the screen, but the roof and wheels are never cut.
 _Avoid_: Zoom, crop
@@ -75,6 +83,10 @@ _Avoid_: Category, segment, class
 **Tracking**:
 The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
 _Avoid_: GPS, location service
+
+**Due date** (Seyrüsefer / Sigorta):
+The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or insurance, as the driver entered it.
+_Avoid_: Expiry, renewal date, deadline
 
 ### Fuel history
 

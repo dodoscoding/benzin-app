@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useOpening } from './src/screens/useOpening';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
+  Settings,
   Alert,
   AppState,
   Button,
@@ -12,8 +14,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
-import { deleteAllData } from './src/deleteAllData';
-import { readHistory } from './src/db/history';
+import { subscribe, readHistory, saveCar } from './src/db/history';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
@@ -21,62 +22,82 @@ import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
-import { LocationIntro } from './src/screens/LocationIntro';
-import { MESSAGES } from './src/screens/entries';
-import {
-  openingPage,
-  pageAfterCarForm,
-  pageAfterTutorial,
-  pageAfterWidgetTap,
-  startStep,
-  type Page,
-} from './src/screens/pages';
-import { useOpening } from './src/screens/useOpening';
-import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { deleteAllData } from './src/deleteAllData';
 import { Intro } from './src/screens/Intro';
+import { LocationIntro } from './src/screens/LocationIntro';
+import { openingPage, pageAfterTutorial, pageAfterWidgetTap, type Page } from './src/screens/pages';
+import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { RecordsScreen } from './src/screens/RecordsScreen';
 import {
   forceMoving,
   locationNeverAsked,
   needsLocationIntro,
+  pauseTracking,
   startTracking,
   startTrackingIfAllowed,
   trackingStatus,
 } from './src/tracking/tracker';
 
+import { FleetScreen } from './src/screens/FleetScreen';
+import { observeVehicle } from './src/tracking/autoVehicle';
+import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
 const STATUS_TEXT = {
   off: 'Takip kapalı',
   limited: 'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı',
   on: 'Takip açık',
 };
 
+const garage = { readCar: readHistory, countRemoved: () => removedCars().length };
+
 export default function App() {
-  const [first] = useState(() => openingPage(readHistory));
-  // 'levelForm' is the car form as opened from the main screen, which it returns to.
-  const [page, setPage] = useState<Page>(first.page);
-  const { opening, onOpened, onTapped, onBusy } = useOpening(page, questionTapWaiting);
+  const [testing, setTesting] = useState(() => __DEV__ && Settings.get('FueLLogTest') === 'local');
+  if (__DEV__ && testing) {
+    const { ApiPreview } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- exclude local API from release
+      require('./src/simulation/ApiPreview') as typeof import('./src/simulation/ApiPreview');
+    return <ApiPreview onExit={() => setTesting(false)} />;
+  }
+  return <Dashboard />;
+}
+
+function Dashboard() {
+  const [page, setPage] = useState<Page>(() => openingPage(garage));
   // The tutorial as opened from the main screen, not on the way to the first car.
   const [reopened, setReopened] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
   }, []);
+  const { opening, onOpened, onBusy, onTapped } = useOpening(page, questionTapWaiting);
+  const [move, setMove] = useState<number>();
+  const [, redraw] = useState(0);
+  useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
   const [tap, setTap] = useState<Tap>();
+  const [connected, setConnected] = useState<number>();
+  const switchTo = useCallback((id: number) => {
+    setTap(undefined);
+    setConnected(undefined);
+    if (fleet().active !== id) selectCar(id);
+  }, []);
+  const handleConnection = useEffectEvent((id?: number) => {
+    if (id && ((page === 'fleet' && !move) || page === 'settings')) switchTo(id);
+    else setConnected(id);
+  });
+  useEffect(() => observeVehicle((id) => handleConnection(id)), []);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
-  const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('off');
-  const [error, setError] = useState(first.error);
-  const [deleting, setDeleting] = useState(false);
+  const [status, setStatus] = useState<keyof typeof STATUS_TEXT>();
+  const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
     setTrips(listTrips());
     setStatus(await trackingStatus());
+    setError('');
   }, []);
 
-  const openCar = useCallback(() => {
-    const opening = openingPage(readHistory);
-    if (opening.error) setError(opening.error);
-    setPage(opening.page);
-  }, []);
+  const openCar = useCallback(() => setPage(openingPage(garage)), []);
 
   const run = (action: () => Promise<void>) => () => {
     setError('');
@@ -85,63 +106,62 @@ export default function App() {
       .catch((e) => setError(String(e)));
   };
 
-  // Also whenever the test page comes up: saving a car starts tracking while another page is shown.
   useEffect(() => {
-    const update = () => void refresh().catch((e) => setError(String(e)));
-    if (page === undefined) update();
+    const update = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
+    update();
     const stopTrips = onTripsChanged(update);
     const appState = AppState.addEventListener('change', (s) => s === 'active' && update());
     return () => {
       stopTrips();
       appState.remove();
     };
-  }, [page, refresh]);
+  }, [refresh]);
 
   useEffect(
     () =>
       onQuestionTapped((id) => {
         onTapped();
-        setTap({ question: stationQuestions.find(id) });
+        const question = stationQuestions.find(id);
+        if (question?.carId) switchTo(question.carId); // the answer is saved for the car on screen
+        // Without a car yet, only the card is shown, so that the driver sees which car gets the fuel.
+        setTap({ question: question?.carId ? question : undefined });
         openCar();
       }),
-    [openCar, onTapped],
+    [openCar, onTapped, switchTo],
   );
 
   // The widget opens the app by its URL. The URL is not read, so one from elsewhere can only show
   // the main screen too. A launch by it needs nothing more: the app opens there anyway.
   useEffect(() => {
     const tapped = Linking.addEventListener('url', () => {
-      const opening = openingPage(readHistory);
-      if (opening.error) setError(opening.error);
       setPreview(undefined);
       setTap({});
-      setPage((current) => pageAfterWidgetTap(current, opening.page, typed.current));
+      setPage((current) => pageAfterWidgetTap(current, openingPage(garage), typed.current));
     });
     return () => tapped.remove();
   }, []);
 
-  const startFromTestPage = async () => {
-    const step = startStep(readHistory(), await locationNeverAsked());
-    if (step === 'needsCar') setError(MESSAGES.noCar);
-    else if (step === 'explain') setPage('locationIntro');
-    else await startTracking();
-  };
-  const leave = () => {
-    setPage(undefined);
-    setTap(undefined);
-  };
-  const follow = (to: ReturnType<typeof openingPage>) => {
-    if (to.error) setError(to.error);
-    if (to.page) setPage(to.page);
-    else leave();
+  const readStatus = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
+  const startIfAllowed = () =>
+    startTrackingIfAllowed()
+      .then(readStatus)
+      .catch((e) => console.error('Tracking not started', e));
+  /** The first car: location is explained before iOS may ask for it. */
+  const firstCarSaved = () => {
+    void startIfAllowed();
+    needsLocationIntro()
+      .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
+      .catch((e) => {
+        console.error('Location access not read', e);
+        setPage('car');
+      });
   };
   const deleteData = () => {
     setDeleting(true);
     void deleteAllData().then((result) => {
       setDeleting(false);
-      void refresh().catch((e) => setError(String(e)));
+      readStatus();
       if (result === 'deleted') {
-        setError('');
         setTap(undefined);
         setPreview(undefined);
         setPage('welcome');
@@ -150,6 +170,10 @@ export default function App() {
       setPage('settings'); // to try again
       reportDeletion(result);
     });
+  };
+  const leave = () => {
+    setPage('debug');
+    setTap(undefined);
   };
   // In place of every page: the screens that read the history must be gone before it is deleted,
   // also when a tap on a notification or the widget asks for one meanwhile.
@@ -170,8 +194,18 @@ export default function App() {
           setReopened(false);
           setPage('tutorial');
         }}
-        onLeave={() => follow(pageAfterTutorial(readHistory))}
+        onLeave={() => setPage(pageAfterTutorial(garage))}
         onTestPage={leave}
+      />
+    );
+  }
+  if (page === 'locationIntro') {
+    return (
+      <LocationIntro
+        onDone={() => {
+          readStatus();
+          setPage('car');
+        }}
       />
     );
   }
@@ -179,47 +213,132 @@ export default function App() {
     return (
       <CarScreens
         source={storedSource}
-        questions={stationQuestions}
-        tap={tap}
         opening={opening}
         onOpened={onOpened}
         onBusy={onBusy}
-        onFillUpTyped={offerNotifications}
-        onAllowLocation={() => {
-          setTap(undefined); // as below
-          setPage('locationIntro');
+        activeId={fleet().active}
+        onSwitch={switchTo}
+        connected={connected}
+        onFleet={() => {
+          setTap(undefined);
+          setMove(undefined);
+          setPage('fleet');
         }}
-        onEnterLevel={() => {
+        waiting={pending().length}
+        riding={fleet().riding}
+        vehicles={cars()}
+        onMove={(trip) => {
+          setTap(undefined);
+          setMove(trip);
+          setPage('fleet');
+        }}
+        questions={stationQuestions}
+        tap={tap}
+        onFillUpTyped={offerNotifications}
+        onRename={() => {
+          const id = fleet().active;
+          const current = readHistory()?.car;
+          if (!current) return;
+          Alert.prompt(
+            'Araca isim ver',
+            'Bu isim ana ekranda ve widget’ta görünür.',
+            [
+              { text: 'Vazgeç', style: 'cancel' },
+              {
+                text: 'Kaydet',
+                onPress: (value?: string) => {
+                  if (id !== fleet().active)
+                    return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+                  if (!value?.trim()) return Alert.alert('Araç adı boş olamaz.');
+                  try {
+                    if (saveCar({ ...current, name: value.trim() }, true))
+                      Alert.alert('İsim kaydedilemedi.');
+                  } catch {
+                    Alert.alert('İsim kaydedilemedi.');
+                  }
+                },
+              },
+            ],
+            'plain-text',
+            current.name,
+          );
+        }}
+        onEditCar={() => {
           setTap(undefined); // else it opens its form again on the way back
-          setPage('levelForm');
+          setPage('editForm');
+        }}
+        onSettings={() => {
+          setTap(undefined);
+          setPage('settings');
+        }}
+        onRecords={() => {
+          setTap(undefined);
+          setPage('records');
+        }}
+        tracking={status}
+        onAllowLocation={() => {
+          setTap(undefined); // as above
+          setPage('locationIntro');
         }}
         onHelp={() => {
           setTap(undefined); // as above
           setReopened(true);
           setPage('tutorial');
         }}
-        onExit={leave}
       />
     );
   }
-  if (page === 'carForm' || page === 'levelForm') {
-    const onExit = () => follow(pageAfterCarForm(page, readHistory));
-    const onSaved = (firstCar: boolean) => {
-      setError(''); // such as the test page asking for a car
-      startTrackingIfAllowed().catch((e) => console.error('Tracking not started', e));
-      if (!firstCar) return setPage('car');
-      needsLocationIntro()
-        .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
-        .catch((e) => {
-          console.error('Location access not read', e);
-          setPage('car');
-        });
-    };
-    return <CarForm onSaved={onSaved} onExit={onExit} onTyped={onTyped} />;
-  }
-  if (page === 'locationIntro') return <LocationIntro onDone={() => setPage('car')} />;
-
-  if (page === 'settings') return <SettingsScreen onDelete={deleteData} onExit={leave} />;
+  const home = () => setPage('car');
+  if (page === 'fleet')
+    return <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
+  if (page === 'addCar')
+    return <CarForm adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;
+  if (page === 'failed')
+    return (
+      <View style={styles.screen}>
+        <Text>Araç kayıtları okunamadı.</Text>
+        <Button title="Tekrar dene" onPress={openCar} />
+      </View>
+    );
+  if (page === 'setup' || page === 'editForm' || page === 'settingsEdit')
+    return (
+      <CarForm
+        key={page} // the form of a removed car must not become the next one's
+        onTyped={onTyped}
+        onRemoved={page === 'setup' ? undefined : openCar}
+        onSaved={page === 'setup' ? firstCarSaved : home}
+        onExit={
+          page === 'setup' ? undefined : page === 'settingsEdit' ? () => setPage('settings') : home
+        }
+      />
+    );
+  if (page === 'records') return <RecordsScreen back={home} />;
+  if (page === 'settings')
+    return (
+      <SettingsScreen
+        back={openCar}
+        onDelete={deleteData}
+        edit={() => setPage('settingsEdit')}
+        tracking={status}
+        error={error}
+        busy={busy}
+        diagnostics={leave}
+        toggle={() => {
+          if (!status || busy) return;
+          setBusy(true);
+          setError('');
+          // iOS may only ask after the explanation.
+          const start = async () =>
+            (await locationNeverAsked()) ? setPage('locationIntro') : startTracking();
+          void (status === 'off' ? start() : pauseTracking())
+            .then(refresh)
+            .catch(() =>
+              setError('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.'),
+            )
+            .finally(() => setBusy(false));
+        }}
+      />
+    );
 
   if (__DEV__ && preview && preview !== 'trips') {
     const { MainPreview } =
@@ -238,12 +357,13 @@ export default function App() {
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
+      <Button title="Ana ekrana dön" onPress={openCar} />
       <Text style={styles.title}>Sürüş testi</Text>
-      <Text>{STATUS_TEXT[status]}</Text>
+      <Text>{status && STATUS_TEXT[status]}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
-      <Button title="Takibi başlat" onPress={run(startFromTestPage)} />
+      <Button title="Takibi başlat" onPress={run(startTracking)} />
       <Button title="Aracım" onPress={openCar} />
-      <Button title="Araç bilgileri" onPress={() => setPage('carForm')} />
+      <Button title="Araç bilgileri" onPress={() => setPage('editForm')} />
       <Button title="Ayarlar" onPress={() => setPage('settings')} />
       {__DEV__ && (
         <>

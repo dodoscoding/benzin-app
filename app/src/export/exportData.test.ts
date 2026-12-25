@@ -88,6 +88,7 @@ async function history() {
       VALUES (${now}, ${now}, 35.111, 33.222);
     INSERT INTO latest_stop (id, stoppedAt, latitude, longitude)
       VALUES (1, ${now}, 35.111, 33.222);
+    INSERT INTO due_date (carId, kind, day, daysBefore) VALUES (1, 'sigorta', '2027-03-31', 15);
   `);
   return s;
 }
@@ -107,17 +108,28 @@ it('has nothing to share before a car is saved', async () => {
 it('holds the car, the trips with their marks and every entry', async () => {
   const s = await history();
   expect(file(s.exportData(false))).toMatchObject({
-    formatVersion: 1,
+    formatVersion: 2,
     exportedAt: Date.now(),
-    car: { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 },
-    trips: [
-      { id: 1, notMyCar: false, inProgress: false, distanceKm: 20 },
-      { id: 2, notMyCar: true, inProgress: false },
-      { id: null, notMyCar: false, inProgress: true },
+    tripsWithoutCar: [],
+    cars: [
+      {
+        id: 1,
+        removed: false,
+        car: { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 },
+        trips: [
+          { id: 1, notMyCar: false, inProgress: false, distanceKm: 20 },
+          { id: 2, notMyCar: true, inProgress: false },
+          { id: null, notMyCar: false, inProgress: true },
+        ],
+        fillUps: [
+          { litres: 40, full: true },
+          { litres: 5, full: false },
+        ],
+        odometerReadings: [{ km: 1000 }, { km: 1100 }],
+        levelReadings: [{ level: 0.5 }],
+        dueDates: [{ kind: 'sigorta', day: '2027-03-31', daysBefore: 15 }],
+      },
     ],
-    fillUps: [{ litres: 40, full: true }, { litres: 5, full: false }],
-    odometerReadings: [{ km: 1000 }, { km: 1100 }],
-    levelReadings: [{ level: 0.5 }],
   });
 });
 
@@ -126,7 +138,7 @@ it('gives the fuel engine the same estimate as the app shows', async () => {
   const shown = fuelState(s.storedSource.read()).estimate;
   expect(shown.fuel).not.toBeNull();
   for (const withLocations of [false, true]) {
-    expect(estimate(file(s.exportData(withLocations)))).toEqual(file(shown));
+    expect(estimate(file(s.exportData(withLocations)).cars[0])).toEqual(file(shown));
   }
 });
 
@@ -160,4 +172,20 @@ it('never holds a station question or the latest stop', async () => {
   const s = await history();
   const text = JSON.stringify(s.exportData(true));
   expect(text).not.toMatch(/35\.111|33\.222|question|stoppedAt|dueAt/i);
+});
+
+it('holds every car, also a removed one, each with its own entries', async () => {
+  const s = await history();
+  const { removeCar } = await import('../db/fleet');
+  s.tripStore.closeOpenPoints(null);
+  s.addCar({ name: 'Golf', bodyType: 'hatchback', tankLitres: 45, averageConsumption: 6 }, 0.25);
+  expect(removeCar(1)).toBe(true);
+  sqlite.exec(`INSERT INTO trip (startedAt, endedAt, distanceKm, averageMovingKmh, carId)
+    VALUES (${now}, ${now + HOUR}, 30, 60, 0)`);
+  const data = file(s.exportData(false));
+  expect(data.cars).toMatchObject([
+    { id: 1, removed: true, car: { name: 'C 200' }, fillUps: [{ litres: 40 }, { litres: 5 }] },
+    { id: 2, removed: false, car: { name: 'Golf' }, fillUps: [], levelReadings: [{ level: 0.25 }] },
+  ]);
+  expect(data.tripsWithoutCar).toMatchObject([{ distanceKm: 30 }]);
 });

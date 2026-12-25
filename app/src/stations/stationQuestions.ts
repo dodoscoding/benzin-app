@@ -1,5 +1,6 @@
 import type { FillUp } from 'fuel-engine';
 import { subscribe as onStorageChange } from '../db/changes';
+import { cars, fleet } from '../db/fleet';
 import { db } from '../db/database';
 import { addAnswer, hasTypedFillUp } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
@@ -18,6 +19,7 @@ import { hasLeft, slowAtStation, stopShownBy, type StationLookup, type Stop } fr
 /** An open question about one stop at a petrol station. */
 export type StationQuestion = {
   id: number; // never used again for another question
+  carId: number; // the car that was driven, or 0 until the driver says which one it was
   stoppedAt: number;
   dueAt: number;
 };
@@ -44,13 +46,16 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   let scheduled: { id: number; at: number } | undefined;
 
   /**
-   * Deletes expired questions, then returns all open ones, also those not due yet, and the stop
-   * that the car has not left yet. Everything asks here first. Deleting tells no listener, because
-   * a screen may be reading while it draws; the timer in `subscribe` does.
+   * Deletes expired questions, then returns all open ones of every car, also those not due yet, and
+   * the stop that the car has not left yet. Everything asks here first. Deleting tells no listener,
+   * because a screen may be reading while it draws; the timer in `subscribe` does.
    */
   function expireAndRead() {
     cached ??= {
-      questions: db.getAllSync('SELECT * FROM station_question ORDER BY stoppedAt'),
+      questions: db.getAllSync(
+        `SELECT id,carId,stoppedAt,dueAt,latitude,longitude FROM station_question
+         WHERE carId=0 OR carId IN (SELECT id FROM car WHERE archived=0) ORDER BY stoppedAt`,
+      ),
       latest: db.getFirstSync('SELECT stoppedAt, latitude, longitude FROM latest_stop'),
     };
     const expired = cached.questions.filter(isExpired);
@@ -90,6 +95,8 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   const find = (id: number): StationQuestion | undefined =>
     expireAndRead().questions.find((question) => question.id === id);
   const isOpen = (id: number) => find(id) !== undefined;
+  /** Whether an answer now would go to the right car: answers are saved for the car on screen. */
+  const isOnScreen = ({ carId }: StationQuestion) => carId === 0 || carId === fleet().active;
 
   /** Whether the stop was in a trip marked "Başka araç". It can lie after the trip's `endedAt`. */
   const isOtherCar = (stoppedAt: number) =>
@@ -100,13 +107,13 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     ) !== null;
 
   /** Whether a question about this stop needs no answer. */
-  const isSettled = (stoppedAt: number) =>
+  const isSettled = (stoppedAt: number, carId: number) =>
     isExpired({ stoppedAt }) ||
-    hasTypedFillUp(stoppedAt - TYPED_WITHIN_MS, stoppedAt + TYPED_WITHIN_MS) ||
+    hasTypedFillUp(carId, stoppedAt - TYPED_WITHIN_MS, stoppedAt + TYPED_WITHIN_MS) ||
     isOtherCar(stoppedAt);
 
   function closeSettled() {
-    const settled = expireAndRead().questions.filter(({ stoppedAt }) => isSettled(stoppedAt));
+    const settled = expireAndRead().questions.filter((q) => isSettled(q.stoppedAt, q.carId));
     if (settled.length > 0) write(() => settled.forEach(({ id }) => remove(id)));
   }
 
@@ -134,7 +141,10 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   function noticeStop(point: TripPoint) {
     // The points of a trip can be thousands, so they are read only when all else fits.
     if (expireAndRead().latest || !slowAtStation(point, lookup)) return;
-    if (!db.getFirstSync('SELECT id FROM car')) return;
+    // The car being driven, which need not be the one on screen. 0 when it isn't known yet.
+    const { riding, active } = fleet();
+    const carId = riding ?? active;
+    if (!cars().some(({ id }) => carId === 0 || id === carId)) return;
     const stop = stopShownBy(point, tripStore.openPoints(), lookup);
     if (!stop) return;
     const { stoppedAt, latitude, longitude, leftAt } = stop;
@@ -142,11 +152,11 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     if (leftAt !== undefined && leftAt < dueAt) return;
     let id: number | undefined;
     write(() => {
-      if (!isSettled(stoppedAt)) {
+      if (!isSettled(stoppedAt, carId)) {
         id = db.runSync(
-          `INSERT INTO station_question (stoppedAt, dueAt, latitude, longitude)
-           VALUES (?, ?, ?, ?)`,
-          [stoppedAt, dueAt, latitude, longitude],
+          `INSERT INTO station_question (carId, stoppedAt, dueAt, latitude, longitude)
+           VALUES (?, ?, ?, ?, ?)`,
+          [carId, stoppedAt, dueAt, latitude, longitude],
         ).lastInsertRowId;
       }
       if (leftAt !== undefined) return;
@@ -159,7 +169,7 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     const now = Date.now();
     if (leftAt !== undefined || now - dueAt > NOTIFY_LATE_MS) return; // only the card
     scheduled = { id, at: Math.max(dueAt, now + NOTIFY_AHEAD_MS) };
-    notifier.schedule({ id, stoppedAt, dueAt }, scheduled.at);
+    notifier.schedule({ id, carId, stoppedAt, dueAt }, scheduled.at);
   }
 
   try {
@@ -167,7 +177,15 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   } catch (error) {
     console.error('Station questions not read at launch', error); // tracking has to start anyway
   }
-  onStorageChange(closeSettled);
+  let visibleCar = fleet().active;
+  onStorageChange(() => {
+    const id = fleet().active;
+    if (id !== visibleCar) {
+      visibleCar = id;
+      announce();
+    } else cached = undefined;
+    closeSettled();
+  });
 
   return {
     /** Takes a point of the trip in progress, after it was recorded. Its own time decides. */
@@ -176,14 +194,22 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
       noticeLeaving(point);
       noticeStop(point);
     },
-    /** The questions that are due, oldest first. The same object until these change. */
+    /**
+     * The questions that are due, oldest first: those of the car on screen, and those of a drive
+     * without a car yet. The same object until these change.
+     */
     read(): readonly StationQuestion[] {
-      const next = expireAndRead().questions.filter(({ dueAt }) => dueAt <= Date.now());
+      const next = expireAndRead().questions.filter(
+        (question) => question.dueAt <= Date.now() && isOnScreen(question),
+      );
       const same = next.length === due.length && next.every(({ id }, i) => id === due[i].id);
       if (!same) due = next;
       return due;
     },
-    /** An open question, also just before it is due: iOS can show its notification a second early. */
+    /**
+     * An open question of any car, also just before it is due: iOS can show its notification a
+     * second early.
+     */
     find,
     /** Forgets what is held in memory, after the tables were emptied. */
     forget(): void {
@@ -218,10 +244,12 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     },
     /**
      * Saves the fill-up and closes this question. Returns why it was refused, or null when saved.
-     * A question that is closed already saves nothing, so an answer can't count twice.
+     * A question that is closed already saves nothing, so an answer can't count twice. Nor does one
+     * of another car than the one on screen, which would get the fuel.
      */
     addFillUp(id: number, fillUp: FillUp): AnswerProblem | null {
-      if (!isOpen(id)) return 'questionClosed';
+      const question = find(id);
+      if (!question || !isOnScreen(question)) return 'questionClosed';
       const problem = addAnswer(fillUp, () => remove(id));
       if (!problem) announce();
       return problem;

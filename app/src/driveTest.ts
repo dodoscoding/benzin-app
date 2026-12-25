@@ -2,8 +2,16 @@ import { nearestStation } from './stations/nearestStation';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { TripRecorder } from './tracking/recorder';
-import { tripStore } from './tracking/store';
-import { prepareTracking } from './tracking/tracker';
+import { markWidgetSent, tripStore } from './tracking/store';
+import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
+import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
+import { bridge, currentRoute } from './tracking/routeSource';
+import { cars, fleet, setRouteReader } from './db/fleet';
+import { loadHistory, readHistory, subscribe } from './db/history';
+import { snapshot } from './widget/snapshot';
+import { savedFinish } from './garage/GarageScreen';
+import { onArtwork } from './widget/artwork';
+import { currentWarning, keepWarning } from './widget/warning';
 
 const listeners = new Set<() => void>();
 
@@ -17,9 +25,93 @@ export const clock = (ms: number) =>
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
-// The widget hears about the trip from storage, as for every other change.
+let lastActive: number | undefined;
+/** While only the trip in progress changes, the widgets are redrawn this often at most. */
+const TRIP_UPDATE_MS = 10 * 60_000;
+type Sent = {
+  signature: string;
+  photo: string;
+  /** What it showed then apart from the trip in progress. */
+  finished: string;
+  /** When the widgets were last redrawn, and whether they have yet to show what came after. */
+  redrawnAt: number;
+  behind: boolean;
+};
+const sent = new Map<number, Sent>();
+/**
+ * Leaves what the widgets and the drive card of widget-extension show, for every car.
+ *
+ * iOS only redraws widgets so many times a day, so new points of a trip in progress go out marked
+ * `quiet` for a while: the drive card shows them, but the widgets wait. They need no timer to catch
+ * up later: the end of the trip is a change too.
+ */
+function publishWidget() {
+  if (!bridge) return;
+  try {
+    const active = fleet().active;
+    const vehicles = cars();
+    const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
+    for (const id of sent.keys()) {
+      if (!vehicles.some((v) => v.id === id)) sent.delete(id);
+    }
+    if (!vehicles.length) {
+      bridge.emptyGarage();
+      keepWarning(undefined);
+      lastActive = undefined;
+      return;
+    }
+    const warning = currentWarning();
+    for (const { id } of vehicles) {
+      const history = id === active ? readHistory() : loadHistory(id);
+      const data = snapshot(history, savedFinish(id), warning);
+      const previous = sent.get(id);
+      const signature = JSON.stringify({ ...data, photo: '', catalog });
+      const newPhoto = !!data.photo && previous?.photo !== data.artKey;
+      const finished = JSON.stringify([
+        { ...history, trips: history?.trips.filter((trip) => trip.id !== null) },
+        data.artKey,
+        warning,
+        catalog,
+      ]);
+      const now = Date.now();
+      // A clock that was moved back doesn't count as too soon.
+      const soon =
+        !!previous && now >= previous.redrawnAt && now - previous.redrawnAt < TRIP_UPDATE_MS;
+      const quiet = soon && !newPhoto && previous.finished === finished;
+      if (previous?.signature === signature && !newPhoto && (quiet || !previous.behind)) continue;
+      if (!newPhoto) data.photo = '';
+      bridge.publish(
+        JSON.stringify({ ...data, vehicle: String(id), catalog, ...(quiet && { quiet: 'yes' }) }),
+      );
+      sent.set(id, {
+        signature,
+        finished,
+        redrawnAt: quiet ? previous.redrawnAt : now,
+        behind: quiet,
+        photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
+      });
+    }
+    keepWarning(warning);
+    if (active !== lastActive && vehicles.length) {
+      bridge.activate?.(String(active));
+      lastActive = active;
+    }
+  } catch (error) {
+    console.warn('Widget update failed', error);
+  }
+}
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
+  if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
 });
 
-export const prepareDriveTest = () => prepareTracking(recorder);
+export const prepareDriveTest = () => {
+  setRouteReader(currentRoute);
+  subscribe(publishWidget);
+  onArtwork(publishWidget);
+  onLocationProblemChanged(publishWidget);
+  publishWidget();
+  onTrackingWake(checkVehicle);
+  startVehicleChecks();
+  return prepareTracking(recorder);
+};

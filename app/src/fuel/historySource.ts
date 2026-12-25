@@ -1,4 +1,5 @@
 import type { FillUp, FuelHistory, OdometerReading, Trip } from 'fuel-engine';
+import type { Position } from '../tracking/trip';
 import type { FillUpProblem, OdometerProblem, SavedCar } from '../db/rules';
 
 /** The trip in progress has no id until it finishes. */
@@ -26,10 +27,18 @@ export interface HistorySource {
   addFillUp: (fillUp: FillUp) => EntryProblem | null;
   addOdometerReading: (reading: OdometerReading) => EntryProblem | null;
   setNotMyCar: (tripId: number, notMyCar: boolean) => void;
+  /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
+  readRoute?: ReadRoute;
 }
 
+export type ReadRoute = (trip: {
+  id: number | null;
+  startedAt: number;
+  endedAt: number;
+}) => Position[];
+
 /** For the previews: keeps the history in memory only, and leaves checking entries to the form. */
-export function memorySource(initial: CarHistory): HistorySource {
+export function memorySource(initial: CarHistory, readRoute?: ReadRoute): HistorySource {
   let history = initial;
   const listeners = new Set<() => void>();
   const change = (changed: Partial<CarHistory>) => {
@@ -37,6 +46,7 @@ export function memorySource(initial: CarHistory): HistorySource {
     listeners.forEach((listener) => listener());
   };
   return {
+    readRoute,
     read: () => history,
     subscribe(listener) {
       listeners.add(listener);

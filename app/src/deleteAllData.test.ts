@@ -95,6 +95,14 @@ const removeTraces = vi.fn(async () => void calls.push('removeTraces'));
 vi.mock('../modules/location-traces', () => ({ removeLocationTraces: removeTraces }));
 
 const updateTimeline = vi.fn<(entries: { props: object }[]) => void>();
+const forgetLink = vi.fn(async () => {});
+vi.mock('./carLink/stored', () => ({ forgetLink }));
+vi.mock('react-native', () => ({
+  NativeModules: {},
+  AppState: { currentState: 'background', addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock('./garage/GarageScreen', () => ({ savedFinish: () => undefined }));
+
 vi.mock('./widget/FuelWidget', () => ({ default: { updateTimeline } }));
 /** The store that keeps the widget's location warning. It is not the app's database. */
 const stored = new Map<string, string>();
@@ -103,6 +111,7 @@ vi.mock('expo-sqlite/kv-store', () => ({
     getItemSync: (key: string) => stored.get(key) ?? null,
     setItemSync: (key: string, value: string) => void stored.set(key, value),
     removeItemSync: (key: string) => void stored.delete(key),
+    getAllKeysSync: () => [...stored.keys()],
   },
 }));
 const deleteCarImages = vi.fn();
@@ -193,7 +202,9 @@ async function launchWithHistory() {
       VALUES (${NOW - 600_000}, ${NOW - 300_000}, 41.0123456, 29.0654321);
     INSERT INTO latest_stop (id, stoppedAt, latitude, longitude)
       VALUES (1, ${NOW - 600_000}, 41.0123456, 29.0654321);
+    INSERT INTO paired_route (uid,name,carId) VALUES ('test-route','Test Car',1);
     INSERT INTO notification_offer (id) VALUES (1);
+    INSERT INTO due_date (carId, kind, day, daysBefore) VALUES (1, 'sigorta', '2027-03-01', 15);
   `);
   app.questions.forget(); // written past them
   calls = [];
@@ -257,6 +268,30 @@ it('empties every table and removes every copy', async () => {
   expect(deleteExportFiles).toHaveBeenCalled();
   expect(widget()).toEqual([NO_CAR]);
   expect(deleteCarImages).toHaveBeenCalled();
+});
+
+const KEPT = [
+  'garage.v1.selection',
+  'garage.v1.selection.2',
+  'garage.v1.color.golf',
+  'garage.v1.base.golf',
+  'trackingPaused',
+];
+
+it('removes every car picture and colour, and the choice to pause tracking', async () => {
+  const app = await launchWithHistory();
+  KEPT.forEach((key) => stored.set(key, 'x'));
+  expect(await app.deleteAllData()).toBe('deleted');
+  expect(stored.size).toBe(0);
+});
+
+it('keeps them while the car could not be deleted', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  KEPT.forEach((key) => stored.set(key, 'x'));
+  failing = /DELETE FROM "trip"/;
+  expect(await app.deleteAllData()).toBe('incomplete');
+  expect([...stored.keys()]).toEqual(expect.arrayContaining(KEPT));
 });
 
 it('also empties a table that a later version adds', async () => {
