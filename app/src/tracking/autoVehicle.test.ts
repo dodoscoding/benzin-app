@@ -34,7 +34,6 @@ vi.mock('react-native', () => ({
     },
   },
 }));
-vi.mock('../../modules/car-route', () => ({ carRoute: null }));
 vi.mock('../db/fleet', () => ({
   fleet: () => ({ active: 1 }),
   resolvePendingDrive: vi.fn(),

@@ -1,5 +1,5 @@
 import { stopTracking } from '../tracking/tracker';
-import { onRouteChanged, testBridge } from '../tracking/routeSource';
+import { bridge, onRouteChanged } from '../tracking/routeSource';
 import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
 import { useEffect, useReducer } from 'react';
 import { Alert, AppState, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
@@ -179,7 +179,7 @@ export function FleetScreen({
               <Text style={detail}>
                 Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
                 için takibi ve “Her Zaman” konum iznini aç.
-                {testBridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
+                {bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
                 kablo tanınmaz.
               </Text>
               {route && (
@@ -189,7 +189,7 @@ export function FleetScreen({
                     : 'Eşleşme bekleniyor'}
                 </Text>
               )}
-              {testBridge &&
+              {bridge &&
                 button('Kilit ekranı bildirimlerini kontrol et', async () => {
                   const current = await getPermissionsAsync();
                   const status =
@@ -200,7 +200,7 @@ export function FleetScreen({
                     status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
                     status.granted
                       ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
-                      : 'Ayarlar → Bildirimler → Benzin Test bölümünden kilit ekranı bildirimlerini açabilirsin.',
+                      : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
                   );
                 })}
               {button('Bağlantıyı yenile', refresh)}
@@ -261,8 +261,8 @@ export function FleetScreen({
         )}
         {!move && (
           <Text style={detail}>
-            {testBridge
-              ? 'Her araç için bir Benzin widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın gösterileceğini seç.'
+            {bridge
+              ? 'Her araç için bir “Aracım” widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın gösterileceğini seç.'
               : 'Widget, ana ekranda açık olan aracı gösterir.'}
           </Text>
         )}

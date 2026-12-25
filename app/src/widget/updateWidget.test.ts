@@ -53,7 +53,6 @@ const kvStore = {
 vi.mock('expo-sqlite/kv-store', () => ({ default: kvStore }));
 const native: { FuelBridge?: object } = {};
 vi.mock('react-native', () => ({ NativeModules: native }));
-vi.mock('../../modules/car-route', () => ({ carRoute: null }));
 const copyCarImages = vi.fn(async (body: string) => ({ low: body + '.png' }));
 vi.mock('./pictures', () => ({ copyCarImages }));
 
@@ -409,7 +408,7 @@ it('sends the widget and notes when, although the warning cannot be kept', async
   log.mockRestore();
 });
 
-it('leaves the widget alone in the test project, which has its own', async () => {
+it('leaves the widgets of widget-extension alone', async () => {
   native.FuelBridge = {};
   try {
     vi.resetModules();

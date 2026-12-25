@@ -1,7 +1,7 @@
 import { AppState } from 'react-native';
 import { audioRoute, bindings, fleet, selectCar, resolvePendingDrive } from '../db/fleet';
 import { subscribe } from '../db/changes';
-import { canReadRoute, onRouteChanged, testBridge as bridge } from './routeSource';
+import { bridge, onRouteChanged } from './routeSource';
 
 let listener: ((id: number | undefined) => void) | undefined;
 let last: string | undefined;
@@ -10,19 +10,19 @@ let started = false;
 
 // No screen is needed. Check before the recorder pins the first point to a car.
 export function checkVehicle(force = false) {
-  if (!canReadRoute) return;
+  if (!bridge) return;
   try {
     const uid = audioRoute()?.uid;
     const matched = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
-    const id = matched ?? (Number(bridge?.shortcutVehicle?.()) || undefined);
+    const id = matched ?? (Number(bridge.shortcutVehicle?.()) || undefined);
     const token = id ? (uid ?? 'shortcut') + ':' + id : '';
     const changed = token !== last;
     last = token;
     connected = id;
-    if (changed || force) bridge?.connected(id ? String(id) : '');
+    if (changed || force) bridge.connected(id ? String(id) : '');
     if (matched) resolvePendingDrive(matched);
     if (!changed) return;
-    if (id && AppState.currentState === 'background') bridge?.activate(String(id));
+    if (id && AppState.currentState === 'background') bridge.activate(String(id));
     if (listener) listener(id);
     else if (id && fleet().active !== id) selectCar(id);
   } catch (error) {
@@ -31,7 +31,7 @@ export function checkVehicle(force = false) {
 }
 
 export function startVehicleChecks() {
-  if (started || !canReadRoute) return;
+  if (started || !bridge) return;
   started = true;
   const update = () => checkVehicle();
   const route = onRouteChanged(update);
@@ -44,7 +44,7 @@ export function startVehicleChecks() {
       Object.fromEntries(bindings().map((b) => [b.uid, String(b.carId)])),
     );
     if (routes !== saved) {
-      bridge?.routes(routes);
+      bridge.routes(routes);
       saved = routes;
       update();
     }

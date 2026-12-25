@@ -27,3 +27,18 @@ it('matches the tank at half, unknown and full and flags a short range', () => {
   expect(at(0.1)).toMatchObject({ percent: '%10', low: 'yes' });
   expect(at(1)).toMatchObject({ fraction: '1', percent: '%100' });
 });
+
+it('says "dün" from midnight on, and shows a location warning in place of the time', () => {
+  const h = sampleHistory('new');
+  const known = { ...h, levelReadings: [{ level: 0.5, time: Date.now() }] };
+  const later = JSON.parse(snapshot(known).later);
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  expect(later[0].at).toBe(midnight.getTime() / 1000);
+  expect(later[0].stamp).toMatch(/^dün /);
+  expect(snapshot(known, undefined, 'Konum kapalı')).toMatchObject({
+    stamp: 'Konum kapalı',
+    updated: 'Konum kapalı',
+    later: '[]',
+  });
+});

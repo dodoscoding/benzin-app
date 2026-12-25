@@ -31,8 +31,16 @@ private func centeredCar(_ image: UIImage) -> UIImage {
   return UIImage(cgImage:crop)
 }
 
+/// The texts of an entry from a later time on, such as "dün" from midnight.
+struct LaterTexts: Decodable {
+  let at: Double
+  let stamp: String
+  let updated: String
+  let label: String
+}
+
 struct Entry: TimelineEntry {
-  let date = Date()
+  var date = Date()
   var name = "Benzin"
   var range = "Aracını ekle"
   var remaining = ""
@@ -44,6 +52,27 @@ struct Entry: TimelineEntry {
   var gauge: GaugeArtwork?
   var stamp = ""
   var updated = ""
+  /// The whole widget for VoiceOver, as one sentence.
+  var label = ""
+  var later: [LaterTexts] = []
+
+  /// This entry, and one for every later time at which its texts change.
+  var timeline: Timeline<Entry> {
+    let changes = later.sorted { $0.at < $1.at }.map { texts in
+      var entry = self
+      entry.date = Date(timeIntervalSince1970:texts.at)
+      entry.stamp = texts.stamp
+      entry.updated = texts.updated
+      entry.label = texts.label
+      return entry
+    }
+    // The app may not have run since the last of these times.
+    let now = Date()
+    var current = changes.last { $0.date <= now } ?? self
+    current.date = now
+    return Timeline(entries:[current] + changes.filter { $0.date > now },
+                    policy:.after(now.addingTimeInterval(1800)))
+  }
 }
 
 struct PickVehicle: WidgetConfigurationIntent {
@@ -61,7 +90,7 @@ struct Provider: AppIntentTimelineProvider {
     return context.isPreview && Vehicle.all().isEmpty ? placeholder(in:context) : entry
   }
   func timeline(for configuration: PickVehicle, in context: Context) async -> Timeline<Entry> {
-    Timeline(entries:[read(configuration)], policy:.after(Date().addingTimeInterval(1800)))
+    read(configuration).timeline
   }
   func read(_ configuration: PickVehicle) -> Entry {
     let cars = Vehicle.all()
@@ -89,7 +118,8 @@ struct Provider: AppIntentTimelineProvider {
     let cropped = car.map(centeredCar)
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "")
+                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
+                 label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [])
   }
 }
 
@@ -266,20 +296,29 @@ struct WidgetContent: View {
   @Environment(\.widgetFamily) var family
   @Environment(\.colorScheme) var scheme
   let entry: Entry
+  /// Opens the app's main screen. The extension's identifier is the app's with ".fuel" behind it.
+  private var home: URL? {
+    guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(".fuel") else { return nil }
+    return URL(string:String(id.dropLast(5)) + "://")
+  }
+  @ViewBuilder private var texts: some View {
+    if family == .accessoryCircular || family == .accessoryRectangular { LockFuelView(entry:entry) }
+    else { FuelView(entry:entry,small:family == .systemSmall,dark:scheme == .dark) }
+  }
   var body: some View {
     let accessory = family == .accessoryCircular || family == .accessoryRectangular
     let dark = scheme == .dark
     Group {
-      if accessory { LockFuelView(entry:entry) }
-      else { FuelView(entry:entry,small:family == .systemSmall,dark:dark) }
-    }.containerBackground(for:.widget) {
+      if entry.label.isEmpty { texts }
+      else { texts.accessibilityElement(children:.ignore).accessibilityLabel(entry.label) }
+    }.widgetURL(home).containerBackground(for:.widget) {
       if accessory { Color.clear }
       else if dark { Color(red:18/255,green:23/255,blue:31/255) }
       else { Color(red:232/255,green:237/255,blue:243/255) }
     }
   }
 }
-struct TestWidget: Widget {
+struct CarWidget: Widget {
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
@@ -300,7 +339,7 @@ struct ActiveProvider: TimelineProvider {
   func placeholder(in context:Context) -> Entry { Provider().placeholder(in:context) }
   func getSnapshot(in context:Context,completion:@escaping (Entry)->Void) { completion(entry()) }
   func getTimeline(in context:Context,completion:@escaping (Timeline<Entry>)->Void) {
-    completion(Timeline(entries:[entry()],policy:.after(Date().addingTimeInterval(1800))))
+    completion(entry().timeline)
   }
   func entry()->Entry {
     guard let data=FuelSnapshot.read("active"),let id=String(data:data,encoding:.utf8) else {return Entry(range:"Uygulamayı aç")}
@@ -351,5 +390,5 @@ struct DriveActivity: Widget {
 
 @main
 struct BenzinWidgets: WidgetBundle {
-  var body: some Widget { TestWidget(); SecondWidget(); ActiveWidget(); DriveActivity() }
+  var body: some Widget { CarWidget(); SecondWidget(); ActiveWidget(); DriveActivity() }
 }
