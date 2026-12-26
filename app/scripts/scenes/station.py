@@ -86,10 +86,10 @@ def hose(layer, points, radius, mat):
     layers.setdefault(layer, []).append(o)
 
 
-def light(at, size, watts, color, turn=(0, 0, 0)):
+def light(at, size, watts, color, turn=(0, 0, 0), shine=1.0):
     data = bpy.data.lights.new("light", "AREA")
     data.shape, data.size, data.size_y = "RECTANGLE", *size
-    data.energy, data.color = watts, color
+    data.energy, data.color, data.specular_factor = watts, color, shine
     o = bpy.data.objects.new("light", data)
     o.location, o.rotation_euler = at, turn
     o.visible_camera = False
@@ -187,7 +187,7 @@ def build(view):
 
     # The lights over the car, which are out of the picture.
     middle = sum(view["pumps"]) / 2
-    light((middle, -2.5, 4.4), (7, 1.5), 420, (0.82, 0.91, 1.0), (math.radians(58), 0, 0))
+    light((middle, -2.5, 4.4), (7, 1.5), 420, (0.82, 0.91, 1.0), (math.radians(58), 0, 0), shine=0.0)
 
     # Unseen, but it throws the light back up.
     bpy.ops.mesh.primitive_plane_add(size=80)

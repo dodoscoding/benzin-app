@@ -9,7 +9,7 @@ import {
   project,
   rolled,
   roadPaths,
-  hosePath,
+  pumpDisplay,
   stationLayer,
   stationLight,
   toneAt,
@@ -213,10 +213,18 @@ describe('what moves on the road', () => {
     expect(lights[0]).toMatchObject({ color: '#ff3c28', opacity: 0.08 });
     expect(lights[1]).toMatchObject({ color: '#ff3c28', opacity: 0.8 });
   });
+});
 
-  it('hangs the hose from the pump to behind the car', () => {
-    // From the nozzle at u -2.1 to u -0.2, as seen from the side.
-    expect(hosePath(views.side)).toBe('M173.7 1034.9C213.7 1224.9 439.1 1160.2 559.1 1030.2');
+describe('the display of the pump beside the car', () => {
+  // Measured in the pictures that station.py drew.
+  it('lies where the station’s picture has it', () => {
+    const photo = pumpDisplay(views.photo);
+    expect(photo.x).toBeCloseTo(58, -1);
+    expect(photo.y).toBeCloseTo(840, -1);
+    expect(photo.width).toBeCloseTo(116, -1);
+    const side = pumpDisplay(views.side);
+    expect(side.x).toBeCloseTo(68, -1);
+    expect(side.y).toBeCloseTo(923, -1);
   });
 });
 

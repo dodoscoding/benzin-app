@@ -221,19 +221,17 @@ export function roadPaths(view: View, s: number, v: number) {
   return { dashes, posts, streaks, lights };
 }
 
-/** The hose hangs from the pump's nozzle and goes behind the car. */
-export function hosePath(view: View) {
-  const u = view.turn ? 1.5 : -2.1;
-  const from = project(view, u, 3.24, 0.95);
-  const to = project(view, u + 1.9, 2, 1);
-  return (
-    'M' +
-    coords(from) +
-    'C' +
-    [{ x: from.x + 40, y: from.y + 190 }, { x: to.x - 120, y: to.y + 130 }, to]
-      .map(coords)
-      .join(' ')
-  );
+/** Where station.py puts the display of the pump beside the car: its lower left corner and its size. */
+export function pumpDisplay(view: View) {
+  const u = view.turn ? 1.3 : -2.3;
+  const from = project(view, u - 0.32, 3.3, 1.5);
+  const to = project(view, u + 0.32, 3.3, 1.5);
+  return {
+    x: from.x,
+    y: from.y,
+    width: to.x - from.x,
+    height: from.y - project(view, u - 0.32, 3.3, 1.68).y,
+  };
 }
 
 /** How far a wheel of 32 cm radius has turned after `s` metres, in radians. */

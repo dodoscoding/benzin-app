@@ -43,6 +43,7 @@ import {
   RoadCar,
   type RoadHandle,
   RoadScene,
+  skyAt,
   TitleShade,
 } from './TutorialRoad';
 import { TutorialFlight, TutorialWidget, type Leg } from './TutorialWidget';
@@ -112,7 +113,6 @@ function Story({
   const driveNow = useRef(drive); // also between two renders
   const [poured, setPoured] = useState(STATION);
   const pouredNow = useRef(STATION);
-  const [pumping, setPumping] = useState(false);
   const [held, setHeld] = useState(false);
   const at = drive.s / TRIP;
   const share = step === 0 ? driveShare(at) : poured;
@@ -197,7 +197,6 @@ function Story({
   }>(null);
   const holdPump = (down: boolean) => {
     setHeld(down);
-    setPumping(down);
     const run = pumpRun.current;
     if (run) {
       clearInterval(run.timer);
@@ -349,7 +348,7 @@ function Story({
     width * (compact ? 0.2 : 0.275) * (km.length >= 5 ? Math.min(1, 4.5 / km.length) : 1);
   const roof = box.top + (side ? 0 : parts ? parts.roof / 400 : 0.16) * box.height;
   // The digits' baseline is a little behind the roof.
-  const headroom = Math.max(0, 0.76 * digits - roof);
+  const headroom = Math.max(0, BASELINE * digits - roof);
   // Below the car: the rest of the road's picture, or less where room is short.
   const below = compact ? 24 : ROAD_BELOW_WHEELS * Math.max(1, width / 402) - WHEELS_UP;
   const lit = stationLight(drive.s);
@@ -369,6 +368,8 @@ function Story({
 
   return (
     <View ref={root} collapsable={false} style={[s.fill, { backgroundColor: dark.bg }]}>
+      {/* Behind the status bar, as on the road below it. */}
+      <View style={[s.sky, { backgroundColor: skyAt(at) }]} />
       {step === 2 && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: home }]}>
           <Image
@@ -431,14 +432,7 @@ function Story({
               s={drive.s}
               v={drive.v}
               still={reduced !== false}
-              hose={
-                step === 0
-                  ? undefined
-                  : {
-                      pouring: pumping && !fuel.full,
-                      poured,
-                    }
-              }
+              litres={step === 0 ? undefined : number((poured - STATION) * car.tankLitres, 1)}
               lamps={side || !!parts}
             />
           </Animated.View>
@@ -477,7 +471,7 @@ function Story({
               <View
                 accessible
                 accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
-                style={[s.digits, { top: headroom + roof - 0.76 * digits }]}
+                style={[s.digits, { top: headroom + roof - BASELINE * digits }]}
               >
                 <View ref={range} collapsable={false} style={s.baseline}>
                   <Text
@@ -592,12 +586,15 @@ function Story({
   );
 }
 
+/** The digits' baseline as a share of their size; the roof hides a little of what is above it. */
+const BASELINE = 0.82;
 /** The shade behind the title reaches up over the top row. */
 const SHADE = 240;
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
   wallpaper: { width: '100%', height: '100%' },
+  sky: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%' },
   veil: { backgroundColor: '#0004' },
   top: {
     flexDirection: 'row',
@@ -644,6 +641,9 @@ const s = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     transform: [{ scaleX: 1.13 }],
+    // Keeps it readable before the lit station.
+    textShadowColor: '#000000a0',
+    textShadowRadius: 18,
   },
   unit: { fontWeight: '600', opacity: 0.85 },
   deck: { paddingHorizontal: 22, paddingVertical: 8, gap: 8 },

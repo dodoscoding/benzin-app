@@ -17,6 +17,7 @@ import Svg, {
   RadialGradient,
   Rect,
   Stop,
+  Text,
 } from 'react-native-svg';
 import type { BodyType } from '../db/rules';
 import type { MovingParts } from '../garage/movingParts';
@@ -26,12 +27,12 @@ import {
   bobAt,
   type Colour,
   HORIZON,
-  hosePath,
   lampPulse,
   lampsAt,
   nightAt,
   PICTURE,
   project,
+  pumpDisplay,
   roadPaths,
   rolled,
   STATION_LAYERS,
@@ -105,6 +106,8 @@ const SKY: [Colour, Colour] = [
   [32, 28, 66],
   [4, 6, 15],
 ];
+/** The sky above the pictures, by the share of the way driven. */
+export const skyAt = (progress: number) => blend(...SKY, nightAt(progress));
 /** A road picture is this wide in points, and this much of it lies below the wheels. */
 const WIDTH = 402;
 export const ROAD_BELOW_WHEELS = 70;
@@ -231,7 +234,7 @@ export function RoadScene({
   s: way,
   v,
   still,
-  hose,
+  litres,
   lamps,
 }: {
   width: number;
@@ -245,8 +248,8 @@ export function RoadScene({
   v: number;
   /** With Reduce Motion only the light changes. */
   still: boolean;
-  /** Set once the car is at the pump, with the level while fuel runs. */
-  hose?: { pouring: boolean; poured: number };
+  /** What the pump has given, once the car is there. */
+  litres?: string;
   /** The car has headlights to light the road with. */
   lamps: boolean;
 }) {
@@ -264,7 +267,7 @@ export function RoadScene({
   const night = nightAt(progress);
   const lit = stationLight(way);
   const speed = still ? 0 : Math.min(1, v / 20);
-  const sky = blend(...SKY, night);
+  const sky = skyAt(progress);
   // The far things only drift.
   const drift = still ? 0 : progress * 15;
   const paths = useMemo(
@@ -378,7 +381,7 @@ export function RoadScene({
             opacity={still ? lit : 1}
           />
         ))}
-        {hose && <Hose view={view} {...hose} still={still} {...size} />}
+        {litres && <PumpDisplay view={view} litres={litres} mirrored={mirrored} {...size} />}
         {lamps && (
           <View style={[s.over, { opacity: lampsAt(progress) }]}>
             <Pool x={glow.x} y={glow.y} rx={460} ry={60} color="#e1eeff" alpha={0.3} {...size} />
@@ -431,22 +434,22 @@ function Layer({
   );
 }
 
-function Hose({
+/** The litres that have run into the tank, on the display of the pump. */
+function PumpDisplay({
   view,
-  pouring,
-  poured,
-  still,
+  litres,
+  mirrored,
   width,
   height,
 }: {
   view: Camera;
-  pouring: boolean;
-  poured: number;
-  still: boolean;
+  litres: string;
+  /** The scene is turned around, but its text must not be. */
+  mirrored: boolean;
   width: number;
   height: number;
 }) {
-  const d = hosePath(view);
+  const at = pumpDisplay(view);
   return (
     <Svg
       width={width}
@@ -454,19 +457,17 @@ function Hose({
       viewBox={`0 0 ${PICTURE.width} ${PICTURE.height}`}
       style={s.over}
     >
-      <Path d={d} fill="none" stroke="#0a0f18" strokeWidth={13} strokeLinecap="round" />
-      {pouring && (
-        <Path
-          d={d}
-          fill="none"
-          stroke={dark.accent}
-          strokeWidth={5}
-          strokeLinecap="round"
-          strokeDasharray={[26, 34]}
-          // The fuel that has run in moves the dashes on.
-          strokeDashoffset={still ? 0 : -poured * 870}
-        />
-      )}
+      <Text
+        x={0}
+        y={0}
+        transform={`translate(${at.x + at.width / 2} ${at.y - at.height * 0.18}) scale(${mirrored ? -1 : 1} 1)`}
+        textAnchor="middle"
+        fontSize={at.height * 0.9}
+        fontWeight="700"
+        fill="#06223c"
+      >
+        {litres}
+      </Text>
     </Svg>
   );
 }
