@@ -160,7 +160,7 @@ export function readListedModels(): string[] {
   return [...models.values()].slice(listed.length).map(({ name }) => name);
 }
 
-const allModels = () => (known ??= buildModels());
+export const allModels = () => (known ??= buildModels());
 
 const rank = (name: string) =>
   localOrder.includes(name) ? localOrder.indexOf(name) : localOrder.length;
@@ -287,7 +287,7 @@ export function typicalValues(engines: Engine[]) {
 export type Picture = { use?: string; older?: { id: string; year: number } };
 
 /** A photo from this many years away still looks like the driver's car. */
-const NEAR_YEARS = 3;
+export const NEAR_YEARS = 3;
 
 const photosOf = (name: string) => catalog.filter((car) => modelNames(car.name).includes(name));
 

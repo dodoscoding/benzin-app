@@ -28,6 +28,10 @@ Aşağıdaki kareler yıldız göründükten 350 ms sonra alındı. iPhone 17 si
 
 Uygulama varsayılan olarak `app/src/garage/catalog.json` içindeki `png` adresine doğrudan HTTPS GET isteği yapar. API anahtarı veya ayrı sunucu gerekmez. Görseli barındıran CarImagery bu istek sırasında IP adresini ve istenen görseli görebilir. Renk kodu cihazda kalır. [API belgeleri](https://carimageryapi.com/docs) ve [görsel kullanım koşulları](https://carimageryapi.com/terms) geçerlidir. Bağlantılar uygulama içi görüntüleme için kullanılır. Görselleri bağımsız koleksiyon olarak dağıtmayın.
 
+## Eksik fotoğraflar
+
+`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak bitince durur. Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Görselleri yapay zekâ çizdiği için her yeni fotoğrafa kaydetmeden önce bakın.
+
 ## Test
 
 Uygulama klasöründe `npm test` ağ erişimi gerektirmeyen kontrolleri çalıştırır. `GARAGE_TEST_CDN=1 npm test` gerçek HTTPS bağlantılarını ve her araçta sekiz rengi sınar. Yerel orijinaller varsa `GARAGE_COMPARE_LOCAL=1` eklemek PNG dosyalarının piksellerini de karşılaştırır.

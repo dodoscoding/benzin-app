@@ -48,8 +48,10 @@ const photos = catalog.map(car => ({
 
 export function autoPhoto(label: string, year?: number) {
   const target = year ?? vehicleQuery(label).year;
-  const exact = photos.find(p => p.full === key(label));
-  if (exact) return exact.car;
+  const distance = (y: number) => target ? Math.abs(y - target) : -y;
+  const nearest = (a: { year: number }, b: { year: number }) => distance(a.year) - distance(b.year);
+  const exact = photos.filter(p => p.full === key(label)).map(p => p.car).sort(nearest)[0];
+  if (exact) return exact;
   const name = label.replace(/peugeot 2008/i, 'Peugeot2008').replace(/\b(?:19|20)\d{2}\b/g, '');
   const query = key(name);
   if (!query || isOtherCar(name)) return;
@@ -60,7 +62,6 @@ export function autoPhoto(label: string, year?: number) {
     (full === 'bmw3seriessedan' && /^bmw(3series|3\d\d[di])/.test(query)) ||
     (full === 'hondajazzfit' && query.startsWith('hondajazz')) || (model.length >= 2 && query === model));
   if (!matches.length) return;
-  const distance = (y: number) => target ? Math.abs(y - target) : -y;
   return matches.sort((a,b) => Number(b.full === query) - Number(a.full === query)
-    || b.full.length - a.full.length || distance(a.car.year) - distance(b.car.year))[0].car;
+    || b.full.length - a.full.length || nearest(a.car, b.car))[0].car;
 }
