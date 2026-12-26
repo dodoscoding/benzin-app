@@ -243,7 +243,9 @@ class FuelSnapshotWriter: NSObject {
   @objc static func activate(_ id:String) {
     queue.async {
       if write(Data(id.utf8),to:"active") {
+        // An "Aracım" widget without a chosen car shows the open one too.
         WidgetCenter.shared.reloadTimelines(ofKind:"ActiveFuelWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind:"FuelWidget")
       }
     }
   }

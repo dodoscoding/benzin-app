@@ -82,7 +82,8 @@ struct PickVehicle: WidgetConfigurationIntent {
   @Parameter(title:"Araç") var vehicle: Vehicle?
 }
 struct Provider: AppIntentTimelineProvider {
-  var fallbackIndex = 0
+  /// The place in the garage of the car shown while none is chosen. Without one it is the open car.
+  var fallbackIndex: Int?
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
           fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",low:false))
@@ -94,9 +95,19 @@ struct Provider: AppIntentTimelineProvider {
   func timeline(for configuration: PickVehicle, in context: Context) async -> Timeline<Entry> {
     read(configuration).timeline
   }
+  /// The id of the car open in the app.
+  static func openCar() -> String? {
+    FuelSnapshot.read("active").flatMap { String(data:$0,encoding:.utf8) }
+  }
   func read(_ configuration: PickVehicle) -> Entry {
     let cars = Vehicle.all()
-    let fallback = cars.indices.contains(fallbackIndex) ? cars[fallbackIndex].id : nil
+    let fallback: String?
+    if let index = fallbackIndex {
+      fallback = cars.indices.contains(index) ? cars[index].id : nil
+    } else {
+      let active = Provider.openCar()
+      fallback = cars.first(where: { $0.id == active })?.id ?? cars.first?.id
+    }
     let selected = (configuration.vehicle?.id).flatMap { value in cars.first(where: { $0.id == value })?.id }
     guard let id = selected ?? fallback else {
       return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle")
@@ -324,7 +335,7 @@ struct CarWidget: Widget {
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
-    }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan ilk araç görünür.")
+    }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.")
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
   }
 }
@@ -344,7 +355,7 @@ struct ActiveProvider: TimelineProvider {
     completion(entry().timeline)
   }
   func entry()->Entry {
-    guard let data=FuelSnapshot.read("active"),let id=String(data:data,encoding:.utf8) else {return Entry(range:"Uygulamayı aç")}
+    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç") }
     guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:"Araç ekle") }
     return Provider().readVehicle(id,name:nil)
   }
