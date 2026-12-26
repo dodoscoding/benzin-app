@@ -23,7 +23,7 @@ try {
   const { paint } = await server.ssrLoadModule('/src/garage/garage.ts');
   await mkdir(path('setup/tiles'), { recursive: true });
   for (const [tile, [id, colour]] of Object.entries(TILES)) {
-    const { png } = JSON.parse(await readFile(path(`garage/references/${id}.json`), 'utf8'));
+    const png = await readFile(path(`garage/references/${id}.png`), 'base64');
     const picture = await Jimp.read(Buffer.from(paint(png, colour), 'base64'));
     picture.resize(360, 240, Jimp.RESIZE_BEZIER);
     await picture.writeAsync(path(`setup/tiles/${tile}.png`));

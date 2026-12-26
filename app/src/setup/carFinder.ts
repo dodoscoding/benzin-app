@@ -5,6 +5,7 @@ import { localOrder } from '../garage/browse';
 import catalog from '../garage/catalog.json';
 import { indexLabel, normalized, vehicleQuery } from '../garage/match';
 import popular from '../garage/popular.json';
+import listedModels from './listedModels.json';
 import { allSpecs, findSpecs, queryFor, type Spec } from '../screens/specs';
 import { unusualValues } from '../db/rules';
 import { readEngine, type Engine } from './engines';
@@ -103,22 +104,36 @@ type Known = CarModel & {
 };
 let known: Known[] | undefined;
 
-function buildModels(): Known[] {
-  const models = new Map<string, Known>();
-  const add = (name: string) => {
-    const key = nameKey(name);
-    if (models.has(key) || ELECTRIC.test(name)) return;
-    const same = SAME_CAR[name];
-    const also = (OTHER_NAMES[name] ?? []).map((other) => name.split(' ')[0] + ' ' + other);
-    const starts = [name, ...(same ? [same] : []), ...also].map(startsOf);
-    models.set(key, { name, same, words: words(name), starts, series: indexLabel(name).series });
-  };
-  for (const car of catalog) modelNames(car.name).forEach(add);
-  for (const { make, model } of popular) add(`${make} ${model}`);
+function addModel(models: Map<string, Known>, name: string) {
+  const key = nameKey(name);
+  if (models.has(key) || ELECTRIC.test(name)) return;
+  const same = SAME_CAR[name];
+  const also = (OTHER_NAMES[name] ?? []).map((other) => name.split(' ')[0] + ' ' + other);
+  const starts = [name, ...(same ? [same] : []), ...also].map(startsOf);
+  models.set(key, { name, same, words: words(name), starts, series: indexLabel(name).series });
+}
 
-  // Then the models that only the fuel list knows.
+function commonModels() {
+  const models = new Map<string, Known>();
+  for (const car of catalog) for (const name of modelNames(car.name)) addModel(models, name);
+  for (const { make, model } of popular) addModel(models, `${make} ${model}`);
+  for (const model of models.values()) model.common = true;
+  return models;
+}
+
+function buildModels(): Known[] {
+  const models = commonModels();
+  for (const name of listedModels) addModel(models, name);
+  return [...models.values()];
+}
+
+/**
+ * The models that only the fuel list knows. Reading them out of all its rows holds up the phone for
+ * half a second, so `npm run listed-models -w app` keeps them in listedModels.json.
+ */
+export function readListedModels(): string[] {
+  const models = commonModels();
   const listed = [...models.values()];
-  for (const model of listed) model.common = true;
   // By their first word, as every row is compared with them.
   const byMake = new Map<string, Known[]>();
   for (const model of listed)
@@ -140,9 +155,9 @@ function buildModels(): Known[] {
   for (const { name, words: own } of names) {
     // "Logan MCV" is a Logan, but "C4 Picasso" is no C4.
     const longer = names.some((m) => m.words.length < own.length && startsWith(own, m.words));
-    if (!longer || isOtherCar(name)) add(name);
+    if (!longer || isOtherCar(name)) addModel(models, name);
   }
-  return [...models.values()];
+  return [...models.values()].slice(listed.length).map(({ name }) => name);
 }
 
 const allModels = () => (known ??= buildModels());

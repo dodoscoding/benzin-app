@@ -19,12 +19,13 @@ import { useColors } from '../screens/colors';
 import type { Road } from '../screens/scenes';
 import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
-import { findCar, paint, readFinish, readStance, red, validColor, type Finish } from './garage';
+import { findCar, readFinish, red, validColor, type Finish } from './garage';
 
 import { ColourPicker } from './ColourPicker';
 import { ColourRow } from './ColourRow';
 import { loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 import type { MovingParts } from './movingParts';
+import { paintPhoto } from './paintPhoto';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -191,22 +192,28 @@ export function GarageImage({
   const ready = savedCar && image?.id === id && image.color === color && !!image.stance;
   useEffect(() => {
     if (ready || base?.id !== id) return;
+    let left = false;
+    const show = async () => {
+      if (savedCar) return mainPhoto({ id, color }, base.png, { opening, wanted: () => !left });
+      const { png, stance } = await paintPhoto(base.png, color);
+      return { uri: 'data:image/png;base64,' + png, stance };
+    };
     const timer = setTimeout(() => {
-      try {
-        const photo = savedCar
-          ? mainPhoto({ id, color }, base.png, { opening })
-          : {
-              uri: 'data:image/png;base64,' + paint(base.png, color),
-              stance: road ? (readStance(base.png) ?? usualStance) : undefined,
-            };
-        if (!photo) return;
-        setImage({ id, color, ...photo });
-        fail(false);
-      } catch {
-        fail(true);
-      }
+      show()
+        .then((photo) => {
+          // Another car or colour may have been chosen while this one was painted.
+          if (left || !photo) return;
+          setImage({ id, color, ...photo });
+          fail(false);
+        })
+        .catch(() => {
+          if (!left) fail(true);
+        });
     }, 60);
-    return () => clearTimeout(timer);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
   }, [base, id, color, savedCar, road, opening, ready]);
   const report = useEffectEvent(() => onFailed?.());
   useEffect(() => {

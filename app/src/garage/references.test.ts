@@ -1,7 +1,10 @@
+/// <reference types="node" />
+import { readFileSync, readdirSync } from 'node:fs';
 import { it, expect, vi } from 'vitest';
 import { decode } from 'fast-png';
 import { toByteArray } from 'base64-js';
-import { catalog, loadBase, paint, red, readFinish } from './garage';
+import { catalog, paint, red, readFinish } from './garage';
+import { loadBase } from './loadBase';
 import popular from './popular.json';
 
 it('opens each popular reference offline, recolors bodywork and retains transparency', async () => {
@@ -40,3 +43,13 @@ it('opens each popular reference offline, recolors bodywork and retains transpar
     vi.unstubAllGlobals();
   }
 }, 120000);
+
+it('bundles every picture in the folder under its own name, for the catalog', () => {
+  const code = readFileSync(new URL('./references.ts', import.meta.url), 'utf8');
+  const bundled = [...code.matchAll(/^  '(.+)': \(\) => require\('\.\/references\/\1\.png'\),$/gm)];
+  const ids = bundled.map(([, id]) => id).sort();
+  const files = readdirSync(new URL('./references', import.meta.url));
+  expect(files.map((file) => file.replace('.png', '')).sort()).toEqual(ids);
+  const wanted = catalog.filter(({ png }) => png.startsWith('bundle:')).map(({ id }) => id);
+  expect(wanted.sort()).toEqual(ids);
+});

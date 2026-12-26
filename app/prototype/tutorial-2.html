@@ -77,7 +77,7 @@ function paint(img,hex){const c=make(600,400),g=c.getContext('2d',{willReadFrequ
   // The widget's blue, and the dark shape for B.
   const tint=(fn)=>{const q=make(600,400),h=q.getContext('2d'),e=new ImageData(new Uint8ClampedArray(a),600,400),z=e.data;for(let i=0;i<z.length;i+=4){const l=(z[i]*.3+z[i+1]*.59+z[i+2]*.11)/255,o=fn(l);z[i]=o[0];z[i+1]=o[1];z[i+2]=o[2]}h.putImageData(e,0,0);return q}
   return{c,left:wheel(0,.25),near:wheel(.25,.65),right:wheel(.7,1),roof:topY/400,x0:x0/600,x1:x1/600,blue:tint(l=>{l=Math.pow(l,.62);return[40*l+l*l*150,130*l+l*l*105,255*Math.min(1,l*1.5)]}),dark:tint(l=>[10+l*46,14+l*52,22+l*64])}}
-async function photo(k){if(photos[k])return;const j=await(await fetch(`garage/${CARS[k].f}.json`)).json();photos[k]=paint(await load('data:image/png;base64,'+j.png),CARS[k].c)}
+async function photo(k){if(photos[k])return;photos[k]=paint(await load(`garage/${CARS[k].f}.png`),CARS[k].c)}
 
 /* ---- the car, in the light of where it is ---- */
 const work=make(PW,804),wg=work.getContext('2d')

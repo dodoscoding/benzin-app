@@ -20,9 +20,12 @@ export function checkOdometer(
     .filter((reading, i, all) => reading.time !== all[i + 1]?.time);
   return sorted.slice(1).map((reading, i) => {
     const previous = sorted[i];
-    const recorded = trips
-      .filter((trip) => !trip.notMyCar)
-      .map((trip) => ({ ...trip, distanceKm: kmBetween(trip, previous.time, reading.time) }));
+    const recorded: Trip[] = [];
+    for (const trip of trips) {
+      const distanceKm = trip.notMyCar ? 0 : kmBetween(trip, previous.time, reading.time);
+      // Most trips are of another time, and there may be years of them.
+      if (distanceKm !== 0) recorded.push({ ...trip, distanceKm });
+    }
     const recordedKm = recorded.reduce((km, trip) => km + trip.distanceKm, 0);
     const missingKm = reading.km - previous.km - recordedKm;
     if (missingKm <= 0) {
