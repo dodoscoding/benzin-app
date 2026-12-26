@@ -33,7 +33,9 @@ export function TurningWheel({
   /** How far it turns in a 60th of a second. */
   sweep: number;
 }) {
-  return (Math.abs(sweep) > FAST ? BLUR : BLUR.slice(0, 1)).map((copy) => (
+  // The copies stay when the wheel is slow, so that no picture is decoded again.
+  const fast = Math.abs(sweep) > FAST;
+  return BLUR.map((copy) => (
     <View
       key={copy.back}
       pointerEvents="none"
@@ -45,7 +47,7 @@ export function TurningWheel({
         height: 2 * r,
         borderRadius: r,
         overflow: 'hidden',
-        opacity: copy.opacity,
+        opacity: fast || copy.back === 0 ? copy.opacity : 0,
         transform: [
           { rotate: turn + 'rad' },
           { scaleX },

@@ -185,7 +185,7 @@ const Pool = memo(function Pool({
 });
 
 /** A fade into one colour, from the top down. */
-const Fade = memo(function Fade({
+export const Fade = memo(function Fade({
   color,
   from,
   to,
@@ -342,12 +342,13 @@ export function RoadScene({
           <Path
             d={paths.dashes}
             fill={blend([255, 214, 170], [165, 185, 230], night)}
-            opacity={0.62 - 0.32 * speed}
+            // Not opacity, which draws each path into a layer of its own.
+            fillOpacity={0.62 - 0.32 * speed}
           />
           <Path
             d={paths.posts}
             fill={night > 0.5 ? '#101a2c' : '#3a202c'}
-            opacity={0.95 - 0.5 * speed}
+            fillOpacity={0.95 - 0.5 * speed}
           />
           {!!paths.streaks && (
             <Path
@@ -355,12 +356,13 @@ export function RoadScene({
               stroke={night > 0.5 ? '#aac3ff' : '#ffcda5'}
               strokeWidth={2.5}
               strokeLinecap="round"
-              opacity={0.14 * speed}
+              fill="none"
+              strokeOpacity={0.14 * speed}
             />
           )}
           {speed * night > 0 &&
             paths.lights.map(({ d, color, opacity }, i) => (
-              <Path key={i} d={d} fill={color} opacity={opacity * speed * night} />
+              <Path key={i} d={d} fill={color} fillOpacity={opacity * speed * night} />
             ))}
         </Svg>
         {lit > 0 && (
@@ -381,7 +383,7 @@ export function RoadScene({
             opacity={still ? lit : 1}
           />
         ))}
-        {litres && <PumpDisplay view={view} litres={litres} mirrored={mirrored} {...size} />}
+        {litres && <PumpDisplay view={view} litres={litres} mirrored={mirrored} unit={unit} />}
         {lamps && (
           <View style={[s.over, { opacity: lampsAt(progress) }]}>
             <Pool x={glow.x} y={glow.y} rx={460} ry={60} color="#e1eeff" alpha={0.3} {...size} />
@@ -439,23 +441,29 @@ function PumpDisplay({
   view,
   litres,
   mirrored,
-  width,
-  height,
+  unit,
 }: {
   view: Camera;
   litres: string;
   /** The scene is turned around, but its text must not be. */
   mirrored: boolean;
-  width: number;
-  height: number;
+  /** Points for one pixel of the picture. */
+  unit: number;
 }) {
   const at = pumpDisplay(view);
+  // Only as large as the display, with room for a long number.
+  const box = {
+    x: at.x - at.height,
+    y: at.y - at.height,
+    width: at.width + 2 * at.height,
+    height: at.height,
+  };
   return (
     <Svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${PICTURE.width} ${PICTURE.height}`}
-      style={s.over}
+      width={box.width * unit}
+      height={box.height * unit}
+      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+      style={{ position: 'absolute', left: box.x * unit, top: box.y * unit }}
     >
       <Text
         x={0}
@@ -482,12 +490,15 @@ const Glows = memo(function Glows({
   width,
   height,
   flash,
+  rough,
 }: {
   at: Point[];
   width: number;
   height: number;
   /** The wider light of one flash. */
   flash?: boolean;
+  /** The places aren't exact, so there is no bright core to give them away. */
+  rough?: boolean;
 }) {
   // The light's sizes are in pixels of a road picture.
   const unit = width / PICTURE.width;
@@ -508,7 +519,7 @@ const Glows = memo(function Glows({
           : [
               { fill: 'url(#beam)', r: 150 },
               { fill: 'url(#core)', r: 46 },
-            ]
+            ].slice(0, rough ? 1 : 2)
         ).map(({ fill, r }) => (
           <Ellipse
             key={i + fill}
@@ -649,7 +660,7 @@ export function RoadCar({
       </StandingCar>
       <View ref={picture} collapsable={false} pointerEvents="none" style={[s.over, box, s.light]}>
         <View style={{ opacity: lampsAt(progress) }}>
-          <Glows at={lamps} width={w} height={h} />
+          <Glows at={lamps} width={w} height={h} rough={parts?.rough} />
         </View>
         <Animated.View style={[s.over, { opacity: flash }]}>
           <Glows at={lamps} width={w} height={h} flash />
