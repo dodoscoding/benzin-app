@@ -1,6 +1,6 @@
 # Tutorial redesign
 
-Status: agreed in a design interview, not implemented yet. The look is A (Yol) of the [prototype](../../../app/prototype/tutorial.html): a road seen from the side. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
+Status: implemented. The look is A (Yol) of the [prototype](../../../app/prototype/tutorial.html): a road seen from the side. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
 
 ## Goal
 
