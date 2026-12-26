@@ -7,6 +7,19 @@ import { allModels, enginesOf, NEAR_YEARS, pictureFor } from './carFinder';
 const FIRST_YEAR = 2005;
 /** Most cars on the road in Cyprus are from around this year, so photos near it come first. */
 const COMMON_YEAR = 2014;
+/**
+ * The last year of models that ended. The fuel list has no end for them, and a photo of a later year
+ * would be of a car that was never made. The last three go on as Yaris, Mazda 2 and Mazda 3.
+ */
+const LAST_YEARS: Record<string, number> = {
+  'Toyota Auris': 2019,
+  'Toyota Avensis': 2018,
+  'Ford Focus': 2025,
+  'Mazda 6': 2025,
+  'Toyota Vitz': 2020,
+  'Mazda Demio': 2019,
+  'Mazda Axela': 2019,
+};
 
 export type MissingPhoto = { name: string; year: number; kktc: boolean };
 
@@ -32,7 +45,7 @@ export function missingPhotos(now = new Date().getFullYear()): MissingPhoto[] {
   const missing: (MissingPhoto & { group: number })[] = [];
   for (const { name, common } of allModels()) {
     const years: number[] = [];
-    for (let year = FIRST_YEAR; year <= now; year++)
+    for (let year = FIRST_YEAR; year <= Math.min(now, LAST_YEARS[name] ?? now); year++)
       if (!pictureFor(name, year).use && enginesOf(name, year).length) years.push(year);
     const kktc = local.has(name);
     const group = localOrder.includes(name) ? 0 : kktc ? 1 : common ? 2 : 3;

@@ -1,6 +1,6 @@
 # Garaj
 
-Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi ve boyama cihazda çalışır. Yedi hazır rengin yanında **Başka ton** ile renk karesinden ve ton çubuğundan istenen renk seçilir. Araç parmak kalkınca boyanır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir. Ford Transit kasası henüz doğrulanmadı.
+Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi ve boyama cihazda çalışır. Yedi hazır rengin yanında **Başka ton** ile renk karesinden ve ton çubuğundan istenen renk seçilir. Araç parmak kalkınca boyanır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir.
 
 **Görseli seç** ile forma dönün. **Kaydet** seçili araç kimliğini ve rengini SQLite'a yazar. **Vazgeç** kayıtlı seçimi değiştirmez. Ana ekrandan **Araç bilgileri · Garaj** ile forma dönülür. Örnek ekranlar genel kasa görsellerini kullanır.
 
@@ -30,7 +30,9 @@ Uygulama varsayılan olarak `app/src/garage/catalog.json` içindeki `png` adresi
 
 ## Eksik fotoğraflar
 
-`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak bitince durur. Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Görselleri yapay zekâ çizdiği için her yeni fotoğrafa kaydetmeden önce bakın.
+`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak (100) bitince durur. `--paid` eklenirse hesaptaki krediyi de harcar (görsel başına 0,02 €). Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Yeni e-posta onaylanana kadar yalnızca 10 görsel verilir.
+
+Görselleri yapay zekâ çizdiği için her yeni fotoğrafa kaydetmeden önce bakın: dosyalar Git dışındaki `garage-assets` klasörüne iner, `garage-assets/new.html` hepsini adlarıyla gösterir. Yanlış aracın satırını `catalog.json` dosyasından silin. Kasa yanlışsa `car-photos.mjs` içindeki `VARIANTS` listesine ekleyip yeniden isteyin.
 
 ## Test
 

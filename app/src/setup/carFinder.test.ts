@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anyPicture,
   bodyGuess,
   enginesOf,
   findModels,
-  pictureFor,
   readListedModels,
   typicalValues,
   yearsOf,
@@ -241,39 +239,6 @@ describe('typical values', () => {
   });
 });
 
-describe('picture', () => {
-  it('is a photo from at most three years away', () => {
-    expect(pictureFor('Toyota Vitz', 2018)).toEqual({ use: 'toyota-vitz-2018' });
-    expect(pictureFor('Volkswagen Golf', 2014)).toEqual({ use: 'volkswagen-golf-2017' });
-    expect(pictureFor('BMW 3 Series', 2008)).toEqual({ use: 'bmw-3-series-e90-2008' });
-    expect(pictureFor('Mercedes-Benz C 180 Coupé', 2012)).toEqual({
-      use: 'mercedes-benz-c-180-coup-2012',
-    });
-  });
-
-  it('is otherwise only offered', () => {
-    expect(pictureFor('Toyota Vitz', 2010)).toEqual({
-      older: { id: 'toyota-vitz-2018', year: 2018 },
-    });
-    expect(pictureFor('Volkswagen Golf', 2012)).toEqual({
-      older: { id: 'volkswagen-golf-2017', year: 2017 },
-    });
-  });
-
-  it('can be nearer by the chosen engine’s label, but never another car’s', () => {
-    const e90 = enginesOf('BMW 3 Series', 2008)[0].label;
-    expect(pictureFor('BMW 3 Series', 2011, e90)).toEqual({ use: 'bmw-3-series-e90-2008' });
-    const yaris = enginesOf('Toyota Vitz', 2014)[0].label;
-    expect(pictureFor('Toyota Vitz', 2014, yaris)).toEqual({
-      older: { id: 'toyota-vitz-2018', year: 2018 },
-    });
-  });
-
-  it('is none for a model without a photo', () => {
-    expect(pictureFor('Dacia Logan', 2012)).toEqual({});
-  });
-});
-
 describe('body type', () => {
   it('is guessed from the model and the engine’s body', () => {
     expect(bodyGuess('Toyota Vitz')).toBe('hatchback');
@@ -304,10 +269,4 @@ describe('body type', () => {
     expect(bodyGuess('Nissan Almera', '', 'NISSAN Almera 4 doors 1.5L')).toBe('sedan');
     expect(bodyGuess('Nissan Patrol', '', 'NISSAN Patrol 5 doors 3.0L')).toBe('suv');
   });
-});
-
-it('shows a photo of the model before the year is known', () => {
-  expect(anyPicture('Toyota Vitz')).toBe('toyota-vitz-2018');
-  expect(anyPicture('BMW 3 Series')).toBe('bmw-3-series-sedan-2023');
-  expect(anyPicture('Opel Vectra')).toBeUndefined();
 });
