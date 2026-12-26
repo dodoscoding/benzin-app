@@ -1,8 +1,14 @@
 # Garaj
 
-Uygulamada **Araç bilgileri → Garajdan görsel seç** ile araç seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi, HEX girişi ve boyama cihazda çalışır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir. Ford Transit kasası henüz doğrulanmadı.
+Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi ve boyama cihazda çalışır. Yedi hazır rengin yanında **Başka ton** ile renk karesinden ve ton çubuğundan istenen renk seçilir. Araç parmak kalkınca boyanır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir. Ford Transit kasası henüz doğrulanmadı.
 
 **Görseli seç** ile forma dönün. **Kaydet** seçili araç kimliğini ve rengini SQLite'a yazar. **Vazgeç** kayıtlı seçimi değiştirmez. Ana ekrandan **Araç bilgileri · Garaj** ile forma dönülür. Örnek ekranlar genel kasa görsellerini kullanır.
+
+## Kurulumda araç görseli
+
+İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, yılı aracın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
+
+İlk adımdaki altı küçük görsel uygulamayla gelir. Telefonda altı fotoğraf boyamak yavaş olduğu için `npm run setup-tiles -w app` bunları kaynak görsellerden uygulamanın boyama koduyla üretir.
 
 ## Açılışta araç görseli
 

@@ -152,3 +152,66 @@ export function mainPhoto(
   save({ id, color, ...photo });
   return photo;
 }
+
+/** `working` settles when the work after loading starts, and stays open if there is none. */
+const preparing = new Map<string, { ready: Promise<Photo | undefined>; working: Promise<void> }>();
+
+/** The saved car's photo that is being made ready, if it is. */
+export const preparingPhoto = ({ id, color }: Finish) => preparing.get(id + ':' + color)?.ready;
+
+/** Loads and paints the saved car's photo, once for all who ask while it is at it. */
+export function preparePhoto(
+  finish: Finish,
+  root: string,
+  {
+    uri,
+    wanted,
+    onWork,
+  }: {
+    /** The source already painted in this colour, so it isn't painted again. */
+    uri?: string;
+    /** Whether the car still has this photo once it is loaded. If not, nothing is saved. */
+    wanted?: () => boolean;
+    /** Called when the loaded photo is about to be worked on, which holds up the JS thread. */
+    onWork?: () => void;
+  } = {},
+): Promise<Photo | undefined> {
+  const key = finish.id + ':' + finish.color;
+  let job = preparing.get(key);
+  if (!job) {
+    let start!: () => void;
+    const working = new Promise<void>((started) => (start = started));
+    const ready = (async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const loaded = await loadPhoto(finish.id, {
+          savedColor: finish.color,
+          root,
+          signal: controller.signal,
+          retry: false,
+          wheels: true,
+        });
+        let work: () => Photo | undefined;
+        if ('uri' in loaded) {
+          const { source, ...saved } = loaded;
+          if (!source) return saved;
+          work = () => addWheels(saved, source);
+        } else {
+          work = () => mainPhoto(finish, loaded.png, { opening: false, wheels: true, uri });
+        }
+        start();
+        // Painting and finding wheels take the JS thread, so the screen is drawn first.
+        await new Promise((drawn) => setTimeout(drawn, 60));
+        return !wanted || wanted() ? work() : undefined;
+      } finally {
+        clearTimeout(timeout);
+        preparing.delete(key);
+      }
+    })();
+    job = { ready, working };
+    preparing.set(key, job);
+  }
+  if (onWork) void job.working.then(onWork);
+  return job.ready;
+}

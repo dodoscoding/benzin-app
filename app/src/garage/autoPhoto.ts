@@ -28,6 +28,9 @@ const OTHER_CARS = new RegExp(
     ')\\b',
 );
 
+/** Whether the name is of a car that is called like another one and is none of its kind. */
+export const isOtherCar = (name: string) => OTHER_CARS.test(normalized(name).trim());
+
 /** Whether the name goes on in the same word or number after so many characters: 323 is no 3. */
 function goesOn(label: string, length: number) {
   let end = 0;
@@ -49,7 +52,7 @@ export function autoPhoto(label: string, year?: number) {
   if (exact) return exact.car;
   const name = label.replace(/peugeot 2008/i, 'Peugeot2008').replace(/\b(?:19|20)\d{2}\b/g, '');
   const query = key(name);
-  if (!query || OTHER_CARS.test(normalized(name).trim())) return;
+  if (!query || isOtherCar(name)) return;
   if (/^bmw(?:1series)?118i.*f40/.test(query)) return photos.find(p => p.full === 'bmw118ihatchbackf40')?.car;
   const matches = photos.filter(({full, model}) =>
     (query.startsWith(full) && !goesOn(spelledOut(name), full.length)) ||

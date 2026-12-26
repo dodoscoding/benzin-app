@@ -21,6 +21,7 @@ import { onQuestionTapped, questionTapWaiting } from './src/stations/notificatio
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
+import { SetupScreen } from './src/setup/SetupScreen';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
 import { Intro } from './src/screens/Intro';
@@ -223,11 +224,11 @@ function Dashboard() {
       </View>
     );
   }
-  // The first car's form stands under the welcome screen's curtain, so both are in one place.
+  // Setup stands under the welcome screen's curtain, so both are in one place.
   if (page === 'welcome' || page === 'setup') {
     return (
       <Intro welcome={page === 'welcome'} onStart={() => setPage('setup')} onTestPage={leave}>
-        {(covered) => <CarForm covered={covered} onTyped={onTyped} onSaved={firstCarSaved} />}
+        {(covered) => <SetupScreen covered={covered} onTyped={onTyped} onSaved={firstCarSaved} />}
       </Intro>
     );
   }
@@ -325,7 +326,7 @@ function Dashboard() {
   if (page === 'fleet')
     return <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
   if (page === 'addCar')
-    return <CarForm adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;
+    return <SetupScreen adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;
   if (page === 'failed')
     return (
       <View style={styles.screen}>

@@ -6,7 +6,7 @@ import { usualStance } from '../screens/stance';
 import { loadBase, paint, readStance } from './garage';
 import { cacheKey, deleteGarage, renderedPhotoKey } from './garageStore';
 import * as detection from './findWheels';
-import { addWheels, loadPhoto, mainPhoto } from './mainPhoto';
+import { addWheels, loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 
 const stored = new Map<string, string>();
 vi.mock('expo-sqlite/kv-store', () => ({
@@ -70,6 +70,19 @@ it('never substitutes the previous car or colour, including on retry and after d
   expect(await loadPhoto(silver.id, { ...options, retry: true })).toHaveProperty('png');
   deleteGarage();
   expect(await loadPhoto(silver.id, options)).toHaveProperty('png');
+});
+
+it('paints a photo once for everyone who asks for it at the same time', async () => {
+  const first = preparePhoto(silver, '');
+  const second = preparePhoto(silver, '');
+  expect(second).toBe(first);
+  expect(preparingPhoto(silver)).toBe(first);
+  expect(preparingPhoto({ ...silver, color: '#225297' })).toBeUndefined();
+  expect(await first).toEqual({
+    uri: 'data:image/png;base64,' + paint(source, silver.color),
+    stance: readStance(source),
+  });
+  expect(preparingPhoto(silver)).toBeUndefined();
 });
 
 /** A car that moving.json doesn't have, shown with the vitz's picture. */
@@ -158,4 +171,64 @@ it('keeps the saved photo and its entry when looking for its wheels fails', () =
   stored.set(renderedPhotoKey, JSON.stringify(old));
   expect(addWheels(old, 'unreadable')).toEqual(old);
   expect(JSON.parse(stored.get(renderedPhotoKey)!)).toEqual(old);
+});
+
+it('prepares a car that moving.json lacks with its wheels, and saves them', async () => {
+  stored.set(sourceKey, unknown.id + ':' + source);
+  const wheels = detection.findWheels(decode(toByteArray(source)), readStance(source)!);
+  expect(await preparePhoto(unknown, '')).toHaveProperty('wheels', wheels);
+  expect(JSON.parse(stored.get(renderedPhotoKey)!)).toHaveProperty('wheels', wheels);
+});
+
+it('completes a photo saved without wheels and leaves its source out', async () => {
+  stored.set(renderedPhotoKey, JSON.stringify(old));
+  stored.set(sourceKey, unknown.id + ':' + source);
+  const wheels = detection.findWheels(decode(toByteArray(source)), usualStance) ?? null;
+  const ready = await preparePhoto(unknown, '');
+  expect(ready).toEqual({ ...old, wheels });
+  expect(await loadPhoto(unknown.id, asked)).toEqual({ ...old, wheels });
+});
+
+it('does not paint again what it is given already painted', async () => {
+  stored.set(sourceKey, unknown.id + ':' + source);
+  const uri = 'data:image/png;base64,iVBORw0KGgoREADY';
+  expect(await preparePhoto(unknown, '', { uri })).toHaveProperty('uri', uri);
+});
+
+it('tells everyone who asks when the work starts, also one who joins later', async () => {
+  const savedBefore: boolean[] = [];
+  const told = () => void savedBefore.push(stored.has(renderedPhotoKey));
+  const late = vi.fn(told);
+  let joined: ReturnType<typeof preparePhoto> | undefined;
+  const first = preparePhoto(silver, '', {
+    onWork: () => {
+      told();
+      joined = preparePhoto(silver, '', { onWork: late });
+    },
+  });
+  const second = vi.fn(told);
+  expect(preparePhoto(silver, '', { onWork: second })).toBe(first);
+  await first;
+  expect(joined).toBe(first);
+  expect(second).toHaveBeenCalledOnce();
+  expect(late).toHaveBeenCalledOnce();
+  // All of them before the painting that holds up the JS thread.
+  expect(savedBefore).toEqual([false, false, false]);
+});
+
+it('does not tell of work for a complete saved photo or a failed load', async () => {
+  const onWork = vi.fn();
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Error('Offline')));
+  await expect(preparePhoto(unknown, '', { onWork })).rejects.toThrow('Offline');
+  vi.unstubAllGlobals();
+  mainPhoto(silver, source, { opening: false });
+  await preparePhoto(silver, '', { onWork });
+  expect(onWork).not.toHaveBeenCalled();
+});
+
+it('saves nothing for a car that is deleted or replaced while its photo loads', async () => {
+  let wanted = true;
+  const ready = preparePhoto(silver, '', { wanted: () => wanted, onWork: () => (wanted = false) });
+  expect(await ready).toBeUndefined();
+  expect(stored.has(renderedPhotoKey)).toBe(false);
 });

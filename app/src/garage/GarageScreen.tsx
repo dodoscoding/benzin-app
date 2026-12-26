@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -9,6 +9,7 @@ import {
   TextInput,
   ScrollView,
   useWindowDimensions,
+  type ImageStyle,
   Pressable,
   SafeAreaView,
   View,
@@ -20,7 +21,9 @@ import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
 import { findCar, paint, readFinish, readStance, red, validColor, type Finish } from './garage';
 
-import { addWheels, loadPhoto, mainPhoto } from './mainPhoto';
+import { ColourPicker } from './ColourPicker';
+import { ColourRow } from './ColourRow';
+import { loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 import type { MovingParts } from './movingParts';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
@@ -48,15 +51,6 @@ function root() {
   const host = bundle.match(/^https?:\/\/[^/]+/i)?.[0];
   return host ? host + '/garage/v1' : '';
 }
-const colors = [
-  ['Siyah', '#17191e'],
-  ['Beyaz', '#f6f5ef'],
-  ['Gümüş', '#a6b0bb'],
-  ['Kırmızı', red],
-  ['Mavi', '#225297'],
-  ['Yeşil', '#145646'],
-  ['Mor', '#7927da'],
-];
 /**
  * The saved car's photo in its finish, for a place that shows something else until it is there:
  * undefined while it loads, 'painting' while the loaded source is worked on (which ends with a photo
@@ -67,62 +61,54 @@ export function useSavedPhoto(finish?: Finish) {
   const [photo, setPhoto] = useState<SavedPhoto | 'painting' | null>();
   useEffect(() => {
     if (!id || !color) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    let painting: ReturnType<typeof setTimeout> | undefined;
     let left = false;
-    // Painting and finding wheels take the JS thread, so the screen is drawn first.
-    const work = (make: () => SavedPhoto | undefined) => {
-      setPhoto('painting');
-      painting = setTimeout(() => {
-        try {
-          setPhoto(make() ?? null);
-        } catch (e) {
-          console.error('Car photo not painted', e);
-          setPhoto(null);
-        }
-      }, 60);
-    };
-    loadPhoto(id, {
-      savedColor: color,
-      root: root(),
-      signal: controller.signal,
-      retry: false,
-      wheels: true,
+    // Leaving stops only the listening: others may be waiting for the same photo.
+    prepare({ id, color }, () => {
+      if (!left) setPhoto('painting');
     })
-      .then((loaded) => {
-        if (controller.signal.aborted) return;
-        if ('uri' in loaded) {
-          const { source, ...saved } = loaded;
-          if (!source) return setPhoto(saved);
-          return work(() => addWheels(saved, source));
-        }
-        work(() => {
-          // The car form has usually just painted it.
-          const uri = recent.get(id + ':' + color);
-          const painted = mainPhoto({ id, color }, loaded.png, {
-            opening: false,
-            wheels: true,
-            uri,
-          });
-          if (painted) recent.set(id + ':' + color, painted.uri);
-          return painted;
-        });
+      .then((ready) => {
+        if (!left) setPhoto(ready ?? null);
       })
       .catch((e) => {
         if (left) return;
-        console.error('Car photo not loaded', e);
+        console.error('Car photo not ready', e);
         setPhoto(null);
-      })
-      .finally(() => clearTimeout(timeout));
+      });
     return () => {
       left = true;
-      controller.abort();
-      clearTimeout(timeout);
-      clearTimeout(painting);
     };
   }, [id, color]);
   return id && color ? photo : null;
+}
+
+/** Has the saved car's photo painted once and keeps it for the screens that show it next. */
+async function prepare(finish: Finish, onWork?: () => void) {
+  const key = finish.id + ':' + finish.color;
+  // The car form has usually just painted it.
+  const ready = await preparePhoto(finish, root(), {
+    uri: recent.get(key),
+    // A slow download may end after the car, its colour or all data is gone.
+    wanted: () => {
+      const saved = savedFinish();
+      return saved?.id === finish.id && saved.color === finish.color;
+    },
+    onWork,
+  });
+  if (ready) recent.set(key, ready.uri);
+  return ready;
+}
+
+/**
+ * Has the saved car's photo ready before the main screen asks for it. Nothing waits for it: when it
+ * fails, the main screen loads the photo itself.
+ */
+export function storePhoto(finish: Finish) {
+  prepare(finish)
+    .then((ready) => {
+      // Not for a car whose picture was changed meanwhile.
+      if (ready && savedFinish()?.id === finish.id) setArtwork(finish, ready.uri);
+    })
+    .catch((e) => console.error('Car photo not ready', e));
 }
 
 // The opening measures the tank below this slot before the photo is ready.
@@ -134,8 +120,18 @@ export function GarageImage({
   opening = false,
   road,
   onMirrored,
+  style,
+  fallback,
+  onFailed,
+  onShown,
 }: {
   finish: Finish;
+  /** The size of a picture that stands on no road. */
+  style?: ImageStyle;
+  /** Takes the place of a photo that can't be loaded. Without it there is a button to try again. */
+  fallback?: ReactNode;
+  onFailed?: () => void;
+  onShown?: () => void;
   /** The saved car on the main screen supplies the widget and the next opening. */
   savedCar?: boolean;
   opening?: boolean;
@@ -165,7 +161,17 @@ export function GarageImage({
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(() => controller.abort(), 15000);
-    loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry })
+    const load = () =>
+      loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry });
+    // The saved car's photo may be on its way already, and is painted only once.
+    const coming = !retry && savedColor ? preparingPhoto({ id, color: savedColor }) : undefined;
+    (coming
+      ? coming.then(
+          (ready) => (ready ? { id, color: savedColor!, ...ready } : load()),
+          load,
+        )
+      : load()
+    )
       .then((photo) => {
         if (!active) return;
         if ('uri' in photo) setImage(photo);
@@ -201,6 +207,14 @@ export function GarageImage({
     }, 60);
     return () => clearTimeout(timer);
   }, [base, id, color, savedCar, road, opening, ready]);
+  const report = useEffectEvent(() => onFailed?.());
+  useEffect(() => {
+    if (failed) report();
+  }, [failed]);
+  const shown = useEffectEvent(() => onShown?.());
+  useEffect(() => {
+    if (image?.id === id) shown();
+  }, [image, id]);
   const stance = image?.stance;
   useEffect(() => {
     if (road && image && stance) onMirrored?.(isMirrored(stance));
@@ -209,6 +223,7 @@ export function GarageImage({
     if (base && !base.cached && image?.id === base.id)
       void storage.setItemAsync(cacheKey + '.' + base.id, base.id + ':' + base.png).catch(() => {});
   }, [base, image?.id]);
+  if (failed && fallback !== undefined) return <>{fallback}</>;
   if (failed)
     return (
       <Button
@@ -221,8 +236,9 @@ export function GarageImage({
         }}
       />
     );
-  if (image?.id !== id || image.color !== color)
-    return <ActivityIndicator style={road ? { height: STANDING_HEIGHT } : plainPhoto} />;
+  // The previous colour stays while the new one is painted.
+  if (image?.id !== id)
+    return <ActivityIndicator style={road ? { height: STANDING_HEIGHT } : [plainPhoto, style]} />;
   if (road)
     return (
       <StandingCar
@@ -240,7 +256,7 @@ export function GarageImage({
       accessibilityLabel={findCar(id)?.name}
       source={{ uri: image.uri }}
       resizeMode="contain"
-      style={plainPhoto}
+      style={[plainPhoto, style]}
       onError={() => fail(true)}
     />
   );
@@ -274,6 +290,7 @@ export function Garage({
   const [query, setQuery] = useState('');
   const [id, choose] = useState(initial?.id);
   const [color, setColor] = useState(initial?.color ?? red);
+  const [picking, setPicking] = useState(false);
   const car = findCar(id);
   const meter = car && 'provider' in car && car.provider === 'Meter';
   const [kktc, setKktc] = useState(false);
@@ -320,7 +337,7 @@ export function Garage({
             <Text style={heading}>
               {car.name} · {car.year}
             </Text>
-            <GarageImage key={id} finish={{ id: car.id, color: validColor(color) ? color : red }} />
+            <GarageImage key={id} finish={{ id: car.id, color }} />
             {car.name === 'Ford Transit' && (
               <Text style={{ color: c.muted }}>Bu aracın kasası doğrulanmadı.</Text>
             )}
@@ -336,61 +353,24 @@ export function Garage({
               Görsel · {meter ? 'Car Image API' : 'CarImagery'}
             </Text>
             <Button title="Başka araç seç" onPress={() => choose(undefined)} />
-            <View
-              style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}
-            >
-              {colors.map(([name, hex]) => (
-                <Pressable
-                  key={hex}
-                  accessibilityRole="radio"
-                  accessibilityLabel={name}
-                  accessibilityState={{ checked: color === hex }}
-                  hitSlop={3}
-                  onPress={() => setColor(hex)}
-                  style={{
-                    padding: 4,
-                    borderRadius: 24,
-                    borderWidth: 2,
-                    borderColor: color === hex ? c.accent : 'transparent',
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: hex,
-                      borderWidth: 1,
-                      borderColor: c.muted,
-                    }}
-                  />
-                </Pressable>
-              ))}
-            </View>
-
-            <Text style={{ color: c.text }}>Özel renk · HEX</Text>
-            <TextInput
-              style={input}
-              accessibilityLabel="Özel renk"
-              autoCapitalize="none"
-              autoCorrect={false}
-              selectTextOnFocus
-              maxLength={7}
-              value={color}
-              onChangeText={(v) => setColor(v.toLowerCase())}
-            />
+            <ColourRow color={color} onChange={setColor} onOther={() => setPicking(true)} />
+            {picking && (
+              <ColourPicker
+                color={color}
+                car={(painted) => (
+                  <GarageImage key={car.id} finish={{ id: car.id, color: painted }} />
+                )}
+                onCancel={() => setPicking(false)}
+                onDone={(chosen) => {
+                  setColor(chosen);
+                  setPicking(false);
+                }}
+              />
+            )}
             <Text style={{ color: c.muted }}>
-              {!validColor(color)
-                ? 'Örnek renk kodu #225297'
-                : color === red
-                  ? 'Ön çapraz'
-                  : 'Yaklaşık renk · Telefonda oluşturuldu'}
+              {color === red ? 'Ön çapraz' : 'Yaklaşık renk · Telefonda oluşturuldu'}
             </Text>
-            <Button
-              disabled={!validColor(color)}
-              title="Görseli seç"
-              onPress={() => onSave({ id: car.id, color })}
-            />
+            <Button title="Görseli seç" onPress={() => onSave({ id: car.id, color })} />
           </>
         ) : choice ? (
           <>
