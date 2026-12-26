@@ -2,8 +2,9 @@
  * BMW CarData for a driver's own car, with the client ID that the driver creates on BMW's site.
  * Everything goes straight from the phone to BMW. MINI shares this service.
  */
-import { WHEELS, type Axles, type Wheel } from '../weather/advice';
-import { carFuel, json, LinkError, type CarFuel } from './http';
+import { WHEELS, type Wheel } from '../weather/advice';
+import { carFuel, json, LinkError, type CarData, type CarTyres } from './http';
+import type { Proof } from './proof';
 
 const OAUTH = 'https://customer.bmwgroup.com/gcdm/oauth/';
 const API = 'https://api-cardata.bmwgroup.com/customers/';
@@ -22,7 +23,6 @@ const TYRES = WHEELS.flatMap((wheel) => [
 ]);
 const RETRY = 'BMW bağlantısı geçersiz. Hesabı yeniden bağla.';
 
-export type Proof = { verifier: string; challenge: string };
 export type Tokens = { access: string; refresh: string };
 
 export const isClientId = (id: string) => /^[a-zA-Z0-9_-]{8,128}$/.test(id);
@@ -120,10 +120,6 @@ async function container(access: string, technicalDescriptors: string[]): Promis
  */
 export const createContainer = (access: string): Promise<string> =>
   container(access, [FUEL, ...TYRES]).catch(() => container(access, [FUEL]));
-
-/** Pressures in bar, with the time of the oldest of the four. */
-export type CarTyres = { time: number; pressures: Record<Wheel, number>; target?: Axles };
-export type CarData = { fuel: CarFuel | null; tyres: CarTyres | null };
 
 type Item = { value?: unknown; unit?: unknown; timestamp?: unknown };
 

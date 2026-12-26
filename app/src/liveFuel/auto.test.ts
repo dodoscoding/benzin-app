@@ -22,7 +22,11 @@ vi.mock('../carLink/stored', () => ({ readLink: async () => link }));
 const readBmwCar = vi.fn(async () => ({ fuel: null, tyres: null }));
 vi.mock('../carLink/read', () => ({ readBmwCar, saveCarData: () => 'ok' }));
 
-const { autoRead, BMW_EVERY, OBD_EVERY } = await import('./auto');
+let account: object | null = null;
+const readAccountData = vi.fn(async () => ({ fuel: null, tyres: null }));
+vi.mock('../carLink/accounts', () => ({ readAccount: async () => account, readAccountData }));
+
+const { autoRead, ACCOUNT_EVERY, OBD_EVERY } = await import('./auto');
 const { forgetAdapter, lastRead, rememberAdapter } = await import('./store');
 
 beforeEach(() => {
@@ -31,6 +35,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000_000 });
   active = 1;
   link = null;
+  account = null;
 });
 
 it('reads nothing that the driver has not set up', async () => {
@@ -75,8 +80,19 @@ it('asks BMW at most every half hour, also after a failure', async () => {
   await autoRead();
   await autoRead();
   expect(readBmwCar).toHaveBeenCalledOnce();
-  vi.advanceTimersByTime(BMW_EVERY);
+  vi.advanceTimersByTime(ACCOUNT_EVERY);
   await autoRead();
   expect(readBmwCar).toHaveBeenCalledTimes(2);
   expect(lastRead('bmw')).toMatchObject({ ok: true, text: 'ok' });
+});
+
+it('reads another maker’s account for the active car, on its own clock', async () => {
+  account = { api: 'pleos' };
+  await autoRead();
+  await autoRead();
+  expect(readAccountData).toHaveBeenCalledOnce();
+  expect(readAccountData).toHaveBeenCalledWith(1);
+  active = 2;
+  await autoRead();
+  expect(readAccountData).toHaveBeenLastCalledWith(2);
 });

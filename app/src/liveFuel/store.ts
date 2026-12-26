@@ -1,6 +1,6 @@
 import storage from 'expo-sqlite/kv-store';
 
-export type Source = 'obd' | 'bmw';
+export type Source = 'obd' | 'bmw' | 'account';
 /** How the last automatic reading from a source went, for the car it was for. */
 export type Last = { time: number; carId: number; ok: boolean; text: string };
 export type Adapter = { id: string; carId: number };
@@ -28,4 +28,5 @@ export const saveLastRead = (source: Source, value: Last) => write(last(source),
 export function forgetLiveFuel() {
   forgetAdapter();
   storage.removeItemSync(last('bmw'));
+  storage.removeItemSync(last('account'));
 }

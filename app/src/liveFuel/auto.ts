@@ -1,6 +1,7 @@
 /** Reads the car's fuel when the app opens, from what the driver has already set up. */
 import { readBmwCar, saveCarData } from '../carLink/read';
-import { LinkError } from '../carLink/http';
+import { readAccount, readAccountData } from '../carLink/accounts';
+import { LinkError, type CarData } from '../carLink/http';
 import { CAR_ACCOUNTS } from '../carLink/reading';
 import { readLink } from '../carLink/stored';
 import { fleet } from '../db/fleet';
@@ -9,8 +10,8 @@ import { readAdapter } from '../obd/session';
 import { lastRead, rememberedAdapter, saveLastRead } from './store';
 
 export const OBD_EVERY = 10 * 60_000;
-/** BMW allows 50 requests a day, so this leaves some for the button. */
-export const BMW_EVERY = 30 * 60_000;
+/** BMW allows 50 requests a day, so this leaves some for the button. The others allow more. */
+export const ACCOUNT_EVERY = 30 * 60_000;
 
 /** Whether a reading of this car was made or tried less than `every` ago. */
 const recent = (last: ReturnType<typeof lastRead>, carId: number, every: number) =>
@@ -35,27 +36,36 @@ async function fromAdapter() {
   }
 }
 
-async function fromBmw() {
-  if (!CAR_ACCOUNTS) return;
-  const link = await readLink();
-  if (!link || link.carId !== fleet().active) return;
-  if (recent(lastRead('bmw'), link.carId, BMW_EVERY)) return;
+async function fromMaker(source: 'bmw' | 'account', carId: number, read: () => Promise<CarData>) {
+  if (recent(lastRead(source), carId, ACCOUNT_EVERY)) return;
   const done = (ok: boolean, text: string) =>
-    saveLastRead('bmw', { time: Date.now(), carId: link.carId, ok, text });
+    saveLastRead(source, { time: Date.now(), carId, ok, text });
   // Noted before asking, so that a failing link doesn't use up the day's requests.
   done(false, 'Okunuyor…');
   try {
-    const data = await readBmwCar();
-    if (fleet().active === link.carId) done(true, saveCarData(data, link.carId));
+    const data = await read();
+    if (fleet().active === carId) done(true, saveCarData(data, carId));
   } catch (error) {
     done(false, error instanceof LinkError ? error.message : 'Bağlantı kurulamadı.');
   }
 }
 
+async function fromBmw() {
+  if (!CAR_ACCOUNTS) return;
+  const link = await readLink();
+  if (link?.carId === fleet().active) await fromMaker('bmw', link.carId, readBmwCar);
+}
+
+async function fromAccount() {
+  if (!CAR_ACCOUNTS) return;
+  const carId = fleet().active;
+  if (await readAccount(carId)) await fromMaker('account', carId, () => readAccountData(carId));
+}
+
 /** Never fails: a problem is kept for the card of its source to show. */
 export async function autoRead(): Promise<void> {
   await Promise.all(
-    [fromAdapter, fromBmw].map((read) =>
+    [fromAdapter, fromBmw, fromAccount].map((read) =>
       read().catch((error) => console.warn('Automatic fuel reading', error)),
     ),
   );

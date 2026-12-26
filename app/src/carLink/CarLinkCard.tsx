@@ -1,42 +1,33 @@
-import {
-  CryptoDigestAlgorithm,
-  CryptoEncoding,
-  digestStringAsync,
-  getRandomBytes,
-} from 'expo-crypto';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { fleet } from '../db/fleet';
 import { readHistory } from '../db/history';
 import { lastRead } from '../liveFuel/store';
 import { useColors } from '../screens/colors';
+import { AccountSection, type AccountApi } from './AccountSection';
 import * as bmw from './bmw';
 import { BRANDS } from './brands';
 import { garageBrands } from './garageBrands';
 import { LinkError } from './http';
-import { readBmwCar, saveCarData, saveCarFuel } from './read';
+import { newProof, type Proof } from './proof';
+import { readBmwCar, saveCarData } from './read';
 import { CAR_ACCOUNTS } from './reading';
 import { forgetLink, readLink, saveLink, type BmwLink } from './stored';
-import { volvoFuel } from './volvo';
 
 export { CAR_ACCOUNTS };
 
-const base64url = (text: string) => text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-async function newProof(): Promise<bmw.Proof> {
-  const verifier = Array.from(getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join('');
-  const hash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier, {
-    encoding: CryptoEncoding.BASE64,
-  });
-  return { verifier, challenge: base64url(hash) };
-}
+const ACCOUNTS: { api: AccountApi; name: string }[] = [
+  { api: 'hyundai', name: 'Hyundai' },
+  { api: 'kia', name: 'Kia' },
+  { api: 'volvo', name: 'Volvo' },
+];
 
 type Login = {
   clientId: string;
   deviceCode: string;
   code: string;
   url: string;
-  proof: bmw.Proof;
+  proof: Proof;
   /** Once approved. BMW takes the code only once, so a later step that failed goes on from here. */
   tokens?: bmw.Tokens;
 };
@@ -55,8 +46,6 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
     carId: number;
   }>();
   const [clientId, setClientId] = useState('');
-  const [volvoKey, setVolvoKey] = useState('');
-  const [volvoToken, setVolvoToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const car = readHistory()?.car;
@@ -253,27 +242,20 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
         </>
       )}
 
-      {has('volvo') && (
-        <>
-          <Text style={heading}>Volvo (geliştirici testi)</Text>
-          {usable('volvo') ? (
-            <>
-              {field('VCC API anahtarı', volvoKey, setVolvoKey)}
-              {field('Test access token', volvoToken, setVolvoToken)}
-              {action('volvo', 'Yakıtı Volvo’dan al', () =>
-                run(async () => {
-                  const id = fleet().active;
-                  const value = await volvoFuel(volvoKey.trim(), volvoToken.trim());
-                  if (fleet().active !== id) throw new LinkError('Aktif araç değişti.');
-                  setStatus(saveCarFuel(value));
-                }),
-              )}
-            </>
+      {ACCOUNTS.filter(({ api }) => has(api)).map(({ api, name }) => (
+        <Fragment key={api}>
+          <Text style={heading}>{name}</Text>
+          {usable(api) ? (
+            <AccountSection
+              key={fleet().active}
+              {...{ api, busy, run, action, field }}
+              say={setStatus}
+            />
           ) : (
-            <Text style={detail}>Okumak için önce Volvo aracını aktif araç yap.</Text>
+            <Text style={detail}>Bağlamak için önce {name} aracını aktif araç yap.</Text>
           )}
-        </>
-      )}
+        </Fragment>
+      ))}
 
       {others.map((other) => (
         <View key={other.key} style={{ gap: 2 }}>

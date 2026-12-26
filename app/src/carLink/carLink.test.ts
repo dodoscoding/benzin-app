@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bmw from './bmw';
 import { levelFrom } from './reading';
-import { volvoFuel } from './volvo';
+import { pleosCars, pleosData } from './pleos';
+import { finishVolvoLogin, volvoCars, volvoCode, volvoData, volvoLoginUrl } from './volvo';
 
 const AT = '2026-12-20T10:00:00Z';
 const proof = { verifier: 'verifier', challenge: 'challenge' };
@@ -101,13 +102,79 @@ describe('BMW', () => {
   });
 });
 
-it('reads Volvo’s first car', async () => {
-  const send = server(
-    { data: [{ vin: 'VIN1' }] },
-    { data: { fuelAmount: { value: 40, unit: 'l', timestamp: AT } } },
-  );
-  expect(await volvoFuel('key', 'token')).toEqual({ litres: 40, time: Date.parse(AT) });
-  expect(send.mock.calls[1]![0]).toContain('/VIN1/fuel');
+describe('Volvo', () => {
+  const keys = { apiKey: 'key', clientId: 'id', secret: 's' };
+
+  it('takes the code only from the address of its own sign-in', () => {
+    const url = volvoLoginUrl('id', 'mine', proof);
+    expect(url).toContain('state=mine');
+    expect(url).not.toContain('verifier');
+    expect(volvoCode(' https://localhost/fuellog?state=mine&code=a%2Fb ', 'mine')).toBe('a/b');
+    expect(() => volvoCode('https://localhost/fuellog?state=other&code=a', 'mine')).toThrow();
+    expect(() => volvoCode('https://localhost/fuellog', 'mine')).toThrow();
+  });
+
+  it('signs in and reads the litres of a car', async () => {
+    const send = server(
+      { access_token: 'a', refresh_token: 'r' },
+      { data: [{ vin: 'VIN1' }] },
+      { data: { fuelAmount: { value: 40, unit: 'l', timestamp: AT } } },
+    );
+    expect(await finishVolvoLogin(keys, 'code', proof)).toEqual({ access: 'a', refresh: 'r' });
+    expect(send.mock.calls[0]![1]!.body).toContain('code_verifier=verifier');
+    expect(await volvoCars('key', 'a')).toEqual(['VIN1']);
+    expect(await volvoData('key', 'a', 'VIN1')).toEqual({
+      fuel: { litres: 40, time: Date.parse(AT) },
+      tyres: null,
+    });
+  });
+});
+
+describe('Hyundai and Kia', () => {
+  const keys = { brand: 'kia' as const, clientId: 'id', secret: 's' };
+  const token = { data: { accessToken: 'a' } };
+  const status = (unit: string, value: number) => ({
+    data: { timestamp: AT, tire: [0, 1].map(() => ({ left: value, right: value, unit })) },
+  });
+
+  it('lists the cars of the key', async () => {
+    const send = server(token, { data: [{ vin: 'V', nickname: 'Kızıl' }] });
+    expect(await pleosCars(keys)).toEqual([{ vin: 'V', name: 'Kızıl' }]);
+    expect(send.mock.calls[1]![1]!.headers).toMatchObject({ Brand: 'kia' });
+  });
+
+  it('reads the level and the tyres in each unit', async () => {
+    for (const [unit, value, bar] of [
+      ['psi', 36, 2.48],
+      ['kpa', 50, 2.5],
+      ['bar', 24, 2.4],
+    ] as const) {
+      server(token, { data: { timestamp: AT, engine: { fuelLevel: 62 } } }, status(unit, value));
+      const { fuel, tyres } = await pleosData(keys, 'V');
+      expect(fuel).toEqual({ level: 0.62, time: Date.parse(AT) });
+      expect(tyres!.pressures.rearRight).toBeCloseTo(bar, 2);
+    }
+  });
+
+  it('takes neither an unknown level nor an invalid pressure for a value', async () => {
+    const engine = (fuelLevel: number | null) => ({
+      data: { timestamp: AT, engine: { fuelLevel } },
+    });
+    server(token, engine(50), status('psi', 255));
+    expect((await pleosData(keys, 'V')).tyres).toBeNull();
+    for (const level of [null, 0]) {
+      server(token, engine(level), status('psi', 255));
+      await expect(pleosData(keys, 'V')).rejects.toThrow(/bildirmiyor/);
+    }
+  });
+
+  it('keeps one of the two when the other fails', async () => {
+    server(token, 500, status('bar', 24));
+    expect(await pleosData(keys, 'V')).toMatchObject({
+      fuel: null,
+      tyres: { time: Date.parse(AT) },
+    });
+  });
 });
 
 describe('levelFrom', () => {
@@ -119,5 +186,6 @@ describe('levelFrom', () => {
     expect(reading).toEqual({ time: report.time, level: 0.5 });
     expect(levelFrom(report, 60, [reading], now)).toBeNull();
     expect(levelFrom(report, 25, [], now)!.level).toBe(1);
+    expect(levelFrom({ level: 0.3, time: report.time }, 60, [], now)!.level).toBe(0.3);
   });
 });
