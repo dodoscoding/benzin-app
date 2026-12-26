@@ -99,7 +99,6 @@ export function FuelDial({ fuel, tankLitres }: { fuel: Fuel | null; tankLitres: 
                 fontWeight: '600',
                 color: fuel.lowFuel ? color : c.text,
                 letterSpacing: -2,
-                transform: [{ scaleX: 1.16 }],
                 fontVariant: ['tabular-nums'],
               }}
             >
