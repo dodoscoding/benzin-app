@@ -2,6 +2,7 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { useColors } from './colors';
 import { sceneImages } from './SceneBackground';
 import { SCENE_NAMES, SCENES, type Scene } from './scenes';
+import { t } from '../i18n';
 
 export function ScenePicker({
   scene,
@@ -18,7 +19,7 @@ export function ScenePicker({
       <View style={s.overlay}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kapat"
+          accessibilityLabel={t('Kapat')}
           onPress={close}
           style={StyleSheet.absoluteFill}
         />
@@ -29,10 +30,10 @@ export function ScenePicker({
         >
           <View style={s.head}>
             <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-              Tema seç
+              {t('Tema seç')}
             </Text>
             <Pressable accessibilityRole="button" onPress={close} style={s.done}>
-              <Text style={[s.name, { color: c.accent }]}>Bitti</Text>
+              <Text style={[s.name, { color: c.accent }]}>{t('Bitti')}</Text>
             </Pressable>
           </View>
           <ScrollView
@@ -46,7 +47,7 @@ export function ScenePicker({
                 <Pressable
                   key={item}
                   accessibilityRole="radio"
-                  accessibilityLabel={SCENE_NAMES[item]}
+                  accessibilityLabel={t(SCENE_NAMES[item])}
                   accessibilityState={{ checked: chosen }}
                   onPress={() => onChange(item)}
                   style={{ gap: 8 }}
@@ -59,7 +60,7 @@ export function ScenePicker({
                     </View>
                   </View>
                   <Text style={[s.name, { color: chosen ? c.accent : c.text }]}>
-                    {SCENE_NAMES[item]}
+                    {t(SCENE_NAMES[item])}
                   </Text>
                 </Pressable>
               );

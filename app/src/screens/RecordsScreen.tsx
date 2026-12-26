@@ -6,6 +6,7 @@ import { date, clock, number } from './trips';
 import { EntrySheet } from './EntrySheet';
 import { useColors } from './colors';
 import { records, type RecordItem } from './records';
+import { locale, t } from '../i18n';
 
 export function RecordsScreen({ back }: { back: () => void }) {
   const c = useColors();
@@ -16,21 +17,20 @@ export function RecordsScreen({ back }: { back: () => void }) {
   function remove(item: RecordItem) {
     askingToDelete();
     Alert.alert(
-      'Kaydı sil?',
-      date(item.time) +
-        ' · ' +
-        clock(item.time) +
-        ' tarihli kayıt silinecek. Tahminler yeniden hesaplanacak. Bu işlem geri alınamaz.',
+      t('Kaydı sil?'),
+      t('{when} tarihli kayıt silinecek. Tahminler yeniden hesaplanacak. Bu işlem geri alınamaz.', {
+        when: date(item.time) + ' · ' + clock(item.time),
+      }),
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: t('Vazgeç'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: t('Sil'),
           style: 'destructive',
           onPress: () => {
             try {
               ('litres' in item ? fillUps : odometerReadings).remove(item.id);
             } catch {
-              Alert.alert('Kayıt silinemedi', 'Tekrar dene.');
+              Alert.alert(t('Kayıt silinemedi'), t('Tekrar dene.'));
             }
           },
         },
@@ -49,16 +49,16 @@ export function RecordsScreen({ back }: { back: () => void }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
       <View style={{ paddingHorizontal: 22, gap: 12, flex: 1 }}>
-        {link('‹  Ana ekran', back)}
+        {link('‹  ' + t('Ana ekran'), back)}
         <Text accessibilityRole="header" style={{ color: c.text, fontSize: 26, fontWeight: '700' }}>
-          Kayıt geçmişi
+          {t('Kayıt geçmişi')}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {(
             [
-              ['all', 'Tümü'],
-              ['fill', 'Yakıt'],
-              ['reading', 'Kilometre'],
+              ['all', t('Tümü')],
+              ['fill', t('Yakıt')],
+              ['reading', t('Kilometre')],
             ] as const
           ).map(([key, label]) => (
             <Pressable
@@ -84,7 +84,7 @@ export function RecordsScreen({ back }: { back: () => void }) {
           keyExtractor={(item) => ('litres' in item ? 'f' : 'r') + item.id}
           ListEmptyComponent={
             <Text style={{ color: c.muted, marginTop: 22 }}>
-              Henüz kayıt yok. Ana ekrandan yakıt veya kilometre ekleyebilirsin.
+              {t('Henüz kayıt yok. Ana ekrandan yakıt veya kilometre ekleyebilirsin.')}
             </Text>
           }
           renderItem={({ item }) => (
@@ -104,14 +104,14 @@ export function RecordsScreen({ back }: { back: () => void }) {
               </Text>
               <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>
                 {'litres' in item
-                  ? item.litres.toLocaleString('tr-TR', { maximumFractionDigits: 6 }) +
+                  ? item.litres.toLocaleString(locale(), { maximumFractionDigits: 6 }) +
                     ' L · ' +
-                    (item.full ? 'Dolu depo' : 'Kısmi alım')
+                    (item.full ? t('Dolu depo') : t('Kısmi alım'))
                   : number(item.km) + ' km'}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {link('Düzenle', () => setEdit(item))}
-                {link('Sil', () => remove(item), c.amber)}
+                {link(t('Düzenle'), () => setEdit(item))}
+                {link(t('Sil'), () => remove(item), c.amber)}
               </View>
             </View>
           )}

@@ -25,6 +25,7 @@ import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
 import type { Opening } from './pages';
 import { useColors } from './colors';
+import { t } from '../i18n';
 
 const images = {
   sedan: require('./cars/sedan.png'),
@@ -198,10 +199,11 @@ export function CarScreens({
           onFleet={onFleet}
           fleetNotice={
             waiting
-              ? waiting + ' sürüş için araç seç'
+              ? t('{n} sürüş için araç seç', { n: waiting })
               : riding != null && vehicles && vehicles.length > 1
-                ? 'Sürüş · ' +
-                  (vehicles.find((v) => v.id === riding)?.name ?? 'Park edince araç seç')
+                ? t('Sürüş · {car}', {
+                    car: vehicles.find((v) => v.id === riding)?.name ?? t('Park edince araç seç'),
+                  })
                 : undefined
           }
           onRename={onRename}

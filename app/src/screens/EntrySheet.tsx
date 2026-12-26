@@ -28,6 +28,7 @@ import {
   type Reading,
 } from './entries';
 import { number, date, clock } from './trips';
+import { decimalSign, percentText, t } from '../i18n';
 
 /** As wide as its digits, so that the unit stands right after the number. */
 const digits = (text: string, size: number) =>
@@ -38,7 +39,7 @@ const ENTRY_SIZE = 52;
 const NEARLY_FULL = 0.85;
 const currentTime = () => Date.now();
 /** Nothing entered is an empty field, not a zero. */
-const litreText = (litres: number) => (litres ? String(litres).replace('.', ',') : '');
+const litreText = (litres: number) => (litres ? decimalSign(litres) : '');
 
 type Props = {
   kind: 'fill' | 'reading';
@@ -92,9 +93,7 @@ function EntryForm({
   );
   const c = useColors(),
     fuel = kind === 'fill';
-  const [raw, setRaw] = useState(
-    initialValue === undefined ? '' : String(initialValue).replace('.', ','),
-  );
+  const [raw, setRaw] = useState(initialValue === undefined ? '' : decimalSign(initialValue));
   const [chosenFull, setFull] = useState(startFull);
   /** The end of the tank said that it is full, not the driver. */
   const [pulledFull, setPulledFull] = useState(false);
@@ -105,7 +104,7 @@ function EntryForm({
     ? Math.round(Math.min(1, fuelNow.litres / capacity) * LEVEL_STEPS) / LEVEL_STEPS
     : null;
   const [level, setLevel] = useState(startLevel);
-  const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
+  const label = fuel ? t('Alınan yakıt (L)') : t('Kilometre sayacı');
   /** A finger pulls the fuel, so the form must not scroll. */
   const [pulling, setPulling] = useState(false);
   const litresNow = Math.min(fuelNow?.litres ?? 0, capacity);
@@ -148,7 +147,7 @@ function EntryForm({
     if (level !== null && level === startLevel) return close();
     if (level === null) {
       refused();
-      return setError('Önce yakıtı göstergedeki yere kadar çek.');
+      return setError(t('Önce yakıtı göstergedeki yere kadar çek.'));
     }
     try {
       if (saveLevel!(level)) {
@@ -159,7 +158,7 @@ function EntryForm({
       console.error('Level not saved', e);
     }
     refused();
-    setError('Kaydedilemedi. Tekrar dene.');
+    setError(t('Kaydedilemedi. Tekrar dene.'));
   }
   function submit() {
     if (levelling) return submitLevel();
@@ -177,7 +176,7 @@ function EntryForm({
       const problem = save(result.entry);
       if (problem) {
         refused();
-        setError(MESSAGES[problem]);
+        setError(t(MESSAGES[problem]));
       } else {
         saved();
         close();
@@ -185,12 +184,12 @@ function EntryForm({
     } catch (e) {
       refused();
       console.error('Entry not saved', e);
-      setError('Kaydedilemedi. Tekrar dene.');
+      setError(t('Kaydedilemedi. Tekrar dene.'));
     }
   }
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
-  const total = fuelNow ? String(Math.round(share * capacity * 10) / 10).replace('.', ',') : '';
-  const hint = fuel ? 'Kaç litre aldın?' : 'Kilometreyi yaz';
+  const total = fuelNow ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
+  const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');
   /** Nothing is entered yet: a question stands there instead of a zero. */
   const empty = raw === '';
   const amount = (
@@ -240,15 +239,15 @@ function EntryForm({
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={[s.title, { color: c.text }]}>
               {initialValue !== undefined
-                ? 'Kaydı düzenle'
+                ? t('Kaydı düzenle')
                 : levelling
-                  ? 'Depodaki seviye'
+                  ? t('Depodaki seviye')
                   : fuel
-                    ? 'Yakıt ekle'
-                    : 'Km gir'}
+                    ? t('Yakıt ekle')
+                    : t('Km gir')}
             </Text>
             <Pressable
-              accessibilityLabel="Kapat"
+              accessibilityLabel={t('Kapat')}
               accessibilityRole="button"
               onPress={close}
               style={s.icon}
@@ -259,19 +258,17 @@ function EntryForm({
           {!fuel && (
             <Text style={{ color: c.muted }}>
               {last
-                ? 'Son kayıt ' +
-                  number(last.km) +
-                  ' km · ' +
-                  date(last.time) +
-                  ' ' +
-                  clock(last.time)
-                : 'Henüz kilometre kaydı yok.'}
+                ? t('Son kayıt {km} km · {when}', {
+                    km: number(last.km),
+                    when: date(last.time) + ' ' + clock(last.time),
+                  })
+                : t('Henüz kilometre kaydı yok.')}
             </Text>
           )}
           {levelling ? (
             <View style={{ marginTop: 16 }}>
               <LevelGauge
-                title="Arabanın göstergesi neyi gösteriyor?"
+                title={t('Arabanın göstergesi neyi gösteriyor?')}
                 clearable={false}
                 level={level}
                 tankLitres={capacity}
@@ -305,8 +302,11 @@ function EntryForm({
                         if (down) felt.current = share;
                         setPulling(down);
                       }}
-                      label="Alınan yakıt"
-                      value={`${litreText(litres) || 0} litre eklendi, depoda ${total || 'bilinmiyor'}`}
+                      label={t('Alınan yakıt')}
+                      value={t('{litres} litre eklendi, depoda {total}', {
+                        litres: litreText(litres) || 0,
+                        total: total || t('bilinmiyor'),
+                      })}
                       onStep={(step) =>
                         pull(
                           Math.max(litresNow, Math.min(capacity, share * capacity + step * 0.5)) /
@@ -317,20 +317,22 @@ function EntryForm({
                   </View>
                   <View style={[s.row, s.status]}>
                     {litres === 0 ? (
-                      <Text style={{ color: c.muted }}>Yakıtı sağa çek ya da litreyi yaz</Text>
+                      <Text style={{ color: c.muted }}>
+                        {t('Yakıtı sağa çek ya da litreyi yaz')}
+                      </Text>
                     ) : (
                       fuelNow && (
                         <>
                           <Text style={{ color: c.muted, fontSize: 15 }}>
-                            %{Math.round((litresNow / capacity) * 100)} →{' '}
+                            {percentText(Math.round((litresNow / capacity) * 100))} →{' '}
                             <Text style={[s.strong, { color: c.text }]}>
-                              %{Math.round(share * 100)}
+                              {percentText(Math.round(share * 100))}
                             </Text>
                           </Text>
                           {range && (
                             <Text style={{ color: c.muted, fontSize: 15 }}>
                               <Text style={[s.strong, { color: c.text }]}>~{number(range)} km</Text>{' '}
-                              menzil
+                              {t('menzil')}
                             </Text>
                           )}
                         </>
@@ -338,11 +340,11 @@ function EntryForm({
                     )}
                   </View>
                   <View style={[s.row, { minHeight: 48, justifyContent: 'space-between' }]}>
-                    <Text style={{ color: c.text }}>Depo doldu mu?</Text>
+                    <Text style={{ color: c.text }}>{t('Depo doldu mu?')}</Text>
                     <Segments
                       choices={[
-                        [true, 'Evet'],
-                        [false, 'Hayır'],
+                        [true, t('Evet')],
+                        [false, t('Hayır')],
                       ]}
                       chosen={full}
                       choose={chooseFull}
@@ -359,22 +361,22 @@ function EntryForm({
                 }}
                 style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}
               >
-                <Text style={{ color: c.text }}>Tarih ve saat</Text>
+                <Text style={{ color: c.text }}>{t('Tarih ve saat')}</Text>
                 <Text style={{ color: c.accent }}>
-                  {fields ? 'Şimdiye dön' : 'Şimdi · Değiştir'}
+                  {fields ? t('Şimdiye dön') : t('Şimdi · Değiştir')}
                 </Text>
               </Pressable>
               {fields && (
                 <View style={[s.row, { gap: 12 }]}>
                   {(['day', 'hour'] as const).map((key) => {
                     const day = key === 'day';
-                    const label = day ? 'Tarih' : 'Saat';
+                    const label = day ? t('Tarih') : t('Saat');
                     return (
                       <View key={key} style={{ flex: day ? 1.6 : 1 }}>
                         <Text style={{ color: c.muted }}>{label}</Text>
                         <TextInput
                           accessibilityLabel={label}
-                          placeholder={day ? 'GG.AA.YYYY' : 'SS:DD'}
+                          placeholder={day ? t('GG.AA.YYYY') : t('SS:DD')}
                           placeholderTextColor={c.muted}
                           keyboardType="number-pad"
                           value={fields[key]}
@@ -406,8 +408,8 @@ function EntryForm({
                   }}
                   style={[s.row, { minHeight: 44, justifyContent: 'space-between' }]}
                 >
-                  <Text style={{ color: c.text }}>Depodaki seviye yanlış mı?</Text>
-                  <Text style={{ color: c.accent }}>Düzelt</Text>
+                  <Text style={{ color: c.text }}>{t('Depodaki seviye yanlış mı?')}</Text>
+                  <Text style={{ color: c.accent }}>{t('Düzelt')}</Text>
                 </Pressable>
               )}
             </>
@@ -424,8 +426,8 @@ function EntryForm({
           >
             <Text style={{ fontSize: 17, fontWeight: '600', color: c.bg }}>
               {fuel && !levelling && initialValue === undefined && litres > 0
-                ? `${litreText(litres)} L ekle`
-                : 'Kaydet'}
+                ? t('{litres} L ekle', { litres: litreText(litres) })
+                : t('Kaydet')}
             </Text>
           </Pressable>
         </ScrollView>

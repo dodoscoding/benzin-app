@@ -44,7 +44,7 @@ struct LaterTexts: Decodable {
 struct Entry: TimelineEntry {
   var date = Date()
   var name = "Benzin"
-  var range = "Aracını ekle"
+  var range = ""
   var last = ""
   var fraction: Double?
   var percent = ""
@@ -66,9 +66,9 @@ struct Entry: TimelineEntry {
   var noCar = false
 
   /// Unlike a missing car or unreadable content, which have no fraction either.
-  var levelUnknown: Bool { range == "Seviye gir" }
+  var levelUnknown = false
   /// What the lock screen widgets say in place of the numbers.
-  var request: String { noCar ? "Aracını ekle" : range }
+  var request: String { noCar ? Words.pick("Aracını ekle","Add your car") : range }
 
   /// This entry, and one for every later time at which its texts change.
   var timeline: Timeline<Entry> {
@@ -98,8 +98,8 @@ struct Provider: AppIntentTimelineProvider {
   /// The place in the garage of the car shown while none is chosen. Without one it is the open car.
   var fallbackIndex: Int?
   func placeholder(in context: Context) -> Entry {
-    Entry(name:"Benzin",range:"~420 km",last:"Son sürüş 12 km",
-          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",low:false),line:"Güncelleme 08:40")
+    Entry(name:"Benzin",range:"~420 km",last:Words.pick("Son sürüş 12 km","Last trip 12 km"),
+          fraction:0.59,percent:Words.pick("%59","59%"),gauge:GaugeArtwork(style:"sedan",low:false),line:Words.pick("Güncelleme 08:40","Updated 08:40"))
   }
   func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
     let entry = read(configuration)
@@ -123,14 +123,14 @@ struct Provider: AppIntentTimelineProvider {
     }
     let selected = (configuration.vehicle?.id).flatMap { value in cars.first(where: { $0.id == value })?.id }
     guard let id = selected ?? fallback else {
-      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle",noCar:Vehicle.garageIsEmpty)
+      return Entry(name:"Benzin",range:cars.isEmpty ? Words.openApp : Words.addCar,noCar:Vehicle.garageIsEmpty)
     }
     return readVehicle(id, name:configuration.vehicle?.name)
   }
   func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",showsName:Vehicle.all().count > 1,vehicle:id) }
+      else { return Entry(name:name ?? "Benzin",range:Words.openApp,showsName:Vehicle.all().count > 1,vehicle:id) }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
@@ -142,11 +142,14 @@ struct Provider: AppIntentTimelineProvider {
       car = UIImage(named:body)
     }
     let cropped = car.map(centeredCar)
-    return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "",
+    var entry = Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
                  low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
                  line:d["line"] ?? d["updated"] ?? "",showsName:Vehicle.all().count > 1,
                  label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
+    // A car whose level is known has a fraction.
+    entry.levelUnknown = !(d["body"] ?? "").isEmpty && (d["fraction"] ?? "").isEmpty
+    return entry
   }
 }
 
@@ -272,7 +275,7 @@ struct FuelView: View {
         if !small { Text(entry.name).font(.system(size:15,weight:.semibold)).lineLimit(1) }
         Spacer(minLength:0)
         if entry.fraction == nil {
-          Text(entry.levelUnknown ? "Yakıt seviyesi bilinmiyor" : entry.range)
+          Text(entry.levelUnknown ? Words.pick("Yakıt seviyesi bilinmiyor","Fuel level unknown") : entry.range)
             .font(.system(size:small ? 13 : 15,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
@@ -408,8 +411,8 @@ struct ActiveProvider: TimelineProvider {
     completion(entry().timeline)
   }
   func entry()->Entry {
-    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç",noCar:Vehicle.garageIsEmpty) }
-    guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:"Araç ekle") }
+    guard let id = Provider.openCar() else { return Entry(range:Words.openApp,noCar:Vehicle.garageIsEmpty) }
+    guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:Words.addCar) }
     return Provider().readVehicle(id,name:nil)
   }
 }

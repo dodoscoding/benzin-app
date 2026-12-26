@@ -7,6 +7,7 @@ import { useColors } from '../screens/colors';
 import type { Picture } from './carFinder';
 import { CarPicture } from './Stage';
 import { BodyTypes, Card, Link } from './ui';
+import { t } from '../i18n';
 
 /** The colour of the photo, or the body type that is drawn. */
 export function LookStep({
@@ -45,7 +46,7 @@ export function LookStep({
       {photo && <ColourRow color={color} onChange={onColour} onOther={() => setPicking(true)} />}
       {photo && drawn && (
         <Text style={{ color: c.muted, textAlign: 'center' }}>
-          Fotoğraf şu an yüklenemedi. Yüklenince aracın bu renkte görünecek.
+          {t('Fotoğraf şu an yüklenemedi. Yüklenince aracın bu renkte görünecek.')}
         </Text>
       )}
       {offered && (
@@ -53,11 +54,15 @@ export function LookStep({
           <View>
             <Text style={{ color: c.text }}>
               {older
-                ? `Fotoğraf ${offered.year} modeline ait.`
-                : `${year} modelinin fotoğrafı yok.`}
+                ? t('Fotoğraf {year} modeline ait.', { year: offered.year })
+                : t('{year} modelinin fotoğrafı yok.', { year })}
             </Text>
             <Link
-              label={older ? 'Çizime dön' : `${offered.year} modelinin fotoğrafını kullan`}
+              label={
+                older
+                  ? t('Çizime dön')
+                  : t('{year} modelinin fotoğrafını kullan', { year: offered.year })
+              }
               onPress={() => onOlder(!older)}
             />
           </View>
@@ -65,7 +70,7 @@ export function LookStep({
       )}
       {drawn && (
         <>
-          <Text style={{ color: c.muted }}>Kasa tipi</Text>
+          <Text style={{ color: c.muted }}>{t('Kasa tipi')}</Text>
           <BodyTypes chosen={bodyType} onChange={onBody} />
         </>
       )}

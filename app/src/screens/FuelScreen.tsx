@@ -8,6 +8,7 @@ import { useLocalDay } from './useLocalDay';
 import { fuelDate, fuelPageData, tankPercent } from './fuelPage';
 import type { Fill } from './entries';
 import { number } from './trips';
+import { t } from '../i18n';
 
 type Props = {
   estimate: Estimate;
@@ -27,7 +28,7 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
     <View style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
       <View style={s.header}>
         <Pressable
-          accessibilityLabel="Geri"
+          accessibilityLabel={t('Geri')}
           accessibilityRole="button"
           onPress={back}
           style={s.icon}
@@ -35,7 +36,7 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
           <Icon name="back" color={c.text} size={24} />
         </Pressable>
         <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-          Yakıt
+          {t('Yakıt')}
         </Text>
       </View>
       <FlatList
@@ -48,13 +49,11 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
               accessible={fuel !== null}
               accessibilityLabel={
                 fuel
-                  ? 'Tahmini menzil ' +
-                    number(fuel.rangeKm) +
-                    ' kilometre, depo yüzde ' +
-                    tankPercent(fuel.litres, tankLitres) +
-                    ' dolu, ' +
-                    number(fuel.litres, 1) +
-                    ' litre'
+                  ? t('Tahmini menzil {km} kilometre, depo yüzde {percent} dolu, {litres} litre', {
+                      km: number(fuel.rangeKm),
+                      percent: tankPercent(fuel.litres, tankLitres),
+                      litres: number(fuel.litres, 1),
+                    })
                   : undefined
               }
             >
@@ -62,12 +61,12 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
             </View>
             <View style={s.span}>
               <Text style={[s.title, { fontSize: 19, color: c.text, textAlign: 'center' }]}>
-                {data.span ?? 'Yakıt seviyesi bilinmiyor'}
+                {data.span ?? t('Yakıt seviyesi bilinmiyor')}
               </Text>
               <Text style={[s.small, { color: c.muted, textAlign: 'center' }]}>
                 {fuel
-                  ? 'Gerçek menzil bu aralıkta olabilir'
-                  : 'Menzili görmek için depoyu doldurduğunda yakıt ekle.'}
+                  ? t('Gerçek menzil bu aralıkta olabilir')
+                  : t('Menzili görmek için depoyu doldurduğunda yakıt ekle.')}
               </Text>
               {data.warnings.map((warning) => (
                 <Text
@@ -81,9 +80,9 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
             </View>
             <View style={{ borderTopColor: c.line, borderTopWidth: 1 }}>
               {[
-                ['Şehir içi tüketim', data.city],
-                ['Şehir dışı tüketim', data.highway],
-                ['Son düzeltme', data.correction],
+                [t('Şehir içi tüketim'), data.city],
+                [t('Şehir dışı tüketim'), data.highway],
+                [t('Son düzeltme'), data.correction],
               ].map(([label, value]) => (
                 <View accessible key={label} style={[s.row, s.fact, { borderColor: c.line }]}>
                   <Text style={[s.text, { color: c.text }]}>{label}</Text>
@@ -95,7 +94,7 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
               accessibilityRole="header"
               style={[s.title, { fontSize: 17, marginTop: 22, marginBottom: 4, color: c.text }]}
             >
-              Yakıt alımları
+              {t('Yakıt alımları')}
             </Text>
           </>
         }
@@ -104,7 +103,7 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
             <View>
               <Text style={[s.text, { color: c.text }]}>{fuelDate(item.time, now)}</Text>
               <Text style={[s.small, { color: c.muted }]}>
-                {item.full ? 'Depo doldu' : 'Kısmi alım'}
+                {item.full ? t('Depo doldu') : t('Kısmi alım')}
               </Text>
             </View>
             <Text style={[s.strong, { color: c.text }]}>{number(item.litres, 1)} L</Text>
@@ -112,7 +111,7 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
         )}
         ListEmptyComponent={
           <Text style={[s.text, { color: c.muted, paddingVertical: 12 }]}>
-            Henüz yakıt alımı yok. İlk kaydın için “Yakıt ekle”ye dokun.
+            {t('Henüz yakıt alımı yok. İlk kaydın için “Yakıt ekle”ye dokun.')}
           </Text>
         }
         ListFooterComponent={

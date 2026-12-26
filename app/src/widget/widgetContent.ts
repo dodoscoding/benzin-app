@@ -4,11 +4,12 @@ import { tankPercent } from '../screens/fuelPage';
 import { fuelDisplay, tankDisplay, updateStamp, updateText } from '../screens/main';
 import { number } from '../screens/trips';
 import type { LocationProblem } from '../tracking/locationProblem';
+import { t, type Text } from '../i18n';
 
 /** What the widget is sent while there is no car. */
 export const NO_CAR = { label: 'Aracını eklemek için aç' };
 
-const WARNINGS: Record<LocationProblem, string | undefined> = {
+const WARNINGS: Record<LocationProblem, Text | undefined> = {
   neverAsked: 'Konum kapalı',
   servicesOff: 'Konum kapalı',
   refused: 'Konum kapalı',
@@ -19,8 +20,10 @@ const WARNINGS: Record<LocationProblem, string | undefined> = {
 };
 
 /** What the widget says about a location problem, if anything. */
-export const locationWarning = (problem: LocationProblem | null | undefined) =>
-  problem ? WARNINGS[problem] : undefined;
+export const locationWarning = (problem: LocationProblem | null | undefined) => {
+  const warning = problem && WARNINGS[problem];
+  return warning ? t(warning) : undefined;
+};
 
 /**
  * What the widget says at the time `now`. The widget calculates nothing, so every text is made
@@ -36,16 +39,18 @@ export function widgetContent(history: CarHistory, now: number, warning?: string
   const known = km !== null;
   const warned = known ? warning : undefined;
   const stamp = known ? updateStamp(updatedAt, now) : null;
-  const note = known ? '' : 'Yakıt seviyesi bilinmiyor';
-  const line = warned ?? (stamp ? (low ? 'Az yakıt · ' : 'Güncelleme ') + stamp : note);
+  const note = known ? '' : t('Yakıt seviyesi bilinmiyor');
+  const line =
+    warned ?? (stamp ? t(low ? 'Az yakıt · {stamp}' : 'Güncelleme {stamp}', { stamp }) : note);
   // What is missing is an empty text: the widget's store refuses a null, and with it everything.
   const label = [
     name,
-    !known && 'yakıt seviyesi bilinmiyor',
-    low && 'az yakıt',
-    known && 'tahmini menzil yaklaşık ' + number(km) + ' km',
-    estimate.fuel && 'depo yüzde ' + tankPercent(estimate.fuel.litres, tankLitres) + ' dolu',
-    warned?.toLowerCase() ?? (stamp && 'güncelleme ' + stamp),
+    !known && t('yakıt seviyesi bilinmiyor'),
+    low && t('az yakıt'),
+    known && t('tahmini menzil yaklaşık {km} km', { km: number(km) }),
+    estimate.fuel &&
+      t('depo yüzde {percent} dolu', { percent: tankPercent(estimate.fuel.litres, tankLitres) }),
+    warned?.toLowerCase() ?? (stamp && t('güncelleme {stamp}', { stamp })),
   ];
   return {
     name,

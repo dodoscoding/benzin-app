@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { SafeAreaView, FlatList, Pressable, View, Text, TextInput } from 'react-native';
 import { useColors } from './colors';
 import { findSpecs, type Spec } from './specs';
+import { decimalSign, t } from '../i18n';
 
 export function SpecPicker({
   initial,
@@ -23,22 +24,23 @@ export function SpecPicker({
           onPress={close}
           style={{ minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: c.accent, fontSize: 16 }}>‹ Araç bilgileri</Text>
+          <Text style={{ color: c.accent, fontSize: 16 }}>‹ {t('Araç bilgileri')}</Text>
         </Pressable>
         <Text accessibilityRole="header" style={{ fontSize: 23, fontWeight: '700', color: c.text }}>
-          Yakıt bilgilerini doldur
+          {t('Yakıt bilgilerini doldur')}
         </Text>
         <Text style={{ color: c.muted, lineHeight: 20 }}>
-          Modelini ve motorunu seç. Depo kapasitesi ve tahmini karma tüketim forma aktarılır. Gerçek
-          tüketimin farklı olabilir.
+          {t(
+            'Modelini ve motorunu seç. Depo kapasitesi ve tahmini karma tüketim forma aktarılır. Gerçek tüketimin farklı olabilir.',
+          )}
         </Text>
         <TextInput
-          accessibilityLabel="Model ara"
+          accessibilityLabel={t('Model ara')}
           value={query}
           onChangeText={set}
           clearButtonMode="always"
           autoCorrect={false}
-          placeholder="Örn. C180 Coupé 2012"
+          placeholder={t('Örn. C180 Coupé 2012')}
           placeholderTextColor={c.muted}
           style={{
             fontSize: 17,
@@ -50,10 +52,10 @@ export function SpecPicker({
         />
         <Text style={{ color: c.muted }}>
           {matches.length
-            ? matches.length + ' seçenek · Yıl ve motoru kontrol et'
+            ? t('{n} seçenek · Yıl ve motoru kontrol et', { n: matches.length })
             : query
-              ? 'Eşleşme bulunamadı. Model adını kısalt veya yılı kaldır.'
-              : 'Marka ve model yaz.'}
+              ? t('Eşleşme bulunamadı. Model adını kısalt veya yılı kaldır.')
+              : t('Marka ve model yaz.')}
         </Text>
         <FlatList
           data={matches}
@@ -74,11 +76,11 @@ export function SpecPicker({
               <Text style={{ color: c.text, fontWeight: '600', lineHeight: 21 }}>{s.label}</Text>
               <Text style={{ color: c.muted }}>
                 {s.from}
-                {s.to ? '–' + s.to : ' · başlangıç yılı'}
-                {s.range ? ' · Karma ' + s.range + ' L/100 km' : ''}
+                {s.to ? '–' + s.to : t(' · başlangıç yılı')}
+                {s.range ? t(' · Karma {range} L/100 km', { range: decimalSign(s.range) }) : ''}
               </Text>
               <Text style={{ color: c.accent, fontWeight: '600' }}>
-                {s.tank} L · ~{String(s.average).replace('.', ',')} L/100 km ›
+                {s.tank} L · ~{decimalSign(s.average)} L/100 km ›
               </Text>
             </Pressable>
           )}

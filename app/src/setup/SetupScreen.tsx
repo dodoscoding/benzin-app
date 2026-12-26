@@ -45,6 +45,7 @@ import { saveSetup, type SaveStorage } from './saveSetup';
 import { Stage } from './Stage';
 import { Link } from './ui';
 import { YearStep } from './YearStep';
+import { t } from '../i18n';
 
 const STEPS = [1, 2, 3, 4, 5];
 
@@ -58,12 +59,14 @@ const STORAGE: SaveStorage = {
 
 /** Where the tank size and the consumption on the last step came from. */
 function fuelNote({ manual, engine, model = '' }: Setup) {
-  if (manual) return 'Ruhsatta veya araç kitapçığında yazar.';
-  if (engine === 'none') return 'Bu modelin yakıt bilgisi listede yok. İkisini elle gir.';
+  if (manual) return t('Ruhsatta veya araç kitapçığında yazar.');
+  if (engine === 'none') return t('Bu modelin yakıt bilgisi listede yok. İkisini elle gir.');
   if (engine === 'unknown')
-    return 'Modelin tipik değerleri, tahmini. Uygulama gerçek tüketimini sürdükçe öğrenir.';
+    return t('Modelin tipik değerleri, tahmini. Uygulama gerçek tüketimini sürdükçe öğrenir.');
   const same = sameCar(model);
-  return same ? `${same} verisinden dolduruldu.` : 'Listeden dolduruldu, değiştirebilirsin.';
+  return same
+    ? t('{model} verisinden dolduruldu.', { model: same })
+    : t('Listeden dolduruldu, değiştirebilirsin.');
 }
 
 /** The first car, and every car added later: one question per screen. */
@@ -158,50 +161,56 @@ export function SetupScreen({
       // The question about unusual values outlives the screen, and a widget may have opened another car.
       if (result === 'carChanged') {
         refused();
-        Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+        Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
       } else if (result === 'unusualValues') {
         Alert.alert(
-          'Değerler alışılmadık',
-          `Depo ${fields.tank} L, tüketim ${fields.average} L/100 km. Doğru mu?`,
+          t('Değerler alışılmadık'),
+          t('Depo {tank} L, tüketim {average} L/100 km. Doğru mu?', {
+            tank: fields.tank,
+            average: fields.average,
+          }),
           [
-            { text: 'Düzelt', style: 'cancel' },
-            { text: 'Doğru, kaydet', onPress: () => save(true) },
+            { text: t('Düzelt'), style: 'cancel' },
+            { text: t('Doğru, kaydet'), onPress: () => save(true) },
           ],
         );
       } else if (result === 'levelNotSaved') {
         refused();
-        setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
+        setError(t('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.'));
       } else if (result === 'saved') {
         saved();
         onSaved();
       } else if (result === 'savedWithoutPicture') {
         saved();
-        Alert.alert('Araç kaydedildi', 'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.');
+        Alert.alert(
+          t('Araç kaydedildi'),
+          t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
+        );
         onSaved();
       } else {
         refused();
-        setError(CAR_MESSAGES[result]);
+        setError(t(CAR_MESSAGES[result]));
       }
     } catch (e) {
       console.error('Car not saved', e);
       refused();
-      setError('Kaydedilemedi. Tekrar dene.');
+      setError(t('Kaydedilemedi. Tekrar dene.'));
     }
   }
 
   const car = `${model}, ${year}`;
   const [heading, lead] = {
-    1: ['Aracın hangisi?', 'Depo ve tüketimi biz dolduracağız.'],
-    2: ['Kaç model?', model],
-    3: ['Motoru hangisi?', car],
-    4: [drawn ? 'Aracın böyle görünecek' : 'Hangi renk?', car],
+    1: [t('Aracın hangisi?'), t('Depo ve tüketimi biz dolduracağız.')],
+    2: [t('Kaç model?'), model],
+    3: [t('Motoru hangisi?'), car],
+    4: [drawn ? t('Aracın böyle görünecek') : t('Hangi renk?'), car],
     5: manual
-      ? ['Aracını anlat', 'Dört bilgi yeter.']
+      ? [t('Aracını anlat'), t('Dört bilgi yeter.')]
       : [
-          'Son bir bakış',
+          t('Son bir bakış'),
           engine === 'none'
-            ? 'Yakıt bilgisini gir, gerisi hazır.'
-            : 'Hepsi hazır, istersen değiştir.',
+            ? t('Yakıt bilgisini gir, gerisi hazır.')
+            : t('Hepsi hazır, istersen değiştir.'),
         ],
   }[step];
   const back = step > 1 ? () => act({ type: 'back' }) : onExit;
@@ -220,7 +229,7 @@ export function SetupScreen({
           finish={finish}
           drawn={drawn}
           bodyType={fields.bodyType}
-          name={model ?? 'Araç'}
+          name={model ?? t('Araç')}
           onFailed={() => setFailedPhoto(photo)}
           onShown={() => setFailedPhoto(undefined)}
         />
@@ -232,7 +241,7 @@ export function SetupScreen({
               removedCars().map((vehicle) => (
                 <Link
                   key={vehicle.id}
-                  label={`${vehicle.name} · #${vehicle.id} aracını geri getir`}
+                  label={t('{car} aracını geri getir', { car: `${vehicle.name} · #${vehicle.id}` })}
                   onPress={() => {
                     restoreCar(vehicle.id);
                     onSaved(true);
@@ -321,7 +330,7 @@ export function SetupScreen({
           {back && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={step > 1 ? 'Geri' : 'Vazgeç'}
+              accessibilityLabel={step > 1 ? t('Geri') : t('Vazgeç')}
               onPress={back}
               style={s.back}
             >
@@ -334,7 +343,7 @@ export function SetupScreen({
         <View
           accessible
           accessibilityRole="progressbar"
-          accessibilityLabel={`Adım ${step} / ${STEPS.length}`}
+          accessibilityLabel={t('Adım {step} / {total}', { step, total: STEPS.length })}
           style={s.bar}
         >
           {STEPS.map((n) => (
@@ -351,7 +360,7 @@ export function SetupScreen({
         ListHeaderComponent={header}
         ListFooterComponent={
           step === 3 && !shown.length ? (
-            <Text style={{ color: c.muted }}>Bu seçimle motor kalmadı.</Text>
+            <Text style={{ color: c.muted }}>{t('Bu seçimle motor kalmadı.')}</Text>
           ) : undefined
         }
         renderItem={({ item, index }) => (
@@ -375,8 +384,8 @@ export function SetupScreen({
             </Text>
           )}
           {step === 4
-            ? button('Devam', () => act({ type: 'next' }))
-            : button('Aracımı kaydet', () => save(false), ready)}
+            ? button(t('Devam'), () => act({ type: 'next' }))
+            : button(t('Aracımı kaydet'), () => save(false), ready)}
         </View>
       )}
     </SafeAreaView>

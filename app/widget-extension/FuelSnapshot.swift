@@ -40,6 +40,18 @@ enum FuelSnapshot {
     return result as? Data
   }
 }
+/// The texts made here follow the app's language, like those the app sends. What iOS itself shows, such
+/// as the names of the widgets, follows the phone and is in languages/*.json.
+enum Words {
+  /// Before the app has run for the first time, the phone's language decides.
+  static var turkish: Bool {
+    if let language = FuelSnapshot.read("language") { return language == Data("tr".utf8) }
+    return Locale.preferredLanguages.first?.hasPrefix("tr") ?? true
+  }
+  static var openApp: String { pick("Uygulamayı aç","Open the app") }
+  static var addCar: String { pick("Araç ekle","Add a car") }
+  static func pick(_ tr: String, _ en: String) -> String { turkish ? tr : en }
+}
 @available(iOS 17.0, *)
 struct Vehicle: AppEntity, Codable {
   static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Araç")
@@ -155,7 +167,7 @@ class FuelSnapshotWriter: NSObject {
     let settings = await center.notificationSettings()
     guard settings.authorizationStatus == .authorized, UIApplication.shared.applicationState == .background else { return }
     let note = UNMutableNotificationContent()
-    note.title = (fields["name"] ?? "Benzin") + " · Bağlandı"
+    note.title = (fields["name"] ?? "Benzin") + " · " + Words.pick("Bağlandı","Connected")
     note.body = [fields["range"],fields["remaining"],fields["percent"]].compactMap{$0}.filter{!$0.isEmpty}.joined(separator:" · ")
     note.threadIdentifier = alertKey
     if let key = fields["artKey"], !key.isEmpty, let data = FuelSnapshot.read("art."+id) {
@@ -230,14 +242,23 @@ class FuelSnapshotWriter: NSObject {
       }
     }
   }
+  @objc static func language(_ code:String) {
+    queue.async {
+      let data = Data(code.utf8)
+      guard FuelSnapshot.read("language") != data, write(data,to:"language") else { return }
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+  }
   @objc static func emptyGarage() {
     queue.async {
       vehicle = ""
+      let language = FuelSnapshot.read("language")
       // Everything the widgets kept, also names and pictures of cars that are gone.
       var everything = FuelSnapshot.query("")
       everything.removeValue(forKey:kSecAttrAccount as String)
       SecItemDelete(everything as CFDictionary)
       _ = write(Data("[]".utf8),to:"cars")
+      if let language { _ = write(language,to:"language") }
       refresh()
       WidgetCenter.shared.reloadAllTimelines()
     }
