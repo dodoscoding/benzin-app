@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -29,10 +29,10 @@ import {
 import { number, date, clock } from './trips';
 
 /** As wide as its digits, so that the unit stands right after the number. */
-const amountWidth = (text: string) =>
-  [...text].reduce((width, sign) => width + (/\d/.test(sign) ? 39 : 18), 8);
-/** The form's margin at the sides, which the tank reaches over. */
-const SIDE = 22;
+const digits = (text: string, size: number) =>
+  [...text].reduce((width, sign) => width + size * (/\d/.test(sign) ? 0.65 : 0.3), 8);
+const FUEL_SIZE = 44;
+const KM_SIZE = 56;
 const litreText = (litres: number) => String(litres).replace('.', ',');
 
 type Props = {
@@ -107,6 +107,7 @@ function EntryForm({
       : null;
   /** Where the last tick was felt. */
   const felt = useRef(share);
+  const typed = useRef<ComponentRef<typeof TextInput>>(null);
   function pull(to: number) {
     const before = felt.current;
     for (const tick of fillTicks(before, to)) pumped(tick);
@@ -162,13 +163,38 @@ function EntryForm({
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
+  const amount = (size: number, color: string, muted: string) => (
+    <View style={s.row}>
+      <TextInput
+        ref={typed}
+        accessibilityLabel={label}
+        value={raw}
+        onChangeText={(v) => {
+          setRaw(v);
+          setError('');
+        }}
+        placeholder="0"
+        placeholderTextColor={muted}
+        selectTextOnFocus
+        allowFontScaling={false}
+        keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
+        style={[s.input, { color, fontSize: size, width: digits(raw || '0', size) }]}
+      />
+      <Text
+        allowFontScaling={false}
+        style={{ color: muted, fontSize: size * 0.42, fontWeight: '600', marginTop: size * 0.3 }}
+      >
+        {fuel ? 'L' : 'km'}
+      </Text>
+    </View>
+  );
   /** Two choices side by side, the chosen one filled. */
   const segments = (
     choices: [boolean, string][],
     chosen: boolean | null,
     choose: (choice: boolean) => void,
   ) => (
-    <View accessibilityRole="radiogroup" style={[s.segments, { backgroundColor: c.bg }]}>
+    <View accessibilityRole="radiogroup" style={[s.segments, { backgroundColor: c.panel }]}>
       {choices.map(([choice, name]) => {
         const checked = chosen === choice;
         return (
@@ -199,13 +225,9 @@ function EntryForm({
       <View
         accessibilityViewIsModal
         onAccessibilityEscape={close}
-        style={[s.sheet, { backgroundColor: c.panel }]}
+        style={[s.sheet, { backgroundColor: c.bg, borderColor: c.line }]}
       >
-        <ScrollView
-          scrollEnabled={!pulling}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: SIDE }}
-        >
+        <ScrollView scrollEnabled={!pulling} keyboardShouldPersistTaps="handled">
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={[s.title, { color: c.text }]}>
               {initialValue !== undefined
@@ -243,7 +265,6 @@ function EntryForm({
                 title="Arabanın göstergesi neyi gösteriyor?"
                 level={level}
                 tankLitres={capacity}
-                ground={c.bg}
                 onHold={setPulling}
                 onChange={(chosen) => {
                   setLevel(chosen);
@@ -253,34 +274,16 @@ function EntryForm({
             </View>
           ) : (
             <>
-              <View style={s.amount}>
-                {fuel && initialValue === undefined && (
-                  <Text allowFontScaling={false} style={[s.input, { color: c.text }]}>
-                    +
-                  </Text>
-                )}
-                <TextInput
-                  accessibilityLabel={label}
-                  value={raw}
-                  onChangeText={(v) => {
-                    setRaw(v);
-                    setError('');
-                  }}
-                  placeholder="0"
-                  placeholderTextColor={c.muted}
-                  selectTextOnFocus
-                  allowFontScaling={false}
-                  keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
-                  style={[s.input, { color: c.text, width: amountWidth(raw || '0') }]}
-                />
-                <Text maxFontSizeMultiplier={1.2} style={[s.unit, { color: c.muted }]}>
-                  {fuel ? 'L' : 'km'}
-                </Text>
-              </View>
+              {!fuel && (
+                <View style={{ marginVertical: 12 }}>{amount(KM_SIZE, c.text, c.muted)}</View>
+              )}
               {fuel && (
                 <>
-                  <View style={{ marginHorizontal: -SIDE }}>
+                  <View style={{ marginTop: 18 }}>
                     <PullTank
+                      amount={amount(FUEL_SIZE, '#fff', '#c3d6f0')}
+                      amountWidth={digits(raw || '0', FUEL_SIZE) + 16}
+                      onAmount={() => typed.current?.focus()}
                       level={share}
                       before={litresNow / capacity}
                       onPull={pull}
@@ -296,19 +299,24 @@ function EntryForm({
                             capacity,
                         )
                       }
-                      ground={c.bg}
                     />
                   </View>
                   <View style={[s.row, s.status]}>
                     {litres === 0 ? (
-                      <Text style={{ color: c.muted }}>Yakıtı sağa çek ya da litreyi yaz</Text>
+                      <Text style={{ color: c.muted }}>Sağa çek ya da sayıya dokunup yaz</Text>
                     ) : (
                       fuelNow && (
                         <>
-                          <Text style={{ color: c.muted }}>%{Math.round(share * 100)} dolu</Text>
+                          <Text style={{ color: c.muted, fontSize: 15 }}>
+                            %{Math.round((litresNow / capacity) * 100)} →{' '}
+                            <Text style={[s.strong, { color: c.text }]}>
+                              %{Math.round(share * 100)}
+                            </Text>
+                          </Text>
                           {range && (
-                            <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>
-                              ~{number(range)} km
+                            <Text style={{ color: c.muted, fontSize: 15 }}>
+                              <Text style={[s.strong, { color: c.text }]}>~{number(range)} km</Text>{' '}
+                              menzil
                             </Text>
                           )}
                         </>
@@ -338,7 +346,9 @@ function EntryForm({
                 style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}
               >
                 <Text style={{ color: c.text }}>Tarih ve saat</Text>
-                <Text style={{ color: c.accent }}>{fields ? 'Şimdiye dön' : 'Şimdi · Değiştir'}</Text>
+                <Text style={{ color: c.accent }}>
+                  {fields ? 'Şimdiye dön' : 'Şimdi · Değiştir'}
+                </Text>
               </Pressable>
               {fields && (
                 <View style={[s.row, { gap: 12 }]}>
@@ -362,7 +372,7 @@ function EntryForm({
                           style={[
                             s.field,
                             {
-                              backgroundColor: c.bg,
+                              backgroundColor: c.panel,
                               color: c.text,
                               borderColor: c.muted,
                             },
@@ -396,9 +406,9 @@ function EntryForm({
           <Pressable
             accessibilityRole="button"
             onPress={submit}
-            style={[s.save, { backgroundColor: c.accent }]}
+            style={[s.save, { backgroundColor: c.text }]}
           >
-            <Text style={{ fontWeight: '600', color: c.onAccent }}>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: c.bg }}>
               {fuel && !levelling && initialValue === undefined && litres > 0
                 ? `${litreText(litres)} L ekle`
                 : 'Kaydet'}
@@ -417,20 +427,15 @@ const s = StyleSheet.create({
   sheet: {
     maxHeight: '90%',
     paddingTop: 16,
+    paddingHorizontal: 22,
     paddingBottom: 40,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
   },
-  amount: { flexDirection: 'row', alignItems: 'center', marginTop: 2, marginBottom: 12 },
+  strong: { fontWeight: '600' },
   status: { minHeight: 44, justifyContent: 'space-between', gap: 12 },
-  input: {
-    fontSize: 60,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-  },
-  unit: { fontSize: 24, fontWeight: '600', marginLeft: 4, marginTop: 20 },
+  input: { fontWeight: '600', letterSpacing: -1, paddingVertical: 0, paddingHorizontal: 0 },
   field: {
     fontSize: 17,
     fontWeight: '600',

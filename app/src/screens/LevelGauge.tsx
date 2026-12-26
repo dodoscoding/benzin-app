@@ -10,7 +10,6 @@ export function LevelGauge({
   level,
   onChange,
   tankLitres,
-  ground,
   onHold,
   title = 'Göstergedeki yakıt (isteğe bağlı)',
 }: {
@@ -18,8 +17,6 @@ export function LevelGauge({
   onChange: (level: number | null) => void;
   /** Says how many litres the level is about. */
   tankLitres?: number;
-  /** The empty tank's colour. */
-  ground: string;
   /** Tells the page to stop scrolling while a finger pulls the fuel. */
   onHold: (active: boolean) => void;
   title?: string;
@@ -33,7 +30,7 @@ export function LevelGauge({
     onChange(next);
   };
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 10 }}>
       <View style={s.head}>
         <Text style={{ color: c.text, flexShrink: 1 }}>{title}</Text>
         {chosen && (
@@ -53,31 +50,30 @@ export function LevelGauge({
           </Pressable>
         )}
       </View>
-        <View style={s.amount}>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={[s.value, { color: chosen ? c.text : c.muted }]}
-          >
-            {chosen ? levelName(level) : '–'}
-          </Text>
-          <Text style={[s.litres, { color: c.muted }]}>
-            {!chosen
-              ? 'Yakıtı göstergedeki yere kadar çek'
-              : tankLitres
-                ? `yaklaşık ${number(level * tankLitres)} litre`
-                : ' '}
-          </Text>
-        </View>
       <PullTank
-        round
+        quarters
         level={level ?? 0}
+        amount={
+          chosen ? (
+            <Text allowFontScaling={false} style={s.value}>
+              {levelName(level)}
+            </Text>
+          ) : (
+            <Text maxFontSizeMultiplier={1.2} style={s.hint}>
+              Göstergendeki yere kadar çek
+            </Text>
+          )
+        }
+        amountWidth={chosen ? 24 * levelName(level).length + 12 : 230}
         onPull={(to) => choose(Math.round(to * LEVEL_STEPS) / LEVEL_STEPS)}
         onHold={onHold}
         label="Yakıt seviyesi"
         value={levelName(level)}
         onStep={(step) => choose(stepLevel(level, step))}
-        ground={ground}
       />
+      <Text style={[s.litres, { color: c.muted }]}>
+        {chosen && tankLitres ? `yaklaşık ${number(level * tankLitres)} litre` : ' '}
+      </Text>
     </View>
   );
 }
@@ -91,7 +87,7 @@ const s = StyleSheet.create({
     minHeight: 24,
   },
   strong: { fontSize: 15, fontWeight: '600' },
-  amount: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 6 },
-  value: { fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  litres: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  value: { color: '#fff', fontSize: 42, fontWeight: '600', letterSpacing: -1 },
+  hint: { color: '#c3cedb', fontSize: 16 },
+  litres: { fontSize: 15, lineHeight: 20 },
 });

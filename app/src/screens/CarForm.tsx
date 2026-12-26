@@ -283,7 +283,6 @@ export function CarForm({
           <LevelGauge
             level={level}
             tankLitres={typedCar(fields).tankLitres || undefined}
-            ground={c.panel}
             onHold={setDragging}
             onChange={(chosen) => {
               onTyped?.(true);

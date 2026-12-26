@@ -70,7 +70,6 @@ export function LastStep({
           onChange={onLevel}
           onHold={onHold}
           tankLitres={typedCar(fields).tankLitres || undefined}
-          ground={c.bg}
         />
         <Text style={{ color: c.muted, fontSize: 15 }}>
           {km === null ? (
