@@ -1,9 +1,9 @@
 import storage from 'expo-sqlite/kv-store';
 import { usualStance, type Stance } from '../screens/stance';
-import { paint, readStance, type Finish } from './garage';
+import { cacheKey, renderedPhotoKey } from './garageStore';
+import { loadBase, paint, readStance, type Finish } from './garage';
 
-// Keep just the last main-screen photo. Bump when paint or wheel detection changes.
-const key = 'garage.v1.rendered';
+type Base = { id: string; png: string; cached: boolean };
 type Photo = { uri: string; stance: Stance };
 
 function validStance(stance?: Stance) {
@@ -15,26 +15,54 @@ function validStance(stance?: Stance) {
   );
 }
 
+async function savedPhoto(id: string, color: string): Promise<(Finish & Photo) | undefined> {
+  try {
+    const raw = await storage.getItemAsync(renderedPhotoKey);
+    const saved = raw && JSON.parse(raw);
+    if (
+      saved?.id === id &&
+      saved.color === color &&
+      saved.uri?.startsWith('data:image/png;base64,iVBORw0KGgo') &&
+      validStance(saved.stance)
+    )
+      return { id, color, uri: saved.uri, stance: saved.stance };
+  } catch {
+    // A damaged or unavailable cache is a miss.
+  }
+}
+
+/** Previews use the source so they can change colour. Only the saved car asks for its finish. */
+export async function loadPhoto(
+  id: string,
+  {
+    savedColor,
+    root,
+    signal,
+    retry,
+  }: {
+    savedColor?: string;
+    root: string;
+    signal: AbortSignal;
+    retry: boolean;
+  },
+): Promise<Base | (Finish & Photo)> {
+  if (!retry) {
+    const photo = savedColor && (await savedPhoto(id, savedColor));
+    if (photo) return photo;
+    const cached = await storage.getItemAsync(cacheKey + '.' + id).catch(() => null);
+    const value = cached ?? (await storage.getItemAsync(cacheKey).catch(() => null));
+    if (value?.startsWith(id + ':'))
+      return { id, png: value.slice(id.length + 1), cached: !!cached };
+  }
+  signal.throwIfAborted();
+  return { id, png: await loadBase(id, root, signal), cached: false };
+}
+
 export function mainPhoto(
   { id, color }: Finish,
   source: string,
-  { opening, retry }: { opening: boolean; retry?: boolean },
+  { opening }: { opening: boolean },
 ): Photo | undefined {
-  if (!retry) {
-    try {
-      const saved = JSON.parse(storage.getItemSync(key) ?? 'null');
-      if (
-        saved?.id === id &&
-        saved.color === color &&
-        saved.uri?.startsWith('data:image/png;base64,iVBORw0KGgo') &&
-        validStance(saved.stance)
-      )
-        return { uri: saved.uri, stance: saved.stance };
-    } catch {
-      // A damaged or unavailable cache is a miss.
-    }
-  }
-
   // PNG decoding and painting share the opening's JS frame clock.
   if (opening) return;
   const photo = {
@@ -42,7 +70,7 @@ export function mainPhoto(
     stance: readStance(source) ?? usualStance,
   };
   try {
-    storage.setItemSync(key, JSON.stringify({ id, color, ...photo }));
+    storage.setItemSync(renderedPhotoKey, JSON.stringify({ id, color, ...photo }));
   } catch {
     // The picture can still be shown for this launch.
   }

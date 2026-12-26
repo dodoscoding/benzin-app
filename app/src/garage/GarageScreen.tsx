@@ -20,7 +20,6 @@ import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
 import {
   findCar,
-  loadBase,
   paint,
   readFinish,
   readStance,
@@ -29,7 +28,7 @@ import {
   type Finish,
 } from './garage';
 
-import { mainPhoto } from './mainPhoto';
+import { loadPhoto, mainPhoto } from './mainPhoto';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -86,34 +85,30 @@ export function GarageImage({
   const { width } = useWindowDimensions();
   const { id, color } = finish;
   const renderedKey = id + ':' + color;
-  const [base, setBase] = useState<{ id: string; png: string; cached?: boolean }>();
+  const [base, setBase] = useState<{ id: string; png: string; cached: boolean }>();
   const [image, setImage] = useState<Photo | undefined>(() => {
     const uri = recent.get(renderedKey);
     return uri ? { id, color, uri } : undefined;
   });
   useEffect(() => {
-    if (savedCar && image?.id === id && image.color === color)
-      setArtwork({ id, color }, image.uri);
+    if (image?.id !== id || image.color !== color) return;
+    recent.set(id + ':' + color, image.uri);
+    if (recent.size > 5) recent.delete(recent.keys().next().value!);
+    if (savedCar) setArtwork({ id, color }, image.uri);
   }, [image, savedCar, id, color]);
   const [failed, fail] = useState(false);
   const [retry, setRetry] = useState(0);
+  const savedColor = savedCar ? color : undefined;
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(() => controller.abort(), 15000);
-    async function run() {
-      if (!retry) {
-        const cached = await storage.getItemAsync(cacheKey + '.' + id).catch(() => null);
-        const value = cached ?? (await storage.getItemAsync(cacheKey).catch(() => null));
-        if (value?.startsWith(id + ':')) {
-          if (active) setBase({ id, png: value.slice(id.length + 1), cached: !!cached });
-          return;
-        }
-      }
-      const png = await loadBase(id, root(), controller.signal);
-      if (active) setBase({ id, png });
-    }
-    run()
+    loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry })
+      .then((photo) => {
+        if (!active) return;
+        if ('uri' in photo) setImage(photo);
+        else setBase(photo);
+      })
       .catch(() => {
         if (active) fail(true);
       })
@@ -123,29 +118,27 @@ export function GarageImage({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [id, retry]);
+  }, [id, retry, savedColor]);
   const ready = savedCar && image?.id === id && image.color === color && !!image.stance;
   useEffect(() => {
     if (ready || base?.id !== id) return;
     const timer = setTimeout(() => {
       try {
         const photo = savedCar
-          ? mainPhoto({ id, color }, base.png, { opening, retry: !!retry })
+          ? mainPhoto({ id, color }, base.png, { opening })
           : {
               uri: 'data:image/png;base64,' + paint(base.png, color),
               stance: road ? readStance(base.png) ?? usualStance : undefined,
             };
         if (!photo) return;
         setImage({ id, color, ...photo });
-        recent.set(id + ':' + color, photo.uri);
-        if (recent.size > 5) recent.delete(recent.keys().next().value!);
         fail(false);
       } catch {
         fail(true);
       }
     }, 60);
     return () => clearTimeout(timer);
-  }, [base, id, color, savedCar, road, opening, retry, ready]);
+  }, [base, id, color, savedCar, road, opening, ready]);
   const stance = image?.stance;
   useEffect(() => {
     if (road && image && stance) onMirrored?.(isMirrored(stance));
