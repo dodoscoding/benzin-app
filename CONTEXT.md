@@ -41,12 +41,12 @@ The first screen while no car is saved: at every start until one is, and again a
 _Avoid_: Front page, home, landing page, main screen
 
 **Tutorial** (Nasıl çalışır?):
-The few pages that explain how the estimate works. They follow "Başla" on the welcome screen and can be opened again at any time. They always use the example car.
+The one short story that shows why the range changes: the driver drives the car, fills it up and sees the range on the widget. It follows the first saved car, and can be opened again at any time.
 _Avoid_: Help, guide, onboarding (that is the whole way from the welcome screen to the main screen)
 
-**Example car** (Örnek):
-The made-up car in the tutorial. It is always marked as an example and never shows or changes the driver's own numbers.
-_Avoid_: Demo car, sample car, preview
+**Example fuel** (Örnek):
+The made-up fuel level in the tutorial, always half a tank at the start. The car is the driver's own, but the fuel and range are marked as an example and never change the driver's own numbers.
+_Avoid_: Example car, demo data, sample car
 
 **Tank bar**:
 The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level.

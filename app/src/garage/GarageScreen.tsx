@@ -18,17 +18,10 @@ import { useColors } from '../screens/colors';
 import type { Road } from '../screens/scenes';
 import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
-import {
-  findCar,
-  paint,
-  readFinish,
-  readStance,
-  red,
-  validColor,
-  type Finish,
-} from './garage';
+import { findCar, paint, readFinish, readStance, red, validColor, type Finish } from './garage';
 
-import { loadPhoto, mainPhoto } from './mainPhoto';
+import { addWheels, loadPhoto, mainPhoto } from './mainPhoto';
+import type { MovingParts } from './movingParts';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -38,6 +31,7 @@ import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
 type Photo = Finish & { uri: string; stance?: Stance };
+type SavedPhoto = { uri: string; stance: Stance; wheels?: MovingParts['wheels'] | null };
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -63,6 +57,74 @@ const colors = [
   ['Yeşil', '#145646'],
   ['Mor', '#7927da'],
 ];
+/**
+ * The saved car's photo in its finish, for a place that shows something else until it is there:
+ * undefined while it loads, 'painting' while the loaded source is worked on (which ends with a photo
+ * or null), and null when there is none or it can't be loaded.
+ */
+export function useSavedPhoto(finish?: Finish) {
+  const { id, color } = finish ?? {};
+  const [photo, setPhoto] = useState<SavedPhoto | 'painting' | null>();
+  useEffect(() => {
+    if (!id || !color) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let painting: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    // Painting and finding wheels take the JS thread, so the screen is drawn first.
+    const work = (make: () => SavedPhoto | undefined) => {
+      setPhoto('painting');
+      painting = setTimeout(() => {
+        try {
+          setPhoto(make() ?? null);
+        } catch (e) {
+          console.error('Car photo not painted', e);
+          setPhoto(null);
+        }
+      }, 60);
+    };
+    loadPhoto(id, {
+      savedColor: color,
+      root: root(),
+      signal: controller.signal,
+      retry: false,
+      wheels: true,
+    })
+      .then((loaded) => {
+        if (controller.signal.aborted) return;
+        if ('uri' in loaded) {
+          const { source, ...saved } = loaded;
+          if (!source) return setPhoto(saved);
+          return work(() => addWheels(saved, source));
+        }
+        work(() => {
+          // The car form has usually just painted it.
+          const uri = recent.get(id + ':' + color);
+          const painted = mainPhoto({ id, color }, loaded.png, {
+            opening: false,
+            wheels: true,
+            uri,
+          });
+          if (painted) recent.set(id + ':' + color, painted.uri);
+          return painted;
+        });
+      })
+      .catch((e) => {
+        if (left) return;
+        console.error('Car photo not loaded', e);
+        setPhoto(null);
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      left = true;
+      controller.abort();
+      clearTimeout(timeout);
+      clearTimeout(painting);
+    };
+  }, [id, color]);
+  return id && color ? photo : null;
+}
+
 // The opening measures the tank below this slot before the photo is ready.
 const plainPhoto = { width: '100%', aspectRatio: 1.5, maxHeight: 230 } as const;
 
@@ -128,7 +190,7 @@ export function GarageImage({
           ? mainPhoto({ id, color }, base.png, { opening })
           : {
               uri: 'data:image/png;base64,' + paint(base.png, color),
-              stance: road ? readStance(base.png) ?? usualStance : undefined,
+              stance: road ? (readStance(base.png) ?? usualStance) : undefined,
             };
         if (!photo) return;
         setImage({ id, color, ...photo });

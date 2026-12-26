@@ -14,7 +14,7 @@ let view = photo;
 const VPX = 880; // where the backdrop's composition is centred
 
 const frag = `precision highp float;
-uniform int scene; uniform vec2 size; uniform float hz, vpx, camera, turn, near;
+uniform int scene; uniform bool bare; uniform vec2 size; uniform float hz, vpx, camera, turn, near;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -83,7 +83,7 @@ void main(){
     float fade=clamp(px*6.,0.,1.);
     float stones=mix(noise(g*70.)*.6+noise(g*33.)*.4,.5,fade), patchy=fbm(g*vec2(.35,.9)+3.), fine=fbm(g*vec2(3.,9.));
     float worn=exp(-pow((V-.15)*2.6,2.))+exp(-pow((V-1.65)*2.6,2.))+exp(-pow((V-3.75)*2.6,2.))+exp(-pow((V-5.25)*2.6,2.));
-    float line=max(BAND(-.95,.065),BAND(6.25,.065)); line=max(line,BAND(2.65,.06)*smoothstep(.0,.02,fract(U/9.+.52)-.55));
+    float line=max(BAND(-.95,.065),BAND(6.25,.065)); if(!bare) line=max(line,BAND(2.65,.06)*smoothstep(.0,.02,fract(U/9.+.52)-.55));
     line*=.55+.55*smoothstep(.30,.55,fine);
     float far=smoothstep(14.,70.,Z), low=smoothstep(330.,520.,d);
     vec3 tar, side;
@@ -114,7 +114,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const lerp = (a, b, t) => a + (b - a) * t;
 const canvas = (w = W, h = H) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-function base(scene) {
+function base(scene, bare) {
   const c = canvas(), gl = c.getContext('webgl', { preserveDrawingBuffer: true });
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'], [gl.FRAGMENT_SHADER, frag]]) {
@@ -127,7 +127,7 @@ function base(scene) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a'); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const u = (n) => gl.getUniformLocation(prog, n);
-  gl.uniform1i(u('scene'), scene); gl.uniform2f(u('size'), W, H); gl.uniform1f(u('hz'), HORIZON); gl.uniform1f(u('vpx'), VPX);
+  gl.uniform1i(u('scene'), scene); gl.uniform1i(u('bare'), bare ? 1 : 0); gl.uniform2f(u('size'), W, H); gl.uniform1f(u('hz'), HORIZON); gl.uniform1f(u('vpx'), VPX);
   gl.uniform1f(u('camera'), view.height); gl.uniform1f(u('turn'), view.turn); gl.uniform1f(u('near'), view.near);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return c;
@@ -189,8 +189,8 @@ function ribbon(g, v, low, high, from = -9, to = 60) {
   g.fill();
 }
 /** The guard rail behind the car. */
-function rail(g, dark, mid, light) {
-  for (let u = -8; u < 40; u += 2) {
+function rail(g, bare, dark, mid, light) {
+  for (let u = -8; u < 40 && !bare; u += 2) {
     const [x, y] = at(u, V_RAIL + 0.1), [x1, y1] = at(u + 0.12, V_RAIL + 0.1, 0.72);
     g.fillStyle = dark; g.fillRect(x, y1, Math.max(3, x1 - x + 4), y - y1);
   }
@@ -253,12 +253,13 @@ function mist(g, color, y, h, a) {
   g.fillStyle = f; g.fillRect(0, y - h, W, h * 1.7);
 }
 
-function draw(name, fromSide) {
+/** `bare` leaves out what passes by a car that drives: the dashes, the posts and the light trails. */
+function draw(name, fromSide, bare) {
   view = fromSide ? side : photo;
   const scene = ['rain', 'snow', 'sunset', 'night'].indexOf(name);
   seed = 77 + scene * 1000;
-  const c = canvas(), g = c.getContext('2d'); g.drawImage(base(scene), 0, 0);
-  const railing = (...colors) => { g.save(); g.filter = 'blur(1.6px)'; rail(g, ...colors); g.restore(); };
+  const c = canvas(), g = c.getContext('2d'); g.drawImage(base(scene, bare), 0, 0);
+  const railing = (...colors) => { g.save(); g.filter = 'blur(1.6px)'; rail(g, bare, ...colors); g.restore(); };
   if (name === 'rain') {
     mist(g, '110,130,150', HORIZON, 150, 0.35); town(g);
     forest(g, { count: 26, from: 420, to: 150, tall: 11, tint: (t) => rgb([44, 60, 74], [13, 22, 30], t), gap: (x) => (x < 0.3 || x > 0.78 ? 1 : 0) });
@@ -271,7 +272,8 @@ function draw(name, fromSide) {
     focus(c, 2.6); railing('#3a202c', '#7d4646', '#ffbf8a');
   } else {
     forest(g, { count: 150, from: 800, to: 150, tall: 11, tint: (t) => rgb([30, 45, 76], [8, 13, 26], t) });
-    mist(g, '90,120,175', HORIZON, 70, 0.2); focus(c, 2); railing('#0d1524', '#26344e', '#5b7096'); trails(g);
+    mist(g, '90,120,175', HORIZON, 70, 0.2); focus(c, 2); railing('#0d1524', '#26344e', '#5b7096');
+    if (!bare) trails(g);
   }
   // fine grain hides banding in the sky
   const px = g.getImageData(0, 0, W, H), a = px.data;

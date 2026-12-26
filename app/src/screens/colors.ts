@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 
 // Local to the previews until the shared theme lands in #7.
@@ -26,6 +27,14 @@ export const dark = {
   onAmber: '#2b1900',
 };
 
+/** For the tutorial, which ends at night and is dark in both themes. */
+export const DarkOnly = createContext(false);
+
+export function useDark() {
+  const scheme = useColorScheme();
+  return useContext(DarkOnly) || scheme === 'dark';
+}
+
 export function useColors() {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useDark() ? dark : light;
 }
