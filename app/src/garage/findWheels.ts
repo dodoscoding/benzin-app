@@ -31,7 +31,9 @@ function layers({ data, width, height }: Pixels, flip: boolean) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + (flip ? width - 1 - x : x)) * 4;
       if (data[i + 3] <= 200) continue;
-      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      const r = data[i],
+        g = data[i + 1],
+        b = data[i + 2];
       bright[y * width + x] = Math.max(r, g, b);
       if (r - Math.max(g, b) > 45) red[y * width + x] = 1;
     }
@@ -60,9 +62,9 @@ export function findWheels(pixels: Pixels, stance: Stance): MovingParts['wheels'
   // Mirrored photos are turned round first, to look left like the others.
   const flip = isMirrored(stance);
   const { bright, red } = layers(pixels, flip);
-  const feet = (flip ? [stance.right, stance.near, stance.left] : Object.values(stance)).map(
-    ({ x, y }) => ({ x: flip ? width - 1 - x * width : x * width, y: y * height }),
-  );
+  const feet = (
+    flip ? [stance.right, stance.near, stance.left] : [stance.left, stance.near, stance.right]
+  ).map(({ x, y }) => ({ x: flip ? width - 1 - x * width : x * width, y: y * height }));
 
   /** The pixels on a circle of the car's long side, `radius` wide around a hub at x, y. */
   const ring = new Int32Array(POINTS);
