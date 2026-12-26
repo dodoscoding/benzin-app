@@ -43,3 +43,18 @@ export function selected() {
     Haptics.selectionAsync().catch(() => {});
   } catch {}
 }
+
+function notify(type: Haptics.NotificationFeedbackType) {
+  try {
+    Haptics.notificationAsync(type).catch(() => {});
+  } catch {}
+}
+
+/** What the driver entered is saved. */
+export const saved = () => notify(Haptics.NotificationFeedbackType.Success);
+
+/** It was refused or couldn't be saved; a message says why. */
+export const refused = () => notify(Haptics.NotificationFeedbackType.Error);
+
+/** A question before deleting opens. */
+export const askingToDelete = () => notify(Haptics.NotificationFeedbackType.Warning);

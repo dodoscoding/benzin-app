@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
 import { subscribe, readHistory, saveCar } from './src/db/history';
+import { refused, saved } from './src/haptics';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
@@ -266,13 +267,21 @@ function Dashboard() {
               {
                 text: 'Kaydet',
                 onPress: (value?: string) => {
-                  if (id !== fleet().active)
+                  if (id !== fleet().active) {
+                    refused();
                     return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
-                  if (!value?.trim()) return Alert.alert('Araç adı boş olamaz.');
+                  }
+                  if (!value?.trim()) {
+                    refused();
+                    return Alert.alert('Araç adı boş olamaz.');
+                  }
                   try {
-                    if (saveCar({ ...current, name: value.trim() }, true))
+                    if (saveCar({ ...current, name: value.trim() }, true)) {
+                      refused();
                       Alert.alert('İsim kaydedilemedi.');
+                    } else saved();
                   } catch {
+                    refused();
                     Alert.alert('İsim kaydedilemedi.');
                   }
                 },

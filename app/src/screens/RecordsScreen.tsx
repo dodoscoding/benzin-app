@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Alert, FlatList, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { readHistory, subscribe, fillUps, odometerReadings } from '../db/history';
+import { askingToDelete } from '../haptics';
 import { date, clock, number } from './trips';
 import { EntrySheet } from './EntrySheet';
 import { useColors } from './colors';
@@ -13,6 +14,7 @@ export function RecordsScreen({ back }: { back: () => void }) {
   const [edit, setEdit] = useState<RecordItem>();
   if (!history) return null;
   function remove(item: RecordItem) {
+    askingToDelete();
     Alert.alert(
       'Kaydı sil?',
       date(item.time) +

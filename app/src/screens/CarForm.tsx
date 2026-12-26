@@ -18,6 +18,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { addCar, readHistory, saveCarAndLevel } from '../db/history';
 import type { BodyType } from '../db/rules';
+import { askingToDelete, refused, saved } from '../haptics';
 
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
 import { useColors } from './colors';
@@ -80,8 +81,10 @@ export function CarForm({
   }
   function save(confirmed: boolean) {
     // The question about unusual values outlives the form, and a widget may have opened another car.
-    if (!adding && fleet().active !== owner)
+    if (!adding && fleet().active !== owner) {
+      refused();
       return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+    }
     try {
       const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
@@ -94,9 +97,13 @@ export function CarForm({
           ],
         );
       } else if (problem === 'levelNotSaved') {
+        refused();
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
-      } else if (problem) setError(CAR_MESSAGES[problem]);
-      else {
+      } else if (problem) {
+        refused();
+        setError(CAR_MESSAGES[problem]);
+      } else {
+        saved();
         try {
           saveFinish(finish);
         } catch {
@@ -109,6 +116,7 @@ export function CarForm({
       }
     } catch (e) {
       console.error('Car not saved', e);
+      refused();
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
@@ -327,9 +335,10 @@ export function CarForm({
           {onRemoved && (
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                askToRemoveCar(fleet().active, readHistory()?.car.name ?? 'Araç', onRemoved)
-              }
+              onPress={() => {
+                askingToDelete();
+                askToRemoveCar(fleet().active, readHistory()?.car.name ?? 'Araç', onRemoved);
+              }}
               style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}
             >
               <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
