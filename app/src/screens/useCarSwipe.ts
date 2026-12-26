@@ -113,7 +113,7 @@ function createSwipe(
 }
 
 /**
- * The car area's movement: it follows a sideways drag to another car, and slides in the car that
+ * The car image's movement: it follows a sideways drag to another car, and slides in the car that
  * anything else opened. Only transforms and opacity move, so that the road stays.
  */
 export function useCarSwipe(options: Options) {
@@ -158,11 +158,13 @@ export function useCarSwipe(options: Options) {
     panHandlers: swipe.panHandlers,
     /** While true the page must not scroll. */
     swiping,
+    /** Follows the finger. It goes on the car image alone, with the panHandlers. */
+    swipeStyle: { transform: [{ translateX: x }] },
+    /** Slides the car in after the arrow, the list or the app changed it. */
     style: {
       opacity: progress,
       transform: [
         { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
-        { translateX: x },
       ],
     },
   };

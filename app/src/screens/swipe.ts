@@ -1,7 +1,7 @@
 /** The share of the width a drag has to cover to change the car. */
-export const SWIPE_SHARE = 0.3;
+const SWIPE_SHARE = 0.3;
 /** A drag this fast changes it however short it is, in points per ms as PanResponder gives it. */
-export const SWIPE_VELOCITY = 0.5;
+const SWIPE_VELOCITY = 0.5;
 
 /** The car a swipe leads to, or null to put the open one back. Left is next; both ends wrap. */
 export function swipeTarget(

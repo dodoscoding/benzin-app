@@ -20,7 +20,7 @@ import {
 import { DueDates } from '../due/DueDates';
 import { clock, date, number } from './trips';
 import { useColors } from './colors';
-import { askingToDelete } from '../haptics';
+import { askingToDelete, selected } from '../haptics';
 import { askToRemoveCar } from './removeCarDialog';
 
 export function FleetScreen({
@@ -153,6 +153,7 @@ export function FleetScreen({
               ) : (
                 <>
                   {button(active === v.id ? '✓ Açık araç · Ana ekrana dön' : 'Aracı aç  ›', () => {
+                    if (v.id !== active) selected();
                     selectCar(v.id);
                     back();
                   })}

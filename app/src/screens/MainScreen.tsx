@@ -1,10 +1,4 @@
-import {
-  type ComponentRef,
-  type ReactNode,
-  type Ref,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -86,13 +80,16 @@ function CarSlides({
   image,
   reduced,
   road,
-  swipeable,
+  swipeChangesView,
+  swipe,
 }: {
   image: ImageSourcePropType;
   reduced?: boolean;
   road?: Road;
   /** Whether a swipe changes the view. Otherwise it changes the car, and only the dots do. */
-  swipeable: boolean;
+  swipeChangesView: boolean;
+  /** Moves the car, not the dots, under a swipe to another car. */
+  swipe: Pick<ReturnType<typeof useCarSwipe>, 'panHandlers' | 'swipeStyle'>;
 }) {
   const c = useColors();
   const dot = road ? onScene.text : c.text,
@@ -111,39 +108,42 @@ function CarSlides({
   // The largest size that still shows the roof and the wheels.
   const close = (height - ground) / ratio;
   const whole = Math.min(width * 0.97, close);
+  // A road has one view fewer, so the last one may be gone.
+  useEffect(() => {
+    settled.current = Math.min(settled.current, views.length - 1);
+  }, [views.length]);
   const settle = (view: number) => {
-    // A road has one view fewer, so the last one may be gone.
-    if (view !== Math.min(settled.current, views.length - 1)) selected();
+    if (view !== settled.current) selected();
     settled.current = view;
   };
+  const viewAt = (x: number) => Math.max(0, Math.min(views.length - 1, Math.round(x / width)));
 
   return (
     <>
-      <View
+      <Animated.View
+        {...swipe.panHandlers}
         onLayout={(e) => {
           const w = e.nativeEvent.layout.width;
           setWidth(w);
           scroll.current?.scrollTo({ x: page * w, animated: false });
         }}
-        style={{ height, marginHorizontal: -22, marginTop: 10 }}
+        style={[{ height, marginHorizontal: -22, marginTop: 10 }, swipe.swipeStyle]}
       >
         <ScrollView
           horizontal
           ref={scroll}
-          scrollEnabled={swipeable}
+          scrollEnabled={swipeChangesView}
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           directionalLockEnabled
           onScroll={(e) => {
-            if (width)
-              setPage(Math.max(0, Math.min(2, Math.round(e.nativeEvent.contentOffset.x / width))));
+            if (width) setPage(viewAt(e.nativeEvent.contentOffset.x));
           }}
           scrollEventThrottle={32}
-          // On release iOS already knows the page it will come to rest on.
+          // On release iOS already knows the view it will come to rest on.
           onScrollEndDrag={(e) => {
             const x = e.nativeEvent.targetContentOffset?.x;
-            if (width && x !== undefined)
-              settle(Math.max(0, Math.min(views.length - 1, Math.round(x / width))));
+            if (width && x !== undefined) settle(viewAt(x));
           }}
         >
           {width > 0 &&
@@ -184,7 +184,7 @@ function CarSlides({
               );
             })}
         </ScrollView>
-      </View>
+      </Animated.View>
       <View style={s.dots}>
         {views.map((label, i) => (
           <Pressable
@@ -336,7 +336,7 @@ export function MainScreen({
     if (id !== activeId) selected();
     onSwitch?.(id);
   };
-  const car = useCarSwipe({
+  const carSwipe = useCarSwipe({
     activeId,
     cars: switchable ? vehicles.map((v) => v.id) : [],
     width,
@@ -365,7 +365,7 @@ export function MainScreen({
       // The sky goes on behind the status bar.
       style={{ backgroundColor: c.bg, overflow: road ? 'visible' : 'scroll' }}
       showsVerticalScrollIndicator={false}
-      scrollEnabled={!slosh && !car.swiping}
+      scrollEnabled={!slosh && !carSwipe.swiping}
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
@@ -494,11 +494,20 @@ export function MainScreen({
         )}
         <View>
           <Animated.View
-            {...car.panHandlers}
-            style={[{ marginHorizontal: road && garageImage ? -22 : 0 }, car.style]}
+            style={[{ marginHorizontal: road && garageImage ? -22 : 0 }, carSwipe.style]}
           >
-            {garageImage?.(road, setMirrored) ?? (
-              <CarSlides image={image} reduced={reduced} road={road} swipeable={!switchable} />
+            {garageImage ? (
+              <Animated.View {...carSwipe.panHandlers} style={carSwipe.swipeStyle}>
+                {garageImage(road, setMirrored)}
+              </Animated.View>
+            ) : (
+              <CarSlides
+                image={image}
+                reduced={reduced}
+                road={road}
+                swipeChangesView={!switchable}
+                swipe={carSwipe}
+              />
             )}
           </Animated.View>
         </View>

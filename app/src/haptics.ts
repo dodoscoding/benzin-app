@@ -8,37 +8,7 @@ function impact(style: Haptics.ImpactFeedbackStyle) {
   } catch {}
 }
 
-/** "Başla": one firm tap. */
-export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
-
-/** Liquid coming to rest: one very soft tap. */
-export const liquidRested = () => impact(Haptics.ImpactFeedbackStyle.Soft);
-
-/** Tutorial page 1: the range dropped by 10 km, a light tick. */
-export function rangeDropped() {
-  try {
-    Haptics.selectionAsync().catch(() => {});
-  } catch {}
-}
-
-/** Tutorial page 2: a tick while filling, stronger as the tank gets full, and success at full. */
-export function pumped(tick: 'light' | 'medium' | 'strong' | 'full') {
-  if (tick === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
-  if (tick === 'medium') return impact(Haptics.ImpactFeedbackStyle.Medium);
-  if (tick === 'strong') return impact(Haptics.ImpactFeedbackStyle.Heavy);
-  try {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  } catch {}
-}
-
-/** Tutorial page 1: the trip is saved. */
-export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
-
-/** Tutorial page 3: the widget opens. */
-export const widgetOpened = () => impact(Haptics.ImpactFeedbackStyle.Light);
-
-/** The driver's choice changed something: one light tick. */
-export function selected() {
+function tick() {
   try {
     Haptics.selectionAsync().catch(() => {});
   } catch {}
@@ -49,6 +19,32 @@ function notify(type: Haptics.NotificationFeedbackType) {
     Haptics.notificationAsync(type).catch(() => {});
   } catch {}
 }
+
+/** "Başla": one firm tap. */
+export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
+
+/** Liquid coming to rest: one very soft tap. */
+export const liquidRested = () => impact(Haptics.ImpactFeedbackStyle.Soft);
+
+/** Tutorial page 1: the range dropped by 10 km, a light tick. */
+export const rangeDropped = () => tick();
+
+/** Tutorial page 2: a tick while filling, stronger as the tank gets full, and success at full. */
+export function pumped(tick: 'light' | 'medium' | 'strong' | 'full') {
+  if (tick === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
+  if (tick === 'medium') return impact(Haptics.ImpactFeedbackStyle.Medium);
+  if (tick === 'strong') return impact(Haptics.ImpactFeedbackStyle.Heavy);
+  notify(Haptics.NotificationFeedbackType.Success);
+}
+
+/** Tutorial page 1: the trip is saved. */
+export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
+
+/** Tutorial page 3: the widget opens. */
+export const widgetOpened = () => impact(Haptics.ImpactFeedbackStyle.Light);
+
+/** The driver's choice changed something: one light tick. */
+export const selected = () => tick();
 
 /** What the driver entered is saved. */
 export const saved = () => notify(Haptics.NotificationFeedbackType.Success);
