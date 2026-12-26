@@ -18,7 +18,7 @@ const sideImages = {
   night: require('./scenes/night-side.jpg'),
 };
 /** The colour at the top of each picture, which goes on above it. */
-const skies = { sunset: '#201c42', rain: '#0f1926', snow: '#1c355a', night: '#04060f' };
+const skies = { sunset: '#2b334f', rain: '#1e252d', snow: '#384c67', night: '#0c0e14' };
 
 const IMAGE = { width: 402, height: 500 };
 /** How far the wheels stand above the picture's lower edge. */

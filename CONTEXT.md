@@ -73,7 +73,7 @@ The road behind the car on the main screen, chosen by the driver: sunset, rain, 
 _Avoid_: Wallpaper, skin, dark mode (that follows the phone)
 
 **Changing the car** (Araç değiştirme):
-The driver opens another of their cars on the main screen, by swiping the car image, with the arrow or from the list. The app may also do it by itself, as when the phone connects to a car.
+The driver opens another of their cars on the main screen, by swiping the car image or from the list under the car's name. The app may also do it by itself, as when the phone connects to a car.
 _Avoid_: Changing the view (that shows the same car), car selection
 
 **View** (Görünüm):

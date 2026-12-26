@@ -1,5 +1,12 @@
 import { useOpening } from './src/screens/useOpening';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   Settings,
   Alert,
@@ -7,6 +14,7 @@ import {
   Button,
   FlatList,
   Linking,
+  SafeAreaView,
   StyleSheet,
   Text,
   View,
@@ -22,12 +30,14 @@ import { onQuestionTapped, questionTapWaiting } from './src/stations/notificatio
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
+import { useColors } from './src/screens/colors';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
 import { Intro } from './src/screens/Intro';
 import { LocationIntro } from './src/screens/LocationIntro';
 import { afterWidgetTap, openingPage, pageAfterTutorial, type Page } from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import {
   forceMoving,
@@ -62,9 +72,12 @@ export default function App() {
 }
 
 function Dashboard() {
+  const c = useColors();
   const [page, setPage] = useState<Page>(() => openingPage(garage));
   // The tutorial as opened from the main screen, not on the way to the first car.
   const [reopened, setReopened] = useState(false);
+  /** What the car's screens open on, when they are reached from another tab. */
+  const [startPage, setStartPage] = useState<'main' | 'trips'>('main');
   const [deleting, setDeleting] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
@@ -229,9 +242,16 @@ function Dashboard() {
       />
     );
   }
+  /** Away from the car's screens. A tap that opened a form there must not open it again. */
+  const leaveCar = (next: Page) => {
+    setTap(undefined);
+    setStartPage('main');
+    setPage(next);
+  };
   if (page === 'car') {
     return (
       <CarScreens
+        startPage={startPage}
         source={storedSource}
         opening={opening}
         onOpened={onOpened}
@@ -240,17 +260,15 @@ function Dashboard() {
         onSwitch={switchTo}
         connected={tappedCar ?? connected}
         onFleet={() => {
-          setTap(undefined);
           setMove(undefined);
-          setPage('fleet');
+          leaveCar('fleet');
         }}
         waiting={pending().length}
         riding={fleet().riding}
         vehicles={cars()}
         onMove={(trip) => {
-          setTap(undefined);
           setMove(trip);
-          setPage('fleet');
+          leaveCar('fleet');
         }}
         questions={stationQuestions}
         tap={tap}
@@ -291,34 +309,35 @@ function Dashboard() {
             current.name,
           );
         }}
-        onEditCar={() => {
-          setTap(undefined); // else it opens its form again on the way back
-          setPage('editForm');
-        }}
-        onSettings={() => {
-          setTap(undefined);
-          setPage('settings');
-        }}
-        onRecords={() => {
-          setTap(undefined);
-          setPage('records');
-        }}
+        onEditCar={() => leaveCar('editForm')}
+        onSettings={() => leaveCar('settings')}
+        onRecords={() => leaveCar('records')}
         tracking={status}
-        onAllowLocation={() => {
-          setTap(undefined); // as above
-          setPage('locationIntro');
-        }}
-        onHelp={() => {
-          setTap(undefined); // as above
-          setReopened(true);
-          setPage('tutorial');
-        }}
+        onAllowLocation={() => leaveCar('locationIntro')}
       />
     );
   }
   const home = () => setPage('car');
-  if (page === 'fleet')
-    return <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
+  /** A page of its own in the tab bar. */
+  const tabbed = (current: Tab, screen: ReactNode) => (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <StatusBar style="auto" />
+      <View style={{ flex: 1 }}>{screen}</View>
+      <TabBar
+        current={current}
+        onChange={(tab) => {
+          setMove(undefined);
+          if (tab === 'fleet' || tab === 'settings') return setPage(tab);
+          setStartPage(tab);
+          openCar();
+        }}
+      />
+    </SafeAreaView>
+  );
+  if (page === 'fleet') {
+    const screen = <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
+    return move ? screen : tabbed('fleet', screen);
+  }
   if (page === 'addCar')
     return <CarForm adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;
   if (page === 'failed')
@@ -342,7 +361,8 @@ function Dashboard() {
     );
   if (page === 'records') return <RecordsScreen back={home} />;
   if (page === 'settings')
-    return (
+    return tabbed(
+      'settings',
       <SettingsScreen
         back={openCar}
         onDelete={deleteData}
@@ -351,6 +371,10 @@ function Dashboard() {
         error={error}
         busy={busy}
         diagnostics={leave}
+        onHelp={() => {
+          setReopened(true);
+          setPage('tutorial');
+        }}
         toggle={() => {
           if (!status || busy) return;
           setBusy(true);
@@ -365,7 +389,7 @@ function Dashboard() {
             )
             .finally(() => setBusy(false));
         }}
-      />
+      />,
     );
 
   if (__DEV__ && preview && preview !== 'trips') {

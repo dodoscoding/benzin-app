@@ -12,6 +12,7 @@ const light = {
   onAccent: '#f4f9ff',
   amber: '#a85a00',
   onAmber: '#fff8ee',
+  red: '#c8102e',
 };
 /** Also for the screens that are black in both themes. */
 export const dark = {
@@ -24,6 +25,7 @@ export const dark = {
   onAccent: '#03172c',
   amber: '#f5ab3d',
   onAmber: '#2b1900',
+  red: '#ff6961',
 };
 
 export function useColors() {

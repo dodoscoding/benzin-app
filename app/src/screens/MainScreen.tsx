@@ -38,7 +38,10 @@ const paths = {
     'M9 2h6l.6 3 2.2 1.3 2.8-.9 2.2 4-2.2 2v2.3l2 1.8-2.4 4-2.7-.8-2 1.1L15 22H9l-.5-2.5-2-1.1-2.7.8-2.4-4 2-1.8v-2.6l-2-1.8 2.4-4 2.7.8 2-1.1Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   close: 'M6 6l12 12M18 6 6 18',
   scene: 'M3 5h18v14H3Zm0 11 5-5 4 4 3-3 6 5M16 9h.01',
-  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3q-1 .5-1 1.7m0 3h.01',
+  car: 'M4 16v-4l2-5q.4-1 1.5-1h9q1.1 0 1.5 1l2 5v4q0 1-1 1H5q-1 0-1-1ZM4.5 11.5h15M7.5 14.3h.01M16.5 14.3h.01M6 17v2M18 17v2',
+  route:
+    'M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16',
+  garage: 'M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10',
 };
 export function Icon({
   name,
@@ -254,9 +257,7 @@ type Props = Entries & {
   name: string;
   /** Given the road it stands on, and how to say that it faces the other way. */
   garageImage?: (road: Road | undefined, onMirrored: (mirrored: boolean) => void) => ReactNode;
-  onSettings?: () => void;
   onRecords?: () => void;
-  tracking?: 'on' | 'off' | 'limited';
   vehicles?: { id: number; name: string }[];
   activeId?: number;
   onSwitch?: (id: number) => void;
@@ -279,14 +280,11 @@ type Props = Entries & {
   onExitPreview?: () => void;
   /** Set while the opening plays, which lands on the tank bar. */
   tankRef?: Ref<ComponentRef<typeof View>>;
-  onHelp?: () => void;
 };
 export function MainScreen({
   name,
   garageImage,
-  onSettings,
   onRecords,
-  tracking,
   onFleet,
   vehicles,
   activeId,
@@ -307,10 +305,11 @@ export function MainScreen({
   onReading,
   onExitPreview,
   tankRef,
-  onHelp,
 }: Props) {
   const c = useColors();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Room for the sky above the car. A small phone keeps it for the numbers instead.
+  const air = Math.max(8, Math.min(76, (height - 740) * 0.5));
   const [scene, setScene] = useState(savedScene);
   const [mirrored, setMirrored] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -350,15 +349,6 @@ export function MainScreen({
   const updated = updateText(updatedAt, now);
   const day = lastTrip && date(lastTrip.startedAt);
   const when = day === date(now) ? 'bugün' : day === date(dayBefore(now)) ? 'dün' : day;
-  const pill = (label: string, onPress: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [s.pill, { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 }]}
-    >
-      <Text style={[s.pillText, { color: top.accent }]}>{label}</Text>
-    </Pressable>
-  );
   return (
     <ScrollView
       contentContainerStyle={s.page}
@@ -382,9 +372,11 @@ export function MainScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Pressable
             style={{ flex: 1 }}
-            onPress={switchable ? () => expand(!expanded) : onEditCar}
-            accessibilityState={switchable ? { expanded } : undefined}
-            accessibilityLabel={switchable ? name + ' · Araç değiştir' : undefined}
+            onPress={onEditCar && (() => expand(!expanded))}
+            accessibilityState={onEditCar ? { expanded } : undefined}
+            accessibilityLabel={
+              onEditCar && name + (switchable ? ' · Araç değiştir veya düzenle' : ' · Düzenle')
+            }
             accessibilityRole={onEditCar ? 'button' : undefined}
             onLongPress={onExitPreview}
             disabled={!onExitPreview && !onEditCar}
@@ -401,62 +393,28 @@ export function MainScreen({
               }}
             >
               {name}
-              {switchable ? (expanded ? '  ⌃' : '  ⌄') : ''}
+              {onEditCar ? (expanded ? '  ⌃' : '  ⌄') : ''}
             </Text>
             {updated && <Text style={[s.small, { color: top.muted }]}>{updated}</Text>}
           </Pressable>
-          {switchable && (
-            <Pressable
-              accessibilityLabel="Sonraki araç"
-              accessibilityRole="button"
-              onPress={() =>
-                changeCar(
-                  vehicles[(vehicles.findIndex((v) => v.id === activeId) + 1) % vehicles.length].id,
-                )
-              }
-              style={{
-                height: 44,
-                width: 44,
-                backgroundColor: top.pill,
-                borderRadius: 22,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="next" color={top.accent} />
-            </Pressable>
-          )}
-          {onHelp && (
-            <Pressable
-              accessibilityLabel="Nasıl çalışır?"
-              accessibilityRole="button"
-              onPress={onHelp}
-              style={({ pressed }) => [s.help, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Icon name="help" size={24} color={top.text} />
-            </Pressable>
-          )}
-          {onSettings && (
-            <Pressable
-              accessibilityLabel="Ayarlar"
-              accessibilityRole="button"
-              onPress={onSettings}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name="settings" size={24} color={top.text} />
-            </Pressable>
-          )}
-        </View>
-        {expanded && switchable && (
-          <View
-            style={{
-              backgroundColor: c.panel,
-              borderRadius: 18,
-              paddingHorizontal: 16,
-              marginTop: 6,
-            }}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tema seç"
+            accessibilityValue={{ text: SCENE_NAMES[scene] }}
+            onPress={() => setChoosing(true)}
+            style={({ pressed }) => [
+              s.theme,
+              { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
-            {vehicles.map((v) => (
+            <Icon name="scene" color={top.text} />
+          </Pressable>
+        </View>
+        {expanded && onEditCar && (
+          <View
+            style={[s.menu, { backgroundColor: c.panel }]}
+          >
+            {(switchable ? vehicles : []).map((v) => (
               <Pressable
                 key={v.id}
                 accessibilityRole="button"
@@ -473,16 +431,23 @@ export function MainScreen({
                 </Text>
               </Pressable>
             ))}
+            {onRename && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  expand(false);
+                  onRename();
+                }}
+                style={s.all}
+              >
+                <Text style={[s.strong, { color: c.accent }]}>İsmi düzenle ›</Text>
+              </Pressable>
+            )}
             <Pressable accessibilityRole="button" onPress={onEditCar} style={s.all}>
               <Text style={[s.strong, { color: c.accent }]}>Araç bilgilerini düzenle ›</Text>
             </Pressable>
           </View>
         )}
-        <View style={s.pills}>
-          {pill('Yolculuklar  ›', onTrips)}
-          {onFleet && pill('Araçlarım', onFleet)}
-          {onEditCar && pill('İsmi düzenle', onRename ?? onEditCar)}
-        </View>
         {fleetNotice && (
           <Pressable
             accessibilityRole="button"
@@ -492,7 +457,7 @@ export function MainScreen({
             <Text style={[s.strong, { color: c.amber }]}>{fleetNotice} ›</Text>
           </Pressable>
         )}
-        <View>
+        <View style={{ marginTop: air }}>
           <Animated.View
             style={[{ marginHorizontal: road && garageImage ? -22 : 0 }, carSwipe.style]}
           >
@@ -512,22 +477,6 @@ export function MainScreen({
           </Animated.View>
         </View>
         {road && <SceneWeather scene={road} width={width} reduced={reduced} />}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tema seç"
-          hitSlop={4}
-          accessibilityValue={{ text: SCENE_NAMES[scene] }}
-          onPress={() => setChoosing(true)}
-          style={({ pressed }) => [
-            s.pill,
-            s.theme,
-            { bottom: road ? 33 : garageImage ? 26 : 0 },
-            { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Icon name="scene" color={top.text} size={18} />
-          <Text style={[s.pillText, { color: top.text }]}>Tema</Text>
-        </Pressable>
       </View>
       <View style={[s.sheet, road && [s.onRoad, { backgroundColor: c.bg }]]}>
         {!road && (
@@ -601,55 +550,41 @@ export function MainScreen({
             <Text style={[s.strong, { color: c.onAccent }]}>Seviyeyi gir</Text>
           </Pressable>
         )}
-        {cards}
-        <View style={s.last}>
-          {lastTrip ? (
-            <>
-              <Image
-                accessible={false}
-                source={
-                  isHighway(lastTrip) ? require('./icons/road.png') : require('./icons/city.png')
-                }
-                style={{ width: 22, height: 22, tintColor: c.accent }}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={[s.strong, { color: c.text }]}>
-                  {number(lastTrip.distanceKm, 1)} km
-                </Text>
-                <Text style={[s.small, { color: c.muted }]}>
-                  Son yolculuk, {when} {clock(lastTrip.startedAt)}
-                </Text>
-              </View>
-            </>
-          ) : (
-            <Text style={[s.text, { color: c.text, flex: 1 }]}>Henüz yolculuk yok</Text>
-          )}
-          <Pressable accessibilityRole="button" onPress={onTrips} style={s.all}>
-            <Text style={[s.strong, { color: c.accent }]}>{lastTrip ? 'Tümü' : 'Görüntüle'}</Text>
-          </Pressable>
-        </View>
         <EntryButtons low={low} onFill={onFill} onReading={onReading} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          {onRecords && (
-            <Pressable accessibilityRole="button" onPress={onRecords} style={s.all}>
-              <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>
-            </Pressable>
-          )}
-          {onSettings && (
-            <Pressable accessibilityRole="button" onPress={onSettings} style={s.all}>
-              <Text style={[s.small, { color: tracking === 'limited' ? c.amber : c.muted }]}>
-                {tracking === 'on'
-                  ? 'Takip açık'
-                  : tracking === 'off'
-                    ? 'Takip kapalı'
-                    : tracking === 'limited'
-                      ? 'İzin sınırlı'
-                      : 'Takip ayarları'}{' '}
-                ›
+        {cards}
+        {lastTrip && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Yolculukları açar"
+            onPress={onTrips}
+            style={({ pressed }) => [s.last, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Image
+              accessible={false}
+              source={
+                isHighway(lastTrip) ? require('./icons/road.png') : require('./icons/city.png')
+              }
+              style={{ width: 22, height: 22, tintColor: c.accent }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.strong, { color: c.text }]}>{number(lastTrip.distanceKm, 1)} km</Text>
+              <Text style={[s.small, { color: c.muted }]}>
+                Son yolculuk, {when} {clock(lastTrip.startedAt)}
               </Text>
-            </Pressable>
-          )}
-        </View>
+            </View>
+            <Icon name="next" size={17} color={c.muted} />
+          </Pressable>
+        )}
+        <View style={{ marginBottom: 'auto' }} />
+        {onRecords && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onRecords}
+            style={[s.all, { alignItems: 'center' }]}
+          >
+            <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>
+          </Pressable>
+        )}
       </View>
       {choosing && (
         <ScenePicker scene={scene} onChange={chooseScene} close={() => setChoosing(false)} />
@@ -668,7 +603,6 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
   },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   pill: {
     minHeight: 44,
     paddingHorizontal: 13,
@@ -677,13 +611,26 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
   },
-  pillText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  /** Over the car, so that opening it doesn't push the page down. */
+  menu: {
+    position: 'absolute',
+    top: 62,
+    left: 22,
+    right: 22,
+    zIndex: 1,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+  },
   notice: { alignSelf: 'flex-start', marginTop: 8 },
-  theme: { position: 'absolute', right: 14, minHeight: 40 },
-  name: { marginTop: -8, paddingTop: 8 },
-  help: {
+  theme: {
     width: 44,
     height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -721,10 +668,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 9,
-    marginBottom: 'auto',
+    minHeight: 56,
   },
   all: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  actions: { flexDirection: 'row', gap: 10, paddingTop: 10 },
+  actions: { flexDirection: 'row', gap: 10, paddingTop: 12 },
   action: {
     minHeight: 52,
     borderRadius: 26,

@@ -29,47 +29,44 @@ void main(){
   vec3 col; float t=clamp(p.y/hz,0.,1.);
   if(p.y<hz){
     if(scene==0){
-      col=ramp(t,vec3(.070,.120,.185),vec3(.165,.255,.350),vec3(.390,.490,.580),vec3(.760,.690,.630));
+      col=ramp(t,vec3(.120,.145,.175),vec3(.215,.250,.285),vec3(.390,.425,.455),vec3(.600,.600,.590));
       float c=fbm(vec2(u.x*2.2,u.y*5.+u.x*.4)+7.), c2=fbm(vec2(u.x*5.,u.y*11.)+c*2.);
-      col=mix(col,col*.55,smoothstep(.40,.75,c)); col+=vec3(.10,.12,.15)*smoothstep(.5,.85,c2)*t;
-      col+=vec3(.75,.40,.17)*exp(-dot(u*vec2(2.6,7.),u*vec2(2.6,7.)))*.65;
+      col=mix(col,col*.66,smoothstep(.36,.80,c)); col+=vec3(.07,.075,.08)*smoothstep(.45,.85,c2)*t;
+      col+=vec3(.30,.20,.12)*exp(-dot(u*vec2(1.6,9.),u*vec2(1.6,9.)))*.40;
     } else if(scene==1){
-      col=ramp(t,vec3(.105,.200,.345),vec3(.275,.440,.640),vec3(.620,.700,.810),vec3(.985,.800,.720));
-      float c=fbm(vec2(u.x*2.,u.y*7.)+3.); col=mix(col,vec3(.93,.80,.82),smoothstep(.5,.85,c)*.42*t);
+      col=ramp(t,vec3(.215,.295,.400),vec3(.365,.465,.580),vec3(.640,.705,.775),vec3(.880,.855,.845));
+      float c=fbm(vec2(u.x*2.,u.y*7.)+3.); col=mix(col,vec3(.86,.86,.88),smoothstep(.38,.85,c)*.55*t);
     } else if(scene==2){
-      col=ramp(t,vec3(.120,.105,.255),vec3(.420,.200,.390),vec3(.930,.420,.300),vec3(1.,.760,.400));
+      col=ramp(t,vec3(.150,.190,.300),vec3(.330,.335,.430),vec3(.720,.545,.470),vec3(.960,.745,.520));
       float c=fbm(vec2(u.x*1.6+u.y*1.2,u.y*8.)+vec2(11.,2.)), e=fbm(vec2(u.x*4.,u.y*17.)+c*2.);
       float m=smoothstep(.47,.72,c*.72+e*.32);
-      col=mix(col,mix(vec3(.30,.13,.30),vec3(1.,.50,.33),smoothstep(.15,.75,t)),m*.72);
-      col+=vec3(1.,.55,.25)*pow(max(0.,1.-length((u-vec2(-.55,.050))*vec2(1.,1.25))*1.5),4.)*.75;
-      float d=length(u-vec2(-.55,.050)); col=mix(col,vec3(1.,.95,.78),smoothstep(.034,.030,d)); col+=vec3(1.,.7,.35)*exp(-d*22.)*.6;
+      col=mix(col,mix(vec3(.300,.280,.370),vec3(.930,.610,.470),smoothstep(.25,.85,t)),m*.55);
+      // The sun is just above the sea and overexposed, so it has no edge.
+      float d=length((u-vec2(-.55,.030))*vec2(1.,1.35));
+      col+=vec3(.55,.34,.17)*exp(-d*3.2)*.55+vec3(1.,.72,.42)*exp(-d*11.)*.55+vec3(1.,.95,.80)*exp(-pow(d*26.,2.))*.9;
     } else {
-      col=ramp(t,vec3(.012,.020,.060),vec3(.030,.055,.135),vec3(.075,.125,.240),vec3(.200,.260,.370));
+      col=ramp(t,vec3(.018,.026,.050),vec3(.036,.054,.096),vec3(.075,.105,.160),vec3(.165,.195,.240));
       vec2 r=mat2(.80,.60,-.60,.80)*(u-vec2(-.26,.45));
       float band=exp(-r.y*r.y*32.), n=fbm(r*vec2(5.,9.)+5.), dust=fbm(r*vec2(7.,15.)+n*2.+9.);
-      col+=band*(vec3(.21,.20,.32)*n*1.25+vec3(.26,.17,.20)*pow(n,3.)*1.6)*(1.-.75*smoothstep(.45,.72,dust)*exp(-r.y*r.y*160.));
-      for(int k=0;k<3;k++){ float s=k==0?5.:k==1?9.:17.; vec2 g=p/s, id=floor(g); float h=hash(id+float(k)*31.);
-        float th=k==0?.90:k==1?.965:.985; th-=band*.05;
-        if(h>th){ vec2 o=fract(g)-.5-.3*(vec2(hash(id+1.),hash(id+2.))-.5); float b=pow(hash(id+3.),2.);
-          col+=(k==2?1.1:.75)*(.25+b)*mix(vec3(.75,.85,1.),vec3(1.,.88,.72),hash(id+4.))*exp(-dot(o,o)*s*s*(k==2?.32:.7)); } }
+      col+=band*(vec3(.135,.140,.175)*n*1.05+vec3(.170,.140,.125)*pow(n,3.)*1.3)*(1.-.75*smoothstep(.45,.72,dust)*exp(-r.y*r.y*160.));
     }
     // mountains, far to near
     for(int k=0;k<3;k++){
       float fk=float(k), x=u.x; float hgt; vec3 m, fog;
-      if(scene==0){ hgt=.115-.032*fk; hgt*=.5+skyline(x,2.2+fk*1.5,3.+fk*9.); m=vec3(.075,.105,.140)*(1.05-.28*fk); fog=vec3(.36,.40,.44); }
-      else if(scene==1){ hgt=k==0?.42*(.32+.85*ridged(vec2(x*1.25+4.3,1.7)))*(1.-.42*exp(-x*x*9.)):k==1?.20*(.30+.9*ridged(vec2(x*2.+8.,4.))):.075*(.5+skyline(x,3.,5.)); m=vec3(.6,.7,.82); fog=vec3(.90,.80,.80); }
+      if(scene==0){ hgt=.115-.032*fk; hgt*=.5+skyline(x,2.2+fk*1.5,3.+fk*9.); m=vec3(.130,.150,.165)*(1.05-.28*fk); fog=vec3(.43,.45,.46); }
+      else if(scene==1){ hgt=k==0?.42*(.32+.85*ridged(vec2(x*1.25+4.3,1.7)))*(1.-.42*exp(-x*x*9.)):k==1?.20*(.30+.9*ridged(vec2(x*2.+8.,4.))):.075*(.5+skyline(x,3.,5.)); m=vec3(.6,.7,.82); fog=vec3(.84,.84,.85); }
       else if(scene==2){ hgt=k==0?.13*(.25+ridged(vec2(x*2.3+1.4,6.)))*smoothstep(-.33,.10,x):k==1?.215*(.16+ridged(vec2(x*2.6+3.,2.)))*smoothstep(-.10,.33,x):.13*(.3+skyline(x,4.,8.))*smoothstep(.02,.40,x);
-        m=k==0?vec3(.56,.27,.36):k==1?vec3(.33,.155,.27):vec3(.15,.085,.165); fog=vec3(1.,.60,.38); }
-      else { hgt=k==0?.215*(.28+.9*ridged(vec2(x*1.5+2.,3.3)))*(1.-.4*exp(-x*x*10.)):k==1?.10*(.3+ridged(vec2(x*2.4+6.,2.))):.05*(.5+skyline(x,4.,2.)); m=vec3(.050,.075,.140)*(1.-.30*fk); fog=vec3(.145,.200,.310); }
+        m=k==0?vec3(.520,.405,.430):k==1?vec3(.345,.275,.320):vec3(.190,.165,.200); fog=vec3(.900,.680,.520); }
+      else { hgt=k==0?.215*(.28+.9*ridged(vec2(x*1.5+2.,3.3)))*(1.-.4*exp(-x*x*10.)):k==1?.10*(.3+ridged(vec2(x*2.4+6.,2.))):.05*(.5+skyline(x,4.,2.)); m=vec3(.045,.060,.092)*(1.-.30*fk); fog=vec3(.120,.150,.200); }
       float e=smoothstep(-.0009,.0009,hgt-u.y);
       if(e>0.){
         vec3 q=m;
         if(scene==1&&k<2){ // snow on rock, lit from the left
           vec2 s=vec2(x*(k==0?1.25:2.),0.)*3.; float n=ridged(vec2(x*7.,u.y*8.)+fk*5.), n2=ridged(vec2(x*7.+.05,u.y*8.+.03)+fk*5.);
           float lit=smoothstep(-.05,.07,n-n2); float rock=smoothstep(.50,.66,fbm(vec2(x*20.,u.y*34.)+fk*3.)+.12*(1.-u.y/hgt));
-          q=mix(vec3(.36,.47,.66),vec3(.98,.88,.86),lit*.85); q=mix(q,vec3(.25,.31,.43),rock*.62);
-        } else if(scene==3&&k==0){ float n=ridged(vec2(x*7.,u.y*8.)),n2=ridged(vec2(x*7.+.05,u.y*8.+.03)); q+=vec3(.07,.09,.13)*smoothstep(-.03,.08,n-n2); }
-        else if(scene==2){ float n=ridged(vec2(x*8.,u.y*10.)+fk*4.),n2=ridged(vec2(x*8.-.05,u.y*10.+.02)+fk*4.); q+=vec3(.20,.075,.03)*smoothstep(-.02,.09,n-n2)*(1.-.28*fk); }
+          q=mix(vec3(.50,.58,.69),vec3(.88,.88,.89),lit*.80); q=mix(q,vec3(.33,.38,.45),rock*.60);
+        } else if(scene==3&&k==0){ float n=ridged(vec2(x*7.,u.y*8.)),n2=ridged(vec2(x*7.+.05,u.y*8.+.03)); q+=vec3(.045,.055,.070)*smoothstep(-.03,.08,n-n2); }
+        else if(scene==2){ float n=ridged(vec2(x*8.,u.y*10.)+fk*4.),n2=ridged(vec2(x*8.-.05,u.y*10.+.02)+fk*4.); q+=vec3(.120,.070,.040)*smoothstep(-.02,.09,n-n2)*(1.-.28*fk); }
         q=mix(fog,q,smoothstep(-.02,scene==1?.15:.105-.02*fk,u.y)*(scene==1?.88:.92)); col=mix(col,q,e);
       }
     }
@@ -87,23 +84,24 @@ void main(){
     line*=.55+.55*smoothstep(.30,.55,fine);
     float far=smoothstep(14.,70.,Z), low=smoothstep(330.,520.,d);
     vec3 tar, side;
-    if(scene==0){ tar=vec3(.088,.112,.142)*(.65+.5*patchy+.35*stones)*(1.-.18*worn); tar=mix(tar,vec3(.48,.53,.57),line*.62);
-      side=vec3(.030,.046,.052)*(.5+fine); col=mix(side,tar,road); col=mix(col,vec3(.17,.22,.275),far*.85); }
+    if(scene==0){ tar=vec3(.098,.108,.120)*(.65+.5*patchy+.35*stones)*(1.-.18*worn); tar=mix(tar,vec3(.50,.52,.54),line*.62);
+      side=vec3(.030,.046,.052)*(.5+fine); col=mix(side,tar,road); col=mix(col,vec3(.190,.215,.235),far*.85); }
     else if(scene==1){
-      vec3 snow=mix(vec3(.60,.71,.87),vec3(.90,.92,.97),smoothstep(.28,.70,fbm(g*vec2(.8,1.9))+.16*fine));
+      vec3 snow=mix(vec3(.72,.77,.84),vec3(.85,.87,.90),smoothstep(.20,.80,fbm(g*vec2(1.6,2.6))+.16*fine));
       float track=smoothstep(.10,.75,worn-.55*fbm(g*vec2(.9,5.)));
-      tar=mix(snow*.90,vec3(.30,.36,.45)*(.75+.35*stones+.3*fine),track*.66);
-      side=snow*mix(.86,1.03,smoothstep(.3,.6,fbm(g*vec2(1.2,3.)))); col=mix(side,tar,road);
-      col=mix(col,vec3(.86,.83,.88),far*.75); }
+      tar=mix(snow*.93,vec3(.36,.39,.43)*(.75+.35*stones+.3*fine),clamp(track*.80+.12*patchy,0.,1.));
+      side=snow*mix(.94,1.03,smoothstep(.3,.6,fbm(g*vec2(2.2,3.)))); col=mix(side,tar,road);
+      col=mix(col,vec3(.83,.84,.86),far*.75); }
     else if(scene==2){
       float glow=exp(-pow((u.x+.55)*1.7,2.));
-      tar=vec3(.150,.108,.128)*(.62+.45*patchy+.42*stones)*(1.-.14*worn); tar+=vec3(.52,.25,.10)*glow*(.30+.50*fine+.35*stones)*smoothstep(560.,120.,d);
-      tar=mix(tar,vec3(1.,.80,.60)*(.62+.5*glow),line*.75); side=mix(vec3(.17,.095,.085),vec3(.42,.23,.12),fine)*(.6+.6*glow);
-      vec3 sea=mix(vec3(.95,.55,.37),vec3(.36,.18,.30),smoothstep(0.,150.,d));
-      float gl=fbm(vec2(p.x*.035,d*.30)); sea+=vec3(1.,.62,.30)*exp(-pow((u.x+.55)*7.,2.))*smoothstep(.38,.60,gl)*1.1; sea*=.86+.28*fbm(vec2(p.x*.012,d*.35)+4.);
+      tar=vec3(.140,.130,.142)*(.62+.45*patchy+.42*stones)*(1.-.14*worn); tar+=vec3(.36,.225,.130)*glow*(.30+.40*fine+.35*stones)*smoothstep(560.,120.,d);
+      tar=mix(tar,vec3(.88,.78,.67)*(.60+.45*glow),line*.65); side=mix(vec3(.130,.105,.085),vec3(.340,.255,.160),fbm(g*vec2(6.,9.)))*(.6+.6*glow);
+      vec3 sea=mix(vec3(.800,.620,.480),vec3(.300,.290,.355),smoothstep(0.,130.,d));
+      // Waves get finer towards the horizon.
+      float gl=noise(vec2(p.x*2.2/sqrt(d+2.),70.*log(d+4.))); sea+=vec3(1.,.72,.42)*exp(-pow((u.x+.55)*(6.-d*.012),2.))*(.35+.65*smoothstep(.45,.80,gl))*.75; sea*=.93+.14*gl;
       side=mix(side,sea,smoothstep(13.,14.,V)); col=mix(side,tar,road); }
-    else { tar=vec3(.070,.090,.145)*(.62+.5*patchy+.40*stones)*(1.-.15*worn); tar=mix(tar,vec3(.60,.68,.85),line*.66);
-      side=vec3(.024,.036,.062)*(.5+1.1*fine); col=mix(side,tar,road); col=mix(col,vec3(.060,.085,.145),far*.8); }
+    else { tar=vec3(.078,.088,.112)*(.62+.5*patchy+.40*stones)*(1.-.15*worn); tar=mix(tar,vec3(.56,.60,.68),line*.55);
+      side=vec3(.028,.034,.044)*(.5+1.1*fine); col=mix(side,tar,road); col=mix(col,vec3(.070,.088,.120),far*.8); }
     col*=1.-.30*low;
   }
   gl_FragColor=vec4(col,1.);
@@ -139,29 +137,46 @@ const at = (u, v, up = 0) => {
   return [W / 2 + (LENS * X) / Z, HORIZON + (LENS * (view.height - up)) / Z];
 };
 
-function pine(g, x, y, h, dark, snow) {
-  const w = h * (0.17 + rnd() * 0.05), tiers = Math.max(7, Math.min(26, Math.round(h / 13)));
-  g.fillStyle = dark; g.fillRect(x - h * 0.012, y - h * 0.1, h * 0.024, h * 0.11);
-  for (let i = tiers; i >= 0; i--) {
-    const t = i / tiers, ty = y - h + h * 0.93 * t, tw = w * (0.07 + 0.93 * t) * (0.82 + rnd() * 0.3), th = (h / tiers) * 2.1;
-    const lean = (rnd() - 0.5) * tw * 0.2;
-    const shape = (k, dy) => {
-      g.beginPath(); g.moveTo(x, ty - th * 0.6);
-      g.quadraticCurveTo(x + tw * 0.32, ty + th * 0.12, x + tw * k + lean, ty + th * 0.5 + dy);
-      g.quadraticCurveTo(x + tw * 0.4, ty + th * 0.34 + dy, x, ty + th * 0.52 + dy);
-      g.quadraticCurveTo(x - tw * 0.4, ty + th * 0.34 + dy, x - tw * k + lean, ty + th * 0.5 + dy);
-      g.quadraticCurveTo(x - tw * 0.32, ty + th * 0.12, x, ty - th * 0.6); g.fill();
-    };
-    g.fillStyle = dark; shape(1, 0);
-    if (snow) {
-      g.fillStyle = snow;
-      for (const s of [-1, 1]) if (rnd() < 0.8) {
-        const a = 0.12 + rnd() * 0.3, b = 0.62 + rnd() * 0.34, th2 = th * (0.1 + rnd() * 0.13);
-        g.beginPath(); g.moveTo(x + s * tw * a, ty + th * 0.04);
-        g.quadraticCurveTo(x + s * tw * lerp(a, b, 0.6), ty + th * 0.08, x + s * tw * b + lean, ty + th * 0.42);
-        g.quadraticCurveTo(x + s * tw * lerp(a, b, 0.5), ty + th * 0.16 + th2, x + s * tw * a, ty + th * 0.04); g.fill();
+/** The outline of a wood far away: crowns of every height close together, without single trees. */
+function wood(g, { up, tall, color, step = 5, pointed = 0.6 }) {
+  const ground = HORIZON + 14 - up;
+  g.fillStyle = color;
+  for (let x = -40; x < W + 40; x += step * (0.5 + rnd())) {
+    // Groups of taller and lower trees.
+    const group = 0.62 + 0.24 * Math.sin(x / 97 + tall) + 0.2 * Math.sin(x / 41 + 2 * tall);
+    const h = tall * group * (0.6 + 0.55 * rnd()), w = h * (0.16 + 0.12 * rnd());
+    g.beginPath();
+    if (rnd() < pointed) {
+      // A conifer, its sides broken up by the branches.
+      g.moveTo(x, ground - h);
+      const rows = Math.max(5, Math.round(h / 9));
+      for (const s of [1, -1]) for (let i = 1; i <= rows; i++) {
+        const t = (s > 0 ? i : rows + 1 - i) / rows, reach = w * Math.pow(t, 0.85) * (0.72 + 0.5 * rnd());
+        g.lineTo(x + s * reach, ground - h * (1 - t));
+        g.lineTo(x + s * reach * 0.62, ground - h * (1 - t) - 2);
       }
+    } else {
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * 7, r = h * (0.14 + 0.12 * rnd());
+        g.moveTo(x + r, ground - h * 0.7);
+        g.arc(x + Math.cos(a) * h * 0.2, ground - h * 0.68 + Math.sin(a) * h * 0.2, r, 0, 7);
+      }
+      g.rect(x - h * 0.2, ground - h * 0.6, h * 0.4, h * 0.6);
     }
+    g.fill();
+  }
+  g.fillRect(0, ground - tall * 0.22, W, tall * 0.22 + 3);
+}
+
+/** Many faint stars and few bright ones, as in a real sky. They fade into the haze. */
+function stars(g) {
+  for (let i = 0; i < 1500; i++) {
+    const x = rnd() * W, y = Math.pow(rnd(), 1.25) * HORIZON * 0.86, bright = Math.pow(rnd(), 9);
+    const a = (0.1 + 0.3 * rnd() + 0.6 * bright) * (1 - 0.85 * Math.pow(y / (HORIZON * 0.86), 2));
+    const tint = rnd() < 0.7 ? '222,232,255' : '255,236,214';
+    g.fillStyle = `rgba(${tint},${a})`;
+    g.beginPath(); g.arc(x, y, 0.75 + 0.35 * rnd() + 1.2 * bright, 0, 7); g.fill();
+    if (bright > 0.55) glow(g, x, y, 9, tint, 0.28);
   }
 }
 
@@ -171,16 +186,6 @@ function glow(g, x, y, r, color, a = 1) {
   f.addColorStop(0.5, `rgba(${color},${a * 0.09})`); f.addColorStop(1, `rgba(${color},0)`);
   g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-
-/** Trees on the flat land behind the road, far to near. */
-function forest(g, { count, from, to, tall, tint, snow, gap = () => 1 }) {
-  for (let i = 0; i < count; i++) {
-    const t = i / count, Z = lerp(1 / from, 1 / to, t), x = -80 + rnd() * (W + 160);
-    const h = LENS * tall * Z * (0.65 + rnd() * 0.6) * gap(x / W, t);
-    if (h > 6) pine(g, x, HORIZON + LENS * view.height * Z, h, tint(t), snow && snow(t));
-  }
-}
-const rgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
 
 const V_RAIL = 7.5;
 function ribbon(g, v, low, high, from = -9, to = 60) {
@@ -199,17 +204,18 @@ function rail(g, dark, mid, light) {
   g.fillStyle = light; ribbon(g, V_RAIL, 0.725, 0.76); ribbon(g, V_RAIL, 0.56, 0.58);
 }
 
-/** A town across the plain, out of focus. */
+/** The lights of a town across the plain, out of focus. */
 function town(g) {
-  for (let i = 0; i < 60; i++) { const w = 20 + rnd() * 60, h = 20 + Math.pow(rnd(), 2.2) * 150; g.fillStyle = `rgba(${22 + rnd() * 14},${34 + rnd() * 14},${50 + rnd() * 14},.75)`; g.fillRect(rnd() * W, HORIZON - h, w, h + 12); }
   g.save(); g.globalCompositeOperation = 'lighter';
-  const colors = ['255,188,110', '255,206,146', '255,170,84', '255,236,210', '255,84,58', '120,200,235', '255,196,120'];
-  for (let i = 0; i < 150; i++) {
-    const near = Math.pow(rnd(), 2.4), size = 5 + near * 25, x = rnd() * W, y = HORIZON + 14 - Math.pow(rnd(), 1.7) * 150 - near * 18, a = 0.16 + rnd() * 0.36;
-    const c = colors[Math.floor(rnd() * colors.length)];
-    glow(g, x, y, size * 4.5, c, a * 0.38);
+  const colors = ['255,190,120', '255,204,150', '255,178,104', '255,232,205', '255,214,170', '225,232,240', '255,96,70'];
+  for (let i = 0; i < 130; i++) {
+    // In streets and quarters, not spread evenly.
+    const quarter = [0.12, 0.34, 0.47, 0.8, 0.93][Math.floor(rnd() * 5)];
+    const x = (quarter + (rnd() + rnd() - 1) * 0.16) * W, high = Math.pow(rnd(), 2.6);
+    const y = HORIZON + 6 - high * 58, size = 2.5 + 5.5 * Math.pow(rnd(), 2), a = 0.1 + 0.34 * Math.pow(rnd(), 1.6);
+    const c = colors[Math.floor(Math.pow(rnd(), 1.3) * colors.length)];
+    glow(g, x, y, size * 5, c, a * 0.4);
     g.fillStyle = `rgba(${c},${a})`; g.beginPath(); g.arc(x, y, size, 0, 7); g.fill();
-    g.strokeStyle = `rgba(${c},${a * 0.5})`; g.lineWidth = 1.5; g.stroke();
   }
   g.restore();
 }
@@ -232,11 +238,11 @@ function wet(c, strength) {
   g.globalCompositeOperation = 'screen'; g.globalAlpha = strength; g.filter = 'contrast(1.25) brightness(1.25)'; g.drawImage(out, 0, 0); g.restore();
 }
 
-/** Lights of cars that went by behind this one. */
+/** The lights of cars that went by behind this one, faint and soft at the edge. */
 function trails(g) {
-  g.save(); g.globalCompositeOperation = 'lighter';
-  for (const [v, up, c] of [[4.1, 0.62, '255,48,34'], [4.2, 0.70, '255,60,38'], [5.5, 0.66, '255,44,32'], [5.6, 0.84, '255,90,60'], [6.4, 0.60, '255,214,160'], [6.5, 0.67, '255,232,200']])
-    for (const [w, a] of [[0.11, 0.07], [0.045, 0.16], [0.011, 0.9]]) { g.fillStyle = `rgba(${c},${a})`; ribbon(g, v, up - w, up + w); }
+  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(2.5px)';
+  for (const [v, up, c, a] of [[4.1, 0.62, '255,70,48', 0.34], [4.2, 0.7, '255,84,58', 0.2], [6.4, 0.6, '255,222,180', 0.3], [6.5, 0.67, '255,232,204', 0.16]])
+    for (const [w, k] of [[0.09, 0.14], [0.035, 0.35], [0.011, 1]]) { g.fillStyle = `rgba(${c},${a * k})`; ribbon(g, v, up - w, up + w); }
   g.restore();
 }
 
@@ -260,22 +266,25 @@ function draw(name, fromSide) {
   const c = canvas(), g = c.getContext('2d'); g.drawImage(base(scene), 0, 0);
   const railing = (...colors) => { g.save(); g.filter = 'blur(1.6px)'; rail(g, ...colors); g.restore(); };
   if (name === 'rain') {
-    mist(g, '110,130,150', HORIZON, 150, 0.35); town(g);
-    forest(g, { count: 26, from: 420, to: 150, tall: 11, tint: (t) => rgb([44, 60, 74], [13, 22, 30], t), gap: (x) => (x < 0.3 || x > 0.78 ? 1 : 0) });
-    focus(c, 4); wet(c, 0.8); railing('#141d27', '#3a4957', '#8696a5');
+    wood(g, { up: 26, tall: 34, color: '#3d464c', pointed: 0.9 }); mist(g, '125,134,140', HORIZON - 10, 110, 0.55);
+    town(g); wood(g, { up: 0, tall: 30, color: 'rgba(28,34,38,.94)', pointed: 0.6 });
+    focus(c, 3.4); wet(c, 0.62); railing('#1b2024', '#454d53', '#8d959b');
   } else if (name === 'snow') {
-    mist(g, '245,215,212', HORIZON - 20, 150, 0.4);
-    forest(g, { count: 210, from: 900, to: 105, tall: 12, tint: (t) => rgb([150, 166, 192], [40, 63, 84], t), snow: (t) => rgb([216, 218, 231], [214, 227, 244], t), gap: (x, t) => (t < 0.35 ? 1 : Math.min(1, 0.25 + 2.1 * Math.abs(x - 0.62))) });
-    focus(c, 3.2); railing('#5a6b80', '#8c9db2', '#f3f6fb');
+    wood(g, { up: 44, tall: 70, color: '#a3acb8', step: 4, pointed: 1 }); mist(g, '222,224,228', HORIZON - 40, 90, 0.55);
+    wood(g, { up: 22, tall: 104, color: '#7d8996', step: 6, pointed: 1 }); mist(g, '222,225,230', HORIZON - 18, 90, 0.5);
+    wood(g, { up: 2, tall: 128, color: '#53606c', step: 11, pointed: 1 }); mist(g, '226,229,233', HORIZON + 6, 80, 0.55);
+    focus(c, 3); railing('#5f6972', '#929ba4', '#eef0f3');
   } else if (name === 'sunset') {
-    focus(c, 2.6); railing('#3a202c', '#7d4646', '#ffbf8a');
+    focus(c, 2.6); railing('#38302f', '#77675f', '#e3bf9c');
   } else {
-    forest(g, { count: 150, from: 800, to: 150, tall: 11, tint: (t) => rgb([30, 45, 76], [8, 13, 26], t) });
-    mist(g, '90,120,175', HORIZON, 70, 0.2); focus(c, 2); railing('#0d1524', '#26344e', '#5b7096'); trails(g);
+    stars(g);
+    wood(g, { up: 26, tall: 70, color: '#141b25', step: 5, pointed: 1 }); mist(g, '88,108,138', HORIZON - 20, 80, 0.22);
+    wood(g, { up: 0, tall: 100, color: '#0a0e14', step: 7, pointed: 1 });
+    focus(c, 1.1); railing('#10151c', '#2a323d', '#56616f'); trails(g);
   }
   // fine grain hides banding in the sky
   const px = g.getImageData(0, 0, W, H), a = px.data;
-  for (let i = 0; i < a.length; i += 4) { const n = (rnd() - 0.5) * 5; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
+  for (let i = 0; i < a.length; i += 4) { const n = (rnd() + rnd() - 1) * 7; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
   g.putImageData(px, 0, 0);
   const out = document.getElementById('out'); out.width = W; out.height = H; out.getContext('2d').drawImage(c, 0, 0);
   return out.toDataURL('image/jpeg', 0.84);

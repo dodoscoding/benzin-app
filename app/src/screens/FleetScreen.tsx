@@ -91,14 +91,14 @@ export function FleetScreen({
   }
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, gap: 13, paddingBottom: 36 }}>
-        {button('‹  Ana ekran', back)}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 12, gap: 13, paddingBottom: 36 }}>
+        {move && button('‹  Ana ekran', back)}
         <View
           style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
         >
           <Text
             accessibilityRole="header"
-            style={{ fontWeight: '700', fontSize: 23, color: c.text }}
+            style={{ fontWeight: '700', fontSize: 26, color: c.text }}
           >
             {move ? 'Yolculuğu taşı' : 'Araçlarım'}
           </Text>
