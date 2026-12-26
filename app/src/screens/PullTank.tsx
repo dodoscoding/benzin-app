@@ -21,7 +21,6 @@ export function PullTank({
   before = 0,
   amount,
   amountWidth,
-  onAmount,
   quarters,
   onPull,
   onHold,
@@ -36,8 +35,6 @@ export function PullTank({
   /** Drawn in the fuel, or beside it while there is too little. It takes no touches itself. */
   amount: ReactNode;
   amountWidth: number;
-  /** A tap on the amount, to type it. */
-  onAmount?: () => void;
   /** Marks the quarters, as on a car's gauge. */
   quarters?: boolean;
   /** Where the finger pulls the fuel to. The caller decides how finely `level` follows. */
@@ -121,15 +118,8 @@ export function PullTank({
         accessibilityRole="adjustable"
         accessibilityLabel={label}
         accessibilityValue={{ text: value }}
-        accessibilityActions={[
-          { name: 'increment' },
-          { name: 'decrement' },
-          ...(onAmount ? [{ name: 'activate' }] : []),
-        ]}
-        onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-          if (actionName === 'activate') onAmount?.();
-          else onStep(actionName === 'increment' ? 1 : -1);
-        }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         style={s.tank}
         // Touch events, as on the tank bar of the main screen.
@@ -168,9 +158,9 @@ export function PullTank({
           if (!heldIn(event)) return;
           // A finger that stayed in place was a tap.
           if (touch.current && !touch.current.sideways && width) {
-            const { at } = touch.current;
-            if (onAmount && at > amountLeft - 10 && at < amountLeft + amountWidth + 10) onAmount();
-            else pull(at / width);
+            // The fuel that is in already isn't a place to pull to.
+            const to = touch.current.at / width;
+            if (to > before) pull(to);
           }
           release();
         }}

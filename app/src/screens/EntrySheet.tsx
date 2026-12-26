@@ -1,4 +1,4 @@
-import { type ComponentRef, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { pumped, refused, saved, selected } from '../haptics';
 import { useColors } from './colors';
+import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
 import { Icon } from './MainScreen';
 import { rangeDisplay } from './main';
@@ -31,9 +32,13 @@ import { number, date, clock } from './trips';
 /** As wide as its digits, so that the unit stands right after the number. */
 const digits = (text: string, size: number) =>
   [...text].reduce((width, sign) => width + size * (/\d/.test(sign) ? 0.65 : 0.3), 8);
-const FUEL_SIZE = 44;
-const KM_SIZE = 56;
-const litreText = (litres: number) => String(litres).replace('.', ',');
+const TANK_SIZE = 44;
+const ENTRY_SIZE = 52;
+/** A tank pulled to its end still counts as full when the typed litres fill it this far. */
+const NEARLY_FULL = 0.85;
+const currentTime = () => Date.now();
+/** Nothing entered is an empty field, not a zero. */
+const litreText = (litres: number) => (litres ? String(litres).replace('.', ',') : '');
 
 type Props = {
   kind: 'fill' | 'reading';
@@ -90,24 +95,33 @@ function EntryForm({
   const [raw, setRaw] = useState(
     initialValue === undefined ? '' : String(initialValue).replace('.', ','),
   );
-  const [full, setFull] = useState(startFull);
+  const [chosenFull, setFull] = useState(startFull);
+  /** The end of the tank said that it is full, not the driver. */
+  const [pulledFull, setPulledFull] = useState(false);
   const [error, setError] = useState('');
   const [levelling, setLevelling] = useState(levelFirst && !!saveLevel);
-  const [level, setLevel] = useState<number | null>(null);
+  /** The level the form opens with, on the gauge's steps. */
+  const startLevel = fuelNow
+    ? Math.round(Math.min(1, fuelNow.litres / capacity) * LEVEL_STEPS) / LEVEL_STEPS
+    : null;
+  const [level, setLevel] = useState(startLevel);
   const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
   /** A finger pulls the fuel, so the form must not scroll. */
   const [pulling, setPulling] = useState(false);
   const litresNow = Math.min(fuelNow?.litres ?? 0, capacity);
-  const litres = decimal(raw) || 0;
+  // While a decimal is typed, "12," is still 12.
+  const entered = raw.trim().replace(/[.,]$/, '');
+  const litres = decimal(entered) || 0;
+  const filled = (litresNow + litres) / capacity;
+  const full = chosenFull && pulledFull ? filled >= NEARLY_FULL : chosenFull;
   /** How full the tank is with what went in. */
-  const share = full ? 1 : Math.min(1, (litresNow + litres) / capacity);
+  const share = full ? 1 : Math.min(1, filled);
   const range =
     fuelNow && fuelNow.litres > 0
       ? rangeDisplay((share * capacity * fuelNow.rangeKm) / fuelNow.litres).km
       : null;
   /** Where the last tick was felt. */
   const felt = useRef(share);
-  const typed = useRef<ComponentRef<typeof TextInput>>(null);
   function pull(to: number) {
     const before = felt.current;
     for (const tick of fillTicks(before, to)) pumped(tick);
@@ -117,10 +131,21 @@ function EntryForm({
     const added = Math.max(0, to * capacity - litresNow);
     // At full to a tenth, else half litres, which a finger can stop at.
     setRaw(litreText(to >= 1 ? Math.floor(added * 10) / 10 : Math.round(added * 2) / 2));
-    setFull(to >= 1);
+    setPulledFull(to >= 1);
+    // A question about full or partial stays open until it is answered.
+    if (to >= 1 || full) setFull(to >= 1);
+    setError('');
+  }
+  function chooseFull(choice: boolean) {
+    // The estimate says how much was missing. The driver can still type what the pump showed.
+    if (choice && fuelNow && litres === 0) pull(1);
+    setPulledFull(false);
+    setFull(choice);
     setError('');
   }
   function submitLevel() {
+    // The estimate was right already, so there is nothing to correct.
+    if (level !== null && level === startLevel) return close();
     if (level === null) {
       refused();
       return setError('Önce yakıtı göstergedeki yere kadar çek.');
@@ -140,9 +165,9 @@ function EntryForm({
     if (levelling) return submitLevel();
     const result = parseEntry(
       fuel
-        ? { kind: 'fill', raw, full, fields, start: time, capacity }
+        ? { kind: 'fill', raw: entered, full, fields, start: time, capacity }
         : { kind: 'reading', raw, history, fields, start: time },
-      Date.now(),
+      currentTime(),
     );
     if ('error' in result) {
       refused();
@@ -163,57 +188,41 @@ function EntryForm({
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
-  const amount = (size: number, color: string, muted: string) => (
-    <View style={s.row}>
+  /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
+  const total = fuelNow ? String(Math.round(share * capacity * 10) / 10).replace('.', ',') : '';
+  const hint = fuel ? 'Kaç litre aldın?' : 'Kilometreyi yaz';
+  /** Nothing is entered yet: a question stands there instead of a zero. */
+  const empty = raw === '';
+  const amount = (
+    <View style={[s.row, s.entry]}>
+      {fuel && !empty && initialValue === undefined && (
+        <Text allowFontScaling={false} style={[s.input, s.entered, { color: c.accent }]}>
+          +
+        </Text>
+      )}
       <TextInput
-        ref={typed}
         accessibilityLabel={label}
         value={raw}
         onChangeText={(v) => {
           setRaw(v);
           setError('');
         }}
-        placeholder="0"
-        placeholderTextColor={muted}
+        placeholder={hint}
+        placeholderTextColor={c.muted}
         selectTextOnFocus
         allowFontScaling={false}
         keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
-        style={[s.input, { color, fontSize: size, width: digits(raw || '0', size) }]}
+        style={[
+          s.input,
+          { color: c.text },
+          empty ? s.question : [s.entered, { width: digits(raw, ENTRY_SIZE) }],
+        ]}
       />
-      <Text
-        allowFontScaling={false}
-        style={{ color: muted, fontSize: size * 0.42, fontWeight: '600', marginTop: size * 0.3 }}
-      >
-        {fuel ? 'L' : 'km'}
-      </Text>
-    </View>
-  );
-  /** Two choices side by side, the chosen one filled. */
-  const segments = (
-    choices: [boolean, string][],
-    chosen: boolean | null,
-    choose: (choice: boolean) => void,
-  ) => (
-    <View accessibilityRole="radiogroup" style={[s.segments, { backgroundColor: c.panel }]}>
-      {choices.map(([choice, name]) => {
-        const checked = chosen === choice;
-        return (
-          <Pressable
-            key={name}
-            accessibilityRole="radio"
-            accessibilityState={{ checked }}
-            hitSlop={{ top: 6, bottom: 6 }}
-            onPress={() => {
-              if (!checked) selected();
-              choose(choice);
-              setError('');
-            }}
-            style={[s.choice, checked && { backgroundColor: c.accent }]}
-          >
-            <Text style={{ fontWeight: '600', color: checked ? c.onAccent : c.text }}>{name}</Text>
-          </Pressable>
-        );
-      })}
+      {!empty && (
+        <Text allowFontScaling={false} style={[s.entryUnit, { color: c.muted }]}>
+          {fuel ? 'L' : 'km'}
+        </Text>
+      )}
     </View>
   );
   return (
@@ -263,6 +272,7 @@ function EntryForm({
             <View style={{ marginTop: 16 }}>
               <LevelGauge
                 title="Arabanın göstergesi neyi gösteriyor?"
+                clearable={false}
                 level={level}
                 tankLitres={capacity}
                 onHold={setPulling}
@@ -274,16 +284,20 @@ function EntryForm({
             </View>
           ) : (
             <>
-              {!fuel && (
-                <View style={{ marginVertical: 12 }}>{amount(KM_SIZE, c.text, c.muted)}</View>
-              )}
+              {amount}
               {fuel && (
                 <>
-                  <View style={{ marginTop: 18 }}>
+                  <View style={{ marginTop: 4 }}>
                     <PullTank
-                      amount={amount(FUEL_SIZE, '#fff', '#c3d6f0')}
-                      amountWidth={digits(raw || '0', FUEL_SIZE) + 16}
-                      onAmount={() => typed.current?.focus()}
+                      amount={
+                        total !== '' && (
+                          <Text allowFontScaling={false} style={[s.input, s.total]}>
+                            {total}
+                            <Text style={s.unit}> L</Text>
+                          </Text>
+                        )
+                      }
+                      amountWidth={total === '' ? 0 : digits(total, TANK_SIZE) + 26}
                       level={share}
                       before={litresNow / capacity}
                       onPull={pull}
@@ -292,7 +306,7 @@ function EntryForm({
                         setPulling(down);
                       }}
                       label="Alınan yakıt"
-                      value={`${litreText(litres)} litre`}
+                      value={`${litreText(litres) || 0} litre eklendi, depoda ${total || 'bilinmiyor'}`}
                       onStep={(step) =>
                         pull(
                           Math.max(litresNow, Math.min(capacity, share * capacity + step * 0.5)) /
@@ -303,7 +317,7 @@ function EntryForm({
                   </View>
                   <View style={[s.row, s.status]}>
                     {litres === 0 ? (
-                      <Text style={{ color: c.muted }}>Sağa çek ya da sayıya dokunup yaz</Text>
+                      <Text style={{ color: c.muted }}>Yakıtı sağa çek ya da litreyi yaz</Text>
                     ) : (
                       fuelNow && (
                         <>
@@ -325,14 +339,14 @@ function EntryForm({
                   </View>
                   <View style={[s.row, { minHeight: 48, justifyContent: 'space-between' }]}>
                     <Text style={{ color: c.text }}>Depo doldu mu?</Text>
-                    {segments(
-                      [
+                    <Segments
+                      choices={[
                         [true, 'Evet'],
                         [false, 'Hayır'],
-                      ],
-                      full,
-                      setFull,
-                    )}
+                      ]}
+                      chosen={full}
+                      choose={chooseFull}
+                    />
                   </View>
                 </>
               )}
@@ -420,6 +434,41 @@ function EntryForm({
   );
 }
 
+/** Two choices side by side, the chosen one filled. */
+function Segments({
+  choices,
+  chosen,
+  choose,
+}: {
+  choices: [boolean, string][];
+  chosen: boolean | null;
+  choose: (choice: boolean) => void;
+}) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="radiogroup" style={[s.segments, { backgroundColor: c.panel }]}>
+      {choices.map(([choice, name]) => {
+        const checked = chosen === choice;
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="radio"
+            accessibilityState={{ checked }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => {
+              if (!checked) selected();
+              choose(choice);
+            }}
+            style={[s.choice, checked && { backgroundColor: c.accent }]}
+          >
+            <Text style={{ fontWeight: '600', color: checked ? c.onAccent : c.text }}>{name}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   title: { fontWeight: '600', fontSize: 20 },
@@ -433,9 +482,21 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 34,
     borderTopRightRadius: 34,
   },
+  entry: { justifyContent: 'center', height: 64, marginVertical: 8 },
+  entered: { fontSize: ENTRY_SIZE },
+  question: { fontSize: 24, letterSpacing: 0, textAlign: 'center', flex: 1, height: 64 },
+  entryUnit: { fontSize: 22, fontWeight: '600', marginTop: 16 },
+  total: { color: '#fff', fontSize: TANK_SIZE },
+  unit: { color: '#c3d6f0', fontSize: 18, letterSpacing: 0 },
   strong: { fontWeight: '600' },
   status: { minHeight: 44, justifyContent: 'space-between', gap: 12 },
-  input: { fontWeight: '600', letterSpacing: -1, paddingVertical: 0, paddingHorizontal: 0 },
+  input: {
+    fontWeight: '600',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
   field: {
     fontSize: 17,
     fontWeight: '600',

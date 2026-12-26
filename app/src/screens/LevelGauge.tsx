@@ -11,6 +11,7 @@ export function LevelGauge({
   onChange,
   tankLitres,
   onHold,
+  clearable = true,
   title = 'Göstergedeki yakıt (isteğe bağlı)',
 }: {
   level: number | null;
@@ -19,6 +20,8 @@ export function LevelGauge({
   tankLitres?: number;
   /** Tells the page to stop scrolling while a finger pulls the fuel. */
   onHold: (active: boolean) => void;
+  /** Whether the choice can be taken back. */
+  clearable?: boolean;
   title?: string;
 }) {
   const c = useColors();
@@ -33,7 +36,7 @@ export function LevelGauge({
     <View style={{ gap: 10 }}>
       <View style={s.head}>
         <Text style={{ color: c.text, flexShrink: 1 }}>{title}</Text>
-        {chosen && (
+        {chosen && clearable && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Seviye seçimini temizle"
