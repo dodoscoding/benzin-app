@@ -253,7 +253,11 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 type Props = Entries & {
   name: string;
   /** Given the road it stands on, and how to say that it faces the other way. */
-  garageImage?: (road: Road | undefined, onMirrored: (mirrored: boolean) => void) => ReactNode;
+  garageImage?: (
+    road: Road | undefined,
+    onMirrored: (mirrored: boolean) => void,
+    onFailed: () => void,
+  ) => ReactNode;
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -313,6 +317,9 @@ export function MainScreen({
   const { width } = useWindowDimensions();
   const [scene, setScene] = useState(savedScene);
   const [mirrored, setMirrored] = useState(false);
+  // Set when the saved photo can't be loaded. The drawing takes its place until the next time.
+  const [noPhoto, setNoPhoto] = useState(false);
+  const photo = noPhoto ? undefined : garageImage;
   const [choosing, setChoosing] = useState(false);
   const road = scene === 'plain' ? undefined : scene;
   // The colours of what stands on the road; everything below it keeps the theme's own.
@@ -342,7 +349,10 @@ export function MainScreen({
     width,
     reduced,
     changeCar,
-    onCarChanged: () => expand(false),
+    onCarChanged: () => {
+      expand(false);
+      setNoPhoto(false);
+    },
   });
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
@@ -369,14 +379,14 @@ export function MainScreen({
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
-      <View style={[s.top, road && { paddingBottom: garageImage ? 38 : 22 }]}>
+      <View style={[s.top, road && { paddingBottom: photo ? 38 : 22 }]}>
         {road && (
           <SceneBackground
             scene={road}
             width={width}
-            wheels={garageImage ? 70 : 94}
-            side={!garageImage}
-            mirrored={!!garageImage && mirrored}
+            wheels={photo ? 70 : 94}
+            side={!photo}
+            mirrored={!!photo && mirrored}
           />
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -494,11 +504,11 @@ export function MainScreen({
         )}
         <View>
           <Animated.View
-            style={[{ marginHorizontal: road && garageImage ? -22 : 0 }, carSwipe.style]}
+            style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}
           >
-            {garageImage ? (
+            {photo ? (
               <Animated.View {...carSwipe.panHandlers} style={carSwipe.swipeStyle}>
-                {garageImage(road, setMirrored)}
+                {photo(road, setMirrored, () => setNoPhoto(true))}
               </Animated.View>
             ) : (
               <CarSlides
@@ -521,7 +531,7 @@ export function MainScreen({
           style={({ pressed }) => [
             s.pill,
             s.theme,
-            { bottom: road ? 33 : garageImage ? 26 : 0 },
+            { bottom: road ? 33 : photo ? 26 : 0 },
             { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
           ]}
         >
@@ -537,8 +547,8 @@ export function MainScreen({
               height: StyleSheet.hairlineWidth,
               backgroundColor: c.line,
               opacity: 0.85,
-              marginTop: garageImage ? -20 : 4,
-              marginBottom: garageImage ? 20 : 12,
+              marginTop: photo ? -20 : 4,
+              marginBottom: photo ? 20 : 12,
             }}
           />
         )}

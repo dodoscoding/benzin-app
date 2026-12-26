@@ -23,6 +23,7 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
       range: 'Aracını ekle',
       remaining: '',
       last: '',
+      line: '',
       label: '',
       later: '',
     };
@@ -31,17 +32,19 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
   const tank = tankDisplay(estimate.fuel?.litres ?? null, history.car.tankLitres);
   const trip = latestTrip(trips);
   const [now, ...later] = widgetTimeline(history, Date.now(), warning);
-  const { stamp, updated, range, label } = now!.content;
+  const { stamp, updated, line, range, label } = now!.content;
   return {
     ...artworkFor(finish),
     stamp,
     updated,
+    line,
     label,
     later: JSON.stringify(
       later.map(({ at, content }) => ({
         at: at / 1000,
         stamp: content.stamp,
         updated: content.updated,
+        line: content.line,
         label: content.label,
       })),
     ),

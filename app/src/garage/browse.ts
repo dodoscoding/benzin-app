@@ -19,7 +19,8 @@ const globalOrder = [
   'Mazda CX-5',
   'Chevrolet Equinox',
 ];
-const localOrder = [
+/** The cars most seen in Cyprus, most common first. */
+export const localOrder = [
   'Mazda Demio',
   'Honda Fit',
   'Nissan Note',

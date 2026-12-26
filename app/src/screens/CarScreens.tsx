@@ -174,7 +174,7 @@ export function CarScreens({
           name={name}
           garageImage={
             finish &&
-            ((road, onMirrored) => (
+            ((road, onMirrored, onFailed) => (
               <GarageImage
                 key={activeId}
                 finish={finish}
@@ -182,6 +182,8 @@ export function CarScreens({
                 opening={!!opening && !!onOpened}
                 road={road}
                 onMirrored={onMirrored}
+                fallback={null}
+                onFailed={onFailed}
               />
             ))
           }
