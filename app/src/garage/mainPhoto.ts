@@ -1,10 +1,22 @@
 import storage from 'expo-sqlite/kv-store';
 import { usualStance, type Stance } from '../screens/stance';
 import { cacheKey, renderedPhotoKey } from './garageStore';
-import { loadBase, paint, readStance, type Finish } from './garage';
+import { findWheels } from './findWheels';
+import { loadBase, paint, pixelsOf, stanceOf, type Finish } from './garage';
+import { movingParts, type MovingParts } from './movingParts';
 
 type Base = { id: string; png: string; cached: boolean };
-type Photo = { uri: string; stance: Stance };
+/** `wheels` is only there for a photo that moving.json doesn't have: null when none were found. */
+type Photo = { uri: string; stance: Stance; wheels?: MovingParts['wheels'] | null };
+
+function validWheels(wheels: unknown) {
+  return (
+    wheels === null ||
+    (Array.isArray(wheels) &&
+      wheels.length === 2 &&
+      wheels.every((w) => Array.isArray(w) && w.length === 4 && w.every(Number.isFinite)))
+  );
+}
 
 function validStance(stance?: Stance) {
   return (
@@ -24,8 +36,10 @@ async function savedPhoto(id: string, color: string): Promise<(Finish & Photo) |
       saved.color === color &&
       saved.uri?.startsWith('data:image/png;base64,iVBORw0KGgo') &&
       validStance(saved.stance)
-    )
-      return { id, color, uri: saved.uri, stance: saved.stance };
+    ) {
+      const { uri, stance, wheels } = saved;
+      return { id, color, uri, stance, ...(validWheels(wheels) && { wheels }) };
+    }
   } catch {
     // A damaged or unavailable cache is a miss.
   }
@@ -39,20 +53,25 @@ export async function loadPhoto(
     root,
     signal,
     retry,
+    wheels,
   }: {
     savedColor?: string;
     root: string;
     signal: AbortSignal;
     retry: boolean;
+    /** The wheels are to turn: a saved photo from before they were looked for is painted again. */
+    wheels?: boolean;
   },
 ): Promise<Base | (Finish & Photo)> {
   if (!retry) {
-    const photo = savedColor && (await savedPhoto(id, savedColor));
-    if (photo) return photo;
+    const photo = savedColor ? await savedPhoto(id, savedColor) : undefined;
+    const again = wheels && photo && !('wheels' in photo) && !movingParts(id);
+    if (photo && !again) return photo;
     const cached = await storage.getItemAsync(cacheKey + '.' + id).catch(() => null);
     const value = cached ?? (await storage.getItemAsync(cacheKey).catch(() => null));
     if (value?.startsWith(id + ':'))
       return { id, png: value.slice(id.length + 1), cached: !!cached };
+    if (photo) return photo;
   }
   signal.throwIfAborted();
   return { id, png: await loadBase(id, root, signal), cached: false };
@@ -65,9 +84,13 @@ export function mainPhoto(
 ): Photo | undefined {
   // PNG decoding and painting share the opening's JS frame clock.
   if (opening) return;
+  const uri = 'data:image/png;base64,' + paint(source, color);
+  const pixels = pixelsOf(source);
+  const stance = stanceOf(pixels) ?? usualStance;
   const photo = {
-    uri: 'data:image/png;base64,' + paint(source, color),
-    stance: readStance(source) ?? usualStance,
+    uri,
+    stance,
+    ...(!movingParts(id) && { wheels: findWheels(pixels, stance) ?? null }),
   };
   try {
     storage.setItemSync(renderedPhotoKey, JSON.stringify({ id, color, ...photo }));

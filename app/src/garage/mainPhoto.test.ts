@@ -1,6 +1,10 @@
+import { fromByteArray, toByteArray } from 'base64-js';
+import { decode, encode } from 'fast-png';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { usualStance } from '../screens/stance';
 import { loadBase, paint, readStance } from './garage';
-import { deleteGarage } from './garageStore';
+import { cacheKey, deleteGarage, renderedPhotoKey } from './garageStore';
+import { findWheels } from './findWheels';
 import { loadPhoto, mainPhoto } from './mainPhoto';
 
 const stored = new Map<string, string>();
@@ -65,4 +69,33 @@ it('never substitutes the previous car or colour, including on retry and after d
   expect(await loadPhoto(silver.id, { ...options, retry: true })).toHaveProperty('png');
   deleteGarage();
   expect(await loadPhoto(silver.id, options)).toHaveProperty('png');
+});
+
+/** A car that moving.json doesn't have, shown with the vitz's picture. */
+const unknown = { id: 'bmw-3-series-e90-2008', color: silver.color };
+
+it('saves the wheels it finds in a photo that moving.json does not have', async () => {
+  const wheels = findWheels(decode(toByteArray(source)), readStance(source)!);
+  expect(wheels).toBeDefined();
+  expect(mainPhoto(unknown, source, { opening: false })).toHaveProperty('wheels', wheels);
+  expect(await loadPhoto(unknown.id, options)).toHaveProperty('wheels', wheels);
+  expect(mainPhoto(silver, source, { opening: false })).not.toHaveProperty('wheels');
+});
+
+it('saves that there are none when they cannot be found', () => {
+  const empty = fromByteArray(
+    encode({ data: new Uint8Array(600 * 400 * 4), width: 600, height: 400 }),
+  );
+  expect(mainPhoto(unknown, empty, { opening: false })).toHaveProperty('wheels', null);
+});
+
+it('paints a photo saved without wheels again if they are asked for and the source is there', async () => {
+  const saved = { ...unknown, uri: 'data:image/png;base64,iVBORw0KGgoOLD', stance: usualStance };
+  stored.set(renderedPhotoKey, JSON.stringify(saved));
+  const asked = { ...options, wheels: true };
+  // Without the source the old picture is all there is.
+  expect(await loadPhoto(unknown.id, { ...asked, root: 'https://cars.test' })).toEqual(saved);
+  stored.set(cacheKey + '.' + unknown.id, unknown.id + ':' + source);
+  expect(await loadPhoto(unknown.id, options)).toEqual(saved);
+  expect(await loadPhoto(unknown.id, asked)).toEqual({ id: unknown.id, png: source, cached: true });
 });

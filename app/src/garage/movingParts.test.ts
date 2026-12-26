@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { movingParts } from './movingParts';
+import { movingParts, partsOfWheels } from './movingParts';
 
 const bundled = readdirSync(new URL('./references', import.meta.url)).map((file) =>
   file.replace('.json', ''),
@@ -26,5 +26,29 @@ describe('the moving parts of the bundled photos', () => {
     expect(movingParts('toyota-unknown-1999')).toBeUndefined();
     expect(movingParts('constructor')).toBeUndefined();
     expect(movingParts()).toBeUndefined();
+  });
+});
+
+describe('the moving parts of a photo with found wheels', () => {
+  const near = [320, 280, 45, 1.15] as const;
+  const rear = [520, 262, 38, 1] as const;
+
+  it('are those wheels, the usual roof and lamps beside the near hub, which are only rough', () => {
+    expect(partsOfWheels([[...near], [...rear]], false)).toEqual({
+      wheels: [near, rear],
+      lamps: [
+        [68, 191],
+        [249, 194],
+      ],
+      roof: 64,
+      rough: true,
+    });
+  });
+
+  it('have the lamps on the other side in a mirrored photo', () => {
+    expect(partsOfWheels([[...near], [...rear]], true).lamps).toEqual([
+      [572, 191],
+      [391, 194],
+    ]);
   });
 });
