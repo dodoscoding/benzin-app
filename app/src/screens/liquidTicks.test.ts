@@ -83,6 +83,17 @@ it('reads a slow move after a pause as slow', () => {
   ).toEqual([2060, 'soft']);
 });
 
+it('reads a fast move after a rest as fast, however long the rest was', () => {
+  for (const rest of [60, 1000, 60_000]) expect(drag([[20, rest]])).toEqual([[rest, 'medium']]);
+});
+
+it('reads a fast move after a pause mid-drag as fast', () => {
+  // Slow moves leave 10 points towards the next tick, then the finger stops.
+  const slow: Move[] = Array.from({ length: 10 }, (_, i) => [1, (i + 1) * 16]);
+  expect(drag([...slow, [20, 260]])).toEqual([[260, 'medium']]);
+  expect(drag([...slow, [20, 1160]])).toEqual([[1160, 'medium']]);
+});
+
 it('takes two moves with the same time', () => {
   expect(
     drag([
