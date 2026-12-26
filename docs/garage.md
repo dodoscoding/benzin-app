@@ -2,7 +2,15 @@
 
 Uygulamada **Araç bilgileri → Garajdan görsel seç** ile araç seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi, HEX girişi ve boyama cihazda çalışır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir. Ford Transit kasası henüz doğrulanmadı.
 
-**Görseli seç** ile forma dönün. **Kaydet** seçili araç kimliğini ve rengini SQLite'a yazar. **Vazgeç** kayıtlı seçimi değiştirmez. Uygulama son açılan tek kaynak görseli önbellekte tutar. Çevrimdışıyken başka bir modele geçmek için bağlantı gerekir. Ana ekrandan **Araç bilgileri · Garaj** ile forma dönülür. Örnek ekranlar genel kasa görsellerini kullanır.
+**Görseli seç** ile forma dönün. **Kaydet** seçili araç kimliğini ve rengini SQLite'a yazar. **Vazgeç** kayıtlı seçimi değiştirmez. Ana ekrandan **Araç bilgileri · Garaj** ile forma dönülür. Örnek ekranlar genel kasa görsellerini kullanır.
+
+## Açılışta araç görseli
+
+Uygulama kaynak PNG’leri modele göre saklar. Ayrıca ana ekranda gösterilen son aracın boyanmış görselini ve tekerlek konumlarını cihazda tutar. Model ve renk eşleştiğinde açılışta bu kaydı kullanır. Kaynak PNG’ye veya ağ bağlantısına ihtiyaç duymaz. Hazır görsel yoksa kaynak yüklenebilir. Boyama ve tekerlek hesabı animasyon tamamlandığında veya atlandığında başlar. Bu ilk seferde araç kısa bir süre sonra görünür. **Tüm verileri sil** bu kayıtları da kaldırır.
+
+Aşağıdaki kareler yıldız göründükten 350 ms sonra alındı. iPhone 17 simülatöründeki Release sürümünde gümüş Toyota Vitz ve yarım depo kullanıldı. Sıçrama, tek karede eklenen mavi alanın dolum sırasında ulaşılan en büyük mavi alana oranıdır. Süre, yıldızdan ilk belirgin doluma kadar geçen zamandır.
+
+![Önce dolum bekliyor. Düzeltmeden sonra ilk ve sonraki açılışlarda dolum başlamış.](images/garage-opening.png)
 
 ## Görsel kaynağı
 

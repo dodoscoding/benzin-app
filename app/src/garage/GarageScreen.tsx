@@ -20,7 +20,6 @@ import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
 import {
   findCar,
-  loadBase,
   paint,
   readFinish,
   readStance,
@@ -29,6 +28,7 @@ import {
   type Finish,
 } from './garage';
 
+import { loadPhoto, mainPhoto } from './mainPhoto';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -37,8 +37,7 @@ import { setArtwork } from '../widget/artwork';
 import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
-/** Where the wheels are in each photo that stood on a road. */
-const stances = new Map<string, Stance>();
+type Photo = Finish & { uri: string; stance?: Stance };
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -64,14 +63,20 @@ const colors = [
   ['Yeşil', '#145646'],
   ['Mor', '#7927da'],
 ];
+// The opening measures the tank below this slot before the photo is ready.
+const plainPhoto = { width: '100%', aspectRatio: 1.5, maxHeight: 230 } as const;
+
 export function GarageImage({
   finish,
-  shareWithWidget = false,
+  savedCar = false,
+  opening = false,
   road,
   onMirrored,
 }: {
   finish: Finish;
-  shareWithWidget?: boolean;
+  /** The saved car on the main screen supplies the widget and the next opening. */
+  savedCar?: boolean;
+  opening?: boolean;
   /** The road it stands on, as wide as the screen. Without one there is only the picture. */
   road?: Road;
   /** Tells whether the car faces the other way than in most photos. */
@@ -80,35 +85,30 @@ export function GarageImage({
   const { width } = useWindowDimensions();
   const { id, color } = finish;
   const renderedKey = id + ':' + color;
-  const [base, setBase] = useState<{ id: string; png: string }>();
-  const [image, setImage] = useState<{ id: string; color: string; uri: string } | undefined>(() => {
+  const [base, setBase] = useState<{ id: string; png: string; cached: boolean }>();
+  const [image, setImage] = useState<Photo | undefined>(() => {
     const uri = recent.get(renderedKey);
     return uri ? { id, color, uri } : undefined;
   });
   useEffect(() => {
-    if (shareWithWidget && image?.id === id && image.color === color)
-      setArtwork({ id, color }, image.uri);
-  }, [image, shareWithWidget, id, color]);
+    if (image?.id !== id || image.color !== color) return;
+    recent.set(id + ':' + color, image.uri);
+    if (recent.size > 5) recent.delete(recent.keys().next().value!);
+    if (savedCar) setArtwork({ id, color }, image.uri);
+  }, [image, savedCar, id, color]);
   const [failed, fail] = useState(false);
   const [retry, setRetry] = useState(0);
+  const savedColor = savedCar ? color : undefined;
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(() => controller.abort(), 15000);
-    async function run() {
-      if (!retry) {
-        const value =
-          (await storage.getItemAsync(cacheKey + '.' + id).catch(() => null)) ??
-          (await storage.getItemAsync(cacheKey).catch(() => null));
-        if (value?.startsWith(id + ':')) {
-          if (active) setBase({ id, png: value.slice(id.length + 1) });
-          return;
-        }
-      }
-      const png = await loadBase(id, root(), controller.signal);
-      if (active) setBase({ id, png });
-    }
-    run()
+    loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry })
+      .then((photo) => {
+        if (!active) return;
+        if ('uri' in photo) setImage(photo);
+        else setBase(photo);
+      })
       .catch(() => {
         if (active) fail(true);
       })
@@ -118,30 +118,33 @@ export function GarageImage({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [id, retry]);
+  }, [id, retry, savedColor]);
+  const ready = savedCar && image?.id === id && image.color === color && !!image.stance;
   useEffect(() => {
-    if (base?.id !== id) return;
+    if (ready || base?.id !== id) return;
     const timer = setTimeout(() => {
       try {
-        const png = paint(base.png, color);
-        if (road && !stances.has(id)) stances.set(id, readStance(base.png) ?? usualStance);
-        const uri = 'data:image/png;base64,' + png;
-        setImage({ id, color, uri });
-        recent.set(id + ':' + color, uri);
-        if (recent.size > 5) recent.delete(recent.keys().next().value!);
+        const photo = savedCar
+          ? mainPhoto({ id, color }, base.png, { opening })
+          : {
+              uri: 'data:image/png;base64,' + paint(base.png, color),
+              stance: road ? readStance(base.png) ?? usualStance : undefined,
+            };
+        if (!photo) return;
+        setImage({ id, color, ...photo });
         fail(false);
       } catch {
         fail(true);
       }
     }, 60);
     return () => clearTimeout(timer);
-  }, [base, id, color, shareWithWidget, road]);
-  const stance = stances.get(id);
+  }, [base, id, color, savedCar, road, opening, ready]);
+  const stance = image?.stance;
   useEffect(() => {
     if (road && image && stance) onMirrored?.(isMirrored(stance));
   }, [road, image, stance, onMirrored]);
   useEffect(() => {
-    if (base && image?.id === base.id)
+    if (base && !base.cached && image?.id === base.id)
       void storage.setItemAsync(cacheKey + '.' + base.id, base.id + ':' + base.png).catch(() => {});
   }, [base, image?.id]);
   if (failed)
@@ -151,12 +154,13 @@ export function GarageImage({
         onPress={() => {
           fail(false);
           setBase(undefined);
+          setImage(undefined);
           setRetry((n) => n + 1);
         }}
       />
     );
   if (image?.id !== id || image.color !== color)
-    return <ActivityIndicator style={{ height: road ? STANDING_HEIGHT : 160 }} />;
+    return <ActivityIndicator style={road ? { height: STANDING_HEIGHT } : plainPhoto} />;
   if (road)
     return (
       <StandingCar
@@ -174,7 +178,7 @@ export function GarageImage({
       accessibilityLabel={findCar(id)?.name}
       source={{ uri: image.uri }}
       resizeMode="contain"
-      style={{ width: '100%', aspectRatio: 1.5, maxHeight: 230 }}
+      style={plainPhoto}
       onError={() => fail(true)}
     />
   );

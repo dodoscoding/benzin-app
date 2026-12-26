@@ -178,7 +178,8 @@ export function CarScreens({
               <GarageImage
                 key={activeId}
                 finish={finish}
-                shareWithWidget={!previewFinish}
+                savedCar={!previewFinish}
+                opening={!!opening && !!onOpened}
                 road={road}
                 onMirrored={onMirrored}
               />
