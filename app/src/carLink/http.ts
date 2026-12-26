@@ -4,7 +4,8 @@ import type { Axles, Wheel } from '../weather/advice';
 export class LinkError extends Error {}
 
 export async function json(response: Response, failed: string): Promise<any> {
-  if (response.status === 429) throw new LinkError('Günlük sorgu sınırı doldu. Yarın tekrar dene.');
+  if (response.status === 429)
+    throw new LinkError('Üreticinin sorgu sınırı doldu. Daha sonra tekrar dene.');
   if (!response.ok) throw new LinkError(failed);
   return response.json();
 }

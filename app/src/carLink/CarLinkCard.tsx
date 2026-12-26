@@ -19,6 +19,7 @@ export { CAR_ACCOUNTS };
 const ACCOUNTS: { api: AccountApi; name: string }[] = [
   { api: 'hyundai', name: 'Hyundai' },
   { api: 'kia', name: 'Kia' },
+  { api: 'skoda', name: 'Škoda' },
   { api: 'volvo', name: 'Volvo' },
 ];
 

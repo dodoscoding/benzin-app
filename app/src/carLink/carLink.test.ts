@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bmw from './bmw';
 import { levelFrom } from './reading';
 import { pleosCars, pleosData } from './pleos';
+import { skodaData } from './skoda';
 import { finishVolvoLogin, volvoCars, volvoCode, volvoData, volvoLoginUrl } from './volvo';
 
 const AT = '2026-12-20T10:00:00Z';
@@ -187,5 +188,30 @@ describe('levelFrom', () => {
     expect(levelFrom(report, 60, [reading], now)).toBeNull();
     expect(levelFrom(report, 25, [], now)!.level).toBe(1);
     expect(levelFrom({ level: 0.3, time: report.time }, 60, [], now)!.level).toBe(0.3);
+  });
+});
+
+describe('Škoda', () => {
+  const answer = (fuelStatus: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ vehicle: { fuelStatus } }))),
+    );
+
+  it('reads the engine that burns fuel', async () => {
+    answer({
+      primaryEngineRange: { engineType: 'ELECTRIC', currentFuelLevelInPercent: 90 },
+      secondaryEngineRange: { engineType: 'GASOLINE', currentFuelLevelInPercent: 48 },
+      carCapturedTimestamp: '2026-12-01T10:00:00Z',
+    });
+    expect(await skodaData('key', 'V')).toEqual({
+      fuel: { level: 0.48, time: Date.parse('2026-12-01T10:00:00Z') },
+      tyres: null,
+    });
+  });
+
+  it('says so when the car reports no fuel', async () => {
+    answer({ primaryEngineRange: { engineType: 'ELECTRIC' } });
+    await expect(skodaData('key', 'V')).rejects.toThrow(/bildirmiyor/);
   });
 });

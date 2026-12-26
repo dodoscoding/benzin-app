@@ -4,10 +4,12 @@ import storage from 'expo-sqlite/kv-store';
 import { fleet } from '../db/fleet';
 import { LinkError, type CarData } from './http';
 import { pleosData, type PleosKeys } from './pleos';
+import { skodaData } from './skoda';
 import { refreshVolvo, volvoData, type VolvoKeys } from './volvo';
 
 export type Account =
   | ({ api: 'pleos'; vin: string } & PleosKeys)
+  | { api: 'skoda'; vin: string; apiKey: string }
   | ({ api: 'volvo'; vin: string; refresh: string } & VolvoKeys);
 
 const key = (carId: number) => 'carLink.car.' + carId;
@@ -51,6 +53,7 @@ async function ask(carId: number): Promise<CarData> {
   if (!account) throw new LinkError('Bu araca bağlı hesap yok.');
   let data: CarData;
   if (account.api === 'pleos') data = await pleosData(account, account.vin);
+  else if (account.api === 'skoda') data = await skodaData(account.apiKey, account.vin);
   else {
     const tokens = await refreshVolvo(account, account.refresh);
     stillLinked();

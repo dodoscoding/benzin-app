@@ -8,6 +8,7 @@ import { LinkError } from './http';
 import { pleosCars } from './pleos';
 import { newProof, randomText, type Proof } from './proof';
 import { saveCarData } from './read';
+import { skodaData } from './skoda';
 import {
   finishVolvoLogin,
   VOLVO_REDIRECT,
@@ -17,7 +18,7 @@ import {
   type VolvoTokens,
 } from './volvo';
 
-export type AccountApi = 'hyundai' | 'kia' | 'volvo';
+export type AccountApi = 'hyundai' | 'kia' | 'skoda' | 'volvo';
 
 const HELP: Record<AccountApi, { page: string; text: string }> = {
   hyundai: {
@@ -27,6 +28,10 @@ const HELP: Record<AccountApi, { page: string; text: string }> = {
   kia: {
     page: 'https://pleos.ai',
     text: 'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Kia’yı seç, Kia Connect hesabınla gir ve verilen anahtarları buraya yaz. Yakıt ve lastik basıncı gelir.',
+  },
+  skoda: {
+    page: 'https://go.skoda.eu/api-keys',
+    text: 'MyŠkoda uygulamasında kişisel bir API anahtarı oluştur, anahtarı ve aracın şasi numarasını buraya yaz. Yakıt gelir, lastik basıncı gelmez.',
   },
   volvo: {
     page: 'https://developer.volvocars.com',
@@ -59,6 +64,7 @@ export function AccountSection({
   const [apiKey, setApiKey] = useState('');
   const [clientId, setClientId] = useState('');
   const [secret, setSecret] = useState('');
+  const [vin, setVin] = useState('');
   const [address, setAddress] = useState('');
   const [login, setLogin] = useState<Login>();
   const [found, setFound] = useState<Found[]>();
@@ -83,7 +89,7 @@ export function AccountSection({
     setAccount(next);
     setFound(undefined);
     setLogin(undefined);
-    for (const clear of [setApiKey, setClientId, setSecret, setAddress]) clear('');
+    for (const clear of [setApiKey, setClientId, setSecret, setVin, setAddress]) clear('');
     say('Hesap bağlandı.');
     say(saveCarData(await readAccountData(carId), carId));
   };
@@ -100,6 +106,16 @@ export function AccountSection({
     const mine = { brand, clientId: keys.clientId, secret: keys.secret };
     const cars = await pleosCars(mine);
     await choose(cars.map((car) => ({ ...car, account: { api: 'pleos', ...mine, vin: car.vin } })));
+  };
+
+  const linkSkoda = async () => {
+    const chassis = vin.replace(/\s/g, '').toUpperCase();
+    if (!keys.apiKey) throw new LinkError('Bütün alanları doldur.');
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(chassis))
+      throw new LinkError('Şasi numarası 17 karakter olmalı. Ruhsatta yazar.');
+    // Only a key that works is kept.
+    await skodaData(keys.apiKey, chassis);
+    await keep({ api: 'skoda', apiKey: keys.apiKey, vin: chassis });
   };
 
   const startVolvo = async () => {
@@ -174,10 +190,19 @@ export function AccountSection({
       <Text style={text}>{HELP[api].text}</Text>
       {action('page', 'Anahtar alma sayfasını aç', () => void Linking.openURL(HELP[api].page))}
       {api === 'volvo' && field('VCC API anahtarı', apiKey, setApiKey)}
-      {field('Client ID', clientId, setClientId)}
-      {field('Client Secret', secret, setSecret)}
+      {api === 'skoda' ? (
+        <>
+          {field('API anahtarı', apiKey, setApiKey)}
+          {field('Şasi numarası (VIN)', vin, setVin)}
+        </>
+      ) : (
+        <>
+          {field('Client ID', clientId, setClientId)}
+          {field('Client Secret', secret, setSecret)}
+        </>
+      )}
       {action('link', busy ? 'Bekle…' : 'Hesabı bağla', () =>
-        run(api === 'volvo' ? startVolvo : linkPleos(api)),
+        run(api === 'volvo' ? startVolvo : api === 'skoda' ? linkSkoda : linkPleos(api)),
       )}
     </>
   );

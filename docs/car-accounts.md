@@ -20,6 +20,11 @@ Client ID ve yenileme anahtarı yalnızca iOS Anahtar Zinciri'nde durur. "Tüm v
 2. Bluelink veya Kia Connect hesabınla gir. Aracın ana kullanıcısı olman gerekir.
 3. Verilen Client ID ve Client Secret'ı uygulamaya yaz. Yakıt yüzdesi ve dört tekerin basıncı gelir.
 
+## Škoda
+
+MyŠkoda uygulamasında (go.skoda.eu/api-keys) kişisel bir API anahtarı oluştur, anahtarı ve şasi
+numarasını uygulamaya yaz. Yakıt yüzdesi gelir, lastik basıncı gelmez. Saatte 20 sorgu sınırı var.
+
 ## Volvo
 
 1. developer.volvocars.com'da bir uygulama oluştur ve Publish'e bas. Kendi aracın için onay beklemek
@@ -34,5 +39,5 @@ Bütün anahtarlar yalnızca iOS Anahtar Zinciri'nde durur. "Tüm verileri sil" 
 
 ## App Store'a çıkmadan önce
 
-BMW'nin kişisel erişiminin dağıtılan bir uygulamada kullanılmasına dair açık bir izin bulunamadı.
+Škoda anahtarı yalnızca kişisel kullanım içindir. BMW'nin kişisel erişiminin dağıtılan bir uygulamada kullanılmasına dair açık bir izin bulunamadı.
 Yazılı izin yoksa `app/src/carLink/reading.ts` içindeki `CAR_ACCOUNTS` değerini `false` yap.
