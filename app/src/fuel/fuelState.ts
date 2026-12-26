@@ -10,7 +10,17 @@ export type FuelState = {
   updatedAt: number | null;
 };
 
+/** A history never changes: every change makes a new one. */
+const states = new WeakMap<CarHistory, FuelState>();
+
+/** Calculated once for a history, as the screens and the widgets ask for it many times. */
 export function fuelState(history: CarHistory): FuelState {
+  let state = states.get(history);
+  if (!state) states.set(history, (state = calculate(history)));
+  return state;
+}
+
+function calculate(history: CarHistory): FuelState {
   const result = estimate(history);
   const trips = history.trips.map(({ notMyCar, ...trip }) => ({
     ...trip,

@@ -47,7 +47,10 @@ export function estimate(history: FuelHistory): Estimate {
   const driveUntil = (time: number) => {
     for (const trip of driven) {
       if (litres === null) break;
-      const part = { ...trip, distanceKm: kmBetween(trip, drivenUntil, time) };
+      const distanceKm = kmBetween(trip, drivenUntil, time);
+      // Most trips are of another time, and there may be years of them.
+      if (distanceKm === 0) continue;
+      const part = { ...trip, distanceKm };
       const used = tripFuel(part, learning.consumption);
       litres = Math.max(0, litres - used);
       litresUsed += used;

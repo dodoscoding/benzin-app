@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { anyPicture, bodyGuess, enginesOf, findModels, pictureFor, typicalValues, yearsOf } from './carFinder';
+import {
+  anyPicture,
+  bodyGuess,
+  enginesOf,
+  findModels,
+  pictureFor,
+  readListedModels,
+  typicalValues,
+  yearsOf,
+} from './carFinder';
+import listedModels from './listedModels.json';
 
 const names = (query: string) => findModels(query).map((m) => m.name);
+
+it('has the models of the fuel list as they are now', () => {
+  // If this fails, run `npm run listed-models -w app`.
+  expect(listedModels).toEqual(readListedModels());
+});
 
 describe('search', () => {
   it('finds a model, not a trim or an engine', () => {
