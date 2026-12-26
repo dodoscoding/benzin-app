@@ -8,3 +8,7 @@ export const levelName = (level: number | null) =>
 /** One step down or up. The first step from no choice goes to the middle. */
 export const stepLevel = (level: number | null, step: -1 | 1) =>
   level === null ? 0.5 : Math.max(0, Math.min(STEPS, level * STEPS + step)) / STEPS;
+
+/** The position nearest to a finger on a gauge of the given width, also when it slid past an end. */
+export const levelAt = (x: number, width: number) =>
+  Math.max(0, Math.min(STEPS, Math.round((x / width) * STEPS))) / STEPS;
