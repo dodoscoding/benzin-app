@@ -102,14 +102,17 @@ function Story({
   const { width, height } = useWindowDimensions();
   const compact = height < 700;
   const reduced = useReducedMotion();
-  // The car is chosen once, so that the road never changes under it: the photo if it comes in time,
-  // the drawing otherwise.
+  // The car is chosen once, so that the road never changes under it: the photo if it loads in time,
+  // the drawing otherwise. A loaded source is waited for until it is painted.
   const saved = useSavedPhoto(finish);
-  const [chosen, setChosen] = useState(saved);
-  if (chosen === undefined && saved !== undefined) setChosen(saved);
+  const [late, setLate] = useState(false);
+  const [chosen, setChosen] = useState<Exclude<typeof saved, 'painting'>>();
+  // A photo that comes with the deadline still counts.
+  const choice = saved === 'painting' ? undefined : saved === undefined && late ? null : saved;
+  if (chosen === undefined && choice !== undefined) setChosen(choice);
   useEffect(() => {
-    const late = setTimeout(() => setChosen((now) => (now === undefined ? null : now)), PHOTO_WAIT);
-    return () => clearTimeout(late);
+    const timer = setTimeout(() => setLate(true), PHOTO_WAIT);
+    return () => clearTimeout(timer);
   }, []);
   const loading = chosen === undefined;
   const [broken, setBroken] = useState(false);
@@ -423,10 +426,8 @@ function Story({
     }).start();
   }, [step, home]);
   // Made once, not anew with every frame of the drive.
-  const roadOpacity = useMemo(
-    () => Animated.multiply(shown, home.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
-    [shown, home],
-  );
+  const away = useMemo(() => home.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), [home]);
+  const roadOpacity = useMemo(() => Animated.multiply(shown, away), [shown, away]);
   const [deck, setDeck] = useState(0);
   const [roadDeck, setRoadDeck] = useState(0);
 
@@ -452,9 +453,9 @@ function Story({
               top row. */}
           <View pointerEvents="none" style={s.behind}>
             {/* While the car is being chosen there is only the sky, which ends softly. */}
-            <View style={s.dusk}>
+            <Animated.View style={[s.dusk, { opacity: away }]}>
               <Fade color={dark.bg} from={0} to={1} height={240} />
-            </View>
+            </Animated.View>
             {/* Stays through step 3, where it fades into the wallpaper. */}
             {!loading && (
               <Animated.View
@@ -693,7 +694,7 @@ function Story({
 
 /** The digits' baseline as a share of their size; the roof hides a little of what is above it. */
 const BASELINE = 0.82;
-/** How long the photo is waited for. */
+/** How long the photo may take to load. */
 const PHOTO_WAIT = 1200;
 /** Larger text in the deck would leave no room for the car. */
 const DECK_TEXT = 1.5;
