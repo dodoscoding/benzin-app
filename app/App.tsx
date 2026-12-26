@@ -174,11 +174,13 @@ function Dashboard() {
       .catch((e) => console.error('Tracking not started', e));
   /** The location is explained before iOS may ask for it. */
   const toLocationStep = () => {
+    // Not when a tapped notification has opened another page meanwhile.
+    const go = (to: Page) => setPage((now) => (now === page ? to : now));
     needsLocationIntro()
-      .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
+      .then((needed) => go(needed ? 'locationIntro' : 'car'))
       .catch((e) => {
         console.error('Location access not read', e);
-        setPage('car');
+        go('car');
       });
   };
   const firstCarSaved = (restored = false) => {
@@ -225,7 +227,7 @@ function Dashboard() {
   if (page === 'welcome' || page === 'setup') {
     return (
       <Intro welcome={page === 'welcome'} onStart={() => setPage('setup')} onTestPage={leave}>
-        <CarForm onTyped={onTyped} onSaved={firstCarSaved} />
+        {(covered) => <CarForm covered={covered} onTyped={onTyped} onSaved={firstCarSaved} />}
       </Intro>
     );
   }

@@ -108,7 +108,8 @@ function Story({
     feel(driveTicks(before, next), rangeDropped);
     if (next < 1) return;
     feel(1, arrived);
-    AccessibilityInfo.announceForAccessibility('İstasyona vardın');
+    // After the road's new value, which VoiceOver reads by itself.
+    AccessibilityInfo.announceForAccessibilityWithOptions('İstasyona vardın', { queue: true });
   };
   const pour = (to: number) => {
     const before = pouredNow.current;
@@ -147,17 +148,37 @@ function Story({
 
   const measure = (view: ComponentRef<typeof View> | null, found: (place: Place) => void) =>
     view?.measureInWindow((x, y, width, height) => found({ x, y, width, height }));
-  const next = () => {
-    if (step === 2) return onLeave();
-    if (step === 1 && reduced === false) {
-      from.current = {};
-      road.current?.measureCar((place) => (from.current.car = place));
-      measure(range.current, (place) => (from.current.range = place));
-      setFlight('waiting');
-    }
+  const unanswered = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(unanswered.current), []);
+  const advance = () => {
     setHeld(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
     setStep(step + 1);
+  };
+  const steppedAt = useRef(0);
+  const next = () => {
+    // The button stays in place, so the second tap of a quick two would skip the next step too.
+    if (Date.now() - steppedAt.current < 600) return;
+    if (step === 2) return onLeave();
+    steppedAt.current = Date.now();
+    if (step !== 1 || reduced !== false) return advance();
+    // The road must still be there when it is measured, and the answer may come later.
+    from.current = {};
+    let gone = false;
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(unanswered.current);
+      setFlight('waiting');
+      advance();
+    };
+    const found = (what: 'car' | 'range') => (place: Place) => {
+      from.current[what] = place;
+      if (from.current.car && from.current.range) go();
+    };
+    unanswered.current = setTimeout(go, 150);
+    road.current?.measureCar(found('car'));
+    measure(range.current, found('range'));
   };
   const takeOff = () =>
     requestAnimationFrame(() =>
@@ -261,25 +282,32 @@ function Story({
             />
           ) : (
             <>
-              <View
-                accessible
-                accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
-                style={s.range}
-              >
-                <Text style={[s.small, { color: c.muted }]}>Tahmini menzil</Text>
-                <View ref={range} collapsable={false}>
-                  <Text
-                    maxFontSizeMultiplier={1.5}
-                    style={[
-                      s.number,
-                      compact && s.numberCompact,
-                      { color: fuel.low ? c.amber : c.text },
-                    ]}
-                  >
-                    ~{number(fuel.km)}
-                    <Text style={s.unit}> km</Text>
-                  </Text>
+              <View style={s.range}>
+                <View
+                  accessible
+                  accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
+                >
+                  <Text style={[s.small, { color: c.muted }]}>Tahmini menzil</Text>
+                  <View ref={range} collapsable={false}>
+                    <Text
+                      maxFontSizeMultiplier={1.5}
+                      style={[
+                        s.number,
+                        compact && s.numberCompact,
+                        { color: fuel.low ? c.amber : c.text },
+                      ]}
+                    >
+                      ~{number(fuel.km)}
+                      <Text style={s.unit}> km</Text>
+                    </Text>
+                  </View>
                 </View>
+                <Text
+                  maxFontSizeMultiplier={1.5}
+                  style={[s.level, { color: fuel.full ? c.accent : c.muted }]}
+                >
+                  {fuel.level}
+                </Text>
               </View>
               <TutorialRoad
                 ref={road}
@@ -294,25 +322,15 @@ function Story({
                 onSideways={setHeld}
                 onPhotoError={() => setBroken(true)}
               />
-              <View style={s.tank}>
-                <View style={s.fill}>
-                  <TankBar
-                    litres={fuel.litres}
-                    capacity={car.tankLitres}
-                    low={fuel.low}
-                    estimated={!fuel.full}
-                    standing
-                    reduced={reduced}
-                    onSideways={setHeld}
-                  />
-                </View>
-                <Text
-                  maxFontSizeMultiplier={1.5}
-                  style={[s.level, { color: fuel.full ? c.accent : c.muted }]}
-                >
-                  {fuel.level.replace(' ', '\n')}
-                </Text>
-              </View>
+              <TankBar
+                litres={fuel.litres}
+                capacity={car.tankLitres}
+                low={fuel.low}
+                estimated={!fuel.full}
+                standing
+                reduced={reduced}
+                onSideways={setHeld}
+              />
               <View style={s.act}>
                 {step === 0 ? (
                   <Text style={[s.hint, { color: done ? c.accent : c.muted }]}>
@@ -383,13 +401,19 @@ const s = StyleSheet.create({
   title: { fontSize: 31, fontWeight: '700', letterSpacing: -1 },
   titleCompact: { fontSize: 26 },
   text: { fontSize: 16, lineHeight: 22, marginTop: 6 },
-  range: { alignItems: 'flex-start', marginTop: 8 },
+  // The bar needs the whole width for its percentage, so the certainty stands beside the range.
+  range: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
   small: { fontSize: 13, lineHeight: 18 },
   number: { fontSize: 60, fontWeight: '600', letterSpacing: -2, fontVariant: ['tabular-nums'] },
   numberCompact: { fontSize: 44 },
   unit: { fontSize: 20, fontWeight: '500', letterSpacing: 0 },
-  tank: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  level: { fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'right' },
+  level: { fontSize: 15, lineHeight: 21, fontWeight: '600', marginBottom: 8 },
   act: { minHeight: 60, justifyContent: 'center', marginVertical: 8 },
   hint: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
   strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },

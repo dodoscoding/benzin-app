@@ -17,8 +17,8 @@ export function Intro({
   /** Shows the car form. */
   onStart: () => void;
   onTestPage: () => void;
-  /** The car form, shown when `welcome` is over. */
-  children: ReactNode;
+  /** The car form, shown when `welcome` is over. It is told while the liquid still covers it. */
+  children: (covered: boolean) => ReactNode;
 }) {
   const reduced = useReducedMotion();
   const [rising, setRising] = useState(false);
@@ -33,7 +33,7 @@ export function Intro({
       ) : (
         // The form keeps its place here when the curtain goes, so it isn't mounted anew.
         <View style={s.fill} accessibilityElementsHidden={rising}>
-          {children}
+          {children(rising)}
         </View>
       )}
       {rising && <Curtain onCovered={onStart} onDone={() => setRising(false)} />}

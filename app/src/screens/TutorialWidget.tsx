@@ -85,7 +85,7 @@ export function TutorialWidget({
   const { source, aspect } = useWidgetPicture(bodyType, content.low, photo);
   const [width, setWidth] = useState(0);
   // Narrower on a small iPhone, so that the range doesn't reach under the car.
-  const car = { width: Math.min(158, Math.round(width * 0.48)), height: 0 };
+  const car = { width: Math.min(158, Math.round(width * 0.44)), height: 0 };
   car.height = car.width * aspect;
   const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {

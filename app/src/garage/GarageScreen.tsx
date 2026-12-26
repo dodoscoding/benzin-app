@@ -75,6 +75,7 @@ export function useSavedPhoto(finish?: Finish) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     let painting: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
     loadPhoto(id, { savedColor: color, root: root(), signal: controller.signal, retry: false })
       .then((loaded) => {
         if (controller.signal.aborted) return;
@@ -91,9 +92,12 @@ export function useSavedPhoto(finish?: Finish) {
           }
         }, 60);
       })
-      .catch((e) => console.error('Car photo not loaded', e))
+      .catch((e) => {
+        if (!left) console.error('Car photo not loaded', e);
+      })
       .finally(() => clearTimeout(timeout));
     return () => {
+      left = true;
       controller.abort();
       clearTimeout(timeout);
       clearTimeout(painting);

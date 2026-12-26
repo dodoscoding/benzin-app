@@ -3,8 +3,9 @@ import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageSc
 import { autoPhoto } from '../garage/autoPhoto';
 import { photoFor, photoWhileTyping } from '../garage/formPhoto';
 import { findCar } from '../garage/garage';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
   KeyboardAvoidingView,
   Pressable,
@@ -45,8 +46,11 @@ export function CarForm({
   onRemoved,
   onTyped,
   adding = false,
+  covered = false,
 }: {
   adding?: boolean;
+  /** Something still lies over the form. */
+  covered?: boolean;
   /** `restored` says that a removed car was brought back instead of a new one saved. */
   onSaved: (restored?: boolean) => void;
   onExit?: () => void;
@@ -69,6 +73,14 @@ export function CarForm({
   const [owner] = useState(() => fleet().active);
   const [error, setError] = useState('');
   useEffect(() => () => onTyped?.(false), [onTyped]);
+  const title = useRef<ComponentRef<typeof Text>>(null);
+  const wasCovered = useRef(covered);
+  useEffect(() => {
+    // VoiceOver found nothing to read under the cover, so it is told where the form starts.
+    if (wasCovered.current && !covered && title.current)
+      AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
+    wasCovered.current = covered;
+  }, [covered]);
   const change = (changed: Partial<CarFields>) => {
     onTyped?.(true);
     setFields({ ...fields, ...changed });
@@ -176,7 +188,7 @@ export function CarForm({
       <StatusBar style="auto" />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-          <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
+          <Text ref={title} accessibilityRole="header" style={[s.title, { color: c.text }]}>
             {onExit && !adding ? 'Araç bilgileri' : 'Aracını ekle'}
           </Text>
           <Text style={{ color: c.muted, lineHeight: 21 }}>

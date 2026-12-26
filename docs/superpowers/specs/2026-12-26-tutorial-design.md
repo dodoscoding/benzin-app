@@ -33,7 +33,7 @@ One continuous scene with the driver's own car, using its picture, tank size and
 
 ## The road (look A)
 
-- From top to bottom: title and sentence, "Tahmini menzil" with the range, the road, the tank bar with the level's certainty beside it, then the hint or the pump button, and "Sonraki". Only the title, the bar and the button area change between steps 1 and 2; the road stays.
+- From top to bottom: title and sentence, "Tahmini menzil" with the range and the level's certainty beside it, the road, the tank bar, then the hint or the pump button, and "Sonraki". Only the title, the bar and the button area change between steps 1 and 2; the road stays.
 - Dragging right moves the car, and the hills and the road pass behind it, until the station comes in from the right. The car only goes forward, as driving back doesn't give fuel back. Letting go keeps it where it is.
 - The car is the saved garage photo, or the drawing of the body type when there is none or it can't be loaded. The drawing's wheels turn. It faces right on the road.
 - In step 3 the car and the range fly from the road to their places in the widget. The widget shows a full tank and the car's own name.

@@ -166,7 +166,9 @@ export function TutorialRoad({
       // Touch events, as on the tank bar.
       onTouchStart={({ nativeEvent: e }) => {
         // A second finger doesn't take the car from the one that is dragging it.
-        if (!onDrive || touch.current?.sideways) return;
+        const dragging =
+          touch.current?.sideways && e.touches.some((t) => t.identifier === touch.current?.id);
+        if (!onDrive || dragging) return;
         release();
         const from = { x: e.pageX, y: e.pageY };
         touch.current = { id: e.identifier, from, start: at, sideways: false };
@@ -322,7 +324,7 @@ const s = StyleSheet.create({
   scene: {
     flexGrow: 1,
     minHeight: 130,
-    maxHeight: 290,
+    maxHeight: 340,
     marginHorizontal: -22,
     marginVertical: 8,
     overflow: 'hidden',
