@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LEVEL_STEPS, levelMark, levelName, stepLevel } from './level';
+import { LEVEL_STEPS, levelName, stepLevel } from './level';
 
 it('steps the level from "Boş" to "Dolu" by 5%', () => {
   const names = [levelName(0)];
@@ -19,8 +19,4 @@ it('has no level chosen until the first step, which starts in the middle', () =>
   expect(levelName(null)).toBe('Seçilmedi');
   expect(stepLevel(null, 1)).toBe(0.5);
   expect(stepLevel(null, -1)).toBe(0.5);
-});
-
-it('names the quarters on the ruler', () => {
-  expect([0, 5, 10, 15, 20].map(levelMark)).toEqual(['Boş', '¼', '½', '¾', 'Dolu']);
 });

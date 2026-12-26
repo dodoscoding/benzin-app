@@ -237,6 +237,7 @@ export function CarScreens({
           }
           history={history.odometerReadings}
           capacity={tankLitres}
+          fuelNow={fuel}
           time={answers?.question.stoppedAt}
           full={answers?.full}
           close={() => setEntry(undefined)}

@@ -14,6 +14,7 @@ export function LastStep({
   onText,
   onBody,
   onLevel,
+  onHold,
 }: {
   /** The driver describes a car that isn't in the list, so the body type is asked too. */
   manual: boolean;
@@ -25,6 +26,8 @@ export function LastStep({
   onText: (field: 'name' | 'tank' | 'average', text: string) => void;
   onBody: (bodyType: CarFields['bodyType']) => void;
   onLevel: (level: number | null) => void;
+  /** Tells the page to stop scrolling while a finger sets the level. */
+  onHold: (active: boolean) => void;
 }) {
   const c = useColors();
   // Said once there is something in every field, not while the driver is still getting there.
@@ -62,7 +65,13 @@ export function LastStep({
         )}
       </Card>
       <Card>
-        <LevelGauge level={level} onChange={onLevel} tankLitres={typedCar(fields).tankLitres || undefined} ground={c.panel} />
+        <LevelGauge
+          level={level}
+          onChange={onLevel}
+          onHold={onHold}
+          tankLitres={typedCar(fields).tankLitres || undefined}
+          ground={c.bg}
+        />
         <Text style={{ color: c.muted, fontSize: 15 }}>
           {km === null ? (
             'Depo göstergen nerede duruyorsa orayı seç. Menzilin hemen görünür.'

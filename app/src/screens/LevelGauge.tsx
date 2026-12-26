@@ -1,27 +1,37 @@
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { selected } from '../haptics';
 import { useColors } from './colors';
-import { LEVEL_STEPS, levelMark, levelName, stepLevel } from './level';
-import { Ruler } from './Ruler';
+import { LEVEL_STEPS, levelName, stepLevel } from './level';
+import { PullTank } from './PullTank';
 import { number } from './trips';
 
-/** The level as read from the car's own gauge, set on a ruler. Null while nothing is chosen. */
+/** The level as read from the car's own gauge, pulled on a tank as in the fuel form. Null while nothing is chosen. */
 export function LevelGauge({
   level,
   onChange,
   tankLitres,
   ground,
+  onHold,
   title = 'Göstergedeki yakıt (isteğe bağlı)',
 }: {
   level: number | null;
   onChange: (level: number | null) => void;
   /** Says how many litres the level is about. */
   tankLitres?: number;
-  /** The colour it stands on. */
+  /** The empty tank's colour. */
   ground: string;
+  /** Tells the page to stop scrolling while a finger pulls the fuel. */
+  onHold: (active: boolean) => void;
   title?: string;
 }) {
   const c = useColors();
   const chosen = level !== null;
+  // A pull inside the same step changes nothing, so it isn't felt.
+  const choose = (next: number) => {
+    if (next === level) return;
+    selected();
+    onChange(next);
+  };
   return (
     <View style={{ gap: 6 }}>
       <View style={s.head}>
@@ -43,16 +53,6 @@ export function LevelGauge({
           </Pressable>
         )}
       </View>
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="Yakıt seviyesi"
-        accessibilityValue={{ text: levelName(level) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) =>
-          onChange(stepLevel(level, e.nativeEvent.actionName === 'increment' ? 1 : -1))
-        }
-      >
         <View style={s.amount}>
           <Text
             maxFontSizeMultiplier={1.2}
@@ -62,22 +62,22 @@ export function LevelGauge({
           </Text>
           <Text style={[s.litres, { color: c.muted }]}>
             {!chosen
-              ? 'Cetveli kaydır'
+              ? 'Yakıtı göstergedeki yere kadar çek'
               : tankLitres
                 ? `yaklaşık ${number(level * tankLitres)} litre`
                 : ' '}
           </Text>
         </View>
-        <Ruler
-          step={level === null ? null : Math.round(level * LEVEL_STEPS)}
-          steps={LEVEL_STEPS}
-          gap={16}
-          long={LEVEL_STEPS / 4}
-          label={levelMark}
-          onStep={(step) => onChange(step / LEVEL_STEPS)}
-          ground={ground}
-        />
-      </View>
+      <PullTank
+        round
+        level={level ?? 0}
+        onPull={(to) => choose(Math.round(to * LEVEL_STEPS) / LEVEL_STEPS)}
+        onHold={onHold}
+        label="Yakıt seviyesi"
+        value={levelName(level)}
+        onStep={(step) => choose(stepLevel(level, step))}
+        ground={ground}
+      />
     </View>
   );
 }
@@ -91,7 +91,7 @@ const s = StyleSheet.create({
     minHeight: 24,
   },
   strong: { fontSize: 15, fontWeight: '600' },
-  amount: { alignItems: 'center', marginBottom: 10 },
+  amount: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 6 },
   value: { fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  litres: { fontSize: 15, lineHeight: 20 },
+  litres: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
 });

@@ -10,10 +10,6 @@ export const levelName = (level: number | null) =>
         ? 'Dolu'
         : `%${Math.round(level * 100)}`;
 
-const QUARTERS = ['Boş', '¼', '½', '¾', 'Dolu'];
-/** What stands under the ruler's long marks, as on a car's gauge. */
-export const levelMark = (step: number) => QUARTERS[(step / LEVEL_STEPS) * 4] ?? '';
-
 /** One step down or up. The first step from no choice goes to the middle. */
 export const stepLevel = (level: number | null, step: -1 | 1) =>
   level === null
