@@ -49,11 +49,8 @@ export const stepHue = (colour: Hsv, step: 1 | -1): Hsv => ({
 
 const tenth = (n: number) => Math.round(clamp(n) * 100) / 100;
 
-/**
- * One step lighter or darker, for a control with a single direction: up to full brightness, and
- * from there on towards white.
- */
-export function stepShade({ h, s, v }: Hsv, step: 1 | -1): Hsv {
-  if (step === 1 && v >= 1) return { h, s: tenth(s - 0.1), v };
-  return { h, s, v: tenth(v + step * 0.1) };
-}
+/** One step more or less vivid ('s') or bright ('v'). The opposite step leads back. */
+export const stepShade = (colour: Hsv, part: 's' | 'v', step: 1 | -1): Hsv => ({
+  ...colour,
+  [part]: tenth(colour[part] + step * 0.1),
+});

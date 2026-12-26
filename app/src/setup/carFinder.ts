@@ -3,11 +3,12 @@ import type { BodyType } from '../db/rules';
 import { autoPhoto, isOtherCar } from '../garage/autoPhoto';
 import { localOrder } from '../garage/browse';
 import catalog from '../garage/catalog.json';
-import { indexLabel, vehicleQuery } from '../garage/match';
+import { indexLabel, normalized, vehicleQuery } from '../garage/match';
 import popular from '../garage/popular.json';
 import { allSpecs, findSpecs, queryFor, type Spec } from '../screens/specs';
+import { unusualValues } from '../db/rules';
 import { readEngine, type Engine } from './engines';
-import { alternatives, plainName, readLabel, startsWith, words } from './labels';
+import { alternatives, modelName, nameKey, readLabel, startsWith, words } from './labels';
 
 export type { Engine };
 
@@ -21,6 +22,46 @@ const SAME_CAR: Record<string, string> = {
   'Mazda Demio': 'Mazda 2',
   'Honda Fit': 'Honda Jazz',
   'Honda Vezel': 'Honda HR-V',
+};
+
+/** Models whose rows stand under other names. */
+const ROWS_OF: Record<string, string[]> = {
+  'Mini Cooper': ['Mini Hatch Cooper', 'Mini Hatch 5 Doors Cooper', 'Mini Cooper'],
+  'Renault Symbol': ['Renault Symbol', 'Renault Clio Symbol', 'Renault Clio Thalia'],
+  'DS 3': ['DS 3', 'Citroen DS 3'],
+  'DS 4': ['DS 4', 'Citroen DS4'],
+  'DS 5': ['DS 5', 'Citroen DS5'],
+};
+
+/** Second names, which only the search needs: each finds the model. */
+const OTHER_NAMES: Record<string, string[]> = {
+  'Chevrolet Aveo': ['Kalos'],
+  'Chevrolet Nubira': ['Lacetti'],
+  'Daewoo Tacuma': ['Rezzo'],
+  'Fiat Albea': ['Siena'],
+  'Fiat Tipo': ['Egea'],
+  'Honda FR-V': ['Edix'],
+  'Hyundai Atos Prime': ['Atos Spirit'],
+  'Hyundai Coupe': ['Tiburon'],
+  'Hyundai Grandeur': ['Azera'],
+  'Hyundai Tucson': ['ix35'],
+  'Hyundai i800': ['H-1'],
+  'Hyundai ix55': ['Veracruz'],
+  'Infiniti I30': ['I35'],
+  'Kia Carnival': ['Sedona'],
+  'Kia Cerato': ['Spectra'],
+  'Kia K7': ['Cadenza'],
+  'Kia K9': ['K900'],
+  'Kia Opirus': ['Amanti'],
+  'Kia Optima': ['Magentis'],
+  'Mazda 5': ['Premacy'],
+  'Mazda 6': ['Atenza'],
+  'Mazda MX-5': ['Miata'],
+  'Mitsubishi ASX': ['RVR'],
+  'Mitsubishi Outlander': ['Airtrek'],
+  'Proton Waja': ['Impian'],
+  'Renault Symbol': ['Thalia'],
+  'Suzuki Aerio': ['Liana'],
 };
 
 /** The other name of a car that uses its fuel data, if it has one. */
@@ -40,16 +81,37 @@ function modelNames(catalogName: string): string[] {
   return pair ? [`${pair[1]} ${pair[2]}`, `${pair[1]} ${pair[3]}`] : [name];
 }
 
+/**
+ * Where a word of the name may begin, each with all that follows it: "Corolla Cross" is found by
+ * "corollacross", and "CR-V" by "crv". Words also begin at a capital, as in "CrossGolf", and where
+ * letters and numbers meet, as in "RAV4".
+ */
+function startsOf(name: string): string[] {
+  const parts =
+    normalized(name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/['’]/g, '')).match(
+      /[a-z]+|\d+/g,
+    ) ?? [];
+  return parts.map((_, i) => parts.slice(i).join(''));
+}
+
 /** `common` are the models of the catalog and the popular list, which come first. */
-type Known = CarModel & { words: string[]; common?: boolean };
+type Known = CarModel & {
+  words: string[];
+  starts: string[][];
+  series?: string;
+  common?: boolean;
+};
 let known: Known[] | undefined;
 
 function buildModels(): Known[] {
   const models = new Map<string, Known>();
   const add = (name: string) => {
-    const key = indexLabel(name).key;
-    if (!models.has(key) && !ELECTRIC.test(name))
-      models.set(key, { name, same: SAME_CAR[name], words: words(name) });
+    const key = nameKey(name);
+    if (models.has(key) || ELECTRIC.test(name)) return;
+    const same = SAME_CAR[name];
+    const also = (OTHER_NAMES[name] ?? []).map((other) => name.split(' ')[0] + ' ' + other);
+    const starts = [name, ...(same ? [same] : []), ...also].map(startsOf);
+    models.set(key, { name, same, words: words(name), starts, series: indexLabel(name).series });
   };
   for (const car of catalog) modelNames(car.name).forEach(add);
   for (const { make, model } of popular) add(`${make} ${model}`);
@@ -64,16 +126,15 @@ function buildModels(): Known[] {
   const derived = new Map<string, { name: string; words: string[] }>();
   for (const { label } of allSpecs()) {
     const { make, head } = readLabel(label);
-    // One row's model is a page's title.
-    if (!head || head.startsWith('2019 Photos')) continue;
+    if (!head) continue;
     const full = alternatives(`${make} ${head}`).map(words);
     const covered = full.some(
       (own) =>
         byMake.get(own[0])?.some((m) => startsWith(own, m.words)) && !isOtherCar(own.join(' ')),
     );
     if (covered) continue;
-    const name = `${make} ${plainName(head)}`;
-    derived.set(indexLabel(name).key, { name, words: words(name) });
+    const name = modelName(make, alternatives(head)[0]);
+    if (name) derived.set(nameKey(name), { name, words: words(name) });
   }
   const names = [...derived.values()];
   for (const { name, words: own } of names) {
@@ -89,13 +150,44 @@ const allModels = () => (known ??= buildModels());
 const rank = (name: string) =>
   localOrder.includes(name) ? localOrder.indexOf(name) : localOrder.length;
 
-export function findModels(query: string): CarModel[] {
+/** A badge that stands for a model: "c200" is a C-Class, and "320i" a 3 Series. */
+function byBadge(query: string) {
+  const bmw = /\bbmw\b/.test(query);
+  return query
+    .replace(/\b([abcegs]) ?\d{3}[a-z]*\b/g, '$1class')
+    .replace(bmw ? /\b([1-8])\d\d[a-z]{0,2}\b/g : /\b([1-8])\d\d[di]\b/g, (_, series) =>
+      bmw ? `${series} series` : `bmw ${series} series`,
+    );
+}
+
+/** The models that have every word of the query. */
+function search(query: string): Known[] {
   const q = vehicleQuery(query);
   if (!q.searchable) return [];
-  const matches = (name: string) =>
-    q.matches(indexLabel(name)) || q.matches(indexLabel(name.replace('Mercedes-Benz', 'Mercedes')));
-  return allModels()
-    .filter((m) => matches(m.name) || (m.same !== undefined && matches(m.same)))
+  return allModels().filter((m) =>
+    m.starts.some((starts) =>
+      q.matches({
+        // `matches` only asks whether a word is in the key: here, whether a word begins with it.
+        key: { includes: (word: string) => starts.some((s) => s.startsWith(word)) } as string,
+        series: m.series,
+      }),
+    ),
+  );
+}
+
+export function findModels(query: string): CarModel[] {
+  const typed = normalized(query)
+    .replace(/\b([abcegsv])[ -]?(?:serisi|sinifi|class|klasse)\b/g, '$1class')
+    .split(/\s+/)
+    .filter((word) => word && !/^(?:19|20)\d\d$/.test(word));
+  if (ELECTRIC.test(typed.join(' '))) return [];
+  let found: Known[] = [];
+  // What the list doesn't know, such as a trim or an engine, stands at the end.
+  for (let length = typed.length; length > 0 && !found.length; length--) {
+    const text = typed.slice(0, length).join(' ');
+    found = [...new Set([...search(text), ...search(byBadge(text))])];
+  }
+  return found
     .sort(
       (a, b) =>
         rank(a.name) - rank(b.name) ||
@@ -117,27 +209,33 @@ function rowsOf(name: string, year?: number): { spec: Spec; body: string }[] {
         .head.replace(/^.*coup(?:e|é)/i, '')
         .trim(),
     }));
-  const data = SAME_CAR[name] ?? name;
-  const model = words(data);
-  const longer = allModels().filter(
-    (m) => m.words.length > model.length && startsWith(m.words, model),
-  );
-  const rows = findSpecs([data.split(' ')[0], year].filter(Boolean).join(' '));
-  return rows.flatMap((spec) => {
-    const { make, head } = readLabel(spec.label);
-    if (isOtherCar(`${make} ${head}`) && !isOtherCar(data)) return [];
-    const full = alternatives(`${make} ${head}`).find((alternative) => {
-      const own = words(alternative);
-      return startsWith(own, model) && !longer.some((m) => startsWith(own, m.words));
-    });
-    return full ? [{ spec, body: full.split(' ').slice(model.length).join(' ') }] : [];
-  });
+  const rows = new Map<Spec, string>();
+  for (const data of ROWS_OF[name] ?? [SAME_CAR[name] ?? name]) {
+    const model = words(data);
+    const longer = allModels().filter(
+      (m) => m.words.length > model.length && startsWith(m.words, model),
+    );
+    for (const spec of findSpecs([data.split(' ')[0], year].filter(Boolean).join(' '))) {
+      const { make, head } = readLabel(spec.label);
+      if (isOtherCar(`${make} ${head}`) && !isOtherCar(data)) continue;
+      const full = alternatives(`${make} ${head}`).find((alternative) => {
+        const own = words(alternative);
+        return startsWith(own, model) && !longer.some((m) => startsWith(own, m.words));
+      });
+      // The body keeps the row's own capitals: "Variant".
+      if (full) rows.set(spec, full.split(' ').slice(model.length).join(' '));
+    }
+  }
+  return [...rows].map(([spec, body]) => ({ spec, body }));
 }
 
 /** The engines of a model in a year, those of the plain model first. */
 export function enginesOf(name: string, year: number): Engine[] {
   const shown = new Map<string, Engine>();
   for (const { spec, body } of rowsOf(name, year)) {
+    const { tank: tankLitres, average: averageConsumption } = spec;
+    // The list has a few typing mistakes and plug-in hybrids.
+    if (unusualValues({ tankLitres, averageConsumption }).length) continue;
     const engine = readEngine(spec, body);
     const { title, fuel, gearbox, hp, tank, average } = engine;
     const reads = [title, fuel, gearbox, hp, engine.body, tank, average].join('|');
@@ -176,8 +274,13 @@ export type Picture = { use?: string; older?: { id: string; year: number } };
 /** A photo from this many years away still looks like the driver's car. */
 const NEAR_YEARS = 3;
 
+const photosOf = (name: string) => catalog.filter((car) => modelNames(car.name).includes(name));
+
+/** The newest photo of a model, for as long as its year isn't known. */
+export const anyPicture = (name: string) => photosOf(name).sort((a, b) => b.year - a.year)[0]?.id;
+
 export function pictureFor(name: string, year: number, engineLabel?: string): Picture {
-  const photos = catalog.filter((car) => modelNames(car.name).includes(name));
+  const photos = photosOf(name);
   // The engine's own label may name the generation, such as the E90.
   const named = engineLabel ? autoPhoto(engineLabel, year) : undefined;
   if (named && photos.some((car) => car.id === named.id)) photos.unshift(named);
@@ -193,22 +296,29 @@ const SUVS = new RegExp(
     'corolla cross|harrier|c-hr|land cruiser|fortuner|highlander|4runner|santa fe|kona|sorento|' +
     'niro|stonic|tiguan|touareg|t-roc|t-cross|duster|captur|3008|2008|puma|kuga|explorer|escape|' +
     'q[2-8]|x[1-7]|gl[abc]|wrangler|cherokee|range rover|defender|discovery|outlander|asx|' +
-    'vitara|jimny|ignis|sx4|forester|crosstrek|zs|hs|xc\\d\\d|nx|rx|equinox|rogue|atto|song)\\b',
+    'vitara|jimny|ignis|sx4|forester|crosstrek|zs|hs|xc\\d\\d|nx|rx|equinox|rogue|atto|song|' +
+    'pajero|freelander|renegade|compass|xv|captiva|patrol|5008|500x|countryman|' +
+    // Vans and pickups, for which there is no drawing of their own.
+    'hilux|l200|navara|transit|caddy)\\b',
   'i',
 );
 const HATCHBACKS = new RegExp(
   '\\b(?:vitz|yaris|aqua|fit|jazz|demio|mazda 2|march|micra|note|swift|golf|polo|passo|a3|' +
     'a-class|1 series|clio|208|i10|i20|fiesta|focus|corsa|astra|ibiza|leon|c3|c4|sandero|aygo|' +
     'auris|alto|picanto|rio|ceed|colt|mirage|mira|hustler|wagon r|spacia|prius|insight|axela|' +
-    'ct|cooper|308|beetle|fielder|sienta|freed|noah|voxy|alphard|serena)\\b',
+    'ct|cooper|308|beetle|fielder|sienta|freed|noah|voxy|alphard|serena|206|207|307|fiat 500|' +
+    'punto|getz|fabia|smart|mini)\\b|\\bup!',
   'i',
 );
 
-/** `body` is what the chosen engine's row says about the car's shape. */
-export function bodyGuess(name: string, body = ''): BodyType {
+/** `body` and `label` are of the chosen engine's row, which may say what shape the car has. */
+export function bodyGuess(name: string, body = '', label = ''): BodyType {
   if (/sedan|saloon/i.test(body)) return 'sedan';
   if (/hatchback|variant|wagon|touring|estate|compact|avant|sportback/i.test(body))
     return 'hatchback';
   if (SUVS.test(name)) return 'suv';
-  return HATCHBACKS.test(name) || /hatchback|sportback/i.test(name) ? 'hatchback' : 'sedan';
+  const doors = /\b(?:[35]|three|five)[- ]?doors?\b/i.test(label);
+  return doors || HATCHBACKS.test(name) || /hatchback|sportback/i.test(name)
+    ? 'hatchback'
+    : 'sedan';
 }

@@ -1,6 +1,6 @@
 # First setup redesign
 
-Status: in progress. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
+Status: implemented, still to be tried on an iPhone. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
 
 ## Goal
 
@@ -17,7 +17,7 @@ One question per screen, with a back arrow and a five-part progress bar. From st
 | Step | Title | What it asks |
 | --- | --- | --- |
 | 1 | Aracın hangisi? | Search by make and model. While the search is empty, six cars that are common in Cyprus are shown as pictures. "Aracımı bulamadım" is always there. |
-| 2 | Kaç model? | The year, newest first. |
+| 2 | Kaç model? | The year, newest first. Any photo of the model is shown until the year is known. |
 | 3 | Motoru hangisi? | The engine. First comes "Motorumu bilmiyorum". With more than six engines there are filters: Benzin or Dizel, Manuel or Otomatik. Skipped when there is no fuel data for that model and year. |
 | 4 | Hangi renk? | Seven colours and "Başka ton". With a drawing instead of a photo the title is "Aracın böyle görünecek" and the body type is asked. |
 | 5 | Son bir bakış | Name, tank size, consumption and fuel level. All but the level are filled in. The level can be skipped. Once it is set, the range is shown at once. |

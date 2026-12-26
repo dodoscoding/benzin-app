@@ -76,3 +76,36 @@ export function mainPhoto(
   }
   return photo;
 }
+
+const preparing = new Map<string, Promise<Photo | undefined>>();
+
+/** The saved car's photo that is being made ready, if it is. */
+export const preparingPhoto = ({ id, color }: Finish) => preparing.get(id + ':' + color);
+
+/** Loads and paints the saved car's photo, once for all who ask while it is at it. */
+export function preparePhoto(finish: Finish, root: string): Promise<Photo | undefined> {
+  const running = preparingPhoto(finish);
+  if (running) return running;
+  const key = finish.id + ':' + finish.color;
+  const ready = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const loaded = await loadPhoto(finish.id, {
+        savedColor: finish.color,
+        root,
+        signal: controller.signal,
+        retry: false,
+      });
+      if ('uri' in loaded) return loaded;
+      // Painting takes the JS thread, so the screen is drawn first.
+      await new Promise((drawn) => setTimeout(drawn, 60));
+      return mainPhoto(finish, loaded.png, { opening: false });
+    } finally {
+      clearTimeout(timeout);
+      preparing.delete(key);
+    }
+  })();
+  preparing.set(key, ready);
+  return ready;
+}

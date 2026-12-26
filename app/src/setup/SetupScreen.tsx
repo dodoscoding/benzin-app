@@ -25,7 +25,7 @@ import { saveFinish, storePhoto } from '../garage/GarageScreen';
 import { CAR_MESSAGES, typedCar } from '../screens/carFields';
 import { useColors } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
-import { enginesOf, pictureFor, sameCar, type Engine } from './carFinder';
+import { anyPicture, enginesOf, pictureFor, sameCar, type Engine } from './carFinder';
 import { EngineChoices, EngineRow, filtered, type Filters } from './EngineStep';
 import { LastStep } from './LastStep';
 import { LookStep } from './LookStep';
@@ -39,11 +39,20 @@ import {
   type Action,
   type Setup,
 } from './setup';
+import { saveSetup, type SaveStorage } from './saveSetup';
 import { Stage } from './Stage';
 import { Link } from './ui';
 import { YearStep } from './YearStep';
 
 const STEPS = [1, 2, 3, 4, 5];
+
+const STORAGE: SaveStorage = {
+  activeCar: () => fleet().active,
+  addCar,
+  saveCarAndLevel,
+  saveFinish,
+  storePhoto,
+};
 
 /** Where the tank size and the consumption on the last step came from. */
 function fuelNote({ manual, engine, model = '' }: Setup) {
@@ -82,16 +91,16 @@ export function SetupScreen({
   const { step, manual, model, year, engine, older, color, level } = state;
   const fields = answers(state);
 
-  const picture = useMemo(
-    () =>
-      !manual && model && year
-        ? pictureFor(model, year, typeof engine === 'object' ? engine.label : undefined)
-        : {},
-    [manual, model, year, engine],
-  );
+  const picture = useMemo(() => {
+    if (manual || !model) return {};
+    // Until the year is known, any photo of the model shows that it is the right one.
+    if (!year) return { use: anyPicture(model) };
+    return pictureFor(model, year, typeof engine === 'object' ? engine.label : undefined);
+  }, [manual, model, year, engine]);
   const photo = picture.use ?? (older ? picture.older?.id : undefined);
   const finish = photo ? { id: photo, color } : undefined;
   const [failedPhoto, setFailedPhoto] = useState<string>();
+  const drawn = !photo || failedPhoto === photo;
 
   const engines = useMemo(
     () => (step === 3 && model && year ? enginesOf(model, year) : []),
@@ -133,16 +142,17 @@ export function SetupScreen({
   const act = (action: Action) => {
     onTyped?.(true);
     setError('');
+    if (action.type === 'model' && action.model !== model) setFailedPhoto(undefined);
     dispatch(action);
   };
 
   function save(confirmed: boolean) {
-    // The question about unusual values outlives the screen, and a widget may have opened another car.
-    if (!adding && fleet().active !== owner)
-      return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
     try {
-      const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
-      if (problem === 'unusualValues') {
+      const request = { adding, owner, car: typedCar(fields), level, finish, confirmed };
+      const result = saveSetup(STORAGE, request);
+      // The question about unusual values outlives the screen, and a widget may have opened another car.
+      if (result === 'carChanged') Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+      else if (result === 'unusualValues') {
         Alert.alert(
           'Değerler alışılmadık',
           `Depo ${fields.tank} L, tüketim ${fields.average} L/100 km. Doğru mu?`,
@@ -151,21 +161,13 @@ export function SetupScreen({
             { text: 'Doğru, kaydet', onPress: () => save(true) },
           ],
         );
-      } else if (problem === 'levelNotSaved') {
+      } else if (result === 'levelNotSaved') {
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
-      } else if (problem) setError(CAR_MESSAGES[problem]);
-      else {
-        try {
-          saveFinish(finish);
-          if (finish) storePhoto(finish);
-        } catch {
-          Alert.alert(
-            'Araç kaydedildi',
-            'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
-          );
-        }
+      } else if (result === 'saved') onSaved();
+      else if (result === 'savedWithoutPicture') {
+        Alert.alert('Araç kaydedildi', 'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.');
         onSaved();
-      }
+      } else setError(CAR_MESSAGES[result]);
     } catch (e) {
       console.error('Car not saved', e);
       setError('Kaydedilemedi. Tekrar dene.');
@@ -177,7 +179,7 @@ export function SetupScreen({
     1: ['Aracın hangisi?', 'Depo ve tüketimi biz dolduracağız.'],
     2: ['Kaç model?', model],
     3: ['Motoru hangisi?', car],
-    4: [photo ? 'Hangi renk?' : 'Aracın böyle görünecek', car],
+    4: [drawn ? 'Aracın böyle görünecek' : 'Hangi renk?', car],
     5: manual
       ? ['Aracını anlat', 'Dört bilgi yeter.']
       : [
@@ -201,9 +203,11 @@ export function SetupScreen({
         <Stage
           size={step === 4 ? 'large' : step === 5 ? 'low' : 'small'}
           finish={finish}
+          drawn={drawn}
           bodyType={fields.bodyType}
           name={model ?? 'Araç'}
           onFailed={() => setFailedPhoto(photo)}
+          onShown={() => setFailedPhoto(undefined)}
         />
       )}
       <Animated.View style={[{ gap: 14 }, entering]}>
@@ -251,7 +255,7 @@ export function SetupScreen({
             color={color}
             bodyType={fields.bodyType}
             photo={photo}
-            drawn={!photo || failedPhoto === photo}
+            drawn={drawn}
             onColour={(chosen) => act({ type: 'colour', color: chosen })}
             onOlder={(use) => act({ type: 'older', use })}
             onBody={(bodyType) => act({ type: 'body', bodyType })}

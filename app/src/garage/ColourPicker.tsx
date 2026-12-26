@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Modal,
   Pressable,
   SafeAreaView,
@@ -47,6 +48,11 @@ export function ColourPicker({
     move(next);
     paint();
   };
+  // The value of a chosen action isn't read out by itself.
+  const vivid = (by: 1 | -1) => {
+    step(stepShade(latest.current, 's', by));
+    AccessibilityInfo.announceForAccessibility(shadeText(latest.current));
+  };
   const hex = hsvToHex(hsv);
   const hueOnly = hsvToHex({ h: hsv.h, s: 1, v: 1 });
   const link = (label: string, onPress: () => void) => (
@@ -73,13 +79,18 @@ export function ColourPicker({
           <View style={s.pick}>
             <View style={{ flex: 31, backgroundColor: hex }} />
             <Area
-              label="Ton ve parlaklık"
-              value={`Doygunluk yüzde ${Math.round(hsv.s * 100)}, parlaklık yüzde ${Math.round(hsv.v * 100)}`}
+              label="Parlaklık ve canlılık"
+              value={shadeText(hsv)}
+              hint="Yukarı veya aşağı kaydırınca parlaklık değişir. Canlılık için eylemleri kullan."
+              actions={[
+                { label: 'Daha canlı', run: () => vivid(1) },
+                { label: 'Daha soluk', run: () => vivid(-1) },
+              ]}
               style={{ flex: 69 }}
               onStart={() => setDragging(true)}
               onMove={(x, y) => move(shadeAt(latest.current, x, y))}
               onEnd={paint}
-              onStep={(by) => step(stepShade(latest.current, by))}
+              onStep={(by) => step(stepShade(latest.current, 'v', by))}
             >
               <Svg width="100%" height="100%">
                 <Defs>
@@ -131,6 +142,9 @@ export function ColourPicker({
   );
 }
 
+const shadeText = ({ s, v }: Hsv) =>
+  `Parlaklık yüzde ${Math.round(v * 100)}, canlılık yüzde ${Math.round(s * 100)}`;
+
 function Knob({ color, left, top }: { color: string; left: number; top: number }) {
   return (
     <View
@@ -149,7 +163,12 @@ function Area({
   onMove,
   onEnd,
   onStep,
+  hint,
+  actions = [],
 }: {
+  hint?: string;
+  /** What VoiceOver can do beside stepping. */
+  actions?: { label: string; run: () => void }[];
   label: string;
   value: string;
   style: object;
@@ -179,10 +198,17 @@ function Area({
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={{ text: value }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={({ nativeEvent }) =>
-        onStep(nativeEvent.actionName === 'increment' ? 1 : -1)
-      }
+      accessibilityHint={hint}
+      accessibilityActions={[
+        { name: 'increment' },
+        { name: 'decrement' },
+        ...actions.map(({ label: name }) => ({ name, label: name })),
+      ]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        if (actionName === 'increment') onStep(1);
+        else if (actionName === 'decrement') onStep(-1);
+        else actions.find((action) => action.label === actionName)?.run();
+      }}
       style={style}
       onLayout={({ nativeEvent: { layout } }) => (size.current = layout)}
       onTouchStart={({ nativeEvent: e }) => {

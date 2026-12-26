@@ -56,8 +56,11 @@ export type Action =
 
 const comma = (n: number) => String(n).replace('.', ',');
 
+/** Some rows share a label but not the tank size or the consumption. */
 const sameEngine = (a: Setup['engine'], b: Setup['engine']) =>
-  typeof a === 'object' && typeof b === 'object' ? a.label === b.label : a === b;
+  typeof a === 'object' && typeof b === 'object'
+    ? a.label === b.label && a.tank === b.tank && a.average === b.average
+    : a === b;
 
 function withEngine(state: Setup, engine: Engine | 'unknown'): Setup {
   // The same answer again keeps what the driver corrected.
@@ -133,7 +136,8 @@ export function setupReducer(state: Setup, action: Action): Setup {
 /** What would be saved, as typed. */
 export function answers(state: Setup): CarFields {
   const { manual, model = '', engine } = state;
-  const guess = manual ? 'sedan' : bodyGuess(model, typeof engine === 'object' ? engine.body : '');
+  const row = typeof engine === 'object' ? engine : undefined;
+  const guess = manual ? 'sedan' : bodyGuess(model, row?.body, row?.label);
   return {
     name: state.typedName ?? (manual ? '' : model),
     bodyType: state.chosenBody ?? guess,

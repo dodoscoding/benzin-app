@@ -40,11 +40,20 @@ describe('VoiceOver', () => {
     expect(stepHue({ h: 0, s: 1, v: 1 }, -1).h).toBe(350);
   });
 
-  it('makes the shade lighter or darker in steps, and stops at the ends', () => {
-    expect(stepShade({ h: 0, s: 1, v: 0.5 }, 1)).toEqual({ h: 0, s: 1, v: 0.6 });
-    expect(stepShade({ h: 0, s: 1, v: 1 }, 1)).toEqual({ h: 0, s: 0.9, v: 1 });
-    expect(stepShade({ h: 0, s: 1, v: 1 }, -1)).toEqual({ h: 0, s: 1, v: 0.9 });
-    expect(stepShade({ h: 0, s: 0, v: 1 }, 1)).toEqual({ h: 0, s: 0, v: 1 });
-    expect(stepShade({ h: 0, s: 1, v: 0 }, -1)).toEqual({ h: 0, s: 1, v: 0 });
+  it('makes it lighter or darker, and more or less vivid, in steps', () => {
+    expect(stepShade({ h: 0, s: 0.5, v: 0.5 }, 'v', 1)).toEqual({ h: 0, s: 0.5, v: 0.6 });
+    expect(stepShade({ h: 0, s: 0.5, v: 0.5 }, 'v', -1)).toEqual({ h: 0, s: 0.5, v: 0.4 });
+    expect(stepShade({ h: 0, s: 0.5, v: 0.5 }, 's', 1)).toEqual({ h: 0, s: 0.6, v: 0.5 });
+    expect(stepShade({ h: 0, s: 0.5, v: 0.5 }, 's', -1)).toEqual({ h: 0, s: 0.4, v: 0.5 });
+    expect(stepShade({ h: 0, s: 1, v: 1 }, 'v', 1)).toEqual({ h: 0, s: 1, v: 1 });
+    expect(stepShade({ h: 0, s: 0, v: 0 }, 's', -1)).toEqual({ h: 0, s: 0, v: 0 });
+  });
+
+  it('reaches a strong colour from white, silver and black', () => {
+    for (const hex of ['#f6f5ef', '#a6b0bb', '#000000']) {
+      let colour = { ...hexToHsv(hex), h: 240 };
+      for (let i = 0; i < 10; i++) colour = stepShade(stepShade(colour, 's', 1), 'v', 1);
+      expect(hsvToHex(colour)).toBe('#0000ff');
+    }
   });
 });

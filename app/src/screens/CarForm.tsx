@@ -211,13 +211,7 @@ export function CarForm({
                       marginBottom: 8,
                     }}
                   >
-                    <Text
-                      style={{
-                        color: c.accent,
-                        fontWeight: '600',
-                        fontSize: 16,
-                      }}
-                    >
+                    <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>
                       Yakıt bilgilerini otomatik doldur ›
                     </Text>
                     <Text style={{ color: c.muted, marginTop: 6 }}>
@@ -246,14 +240,7 @@ export function CarForm({
                   change({ [key]: text });
                 }}
                 keyboardType={keyboard}
-                style={[
-                  s.input,
-                  {
-                    backgroundColor: c.panel,
-                    color: c.text,
-                    borderColor: c.muted,
-                  },
-                ]}
+                style={[s.input, { backgroundColor: c.panel, color: c.text, borderColor: c.muted }]}
               />
             </View>
           ))}

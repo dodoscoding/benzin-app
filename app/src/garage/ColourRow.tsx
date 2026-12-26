@@ -84,8 +84,9 @@ export function ColourRow({
 
 const s = StyleSheet.create({
   name: { textAlign: 'center', fontWeight: '600', fontSize: 16 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginHorizontal: -4 },
-  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // All eight share one row, also where each gets a little less than 44 points of width.
+  row: { flexDirection: 'row', alignSelf: 'stretch' },
+  target: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   ring: { padding: 3, borderRadius: 22, borderWidth: 2 },
   dot: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 1 },
 });

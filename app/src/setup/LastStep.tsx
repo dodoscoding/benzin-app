@@ -31,7 +31,7 @@ export function LastStep({
   const problem =
     fields.name && fields.tank && fields.average ? carProblem(typedCar(fields), []) : null;
   const field = (key: 'name' | 'tank' | 'average', label: string) => (
-    <View style={s.field}>
+    <View style={key === 'name' ? s.field : [s.field, s.half]}>
       <Text style={{ color: c.muted }}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
@@ -79,7 +79,8 @@ export function LastStep({
 
 const s = StyleSheet.create({
   two: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  field: { gap: 5, flexGrow: 1, flexBasis: 130 },
+  field: { gap: 5 },
+  half: { flexGrow: 1, flexBasis: 130 },
   input: { fontSize: 17, padding: 12, borderRadius: 14, borderWidth: 1, minHeight: 50 },
   km: { fontWeight: '700' },
 });

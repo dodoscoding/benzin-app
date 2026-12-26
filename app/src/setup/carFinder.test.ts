@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyGuess, enginesOf, findModels, pictureFor, typicalValues, yearsOf } from './carFinder';
+import { anyPicture, bodyGuess, enginesOf, findModels, pictureFor, typicalValues, yearsOf } from './carFinder';
 
 const names = (query: string) => findModels(query).map((m) => m.name);
 
@@ -34,6 +34,85 @@ describe('search', () => {
       expect(new Set(found).size).toBe(found.length);
       expect(found.filter((n) => /\d\.\d|doors|\(/.test(n))).toEqual([]);
     }
+  });
+
+  it.each([
+    ['bmw 320i', 'BMW 3 Series'],
+    ['bmw 320d', 'BMW 3 Series'],
+    ['bmw 116i', 'BMW 1 Series'],
+    ['bmw 118i', 'BMW 1 Series'],
+    ['320i', 'BMW 3 Series'],
+    ['bmw e46', 'BMW 3 Series'],
+    ['mercedes c200', 'Mercedes-Benz C-Class'],
+    ['mercedes c 200', 'Mercedes-Benz C-Class'],
+    ['mercedes e200', 'Mercedes-Benz E-Class'],
+    ['e220', 'Mercedes-Benz E-Class'],
+    ['mercedes a180', 'Mercedes-Benz A-Class'],
+    ['c serisi', 'Mercedes-Benz C-Class'],
+    ['golf 7', 'Volkswagen Golf'],
+    ['volkswagen golf 7 2015', 'Volkswagen Golf'],
+    ['golf gti', 'Volkswagen Golf'],
+    ['golf 1.6 tdi', 'Volkswagen Golf'],
+    ['a4 2.0 tdi', 'Audi A4'],
+    ['audi a3 sportback', 'Audi A3'],
+    ['clio 4', 'Renault Clio'],
+    ['megane 2', 'Renault Megane'],
+    ['civic 1.6', 'Honda Civic'],
+    ['seat leon fr', 'SEAT Leon'],
+    ['swift sport', 'Suzuki Swift'],
+    ['toyota yaris hybrid', 'Toyota Yaris'],
+    ['corollacross', 'Toyota Corolla Cross'],
+    ['crv', 'Honda CR-V'],
+    ['chr', 'Toyota C-HR'],
+    ['hrv', 'Honda HR-V'],
+    ['cx5', 'Mazda CX-5'],
+    ['rav 4', 'Toyota RAV4'],
+  ])('finds "%s"', (query, model) => {
+    expect(names(query)).toContain(model);
+  });
+
+  it('matches from the start of a word', () => {
+    expect(names('rio')).toContain('Kia Rio');
+    expect(names('rio').filter((n) => /cabriolet/i.test(n))).toEqual([]);
+    expect(names('fit')).not.toContain('TVR Griffith');
+  });
+
+  it.each([
+    ['egea', 'Fiat Tipo'],
+    ['ix35', 'Hyundai Tucson'],
+    ['thalia', 'Renault Symbol'],
+    ['atenza', 'Mazda 6'],
+    ['premacy', 'Mazda 5'],
+    ['rvr', 'Mitsubishi ASX'],
+    ['airtrek', 'Mitsubishi Outlander'],
+    ['azera', 'Hyundai Grandeur'],
+    ['h-1', 'Hyundai i800'],
+    ['tiburon', 'Hyundai Coupe'],
+    ['magentis', 'Kia Optima'],
+    ['edix', 'Honda FR-V'],
+  ])('finds "%s" by its second name', (query, model) => {
+    expect(names(query)).toContain(model);
+  });
+
+  it('keeps apart names that differ by a + only', () => {
+    expect(names('peugeot 206')).toContain('Peugeot 206');
+    expect(names('peugeot 206')).toContain('Peugeot 206+');
+  });
+
+  it('lists no broken or doubled name', () => {
+    const all = [
+      'alfa', 'aston', 'audi', 'bmw', 'bugatti', 'chevrolet', 'citroen', 'ds', 'fiat', 'ford', 'gmc',
+      'hyundai', 'infiniti', 'kia', 'lexus', 'mazda', 'mercedes', 'mini', 'mitsubishi', 'nissan',
+      'peugeot', 'ram', 'renault', 'suzuki', 'vauxhall', 'volkswagen', 'proton', 'daewoo',
+    ].flatMap(names);
+    expect(all.filter((n) => /[a-z0-9] ?\/ ?[a-z]/i.test(n))).toEqual([]);
+    expect(
+      all.filter((n) =>
+        /C Class|AMG Mercedes|Vauxhall Opel|Bugati|Peugeot SW|F55|DS Citroen|DS DS|Atlass|Turneo| Cab$/.test(
+          n,
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it('waits for something to search for', () => {
@@ -111,6 +190,32 @@ describe('engines', () => {
   });
 });
 
+describe('rows under another name', () => {
+  it('gives a model the engines of its rows', () => {
+    expect(enginesOf('Mini Cooper', 2016).map((e) => e.tank)).toContain(40);
+    expect(enginesOf('Renault Symbol', 2010).map((e) => e.tank)).toContain(54);
+    expect(enginesOf('DS 3', 2012).map((e) => e.tank)).toContain(48);
+    expect(enginesOf('Kia Ceed', 2008).some((e) => /cee'd/.test(e.label))).toBe(true);
+  });
+
+  it('titles a Mercedes by its badge', () => {
+    const c = enginesOf('Mercedes-Benz C-Class', 2005).map((e) => e.title);
+    expect(c).toContain('200 CDI');
+    expect(c).toContain('180 Kompressor');
+    expect(c).not.toContain('Motor');
+    const e = enginesOf('Mercedes-Benz E-Class', 2005).map((engine) => engine.title);
+    expect(e).toContain('220 CDI');
+    expect(e).not.toContain('Motor');
+  });
+
+  it('leaves out rows with a tank or a consumption that can’t be right', () => {
+    // The list has a Civic with a 10 L tank and a plug-in hybrid with 0.8 L/100.
+    expect(enginesOf('Honda Civic', 2010).filter((e) => e.tank < 20)).toEqual([]);
+    expect(enginesOf('Mercedes-Benz E-Class', 2025).filter((e) => e.average < 2)).toEqual([]);
+    expect(enginesOf('Toyota C-HR', 2025).filter((e) => e.average < 2)).toEqual([]);
+  });
+});
+
 describe('typical values', () => {
   it('are the medians of the model’s engines that year', () => {
     expect(typicalValues(enginesOf('Toyota Vitz', 2018))).toEqual({ tank: 42, average: 6.4 });
@@ -162,4 +267,32 @@ describe('body type', () => {
     expect(bodyGuess('Toyota Vitz', 'Sedan')).toBe('sedan');
     expect(bodyGuess('Toyota Corolla', 'Touring Sports')).toBe('hatchback');
   });
+
+  it.each([
+    'Peugeot 206', 'Peugeot 207', 'Peugeot 307', 'Peugeot 208', 'Peugeot 308', 'Fiat 500',
+    'Fiat Punto', 'Hyundai Getz', 'Skoda Fabia', 'Smart fortwo', 'Mini Cooper', 'Volkswagen up!',
+  ])('knows %s as a hatchback', (name) => {
+    expect(bodyGuess(name)).toBe('hatchback');
+  });
+
+  it.each([
+    'Mitsubishi Pajero', 'Land Rover Freelander', 'Jeep Renegade', 'Jeep Compass', 'Subaru XV',
+    'Chevrolet Captiva', 'Nissan Patrol', 'Peugeot 5008', 'Toyota Hilux', 'Mitsubishi L200',
+    'Nissan Navara', 'Ford Transit', 'Volkswagen Caddy',
+  ])('draws %s as an SUV', (name) => {
+    expect(bodyGuess(name)).toBe('suv');
+  });
+
+  it('takes three or five doors for a hatchback', () => {
+    expect(bodyGuess('Nissan Almera', '', 'NISSAN Almera 3 Doors 1.5L')).toBe('hatchback');
+    expect(bodyGuess('Nissan Almera', '', 'NISSAN Almera 5 doors 1.5L')).toBe('hatchback');
+    expect(bodyGuess('Nissan Almera', '', 'NISSAN Almera 4 doors 1.5L')).toBe('sedan');
+    expect(bodyGuess('Nissan Patrol', '', 'NISSAN Patrol 5 doors 3.0L')).toBe('suv');
+  });
+});
+
+it('shows a photo of the model before the year is known', () => {
+  expect(anyPicture('Toyota Vitz')).toBe('toyota-vitz-2018');
+  expect(anyPicture('BMW 3 Series')).toBe('bmw-3-series-sedan-2023');
+  expect(anyPicture('Opel Vectra')).toBeUndefined();
 });

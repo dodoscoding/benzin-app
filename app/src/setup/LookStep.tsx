@@ -43,6 +43,11 @@ export function LookStep({
   return (
     <View style={{ gap: 14 }}>
       {photo && <ColourRow color={color} onChange={onColour} onOther={() => setPicking(true)} />}
+      {photo && drawn && (
+        <Text style={{ color: c.muted, textAlign: 'center' }}>
+          Fotoğraf şu an yüklenemedi. Yüklenince aracın bu renkte görünecek.
+        </Text>
+      )}
       {offered && (
         <Card>
           <View>

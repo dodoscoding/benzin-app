@@ -129,6 +129,20 @@ describe('answers', () => {
   });
 });
 
+describe('rows that share a label', () => {
+  it('fills in the other row’s values', () => {
+    const rows = enginesOf('Nissan Almera', 2001).filter(
+      (e) => e.label === 'NISSAN Almera / Pulsar 3 Doors 1.5L 16V 5MT FWD (90 HP)',
+    );
+    expect(rows.map((e) => e.tank).sort()).toEqual([50, 60]);
+    const [first, second] = rows;
+    const almera: Action = { type: 'model', model: 'Nissan Almera' };
+    const chosen = after(almera, { type: 'year', year: 2001 }, { type: 'engine', engine: first });
+    const other = then(chosen, back, { type: 'engine', engine: second });
+    expect(answers(other).tank).toBe(String(second.tank));
+  });
+});
+
 describe('saving', () => {
   it('needs a name, a tank and a consumption', () => {
     expect(readyToSave(after({ type: 'manual' }))).toBe(false);

@@ -618,13 +618,7 @@ export function MainScreen({
           </Pressable>
         </View>
         <EntryButtons low={low} onFill={onFill} onReading={onReading} />
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-          }}
-        >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           {onRecords && (
             <Pressable accessibilityRole="button" onPress={onRecords} style={s.all}>
               <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>

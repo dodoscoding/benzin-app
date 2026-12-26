@@ -19,11 +19,19 @@ import { useColors } from '../screens/colors';
 import type { Road } from '../screens/scenes';
 import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
-import { findCar, paint, readFinish, readStance, red, validColor, type Finish } from './garage';
+import {
+  findCar,
+  paint,
+  readFinish,
+  readStance,
+  red,
+  validColor,
+  type Finish,
+} from './garage';
 
 import { ColourPicker } from './ColourPicker';
 import { ColourRow } from './ColourRow';
-import { loadPhoto, mainPhoto } from './mainPhoto';
+import { loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -58,43 +66,26 @@ export function useSavedPhoto(finish?: Finish) {
   const [photo, setPhoto] = useState<{ uri: string; stance: Stance }>();
   useEffect(() => {
     if (!id || !color) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    let painting: ReturnType<typeof setTimeout> | undefined;
     let left = false;
-    loadPhoto(id, { savedColor: color, root: root(), signal: controller.signal, retry: false })
-      .then((loaded) => {
-        if (controller.signal.aborted) return;
-        if ('uri' in loaded) return setPhoto(loaded);
-        // Painting takes the JS thread, so the screen is drawn first.
-        painting = setTimeout(() => {
-          const painted = paintSaved({ id, color }, loaded.png);
-          if (painted) setPhoto(painted);
-        }, 60);
+    prepare({ id, color })
+      .then((ready) => {
+        if (!left && ready) setPhoto(ready);
       })
       .catch((e) => {
-        if (!left) console.error('Car photo not loaded', e);
-      })
-      .finally(() => clearTimeout(timeout));
+        if (!left) console.error('Car photo not ready', e);
+      });
     return () => {
       left = true;
-      controller.abort();
-      clearTimeout(timeout);
-      clearTimeout(painting);
     };
   }, [id, color]);
   return photo;
 }
 
-/** Paints the saved car's photo and keeps it for the main screen. */
-function paintSaved(finish: Finish, png: string) {
-  try {
-    const painted = mainPhoto(finish, png, { opening: false });
-    if (painted) recent.set(finish.id + ':' + finish.color, painted.uri);
-    return painted;
-  } catch (e) {
-    console.error('Car photo not painted', e);
-  }
+/** Has the saved car's photo painted once and keeps it for the screens that show it next. */
+async function prepare(finish: Finish) {
+  const ready = await preparePhoto(finish, root());
+  if (ready) recent.set(finish.id + ':' + finish.color, ready.uri);
+  return ready;
 }
 
 /**
@@ -102,20 +93,12 @@ function paintSaved(finish: Finish, png: string) {
  * fails, the main screen loads the photo itself.
  */
 export function storePhoto(finish: Finish) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-  const { id, color } = finish;
-  loadPhoto(id, { savedColor: color, root: root(), signal: controller.signal, retry: false })
-    .then((loaded) => {
-      if ('uri' in loaded) return;
-      setTimeout(() => {
-        const painted = paintSaved(finish, loaded.png);
-        // Not for a car whose picture was changed meanwhile.
-        if (painted && savedFinish()?.id === id) setArtwork(finish, painted.uri);
-      }, 60);
+  prepare(finish)
+    .then((ready) => {
+      // Not for a car whose picture was changed meanwhile.
+      if (ready && savedFinish()?.id === finish.id) setArtwork(finish, ready.uri);
     })
-    .catch((e) => console.error('Car photo not loaded', e))
-    .finally(() => clearTimeout(timeout));
+    .catch((e) => console.error('Car photo not ready', e));
 }
 
 // The opening measures the tank below this slot before the photo is ready.
@@ -130,6 +113,7 @@ export function GarageImage({
   style,
   fallback,
   onFailed,
+  onShown,
 }: {
   finish: Finish;
   /** The size of a picture that stands on no road. */
@@ -137,6 +121,7 @@ export function GarageImage({
   /** Takes the place of a photo that can't be loaded. Without it there is a button to try again. */
   fallback?: ReactNode;
   onFailed?: () => void;
+  onShown?: () => void;
   /** The saved car on the main screen supplies the widget and the next opening. */
   savedCar?: boolean;
   opening?: boolean;
@@ -148,11 +133,7 @@ export function GarageImage({
   const { width } = useWindowDimensions();
   const { id, color } = finish;
   const renderedKey = id + ':' + color;
-  const [base, setBase] = useState<{
-    id: string;
-    png: string;
-    cached: boolean;
-  }>();
+  const [base, setBase] = useState<{ id: string; png: string; cached: boolean }>();
   const [image, setImage] = useState<Photo | undefined>(() => {
     const uri = recent.get(renderedKey);
     return uri ? { id, color, uri } : undefined;
@@ -170,7 +151,17 @@ export function GarageImage({
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(() => controller.abort(), 15000);
-    loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry })
+    const load = () =>
+      loadPhoto(id, { savedColor, root: root(), signal: controller.signal, retry: !!retry });
+    // The saved car's photo may be on its way already, and is painted only once.
+    const coming = !retry && savedColor ? preparingPhoto({ id, color: savedColor }) : undefined;
+    (coming
+      ? coming.then(
+          (ready) => (ready ? { id, color: savedColor!, ...ready } : load()),
+          load,
+        )
+      : load()
+    )
       .then((photo) => {
         if (!active) return;
         if ('uri' in photo) setImage(photo);
@@ -195,7 +186,7 @@ export function GarageImage({
           ? mainPhoto({ id, color }, base.png, { opening })
           : {
               uri: 'data:image/png;base64,' + paint(base.png, color),
-              stance: road ? (readStance(base.png) ?? usualStance) : undefined,
+              stance: road ? readStance(base.png) ?? usualStance : undefined,
             };
         if (!photo) return;
         setImage({ id, color, ...photo });
@@ -210,6 +201,10 @@ export function GarageImage({
   useEffect(() => {
     if (failed) report();
   }, [failed]);
+  const shown = useEffectEvent(() => onShown?.());
+  useEffect(() => {
+    if (image?.id === id) shown();
+  }, [image, id]);
   const stance = image?.stance;
   useEffect(() => {
     if (road && image && stance) onMirrored?.(isMirrored(stance));
@@ -416,13 +411,7 @@ export function Garage({
                     setLimit(20);
                   }}
                 >
-                  <Text
-                    style={{
-                      textAlign: 'center',
-                      color: c.text,
-                      fontWeight: '600',
-                    }}
-                  >
+                  <Text style={{ textAlign: 'center', color: c.text, fontWeight: '600' }}>
                     {label}
                   </Text>
                 </Pressable>

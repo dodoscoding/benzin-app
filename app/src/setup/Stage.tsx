@@ -17,7 +17,9 @@ export function CarPicture({
   name,
   height,
   onFailed,
+  onShown,
 }: {
+  onShown?: () => void;
   /** The photo couldn't be loaded, so the drawing stands in. */
   onFailed?: () => void;
   /** Without it the body type is drawn. */
@@ -45,6 +47,7 @@ export function CarPicture({
       style={centred}
       fallback={drawing}
       onFailed={onFailed}
+      onShown={onShown}
     />
   );
 }
@@ -53,19 +56,24 @@ export function CarPicture({
 export function Stage({
   size,
   finish,
+  drawn,
   bodyType,
   name,
   onFailed,
+  onShown,
 }: {
   onFailed?: () => void;
+  onShown?: () => void;
   size: StageSize;
   finish?: Finish;
+  /** The drawing is shown, also when the photo can't be loaded. It has no colour of its own. */
+  drawn: boolean;
   bodyType: BodyType;
   name: string;
 }) {
   const c = useColors();
-  const colour = finish?.color ?? '#8b98a8';
-  const [top, bottom] = finish ? [0.2, 0.34] : [0.14, 0.24];
+  const colour = (!drawn && finish?.color) || '#8b98a8';
+  const [top, bottom] = !drawn ? [0.2, 0.34] : [0.14, 0.24];
   return (
     <View style={{ marginHorizontal: -22 }}>
       <Wash top={mix(colour, c.bg, top)} bottom={mix(colour, c.bg, bottom)} to={0.74} />
@@ -75,6 +83,7 @@ export function Stage({
         name={name}
         height={HEIGHTS[size]}
         onFailed={onFailed}
+        onShown={onShown}
       />
     </View>
   );
