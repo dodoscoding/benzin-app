@@ -6,6 +6,7 @@ import { useColors, useDark } from './colors';
 import { Star } from './Star';
 import { DRAWINGS } from './TutorialRoad';
 import { flightFrom, type Place } from './widgetExample';
+import { t } from '../i18n';
 
 // The real widget's own pictures of the drawn cars.
 const pictures = {
@@ -100,7 +101,7 @@ export function TutorialWidget({
       <View style={s.stage}>
         <View
           accessible
-          accessibilityLabel={'Örnek widget: ' + content.label}
+          accessibilityLabel={t('Örnek widget: {label}', { label: content.label })}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           style={[s.widget, { backgroundColor: c.bg }]}
         >
@@ -145,10 +146,11 @@ export function TutorialWidget({
         </View>
       </View>
       <Text style={[s.how, { color: c.text }]}>
-        Eklemek için ana ekranında boş bir yere basılı tut, <Text style={s.bold}>Düzenle</Text>
-        {"'ye ve "}
-        <Text style={s.bold}>Araç Takımı Ekle</Text>
-        {"'ye dokun."}
+        {t('Eklemek için ana ekranında boş bir yere basılı tut,')}{' '}
+        <Text style={s.bold}>{t('Düzenle')}</Text>
+        {t("'ye ve ")}
+        <Text style={s.bold}>{t('Araç Takımı Ekle')}</Text>
+        {t("'ye dokun.")}
       </Text>
     </View>
   );

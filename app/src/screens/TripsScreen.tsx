@@ -38,6 +38,7 @@ import {
   type Drive,
 } from './trips';
 import { useColors } from './colors';
+import { t, type Text as Words } from '../i18n';
 
 const icons = {
   city: require('./icons/city.png'),
@@ -143,7 +144,7 @@ type RowProps = { trip: Drive; readRoute?: ReadRoute; onOpen: (trip: Drive) => v
 function TripRow({ trip, readRoute, onOpen }: RowProps) {
   const c = useColors();
   const distance = number(trip.distanceKm, 1) + ' km';
-  const label = trip.excluded ? 'Başka araç' : road(trip);
+  const label = trip.excluded ? t('Başka araç') : road(trip);
   const times = tripTimes(trip);
   const facts = duration(trip) + (trip.excluded ? '' : ' · ' + number(trip.fuelLitres, 1) + ' L');
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
@@ -157,11 +158,11 @@ function TripRow({ trip, readRoute, onOpen }: RowProps) {
         times,
         distance,
         facts,
-        trip.excluded && 'yakıt hesabı dışında',
+        trip.excluded && t('yakıt hesabı dışında'),
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint="Yolculuk ayrıntılarını açar"
+      accessibilityHint={t('Yolculuk ayrıntılarını açar')}
       onPress={() => onOpen(trip)}
       style={(p) => [styles.row, styles.item, { backgroundColor: c.panel }, pressed(p)]}
     >
@@ -196,7 +197,7 @@ function TripRow({ trip, readRoute, onOpen }: RowProps) {
   );
 }
 
-const periods: [Period, string][] = [
+const periods: [Period, Words][] = [
   ['week', '7 gün'],
   ['month', '30 gün'],
   ['all', 'Tümü'],
@@ -236,7 +237,7 @@ function Summary({
             style={[styles.period, period === key && { backgroundColor: c.accent }]}
           >
             <Txt kind="button" color={period === key ? c.onAccent : c.text} style={styles.label}>
-              {label}
+              {t(label)}
             </Txt>
           </Pressable>
         ))}
@@ -248,10 +249,10 @@ function Summary({
               {picked
                 ? picked.title
                 : period === 'week'
-                  ? 'Son 7 gün'
+                  ? t('Son 7 gün')
                   : period === 'month'
-                    ? 'Son 30 gün'
-                    : 'Tüm yolculuklar'}
+                    ? t('Son 30 gün')
+                    : t('Tüm yolculuklar')}
             </Txt>
             <Txt color={c.text} style={styles.total}>
               {number(km, km < 100 ? 1 : 0)}
@@ -265,7 +266,7 @@ function Summary({
               style={(p) => [styles.clear, { backgroundColor: c.bg }, pressed(p)]}
             >
               <Txt kind="button" color={c.accent} style={styles.label}>
-                Hepsini göster
+                {t('Hepsini göster')}
               </Txt>
             </Pressable>
           )}
@@ -312,9 +313,9 @@ function Summary({
         </View>
         <View style={styles.row}>
           {[
-            [String(count), 'yolculuk'],
-            [count ? timeText(elapsed) : '–', 'süre'],
-            [number(litres, 1) + ' L', 'yakıt'],
+            [String(count), t(count === 1 ? 'yolculuk|tek' : 'yolculuk')],
+            [count ? timeText(elapsed) : '–', t('süre')],
+            [number(litres, 1) + ' L', t('yakıt')],
             [average === null ? '–' : number(average, 1), 'L/100 km'],
           ].map(([value, label], i) => (
             <View key={label} style={{ flex: [0.85, 1.3, 1, 1][i] }} accessible>
@@ -339,7 +340,7 @@ const steps = [
   ['Yola çık', 'Kayıt sürüşle birlikte kendiliğinden başlar, uygulamayı açman gerekmez.'],
   ['Park et', 'Yolculuk, durduktan birkaç dakika sonra bu sayfaya eklenir.'],
   ['Özetini gör', 'Mesafe, süre, tahmini yakıt ve gittiğin yolun çizimi hazır olur.'],
-];
+] as const;
 
 /** What this page will show, how a trip gets here, and what is still missing for that. */
 function NoTrips({
@@ -379,17 +380,17 @@ function NoTrips({
           </Svg>
         </View>
         <Txt kind="heading" color={c.text}>
-          İlk yolculuğun burada görünecek
+          {t('İlk yolculuğun burada görünecek')}
         </Txt>
         {tracking && (
           <View style={[styles.row, styles.status]}>
             <View style={[styles.light, { backgroundColor: blocked ? c.amber : c.accent }]} />
             <Txt kind="small" color={blocked ? c.amber : c.muted} style={styles.flex}>
               {tracking === 'on'
-                ? 'Takip açık, ilk sürüşünü bekliyor.'
+                ? t('Takip açık, ilk sürüşünü bekliyor.')
                 : tracking === 'off'
-                  ? 'Takip kapalı, sürüşlerin kaydedilmiyor.'
-                  : 'Konum izni sınırlı, sürüşlerin kaydedilmeyebilir.'}
+                  ? t('Takip kapalı, sürüşlerin kaydedilmiyor.')
+                  : t('Konum izni sınırlı, sürüşlerin kaydedilmeyebilir.')}
             </Txt>
           </View>
         )}
@@ -400,7 +401,7 @@ function NoTrips({
             style={(p) => [styles.action, { backgroundColor: c.accent }, pressed(p)]}
           >
             <Txt kind="button" color={c.onAccent} style={{ textAlign: 'center' }}>
-              {tracking === 'off' ? 'Takibi ayarlardan aç' : 'Konum iznini düzelt'}
+              {tracking === 'off' ? t('Takibi ayarlardan aç') : t('Konum iznini düzelt')}
             </Txt>
           </Pressable>
         )}
@@ -415,10 +416,10 @@ function NoTrips({
             </View>
             <View style={styles.flex}>
               <Txt kind="button" color={c.text}>
-                {title}
+                {t(title)}
               </Txt>
               <Txt kind="small" color={c.muted}>
-                {text}
+                {t(text)}
               </Txt>
             </View>
           </View>
@@ -432,10 +433,10 @@ function NoTrips({
         >
           <View style={styles.flex}>
             <Txt kind="button" color={c.text}>
-              Kilometreyi elle gir
+              {t('Kilometreyi elle gir')}
             </Txt>
             <Txt kind="small" color={c.muted}>
-              Kaydedilmeyen yol da yakıt tahminine katılır.
+              {t('Kaydedilmeyen yol da yakıt tahminine katılır.')}
             </Txt>
           </View>
           <Txt kind="button" color={c.muted}>
@@ -444,7 +445,7 @@ function NoTrips({
         </Pressable>
       )}
       <Txt kind="small" color={c.muted} style={{ textAlign: 'center' }}>
-        Gittiğin yollar telefonunda kalır.
+        {t('Gittiğin yollar telefonunda kalır.')}
       </Txt>
     </View>
   );
@@ -496,7 +497,7 @@ export function TripsScreen({
             <View style={[styles.row, back && styles.header]}>
               {back && (
                 <Pressable
-                  accessibilityLabel="Geri"
+                  accessibilityLabel={t('Geri')}
                   accessibilityRole="button"
                   onPress={back}
                   style={(p) => [styles.circle, pressed(p)]}
@@ -505,7 +506,7 @@ export function TripsScreen({
                 </Pressable>
               )}
               <Txt accessibilityRole="header" color={c.text} style={styles.title}>
-                Yolculuklar
+                {t('Yolculuklar')}
               </Txt>
             </View>
             {trips.length > 0 && (
@@ -526,7 +527,7 @@ export function TripsScreen({
         ListEmptyComponent={
           trips.length > 0 ? (
             <Txt color={c.muted} style={{ textAlign: 'center', marginTop: 22 }}>
-              Bu dönemde yolculuk yok.
+              {t('Bu dönemde yolculuk yok.')}
             </Txt>
           ) : (
             <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
@@ -593,11 +594,11 @@ export function TripDetailsScreen({
         >
           <View style={styles.between}>
             <Txt kind="heading" color={c.text} accessibilityRole="header">
-              {trip.excluded ? 'Başka araç' : road(trip)}
+              {trip.excluded ? t('Başka araç') : road(trip)}
             </Txt>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Kapat"
+              accessibilityLabel={t('Kapat')}
               onPress={back}
               style={(p) => [styles.circle, pressed(p)]}
             >
@@ -616,7 +617,7 @@ export function TripDetailsScreen({
               <View
                 accessible
                 accessibilityRole="image"
-                accessibilityLabel="Gidilen yolun çizimi"
+                accessibilityLabel={t('Gidilen yolun çizimi')}
                 style={[styles.map, { backgroundColor: c.bg }]}
               >
                 <RouteDrawing
@@ -627,16 +628,16 @@ export function TripDetailsScreen({
                   large
                 />
                 <Txt kind="small" color={c.muted} style={styles.legend}>
-                  ○ Başlangıç ● Varış
+                  ○ {t('Başlangıç')} ● {t('Varış')}
                 </Txt>
               </View>
             )}
             <View style={styles.facts}>
               {[
-                ['Mesafe', number(trip.distanceKm, 1) + ' km'],
-                ['Süre', duration(trip)],
-                ['Ortalama hız', number(trip.averageMovingKmh) + ' km/sa'],
-                ['Tahmini yakıt', number(trip.fuelLitres, 2) + ' L'],
+                [t('Mesafe'), number(trip.distanceKm, 1) + ' km'],
+                [t('Süre'), duration(trip)],
+                [t('Ortalama hız'), number(trip.averageMovingKmh) + ' ' + t('km/sa')],
+                [t('Tahmini yakıt'), number(trip.fuelLitres, 2) + ' L'],
               ].map(([label, value]) => (
                 <View key={label} accessible style={[styles.fact, { backgroundColor: c.bg }]}>
                   <Txt color={c.muted} kind="small">
@@ -650,22 +651,22 @@ export function TripDetailsScreen({
             </View>
             {trip.excluded && (
               <Txt color={c.muted} accessibilityRole="alert">
-                Bu yolculuk yakıt hesabına dahil edilmiyor.
+                {t('Bu yolculuk yakıt hesabına dahil edilmiyor.')}
               </Txt>
             )}
             {end && trip.id !== null && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityHint="Bitiş konumunu Apple Haritalar’da gösterir"
+                accessibilityHint={t('Bitiş konumunu Apple Haritalar’da gösterir')}
                 style={(p) => [styles.action, { backgroundColor: c.accent }, pressed(p)]}
                 onPress={() =>
                   void Linking.openURL(
-                    `https://maps.apple.com/?ll=${end.latitude},${end.longitude}&q=${encodeURIComponent('Yolculuğun bitişi')}`,
-                  ).catch(() => Alert.alert('Harita açılamadı'))
+                    `https://maps.apple.com/?ll=${end.latitude},${end.longitude}&q=${encodeURIComponent(t('Yolculuğun bitişi'))}`,
+                  ).catch(() => Alert.alert(t('Harita açılamadı')))
                 }
               >
                 <Txt color={c.onAccent} kind="button" style={{ textAlign: 'center' }}>
-                  Vardığın yeri haritada aç
+                  {t('Vardığın yeri haritada aç')}
                 </Txt>
               </Pressable>
             )}
@@ -678,13 +679,13 @@ export function TripDetailsScreen({
                 }}
               >
                 <Txt color={c.accent} kind="button">
-                  Başka aracıma taşı ›
+                  {t('Başka aracıma taşı ›')}
                 </Txt>
               </Pressable>
             )}
             {trip.id === null ? (
               <Txt color={c.muted}>
-                Yolculuk sürüyor. Başka araçtaysan bittiğinde buradan işaretleyebilirsin.
+                {t('Yolculuk sürüyor. Başka araçtaysan bittiğinde buradan işaretleyebilirsin.')}
               </Txt>
             ) : (
               <Pressable
@@ -693,7 +694,7 @@ export function TripDetailsScreen({
                 style={(p) => [styles.action, { backgroundColor: c.bg }, pressed(p)]}
               >
                 <Txt kind="button" color={c.text} style={{ textAlign: 'center', flexShrink: 1 }}>
-                  {trip.excluded ? 'Bu benim aracım' : 'Bu benim aracım değil'}
+                  {trip.excluded ? t('Bu benim aracım') : t('Bu benim aracım değil')}
                 </Txt>
               </Pressable>
             )}

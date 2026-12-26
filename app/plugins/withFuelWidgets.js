@@ -15,6 +15,8 @@ const PICTURES = ['../src/screens/cars/', '../src/widget/cars/'];
 
 const APP_FILES = ['FuelSnapshot.swift', 'FuelBridge.m'];
 const WIDGET_FILES = ['FuelSnapshot.swift', 'FuelWidgets.swift'];
+/** What iOS itself shows of the widgets, by language. The app gets the same file from Expo. */
+const STRINGS = 'Localizable.strings';
 const FILE_TYPES = {
   '.swift': 'sourcecode.swift',
   '.m': 'sourcecode.c.objc',
@@ -26,6 +28,16 @@ const keyGroup = (config) => `$(AppIdentifierPrefix)${config.ios.bundleIdentifie
 const appGroup = (config) => `$(AppIdentifierPrefix)${config.ios.bundleIdentifier}`;
 const version = (config) => config.ios.version ?? config.version ?? '1.0';
 const build = (config) => config.ios.buildNumber ?? '1';
+
+const widgetTexts = (config) =>
+  Object.fromEntries(
+    Object.entries(config.locales).map(([language, file]) => [
+      language,
+      JSON.parse(fs.readFileSync(path.join(config.modRequest.projectRoot, file), 'utf8')).ios[
+        STRINGS
+      ],
+    ]),
+  );
 
 const withAppPlist = (config) =>
   withInfoPlist(config, (result) => {
@@ -57,6 +69,13 @@ const withWidgetPlists = (config) =>
         NSExtension: { NSExtensionPointIdentifier: 'com.apple.widgetkit-extension' },
       });
       write(`${TARGET}.entitlements`, { 'keychain-access-groups': [keyGroup(config)] });
+      for (const [language, texts] of Object.entries(widgetTexts(result))) {
+        const lines = Object.entries(texts).map(
+          ([key, text]) => `${JSON.stringify(key)} = ${JSON.stringify(text)};\n`,
+        );
+        fs.mkdirSync(path.join(folder, `${language}.lproj`), { recursive: true });
+        fs.writeFileSync(path.join(folder, `${language}.lproj`, STRINGS), lines.join(''));
+      }
       return result;
     },
   ]);
@@ -123,6 +142,33 @@ const withWidgetTarget = (config) =>
       for (const picture of pictures.filter((name) => name.endsWith('.png')).sort())
         add(folder + picture, widgets, 'PBXResourcesBuildPhase');
     }
+
+    // One file to Xcode, with a version in every language.
+    const strings = project.generateUuid();
+    const versions = Object.keys(result.locales).map((language) => {
+      project.addKnownRegion(language);
+      const uuid = project.generateUuid();
+      objects.PBXFileReference[uuid] = {
+        isa: 'PBXFileReference',
+        lastKnownFileType: 'text.plist.strings',
+        name: language,
+        path: `"${TARGET}/${language}.lproj/${STRINGS}"`,
+        sourceTree: '"<group>"',
+      };
+      objects.PBXFileReference[`${uuid}_comment`] = language;
+      return { value: uuid, comment: language };
+    });
+    objects.PBXVariantGroup ??= {};
+    objects.PBXVariantGroup[strings] = {
+      isa: 'PBXVariantGroup',
+      children: versions,
+      name: STRINGS,
+      sourceTree: '"<group>"',
+    };
+    objects.PBXVariantGroup[`${strings}_comment`] = STRINGS;
+    children.push({ value: strings, comment: STRINGS });
+    references.set(STRINGS, strings);
+    add(STRINGS, widgets, 'PBXResourcesBuildPhase');
 
     const list = objects.PBXNativeTarget[widgets].buildConfigurationList;
     for (const { value } of objects.XCConfigurationList[list].buildConfigurations) {

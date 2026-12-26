@@ -4,6 +4,7 @@ import { CAR_MESSAGES, typedCar, type CarFields } from '../screens/carFields';
 import { useColors } from '../screens/colors';
 import { LevelGauge } from '../screens/LevelGauge';
 import { BodyTypes, Card } from './ui';
+import { t } from '../i18n';
 
 export function LastStep({
   manual,
@@ -41,7 +42,7 @@ export function LastStep({
         value={fields[key]}
         onChangeText={(text) => onText(key, text)}
         selectTextOnFocus={key === 'name'}
-        placeholder={key === 'name' ? 'Örn. Kara Şimşek' : undefined}
+        placeholder={key === 'name' ? t('Örn. Kara Şimşek') : undefined}
         placeholderTextColor={c.muted}
         keyboardType={key === 'name' ? 'default' : 'decimal-pad'}
         style={[s.input, { color: c.text, backgroundColor: c.bg, borderColor: c.line }]}
@@ -52,15 +53,15 @@ export function LastStep({
     <View style={{ gap: 14 }}>
       {manual && <BodyTypes chosen={fields.bodyType} onChange={onBody} />}
       <Card>
-        {field('name', 'Araca verdiğin isim')}
+        {field('name', t('Araca verdiğin isim'))}
         <View style={s.two}>
-          {field('tank', 'Depo (L)')}
-          {field('average', 'Tüketim (L/100 km)')}
+          {field('tank', t('Depo (L)'))}
+          {field('average', t('Tüketim (L/100 km)'))}
         </View>
         <Text style={{ color: c.muted }}>{note}</Text>
         {problem && (
           <Text accessibilityRole="alert" style={{ color: c.amber }}>
-            {CAR_MESSAGES[problem]}
+            {t(CAR_MESSAGES[problem])}
           </Text>
         )}
       </Card>
@@ -73,10 +74,11 @@ export function LastStep({
         />
         <Text style={{ color: c.muted, fontSize: 15 }}>
           {km === null ? (
-            'Depo göstergen nerede duruyorsa orayı seç. Menzilin hemen görünür.'
+            t('Depo göstergen nerede duruyorsa orayı seç. Menzilin hemen görünür.')
           ) : (
             <>
-              Bu yakıtla yaklaşık <Text style={[s.km, { color: c.text }]}>{km} km</Text> gidersin.
+              {t('Bu yakıtla yaklaşık')} <Text style={[s.km, { color: c.text }]}>{km} km</Text>
+              {t(' gidersin.')}
             </>
           )}
         </Text>

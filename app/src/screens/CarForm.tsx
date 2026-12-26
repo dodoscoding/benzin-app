@@ -27,6 +27,7 @@ import { askToRemoveCar } from './removeCarDialog';
 
 import { SpecPicker } from './SpecPicker';
 import { queryFor, type Spec } from './specs';
+import { decimalSign, t } from '../i18n';
 const INPUTS = [
   { key: 'name', label: 'Araca verdiğin isim', keyboard: 'default' },
   { key: 'tank', label: 'Depo kapasitesi (L)', keyboard: 'decimal-pad' },
@@ -83,33 +84,36 @@ export function CarForm({
     // The question about unusual values outlives the form, and a widget may have opened another car.
     if (fleet().active !== owner) {
       refused();
-      return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+      return Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
     }
     try {
       const problem = saveCarAndLevel(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
         Alert.alert(
-          'Değerler alışılmadık',
-          `Depo ${fields.tank} L, tüketim ${fields.average} L/100 km. Doğru mu?`,
+          t('Değerler alışılmadık'),
+          t('Depo {tank} L, tüketim {average} L/100 km. Doğru mu?', {
+            tank: fields.tank,
+            average: fields.average,
+          }),
           [
-            { text: 'Düzelt', style: 'cancel' },
-            { text: 'Doğru, kaydet', onPress: () => save(true) },
+            { text: t('Düzelt'), style: 'cancel' },
+            { text: t('Doğru, kaydet'), onPress: () => save(true) },
           ],
         );
       } else if (problem === 'levelNotSaved') {
         refused();
-        setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
+        setError(t('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.'));
       } else if (problem) {
         refused();
-        setError(CAR_MESSAGES[problem]);
+        setError(t(CAR_MESSAGES[problem]));
       } else {
         saved();
         try {
           saveFinish(finish);
         } catch {
           Alert.alert(
-            'Araç kaydedildi',
-            'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
+            t('Araç kaydedildi'),
+            t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
           );
         }
         onSaved();
@@ -117,7 +121,7 @@ export function CarForm({
     } catch (e) {
       console.error('Car not saved', e);
       refused();
-      setError('Kaydedilemedi. Tekrar dene.');
+      setError(t('Kaydedilemedi. Tekrar dene.'));
     }
   }
   const model = findCar(finish?.id);
@@ -129,7 +133,7 @@ export function CarForm({
         choose={(item) => {
           change({
             tank: String(item.tank),
-            average: String(item.average).replace('.', ','),
+            average: decimalSign(item.average),
             name: fields.name.trim() ? fields.name : item.label,
           });
           choosePhoto(photoFor(item.label, item.from, [finish, chosen]));
@@ -188,10 +192,10 @@ export function CarForm({
           contentContainerStyle={s.page}
         >
           <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            Araç bilgileri
+            {t('Araç bilgileri')}
           </Text>
           <Text style={{ color: c.muted, lineHeight: 21 }}>
-            Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.
+            {t('Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.')}
           </Text>
           {finish && <GarageImage finish={finish} />}
           <Pressable
@@ -200,7 +204,7 @@ export function CarForm({
             onPress={() => openGarage(true)}
           >
             <Text style={{ color: c.accent, fontWeight: '600' }}>
-              {finish ? 'Garaj · Görseli değiştir  ›' : 'Garajdan marka ve model seç  ›'}
+              {finish ? t('Garaj · Görseli değiştir  ›') : t('Garajdan marka ve model seç  ›')}
             </Text>
           </Pressable>
           {finish && (
@@ -209,7 +213,7 @@ export function CarForm({
               style={{ minHeight: 44, justifyContent: 'center' }}
               onPress={() => choosePhoto(undefined)}
             >
-              <Text style={{ color: c.accent }}>Genel kasa görseline dön</Text>
+              <Text style={{ color: c.accent }}>{t('Genel kasa görseline dön')}</Text>
             </Pressable>
           )}
           {INPUTS.map(({ key, label, keyboard }) => (
@@ -227,24 +231,24 @@ export function CarForm({
                     }}
                   >
                     <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>
-                      Yakıt bilgilerini otomatik doldur ›
+                      {t('Yakıt bilgilerini otomatik doldur ›')}
                     </Text>
                     <Text style={{ color: c.muted, marginTop: 6 }}>
                       {spec
-                        ? spec.label + ' · Katalog tahmini'
+                        ? t('{spec} · Katalog tahmini', { spec: spec.label })
                         : model
                           ? model.name + ' · ' + model.year
-                          : modelHint || 'Marka, model ve motor seç'}
+                          : modelHint || t('Marka, model ve motor seç')}
                     </Text>
                   </Pressable>
                 </>
               )}
-              <Text style={{ color: c.text }}>{label}</Text>
+              <Text style={{ color: c.text }}>{t(label)}</Text>
               <TextInput
-                accessibilityLabel={label}
+                accessibilityLabel={t(label)}
                 value={fields[key]}
                 selectTextOnFocus={key === 'name'}
-                placeholder={key === 'name' ? 'Örn. Kara Şimşek' : undefined}
+                placeholder={key === 'name' ? t('Örn. Kara Şimşek') : undefined}
                 placeholderTextColor={c.muted}
                 onChangeText={(text) => {
                   if (key !== 'name') setSpec(undefined);
@@ -278,7 +282,7 @@ export function CarForm({
             </View>
           )}
           <Text style={{ color: c.muted }}>
-            Yeni seviye seçersen yakıt tahmini bu değerden devam eder.
+            {t('Yeni seviye seçersen yakıt tahmini bu değerden devam eder.')}
           </Text>
           <LevelGauge
             level={level}
@@ -305,25 +309,27 @@ export function CarForm({
             }}
             onPress={() => save(false)}
           >
-            <Text style={{ color: c.onAccent, fontWeight: '600', fontSize: 16 }}>Kaydet</Text>
+            <Text style={{ color: c.onAccent, fontWeight: '600', fontSize: 16 }}>
+              {t('Kaydet')}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={onExit}
             style={{ alignItems: 'center', minHeight: 44 }}
           >
-            <Text style={{ color: c.accent }}>Vazgeç</Text>
+            <Text style={{ color: c.accent }}>{t('Vazgeç')}</Text>
           </Pressable>
           {onRemoved && (
             <Pressable
               accessibilityRole="button"
               onPress={() => {
                 askingToDelete();
-                askToRemoveCar(fleet().active, readHistory()?.car.name ?? 'Araç', onRemoved);
+                askToRemoveCar(fleet().active, readHistory()?.car.name ?? t('Araç'), onRemoved);
               }}
               style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}
             >
-              <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
+              <Text style={{ color: '#dc4747', fontWeight: '600' }}>{t('Aracı kaldır')}</Text>
             </Pressable>
           )}
         </ScrollView>

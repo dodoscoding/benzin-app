@@ -4,6 +4,7 @@ import { useColors } from './colors';
 import { LEVEL_STEPS, levelName, stepLevel } from './level';
 import { PullTank } from './PullTank';
 import { number } from './trips';
+import { t } from '../i18n';
 
 /** The level as read from the car's own gauge, pulled on a tank as in the fuel form. Null while nothing is chosen. */
 export function LevelGauge({
@@ -12,7 +13,7 @@ export function LevelGauge({
   tankLitres,
   onHold,
   clearable = true,
-  title = 'Göstergedeki yakıt (isteğe bağlı)',
+  title = t('Göstergedeki yakıt (isteğe bağlı)'),
 }: {
   level: number | null;
   onChange: (level: number | null) => void;
@@ -39,7 +40,7 @@ export function LevelGauge({
         {chosen && clearable && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Seviye seçimini temizle"
+            accessibilityLabel={t('Seviye seçimini temizle')}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={() => {
               onChange(null);
@@ -49,7 +50,7 @@ export function LevelGauge({
               });
             }}
           >
-            <Text style={[s.strong, { color: c.accent }]}>Temizle</Text>
+            <Text style={[s.strong, { color: c.accent }]}>{t('Temizle')}</Text>
           </Pressable>
         )}
       </View>
@@ -63,19 +64,21 @@ export function LevelGauge({
             </Text>
           ) : (
             <Text maxFontSizeMultiplier={1.2} style={s.hint}>
-              Göstergendeki yere kadar çek
+              {t('Göstergendeki yere kadar çek')}
             </Text>
           )
         }
         amountWidth={chosen ? 24 * levelName(level).length + 12 : 230}
         onPull={(to) => choose(Math.round(to * LEVEL_STEPS) / LEVEL_STEPS)}
         onHold={onHold}
-        label="Yakıt seviyesi"
+        label={t('Yakıt seviyesi')}
         value={levelName(level)}
         onStep={(step) => choose(stepLevel(level, step))}
       />
       <Text style={[s.litres, { color: c.muted }]}>
-        {chosen && tankLitres ? `yaklaşık ${number(level * tankLitres)} litre` : ' '}
+        {chosen && tankLitres
+          ? t('yaklaşık {litres} litre', { litres: number(level * tankLitres) })
+          : ' '}
       </Text>
     </View>
   );

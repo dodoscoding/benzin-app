@@ -9,6 +9,7 @@ import {
 } from 'expo-notifications';
 import { AppState } from 'react-native';
 import { subscribe } from '../db/changes';
+import { currentLanguage, onLanguageChanged } from '../i18n';
 import { requestNotifications, run } from '../stations/notifications';
 import { dueKey, PREFIX, reminders } from './due';
 import { activeDueDates } from './store';
@@ -20,7 +21,7 @@ let scheduled: string | undefined;
 function sync(): void {
   run(async () => {
     const dues = activeDueDates();
-    const signature = JSON.stringify(dues);
+    const signature = JSON.stringify([dues, currentLanguage()]);
     if (signature === scheduled) return;
     scheduled = undefined;
     const wanted = reminders(dues, Date.now());
@@ -51,6 +52,7 @@ function sync(): void {
 export function startDueReminders(): void {
   sync();
   subscribe(sync);
+  onLanguageChanged(sync);
   // Notifications may have been allowed, or the time zone changed, meanwhile.
   AppState.addEventListener('change', (state) => {
     if (state !== 'active') return;

@@ -1,0 +1,23 @@
+{
+  "NSLocationWhenInUseUsageDescription": "FueLLog uses your location to measure the distance of your trips.",
+  "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog uses your location to notice trips while the app is closed too. Your location records stay on your phone.",
+  "NSBluetoothAlwaysUsageDescription": "FueLLog connects to your OBD adapter over Bluetooth to read the fuel level.",
+  "NSMotionUsageDescription": "FueLLog uses motion data to tell when a trip has started and ended.",
+  "ios": {
+    "Localizable.strings": {
+      "Araç": "Car",
+      "Araç #%@": "Car #%@",
+      "Araç seç": "Choose a car",
+      "Benzin araç kartını göster": "Show the Benzin car card",
+      "Benzin araç kartını kapat": "Close the Benzin car card",
+      "Yalnızca USB ses veya CarPlay bağlıysa": "Only when USB audio or CarPlay is connected",
+      "Garajdan kayıtlı bir araç seç.": "Choose a car saved in the garage.",
+      "Aracım": "My car",
+      "Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.": "Choose a car. Until you do, it shows the car that is open in the app.",
+      "İkinci aracım": "My second car",
+      "İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.": "Shows the second car. With Edit you can choose any car.",
+      "Aktif araç": "Open car",
+      "Uygulamada açık olan aracı takip eder.": "Follows the car that is open in the app."
+    }
+  }
+}

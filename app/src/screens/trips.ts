@@ -1,14 +1,15 @@
 import type { Trip } from '../tracking/trip';
+import { locale, t } from '../i18n';
 
 /** The trip in progress has no id until it finishes. */
 export type Drive = Trip & { id: number | null; fuelLitres: number; excluded: boolean };
 
 export const number = (n: number, digits = 0) =>
-  n.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const date = (ms: number) =>
-  new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 /** The same time one calendar day earlier. */
 export function dayBefore(now: number) {
   const day = new Date(now);
@@ -16,14 +17,16 @@ export function dayBefore(now: number) {
   return day.getTime();
 }
 export const isHighway = (trip: Drive) => trip.averageMovingKmh >= 60;
-export const road = (trip: Drive) => (isHighway(trip) ? 'Şehir dışı' : 'Şehir içi');
+export const road = (trip: Drive) => (isHighway(trip) ? t('Şehir dışı') : t('Şehir içi'));
 
 export function tripTimes(trip: Drive) {
   const start = new Date(trip.startedAt);
   const end = new Date(trip.endedAt);
   const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
   const days = (day(end) - day(start)) / 86400000;
-  return clock(trip.startedAt) + '–' + clock(trip.endedAt) + (days ? ' (+' + days + ' gün)' : '');
+  return (
+    clock(trip.startedAt) + '–' + clock(trip.endedAt) + (days ? t(' (+{n} gün)', { n: days }) : '')
+  );
 }
 
 export function groupTrips(trips: readonly Drive[], now = Date.now()) {
@@ -39,17 +42,20 @@ export function groupTrips(trips: readonly Drive[], now = Date.now()) {
   return Array.from(groups, ([key, data]) => ({
     key,
     data,
-    title: key === todayKey ? 'Bugün' : key === yesterdayKey ? 'Dün' : key,
+    title: key === todayKey ? t('Bugün') : key === yesterdayKey ? t('Dün') : key,
   }));
 }
 
 export const duration = (trip: Drive) => timeText(trip.endedAt - trip.startedAt);
 
 export function timeText(elapsed: number) {
-  if (elapsed < 60000) return '1 dk’dan az';
+  if (elapsed < 60000) return t('1 dk’dan az');
   const minutes = Math.round(elapsed / 60000);
-  if (minutes < 60) return minutes + ' dk';
-  return Math.floor(minutes / 60) + ' sa' + (minutes % 60 ? ' ' + (minutes % 60) + ' dk' : '');
+  if (minutes < 60) return t('{minutes} dk', { minutes });
+  return (
+    t('{hours} sa', { hours: Math.floor(minutes / 60) }) +
+    (minutes % 60 ? ' ' + t('{minutes} dk', { minutes: minutes % 60 }) : '')
+  );
 }
 
 export function setTripExcluded(trips: readonly Drive[], id: number, excluded: boolean) {
@@ -83,8 +89,8 @@ export function periodBars(trips: readonly Drive[], period: Period, now: number)
     const months = (y - first.getFullYear()) * 12 + m - first.getMonth() + 1;
     for (let i = Math.max(6, months) - 1; i >= 0; i--) {
       const from = new Date(y, m - i, 1);
-      const long = from.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
-      const short = from.toLocaleDateString('tr-TR', { month: 'short' });
+      const long = from.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+      const short = from.toLocaleDateString(locale(), { month: 'short' });
       add(from, new Date(y, m - i + 1, 1), short, long);
     }
   } else {
@@ -92,9 +98,9 @@ export function periodBars(trips: readonly Drive[], period: Period, now: number)
       const from = new Date(y, m, d - i);
       const label =
         period === 'week'
-          ? from.toLocaleDateString('tr-TR', { weekday: 'short' })
+          ? from.toLocaleDateString(locale(), { weekday: 'short' })
           : String(from.getDate());
-      const title = i === 0 ? 'Bugün' : i === 1 ? 'Dün' : date(+from);
+      const title = i === 0 ? t('Bugün') : i === 1 ? t('Dün') : date(+from);
       add(from, new Date(y, m, d - i + 1), label, title);
     }
   }

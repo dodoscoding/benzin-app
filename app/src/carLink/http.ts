@@ -1,8 +1,9 @@
-/** A problem that can be shown to the driver as it is. */
+import { t } from '../i18n'; /** A problem that can be shown to the driver as it is. */
 export class LinkError extends Error {}
 
 export async function json(response: Response, failed: string): Promise<any> {
-  if (response.status === 429) throw new LinkError('Günlük sorgu sınırı doldu. Yarın tekrar dene.');
+  if (response.status === 429)
+    throw new LinkError(t('Günlük sorgu sınırı doldu. Yarın tekrar dene.'));
   if (!response.ok) throw new LinkError(failed);
   return response.json();
 }
@@ -14,6 +15,6 @@ export function carFuel(value: unknown, at: unknown): CarFuel {
   const litres = typeof value === 'string' && !value.trim() ? NaN : Number(value ?? NaN);
   const time = Date.parse(String(at));
   if (!Number.isFinite(litres) || litres < 0 || !Number.isFinite(time))
-    throw new LinkError('Araç yakıt miktarını bildirmiyor.');
+    throw new LinkError(t('Araç yakıt miktarını bildirmiyor.'));
   return { litres, time };
 }

@@ -4,7 +4,7 @@
 
 **FueLLog aims to help drivers decide when to refuel before they get in the car.** The goal is to show how much fuel is left and how far it should take them, right on their iPhone Home Screen.
 
-The first version is designed for drivers in Turkey who use one car. It has a Turkish interface and uses data for cars common in Turkey. It requires no connection to the vehicle or extra hardware.
+The first version is designed for drivers in Turkey who use one car. Its interface is in Turkish and English, and it uses data for cars common in Turkey. It requires no connection to the vehicle or extra hardware.
 
 ## How it will work
 
@@ -77,6 +77,8 @@ After the first car is saved, a tutorial tells one story with your car and made-
 Once a car is saved, the app opens on the main screen, after a two-second opening: the whole phone is the tank, fills to the fuel level and turns into the tank bar. A tap skips it, and with Reduce Motion the star only stands and fades. It plays again when you come back after at least 10 minutes away, but not over another page or an open form, and not when you tap a station question's notification. **Vazgeç** on the car form, or the back arrow on setup's first step, returns to the page before it. If the saved data can't be read, it says so and offers **Tekrar dene**. Hold the car name to reach **Sürüş testi**, where **Araç bilgileri** changes the car and keeps its history. **Ayarlar → Nasıl çalışır?** opens the tutorial again, with the car that is open then; **Kapat** and **Tamam** lead back to the main screen. Cars added later go through setup too.
 
 **Ayarlar → Görünüm** sets the app to light (**Açık**), dark (**Koyu**) or the same as the phone (**Telefonla aynı**, the default).
+
+**Ayarlar → Dil** sets the app's language: **Türkçe**, **English**, or the same as the phone (the default), which means Turkish on a Turkish phone and English on any other. The screens, the notifications, the widgets and the drive card follow it. What iOS shows itself, such as the permission questions and the names in the widget gallery, follows the phone.
 
 The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it.
 

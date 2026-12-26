@@ -1,3 +1,5 @@
+import { type Text } from '../i18n';
+
 /** The roads behind the car on the main screen. 'plain' is the screen without one. */
 export const SCENES = ['sunset', 'rain', 'snow', 'night', 'plain'] as const;
 export type Scene = (typeof SCENES)[number];
@@ -5,7 +7,7 @@ export type Scene = (typeof SCENES)[number];
 /** A scene with a road. */
 export type Road = Exclude<Scene, 'plain'>;
 
-export const SCENE_NAMES: Record<Scene, string> = {
+export const SCENE_NAMES: Record<Scene, Text> = {
   sunset: 'Gün batımı',
   rain: 'Yağmurlu yol',
   snow: 'Karlı yol',
