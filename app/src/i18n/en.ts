@@ -101,7 +101,14 @@ export const en = {
   'Araç hesabı (isteğe bağlı)': 'Car account (optional)',
   '{car} aracının bildirdiği yakıtı BMW veya Volvo’dan al. Bilgiler telefonundan doğrudan üreticiye gider.':
     'Get the fuel that {car} reports from BMW or Volvo. Your details go straight from your phone to the manufacturer.',
-  'Yakıtı BMW’den al': 'Get the fuel from BMW',
+  'Uygulama açıldığında yakıt kendiliğinden alınır, en çok yarım saatte bir.':
+    'The fuel is read by itself when the app opens, at most every half hour.',
+  'Son otomatik okuma ({when}): {result}': 'Last automatic reading ({when}): {result}',
+  'Yakıtı şimdi al': 'Get the fuel now',
+  'BMW bağlantısı kaldırıldı.': 'The BMW account was disconnected.',
+  'BMW hesabı bağlı değil.': 'No BMW account is connected.',
+  'Okunuyor…': 'Reading…',
+  'Bağlantı kurulamadı.': 'Could not connect.',
   'BMW hesabı garajdaki başka bir araca bağlı.':
     'The BMW account is connected to another car in your garage.',
   'Bağlantıyı kaldır': 'Disconnect',
@@ -217,7 +224,15 @@ export const en = {
   'Adaptörünü seç.': 'Choose your adapter.',
   'Yakında adaptör bulunamadı.': 'No adapter was found nearby.',
   'Araçtan okunuyor…': 'Reading from the car…',
-  'Tahmin bu değere göre düzeltildi.': 'The estimate was corrected to this value.',
+  'Tahmin bu değere göre düzeltildi. Bundan sonra uygulama açılınca kendisi okur.':
+    'The estimate was corrected to this value. From now on the app reads it by itself when it opens.',
+  'Aktif araç değişti. Tekrar oku.': 'The open car has changed. Read it again.',
+  'Otomatik okuma açık: uygulama açılınca depo seviyesi adaptörden alınır.':
+    'Automatic reading is on: the tank level is read from the adapter when the app opens.',
+  'Otomatik okumayı kapat': 'Turn off automatic reading',
+  'Otomatik okuma kapatıldı.': 'Automatic reading was turned off.',
+  '{percent} kaydedildi.': '{percent} saved.',
+  'Adaptöre veya araca ulaşılamadı.': 'The adapter or the car could not be reached.',
   'Araç bağlantısı (isteğe bağlı)': 'Connection to the car (optional)',
   'Kablosuz (Bluetooth LE) OBD-II adaptörün varsa depo seviyesini {car} aracından okuyabilirsin. Her araç bu bilgiyi vermez. Lastik basıncı OBD-II’den okunmaz.':
     'With a wireless (Bluetooth LE) OBD-II adapter you can read the fuel level from {car}. Not every car reports it. Tyre pressure is not read over OBD-II.',
