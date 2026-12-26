@@ -39,7 +39,8 @@ One continuous scene with the driver's own car, using its picture, tank size and
 - The camera is the one of the garage photos (scripts/scenes), so whatever moves does so in the right perspective: lane dashes, the rail's posts, streaks on the tarmac and the lights of other cars. The wheels turn by the way driven.
 - With the way driven, sunset fades into night, the headlights come on, street lamps pass over the car, and the station comes in from the front. For the last metres the car brakes by itself and stops at the pump.
 - While the tank fills, the display of the pump counts the litres and the liquid in the bar surges. At full the headlights flash once.
-- The car is the saved garage photo, or the drawing of the body type when there is none or it can't be loaded. A photo's wheels, lamps and roof are in src/garage/moving.json, measured once for each bundled photo. A photo that isn't in it drives without turning wheels or headlights.
+- The car is the saved garage photo, or the drawing of the body type when there is none or it can't be loaded. A photo's wheels, lamps and roof are in src/garage/moving.json, measured once for each bundled photo. Most cars' photos are downloaded and aren't in it: the phone finds their wheels when it paints the photo, and their headlights are only a soft light, as their place is a guess. If the wheels can't be found with certainty, they stay still.
+- Until the photo is ready the road stays empty, for at most 1.2 seconds. The car is then chosen once and doesn't change on the way.
 - In step 3 the road blurs into a home screen, and the car and the range fly from the road to their places in the widget. The widget shows a full tank and the car's own name.
 - The station is drawn by scripts/scenes/station.py in three layers, which pass at their own speeds.
 
