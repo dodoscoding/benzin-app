@@ -12,7 +12,7 @@ import { lastRead } from '../liveFuel/store';
 import { useColors } from '../screens/colors';
 import * as bmw from './bmw';
 import { LinkError } from './http';
-import { readBmwFuel, saveCarFuel } from './read';
+import { readBmwCar, saveCarData, saveCarFuel } from './read';
 import { CAR_ACCOUNTS } from './reading';
 import { forgetLink, readLink, saveLink, type BmwLink } from './stored';
 import { volvoFuel } from './volvo';
@@ -85,6 +85,7 @@ export function CarLinkCard() {
       refresh: tokens.refresh,
       vin,
       containerId: await bmw.createContainer(tokens.access),
+      keys: 2 as const,
       carId,
     };
     // The driver may have switched cars while BMW answered.
@@ -109,7 +110,11 @@ export function CarLinkCard() {
       setStatus('Hangi araç?');
     });
 
-  const readBmw = () => run(async () => setStatus(saveCarFuel(await readBmwFuel())));
+  const readBmw = () =>
+    run(async () => {
+      const data = await readBmwCar();
+      setStatus(saveCarData(data, link!.carId));
+    });
 
   const unlink = () =>
     run(async () => {
@@ -177,14 +182,15 @@ export function CarLinkCard() {
           {link.carId === fleet().active ? (
             <>
               <Text style={detail}>
-                Uygulama açıldığında yakıt kendiliğinden alınır, en çok yarım saatte bir.
+                Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok yarım
+                saatte bir.
               </Text>
               {auto?.carId === link.carId && (
                 <Text style={detail}>
                   Son otomatik okuma ({new Date(auto.time).toLocaleString('tr-TR')}): {auto.text}
                 </Text>
               )}
-              {action('read', 'Yakıtı şimdi al', readBmw)}
+              {action('read', 'Şimdi al', readBmw)}
             </>
           ) : (
             <Text style={detail}>BMW hesabı garajdaki başka bir araca bağlı.</Text>

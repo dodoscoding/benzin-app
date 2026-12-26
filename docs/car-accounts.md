@@ -8,7 +8,9 @@ kaydedilir ve tahmin buna göre düzelir. Gerçek bir araçla henüz denenmedi.
 1. BMW hesabında CarData bölümünü aç, bir Client ID oluştur ve CarData API iznini etkinleştir.
 2. Uygulamaya Client ID'yi yaz, açılan BMW sayfasında kodu onayla, "Onayladım"a dokun.
 3. "Yakıtı BMW'den al". BMW günde 50 sorguya izin verir. Bağlandıktan sonra uygulama
-   açıldığında yakıt en çok yarım saatte bir kendiliğinden de alınır.
+   açıldığında yakıt en çok yarım saatte bir kendiliğinden de alınır. Araç bildiriyorsa dört
+   tekerin lastik basıncı da "Lastik basıncı ve hava" sayfasına gelir. Volvo lastik için yalnızca
+   uyarı verir, basınç değeri vermez.
 
 Client ID ve yenileme anahtarı yalnızca iOS Anahtar Zinciri'nde durur. "Tüm verileri sil" bunları da siler.
 

@@ -19,9 +19,11 @@ export type Measurement = Record<Wheel, number> & {
   unit: Unit;
   time: number;
   temperature: number | null;
+  /** Reported by the car itself, not typed. */
+  fromCar?: boolean;
 };
-/** `label` is what the car's maker asks for, copied by the driver from the car. */
-export type Tyres = { label?: Axles & { unit: Unit }; measured?: Measurement };
+/** `label` is what the car's maker asks for, copied by the driver from the car, or the car's own target. */
+export type Tyres = { label?: Axles & { unit: Unit; fromCar?: boolean }; measured?: Measurement };
 
 /** Before 26 December 2026 a measurement had one value for each axle and the label's unit. */
 type PerAxle = Axles & { time: number; temperature: number | null };

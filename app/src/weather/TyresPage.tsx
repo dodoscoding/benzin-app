@@ -241,7 +241,9 @@ export function TyresPage({ carId }: { carId: number }) {
         </Text>
         <Text style={[s.title, { color: advice.alert ? c.amber : c.text }]}>{advice.title}</Text>
         {measured && (
-          <Text style={[s.small, { color: c.muted }]}>Son ölçüm: {date(measured.time)}</Text>
+          <Text style={[s.small, { color: c.muted }]}>
+            {measured.fromCar ? 'Araçtan alındı' : 'Son ölçüm'}: {date(measured.time)}
+          </Text>
         )}
         <View style={s.car}>
           <View style={s.wheels}>{(['frontLeft', 'rearLeft'] as const).map((w) => wheel(w, WHEELS.indexOf(w)))}</View>
@@ -278,7 +280,9 @@ export function TyresPage({ carId }: { carId: number }) {
             ? 'Bu araç için güvenli bir tahmin yok. Doğrusu sürücü kapısının içindeki veya depo kapağındaki etikette yazar.'
             : recommended.estimated
               ? 'Bu tür araçlarda yaygın olan değerdir, senin aracınınki farklı olabilir. Kapının içindeki veya depo kapağındaki etiket farklıysa etikete uy ve buraya gir.'
-              : 'Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.'
+              : label?.fromCar
+                ? 'Aracın bildirdiği hedef basınca göre.'
+                : 'Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.'
         }
       >
         {editing === 'label' ? (
