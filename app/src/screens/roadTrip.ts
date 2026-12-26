@@ -234,8 +234,25 @@ export function pumpDisplay(view: View) {
   };
 }
 
+/** The height of the hubs, and how far the rear wheel is behind the near one, in metres. */
+const HUB = 0.32;
+export const REAR_HUB = 2.6;
+
 /** How far a wheel of 32 cm radius has turned after `s` metres, in radians. */
-export const rolled = (s: number) => s / 0.32;
+export const rolled = (s: number) => s / HUB;
+
+/**
+ * The way along the car in the photo's view, `u` metres behind the near front wheel, on the screen
+ * at the height of a hub: across and down, with a metre of height as the unit.
+ */
+export function alongAxis(u: number) {
+  const view = views.photo;
+  const [x, z] = [across(view, u, 0), depth(view, u, 0)];
+  return {
+    x: (Math.cos(view.turn) * z - x * Math.sin(view.turn)) / z,
+    y: (-(view.height - HUB) * Math.sin(view.turn)) / z,
+  };
+}
 
 /**
  * A wheel is a circle in the car's long side, and its picture an ellipse. This is the transform from
@@ -243,13 +260,10 @@ export const rolled = (s: number) => s / 0.32;
  * unchanged. `stretch` corrects the width for one photo.
  */
 export function wheelTransform(kind: 'near' | 'rear', stretch: number, mirrored: boolean) {
-  const view = views.photo;
-  const u = kind === 'near' ? 0 : 2.6;
-  const [x, z] = [across(view, u, 0), depth(view, u, 0)];
-  // A metre along the car and a metre down, on the screen, with the latter as the unit.
-  const a = ((Math.cos(view.turn) * z - x * Math.sin(view.turn)) / z) * stretch;
+  const along = alongAxis(kind === 'near' ? 0 : REAR_HUB);
   const flip = mirrored ? -1 : 1;
-  const c = ((-(view.height - 0.32) * Math.sin(view.turn)) / z) * stretch * flip;
+  const a = along.x * stretch;
+  const c = along.y * stretch * flip;
   // The singular value decomposition of [[a, 0], [c, 1]].
   const e = (a + 1) / 2,
     f = (a - 1) / 2,
