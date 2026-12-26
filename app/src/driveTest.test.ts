@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -31,9 +32,10 @@ vi.mock('expo-sqlite/kv-store', () => ({
 }));
 
 const publish = vi.fn<(json: string) => void>();
+const activate = vi.fn<(id: string) => void>();
 vi.mock('react-native', () => ({
   NativeModules: {
-    FuelBridge: { publish, activate() {}, connected() {}, routes() {}, emptyGarage() {} },
+    FuelBridge: { publish, activate, connected() {}, routes() {}, emptyGarage() {} },
   },
   NativeEventEmitter: class {
     addListener = () => ({ remove() {} });
@@ -89,6 +91,7 @@ beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
   vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setInterval'] });
   publish.mockClear();
+  activate.mockClear();
 });
 
 it('redraws the widgets every 10 minutes during a trip, and the drive card every minute', async () => {
@@ -116,4 +119,25 @@ it('redraws them at once for an entry and at the end of the trip', async () => {
     averageMovingKmh: 72,
   });
   expect(sent().redrawn).toMatchObject([{ last: expect.stringMatching(/^Son sürüş/) }]);
+});
+
+it('gives the widgets a car that was just added as the open one, once they have its content', async () => {
+  const app = await launch();
+  expect(activate.mock.calls).toEqual([['1']]);
+  activate.mockClear();
+  expect(app.addCar({ ...CAR, name: 'Polo' }, 0.5)).toBeNull();
+  expect(sent().redrawn.at(-1)).toMatchObject({ vehicle: '2', name: 'Polo', percent: '%50' });
+  expect(activate.mock.calls).toEqual([['2']]);
+});
+
+// Nothing here can compile the widgets, so this only sees that they still follow the open car.
+it('has an Aracım widget without a chosen car follow the open car', () => {
+  const source = (name: string) =>
+    readFileSync(new URL(`../widget-extension/${name}`, import.meta.url), 'utf8');
+  const widgets = source('FuelWidgets.swift');
+  expect(widgets).toContain('kind:"FuelWidget", intent:PickVehicle.self, provider:Provider())');
+  expect(widgets).toContain('var fallbackIndex: Int?');
+  expect(widgets).toContain('FuelSnapshot.read("active")');
+  const switched = source('FuelSnapshot.swift').split('func activate(')[1]!.split('@objc')[0];
+  expect(switched).toContain('reloadTimelines(ofKind:"FuelWidget")');
 });
