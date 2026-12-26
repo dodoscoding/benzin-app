@@ -33,13 +33,7 @@ export function TankMarks({
           height={q === 0.5 ? 22 : 14}
         />
       ))}
-      <Text
-        x={0}
-        y={0}
-        transform={'translate(' + labelX + ' ' + (height - 30) + ') scale(1.22 1)'}
-        fontWeight="600"
-        fontSize={56}
-      >
+      <Text x={labelX} y={height - 28} fontWeight="600" fontSize={56} letterSpacing={-1.5}>
         {percent}
       </Text>
     </G>

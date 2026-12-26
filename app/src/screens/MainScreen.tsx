@@ -471,9 +471,7 @@ export function MainScreen({
           </Pressable>
         )}
         <View style={{ marginTop: air }}>
-          <Animated.View
-            style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}
-          >
+          <Animated.View style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}>
             {photo ? (
               <Animated.View {...carSwipe.panHandlers} style={carSwipe.swipeStyle}>
                 {photo(road, setMirrored, () => setNoPhoto(true))}
@@ -532,23 +530,13 @@ export function MainScreen({
           onPress={onFuel}
           style={({ pressed }) => [s.go, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[s.text, { flex: 1, color: c.text }]}>
+          <Text style={[s.text, { flex: 1, color: km === null ? c.text : c.muted }]}>
             {km === null ? t('Yakıt seviyesi bilinmiyor') : t('Tahmini menzil')}
           </Text>
           {km !== null && (
-            <Text
-              style={{
-                color: low ? c.amber : c.text,
-                fontSize: 25,
-                fontWeight: '600',
-                letterSpacing: -0.75,
-                fontVariant: ['tabular-nums'],
-                transform: [{ scaleX: 1.2 }],
-                marginHorizontal: 10,
-              }}
-            >
-              ~{number(km)}
-              <Text style={{ fontSize: 14, fontWeight: '500', letterSpacing: 0 }}> km</Text>
+            <Text style={[s.range, { color: low ? c.amber : c.text }]}>
+              {number(km)}
+              <Text style={[s.unit, { color: low ? c.amber : c.muted }]}> km</Text>
             </Text>
           )}
           <Icon name="next" size={17} color={c.muted} />
@@ -663,6 +651,8 @@ const s = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 14,
   },
+  range: { fontSize: 27, fontWeight: '600', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 16, fontWeight: '500', letterSpacing: 0 },
   go: {
     flexDirection: 'row',
     alignItems: 'center',
