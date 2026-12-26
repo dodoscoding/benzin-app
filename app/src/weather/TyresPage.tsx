@@ -8,14 +8,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { db } from '../db/database';
 import { bodyTypeOf } from '../db/fleet';
 import { savedFinish } from '../garage/GarageScreen';
 import { refused, saved } from '../haptics';
 import { useColors } from '../screens/colors';
 import { Group } from '../screens/rows';
 import { date } from '../screens/trips';
-import { currentPlace } from '../tracking/tracker';
 import {
   axleOf,
   pressureNumber,
@@ -30,21 +28,16 @@ import {
   type Wheel,
 } from './advice';
 import { forecast, type Forecast } from './forecast';
+import { weatherPlace } from './place';
 import { recommend } from './recommend';
 import { TopCar } from './TopCar';
 import { readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
 import { t } from '../i18n';
 
-/** For when the phone's position can't be read now: the last point of any trip. */
-const lastPlace = () =>
-  db.getFirstSync<{ latitude: number; longitude: number }>(
-    'SELECT latitude, longitude FROM trip_point ORDER BY time DESC LIMIT 1',
-  );
-
 /** The weather where the phone is today, or null without any position. */
 async function todaysWeather() {
-  const place = (await currentPlace().catch(() => null)) ?? lastPlace();
+  const place = await weatherPlace();
   return place ? forecast(place.latitude, place.longitude) : null;
 }
 

@@ -19,6 +19,7 @@ import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { askingToDelete, selected } from '../haptics';
+import { privacyPolicyUrl } from '../privacy';
 import {
   APPEARANCE_NAMES,
   APPEARANCES,
@@ -262,6 +263,14 @@ export function SettingsScreen({
       </Group>
       <Group title={t('Verilerim')} note={t('Kayıtların telefonunda durur.')}>
         <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />
+        <Row
+          label={t('Gizlilik politikası')}
+          onPress={() =>
+            void Linking.openURL(privacyPolicyUrl()).catch(() =>
+              Alert.alert(t('Sayfa açılamadı')),
+            )
+          }
+        />
         <Row
           label={t('Tüm verileri sil')}
           onPress={() => confirmDeletion(onDelete)}

@@ -146,6 +146,12 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Widget updates](app/src/widget/updateWidget.ts) and [content](app/src/widget/widgetContent.ts) | Send the widget what it shows after every change to the history or to the location warning. Every text is calculated in the app. The widget only has its own copy of the request to add a car, for before anything was sent |
 | [Widget](app/src/widget/FuelWidget.tsx) and [its pictures](app/src/widget/pictures.ts) | Lay out the widget and copy the car pictures to where it can read them. [A script](app/scripts/widget-cars.mjs) makes the small, coloured copies from the main screen's pictures |
 
+### Privacy policy
+
+The policy is in [Turkish](site/privacy/index.html) and [English](site/privacy/en/index.html), and **Ayarlar → Gizlilik politikası** opens it in the app's language. A merge to `main` that changes `site/` publishes the pages with [GitHub Pages](.github/workflows/pages.yml), once a repository owner has chosen **GitHub Actions** under **Settings → Pages**. Publishing stops while a `{{...}}` placeholder is left in them.
+
+A change in what the app sends must change both pages, the privacy manifest in [app.json](app/app.json) (`ios.privacyManifests`) and `docs/app-store-privacy.md`.
+
 ### Run the checks
 
 From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml).

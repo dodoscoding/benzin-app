@@ -511,6 +511,8 @@ export const en = {
   'İsteğe bağlı. Her araç bu bilgiyi vermez.': 'Optional. Not every car reports it.',
   Verilerim: 'My data',
   'Kayıtların telefonunda durur.': 'Your records stay on your phone.',
+  'Gizlilik politikası': 'Privacy policy',
+  'Sayfa açılamadı': 'The page could not be opened',
   'Tüm verileri sil': 'Delete all data',
   Yardım: 'Help',
   'Geliştirici araçları': 'Developer tools',
