@@ -184,6 +184,7 @@ export const en = {
   'Bu modelde genel kasa görseli kullanılır.':
     'This model is shown with a general picture of its body type.',
   'Modeli seç': 'Use this model',
+  KKTC: 'TRNC',
   'Listeye dön': 'Back to the list',
   '{n} araç · Araç görselleri': ['{n} car · Car pictures', '{n} cars · Car pictures'],
   'Araç ara': 'Search for a car',

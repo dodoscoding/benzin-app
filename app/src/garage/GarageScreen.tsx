@@ -406,7 +406,7 @@ export function Garage({
         ) : (
           <>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              {['Global', 'KKTC'].map((label, index) => (
+              {['Global', t('KKTC')].map((label, index) => (
                 <Pressable
                   key={label}
                   accessibilityRole="button"
