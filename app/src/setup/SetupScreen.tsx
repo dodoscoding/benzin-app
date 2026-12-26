@@ -22,6 +22,7 @@ import { StatusBar } from 'expo-status-bar';
 import { addCar, saveCarAndLevel } from '../db/history';
 import { fleet, removedCars, restoreCar } from '../db/fleet';
 import { saveFinish, storePhoto } from '../garage/GarageScreen';
+import { refused, saved, selected } from '../haptics';
 import { CAR_MESSAGES, typedCar } from '../screens/carFields';
 import { useColors } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
@@ -32,6 +33,7 @@ import { LookStep } from './LookStep';
 import { ModelStep } from './ModelStep';
 import {
   answers,
+  changesChoice,
   emptySetup,
   rangeKm,
   readyToSave,
@@ -143,6 +145,7 @@ export function SetupScreen({
     onTyped?.(true);
     setError('');
     if (action.type === 'model' && action.model !== model) setFailedPhoto(undefined);
+    if (changesChoice(state, action)) selected();
     dispatch(action);
   };
 
@@ -151,8 +154,10 @@ export function SetupScreen({
       const request = { adding, owner, car: typedCar(fields), level, finish, confirmed };
       const result = saveSetup(STORAGE, request);
       // The question about unusual values outlives the screen, and a widget may have opened another car.
-      if (result === 'carChanged') Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
-      else if (result === 'unusualValues') {
+      if (result === 'carChanged') {
+        refused();
+        Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+      } else if (result === 'unusualValues') {
         Alert.alert(
           'Değerler alışılmadık',
           `Depo ${fields.tank} L, tüketim ${fields.average} L/100 km. Doğru mu?`,
@@ -162,14 +167,22 @@ export function SetupScreen({
           ],
         );
       } else if (result === 'levelNotSaved') {
+        refused();
         setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
-      } else if (result === 'saved') onSaved();
-      else if (result === 'savedWithoutPicture') {
+      } else if (result === 'saved') {
+        saved();
+        onSaved();
+      } else if (result === 'savedWithoutPicture') {
+        saved();
         Alert.alert('Araç kaydedildi', 'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.');
         onSaved();
-      } else setError(CAR_MESSAGES[result]);
+      } else {
+        refused();
+        setError(CAR_MESSAGES[result]);
+      }
     } catch (e) {
       console.error('Car not saved', e);
+      refused();
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
@@ -242,7 +255,11 @@ export function SetupScreen({
           <EngineChoices
             count={engines.length}
             filters={filters}
-            onFilters={(next) => setChosenFilters({ list, filters: next })}
+            onFilters={(next) => {
+              // Every tap on a filter sets it or takes it off.
+              selected();
+              setChosenFilters({ list, filters: next });
+            }}
             onUnknown={() => act({ type: 'engine', engine: 'unknown' })}
           />
         )}
