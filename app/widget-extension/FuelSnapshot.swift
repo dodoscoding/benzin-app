@@ -13,7 +13,7 @@ struct DriveAttributes: ActivityAttributes {
     init(vehicle: String, fields: [String:String], revision: Date) {
       self.vehicle = vehicle
       // The card doesn't show these, and iOS allows it 4 KB in all.
-      self.fields = fields.filter { !["label","later"].contains($0.key) }
+      self.fields = fields.filter { !["label","later","line"].contains($0.key) }
       self.revision = revision
     }
   }
