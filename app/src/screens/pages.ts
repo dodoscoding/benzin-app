@@ -7,6 +7,7 @@ export type Page =
   | 'locationIntro'
   | 'fleet'
   | 'addCar'
+  | 'fleetEdit'
   | 'editForm'
   | 'settings'
   | 'settingsEdit'
@@ -51,7 +52,7 @@ export function pageAfterTutorial(garage: Garage, reopened: boolean): Page | 'lo
   return page === 'car' && !reopened ? 'locationStep' : page;
 }
 
-const FORMS: Page[] = ['setup', 'addCar', 'editForm', 'settingsEdit'];
+const FORMS: Page[] = ['setup', 'addCar', 'editForm', 'settingsEdit', 'fleetEdit'];
 
 /**
  * A tap on the widget leads where the app opens, except away from the tutorial or a form with typed

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Linking,
@@ -12,7 +12,8 @@ import {
 import app from '../../app.json';
 import { CAR_ACCOUNTS, CarLinkCard } from '../carLink/CarLinkCard';
 import { ObdCard } from '../obd/ObdCard';
-import { WeatherCard } from '../weather/WeatherCard';
+import { fleet } from '../db/fleet';
+import { TyresPage } from '../weather/TyresPage';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
@@ -25,6 +26,7 @@ import {
   savedAppearance,
 } from './appearance';
 import { MESSAGES } from './entries';
+import { Back, Group, Row, s } from './rows';
 
 function share(withLocations: boolean) {
   shareExport(withLocations)
@@ -78,64 +80,25 @@ export function reportDeletion(result: Exclude<DeletionResult, 'deleted'>) {
   }
 }
 
+/** Starts afresh for another car: its tyres must neither show up nor be saved for this one. */
+function ActiveCarTyres() {
+  const car = fleet().active;
+  return <TyresPage key={car} carId={car} />;
+}
+
 /** The optional extras. Each has a page of its own, so that the list stays short. */
 const extras = {
-  weather: { label: 'Lastik ve hava', page: <WeatherCard /> },
+  weather: { label: 'Lastik basıncı ve hava', page: <ActiveCarTyres /> },
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
   account: { label: 'BMW ve Volvo hesabı', page: <CarLinkCard /> },
 };
-
-/** Rows that belong together, with an explanation below them where one is needed. */
-function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={{ gap: 7 }}>
-      <Text accessibilityRole="header" style={[s.groupTitle, { color: c.muted }]}>
-        {title}
-      </Text>
-      <View style={[s.group, { backgroundColor: c.panel }]}>{children}</View>
-      {note && <Text style={[s.note, { color: c.muted }]}>{note}</Text>}
-    </View>
-  );
-}
-
-function Row({
-  label,
-  onPress,
-  first,
-  color,
-  opens = true,
-}: {
-  label: string;
-  onPress: () => void;
-  first?: boolean;
-  color?: string;
-  /** Whether it leads to another page, which the arrow says. */
-  opens?: boolean;
-}) {
-  const c = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.row,
-        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-        { opacity: pressed ? 0.55 : 1 },
-      ]}
-    >
-      <Text style={[s.label, { color: color ?? c.text }]}>{label}</Text>
-      {opens && <Text style={[s.label, s.arrow, { color: c.muted }]}>›</Text>}
-    </Pressable>
-  );
-}
 
 /** Light, dark or as the phone: all three in view, the chosen one filled. */
 function AppearanceChoices() {
   const c = useColors();
   const [chosen, choose] = useState(savedAppearance);
   return (
-    <View style={s.choices}>
+    <View style={own.choices}>
       {APPEARANCES.map((choice) => {
         const checked = choice === chosen;
         return (
@@ -150,12 +113,12 @@ function AppearanceChoices() {
               chooseAppearance(choice);
             }}
             style={[
-              s.choice,
+              own.choice,
               { flexGrow: choice === 'auto' ? 1.7 : 1 },
               checked && { backgroundColor: c.accent },
             ]}
           >
-            <Text style={[s.choiceText, { color: checked ? c.onAccent : c.text }]}>
+            <Text style={[own.choiceText, { color: checked ? c.onAccent : c.text }]}>
               {APPEARANCE_NAMES[choice]}
             </Text>
           </Pressable>
@@ -199,9 +162,7 @@ export function SettingsScreen({
         automaticallyAdjustKeyboardInsets
         onAccessibilityEscape={() => open(undefined)}
       >
-        <Pressable accessibilityRole="button" onPress={() => open(undefined)} style={s.back}>
-          <Text style={[s.label, { color: c.accent, fontWeight: '600' }]}>‹ Ayarlar</Text>
-        </Pressable>
+        <Back label="Ayarlar" onPress={() => open(undefined)} />
         {extras[extra].page}
       </ScrollView>
     );
@@ -250,7 +211,7 @@ export function SettingsScreen({
           />
         </View>
         {!!error && (
-          <Text accessibilityRole="alert" style={[s.error, { color: c.amber }]}>
+          <Text accessibilityRole="alert" style={[own.error, { color: c.amber }]}>
             {error}
           </Text>
         )}
@@ -278,11 +239,11 @@ export function SettingsScreen({
         <Row first label="Nasıl çalışır?" onPress={onHelp} />
         {__DEV__ && <Row label="Geliştirici araçları" onPress={diagnostics} />}
       </Group>
-      <View style={s.legal}>
-        <Text style={[s.small, { color: c.muted }]}>
+      <View style={own.legal}>
+        <Text style={[own.small, { color: c.muted }]}>
           {app.expo.name} {app.expo.version}
         </Text>
-        <Text style={[s.small, { color: c.muted }]}>
+        <Text style={[own.small, { color: c.muted }]}>
           © 2026 {app.expo.name}. Tüm hakları saklıdır.
         </Text>
         <MapCredit />
@@ -291,17 +252,7 @@ export function SettingsScreen({
   );
 }
 
-const s = StyleSheet.create({
-  page: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 24, gap: 22 },
-  title: { fontSize: 26, lineHeight: 44, fontWeight: '700', marginBottom: -10 },
-  back: { minHeight: 44, justifyContent: 'center', marginBottom: -12 },
-  groupTitle: { fontSize: 14, lineHeight: 20, fontWeight: '600', marginLeft: 16 },
-  group: { borderRadius: 18, paddingHorizontal: 16 },
-  note: { fontSize: 13, lineHeight: 18, marginHorizontal: 16 },
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  label: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
-  arrow: { marginLeft: 'auto' },
-  state: { fontSize: 13, lineHeight: 18 },
+const own = StyleSheet.create({
   error: { fontSize: 14, lineHeight: 20, paddingBottom: 12 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginHorizontal: -12, padding: 4 },
   choice: {

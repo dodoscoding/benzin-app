@@ -24,7 +24,8 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Drive card | While the phone is connected to a paired car's sound system, a Live Activity on the lock screen shows that car's fuel and range. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. Setup asks one question at a time and fills in the tank size and consumption from the model. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
-| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance: on the card on the main screen, which always shows both, or under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and the card turns amber meanwhile. |
+| Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance: on the card on the main screen, which always shows both, or on the car's page under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before and on the last day at 10:00, and the card turns amber meanwhile. |
+| Tyre pressure | The driver enters the pressure of all four tyres in bar, psi or kPa, and sees them on a drawing of the car from above. The recommended pressures are copied once from the label on the car, because they differ per model and tyre size; the app never makes them up. |
 | Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
@@ -77,7 +78,7 @@ Once a car is saved, the app opens on the main screen, after a two-second openin
 
 **Ayarlar → Görünüm** sets the app to light (**Açık**), dark (**Koyu**) or the same as the phone (**Telefonla aynı**, the default).
 
-The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. Tapping the car's name also offers to rename or edit it.
+The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it.
 
 With more than one car, swipe the car image to open the next or previous one, or tap the car's name for the list. Each change you make is felt as a tick, and a drawn car's views then change with the dots only.
 

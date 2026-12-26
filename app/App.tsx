@@ -57,7 +57,7 @@ import {
   trackingStatus,
 } from './src/tracking/tracker';
 
-import { FleetScreen } from './src/screens/FleetScreen';
+import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
 import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
 const STATUS_TEXT = {
@@ -93,6 +93,8 @@ function Dashboard() {
   }, []);
   const { opening, onOpened, onBusy, onTapped } = useOpening(page, questionTapWaiting);
   const [move, setMove] = useState<number>();
+  /** The car whose page is open in the garage. */
+  const [garageCar, setGarageCar] = useState<OpenCar>();
   const [, redraw] = useState(0);
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
   const [tap, setTap] = useState<Tap>();
@@ -276,6 +278,7 @@ function Dashboard() {
         connected={tappedCar ?? connected}
         onFleet={() => {
           setMove(undefined);
+          setGarageCar(undefined);
           leaveCar('fleet');
         }}
         waiting={pending().length}
@@ -342,6 +345,7 @@ function Dashboard() {
         current={current}
         onChange={(tab) => {
           setMove(undefined);
+          setGarageCar(undefined);
           if (tab === 'fleet' || tab === 'settings') return setPage(tab);
           setStartPage(tab);
           openCar();
@@ -350,7 +354,19 @@ function Dashboard() {
     </SafeAreaView>
   );
   if (page === 'fleet') {
-    const screen = <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
+    const screen = (
+      <FleetScreen
+        back={openCar}
+        add={() => setPage('addCar')}
+        edit={(id) => {
+          switchTo(id);
+          setPage('fleetEdit');
+        }}
+        move={move}
+        car={garageCar}
+        onCar={setGarageCar}
+      />
+    );
     return move ? screen : tabbed('fleet', screen);
   }
   if (page === 'addCar')
@@ -362,14 +378,20 @@ function Dashboard() {
         <Button title="Tekrar dene" onPress={openCar} />
       </View>
     );
-  if (page === 'editForm' || page === 'settingsEdit')
+  if (page === 'editForm' || page === 'settingsEdit' || page === 'fleetEdit')
     return (
       <CarForm
         key={page}
         onTyped={onTyped}
         onRemoved={openCar}
-        onSaved={home}
-        onExit={page === 'settingsEdit' ? () => setPage('settings') : home}
+        onSaved={page === 'fleetEdit' ? () => setPage('fleet') : home}
+        onExit={
+          page === 'settingsEdit'
+            ? () => setPage('settings')
+            : page === 'fleetEdit'
+              ? () => setPage('fleet')
+              : home
+        }
       />
     );
   if (page === 'records') return <RecordsScreen back={home} />;

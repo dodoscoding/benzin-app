@@ -1,65 +1,165 @@
 /** Car tips from the coming days' weather. Temperatures in °C, rain in mm, snow in cm, wind in km/h. */
 export type Day = { min: number; max: number; rain: number; snow: number; gusts: number };
 
-export type Unit = 'bar' | 'psi';
+export type Unit = 'bar' | 'psi' | 'kPa';
 /** Pressures in bar, front and rear. */
 export type Axles = { front: number; rear: number };
-export type Measurement = Axles & { time: number; temperature: number | null };
+export const WHEELS = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const;
+export type Wheel = (typeof WHEELS)[number];
+export const WHEEL_NAMES: Record<Wheel, string> = {
+  frontLeft: 'sol ön',
+  frontRight: 'sağ ön',
+  rearLeft: 'sol arka',
+  rearRight: 'sağ arka',
+};
+export const axleOf = (wheel: Wheel): keyof Axles =>
+  wheel === 'frontLeft' || wheel === 'frontRight' ? 'front' : 'rear';
+/** Pressures in bar, one for each wheel. */
+export type Measurement = Record<Wheel, number> & {
+  unit: Unit;
+  time: number;
+  temperature: number | null;
+};
 /** `label` is what the car's maker asks for, copied by the driver from the car. */
 export type Tyres = { label?: Axles & { unit: Unit }; measured?: Measurement };
 
+/** Before 26 December 2026 a measurement had one value for each axle and the label's unit. */
+type PerAxle = Axles & { time: number; temperature: number | null };
+
+export function upgradeTyres(saved: {
+  label?: Tyres['label'];
+  measured?: Measurement | PerAxle;
+}): Tyres {
+  const { label, measured } = saved;
+  if (!measured || !('front' in measured)) return saved as Tyres;
+  const { front, rear, time, temperature } = measured;
+  return {
+    label,
+    measured: {
+      frontLeft: front,
+      frontRight: front,
+      rearLeft: rear,
+      rearRight: rear,
+      unit: label?.unit ?? 'bar',
+      time,
+      temperature,
+    },
+  };
+}
+
 export const TYRE_CHECK_DAYS = 30;
-const BAR_PER_PSI = 0.0689476;
+const BAR: Record<Unit, number> = { bar: 1, psi: 0.0689476, kPa: 0.01 };
 /** Tyres lose about 1 psi for every 10 °F (5.6 °C) the air cools. */
-const BAR_PER_DEGREE = BAR_PER_PSI / 5.6;
+const BAR_PER_DEGREE = BAR.psi / 5.6;
 /** A smaller difference is within what a gauge can tell. */
 const TOLERANCE = 0.1;
 
 /**
- * A typed pressure. Cars show either bar or psi, and the two can't be confused: no tyre of a car
- * takes 10 bar or 10 psi.
+ * A typed pressure. Cars show bar, psi or kPa, and these can't be confused: no tyre of a car takes
+ * 10 bar, 10 psi or 90 kPa.
  */
 export function readPressure(text: string): { bar: number; unit: Unit } | null {
   const value = Number(text.trim().replace(',', '.'));
-  if (value >= 1 && value <= 5) return { bar: value, unit: 'bar' };
-  if (value >= 15 && value <= 75) return { bar: value * BAR_PER_PSI, unit: 'psi' };
-  return null;
+  const unit =
+    value >= 1 && value <= 5
+      ? 'bar'
+      : value >= 15 && value <= 75
+        ? 'psi'
+        : value >= 100 && value <= 500
+          ? 'kPa'
+          : null;
+  return unit && { bar: value * BAR[unit], unit };
 }
 
-export const showPressure = (bar: number, unit: Unit) =>
-  unit === 'bar'
-    ? `${bar.toFixed(1).replace('.', ',')} bar`
-    : `${Math.round(bar / BAR_PER_PSI)} psi`;
+/** All typed pressures in bar, or null unless every one is there and in the same unit. */
+export function readPressures<Key extends string>(
+  texts: Record<Key, string>,
+): { bars: Record<Key, number>; unit: Unit } | null {
+  const bars = {} as Record<Key, number>;
+  let unit: Unit | undefined;
+  for (const key of Object.keys(texts) as Key[]) {
+    const read = readPressure(texts[key]);
+    if (!read || (unit && read.unit !== unit)) return null;
+    unit = read.unit;
+    bars[key] = read.bar;
+  }
+  return unit ? { bars, unit } : null;
+}
+
+/** The number alone, as it is typed. */
+export const pressureNumber = (bar: number, unit: Unit) =>
+  unit === 'bar' ? bar.toFixed(1).replace('.', ',') : String(Math.round(bar / BAR[unit]));
+
+export const showPressure = (bar: number, unit: Unit) => `${pressureNumber(bar, unit)} ${unit}`;
+
+export type WheelState = 'ok' | 'low' | 'high';
+
+/** How each measured wheel compares with the label, or null while one of the two is missing. */
+export function wheelStates({ label, measured }: Tyres): Record<Wheel, WheelState> | null {
+  if (!label || !measured) return null;
+  const state = (wheel: Wheel): WheelState => {
+    const off = measured[wheel] - label[axleOf(wheel)];
+    return Math.abs(off) <= TOLERANCE + 1e-9 ? 'ok' : off < 0 ? 'low' : 'high';
+  };
+  return {
+    frontLeft: state('frontLeft'),
+    frontRight: state('frontRight'),
+    rearLeft: state('rearLeft'),
+    rearRight: state('rearRight'),
+  };
+}
+
+function named(wheels: Wheel[]) {
+  if (wheels.length === WHEELS.length) return 'Dört lastiğin';
+  const names = wheels.map((wheel) => WHEEL_NAMES[wheel]);
+  const text = names.length > 1 ? `${names.slice(0, -1).join(', ')} ve ${names.at(-1)}` : names[0]!;
+  return `${text[0]!.toUpperCase()}${text.slice(1)} lastiğin`;
+}
 
 /**
  * What to do with the tyres today. The label's value holds for cold tyres in any weather, so the
- * temperature never changes the target, only what the tyres are likely to hold by now.
+ * temperature never changes the target, only what the tyres are likely to have lost since.
  */
-export function tyreAdvice(tyres: Tyres, temperature: number | null, now: number): string[] {
+export function tyreAdvice(
+  tyres: Tyres,
+  temperature: number | null,
+  now: number,
+): { title: string; alert: boolean; notes: string[] } {
   const { label, measured } = tyres;
-  if (!label) return ['Önce arabanın etiketindeki ön ve arka basıncı gir.'];
-  if (!measured) return ['Lastikler soğukken ölç ve ölçtüğünü gir.'];
-  const change =
-    measured.temperature !== null && temperature !== null
-      ? (temperature - measured.temperature) * BAR_PER_DEGREE
-      : 0;
-  const moved = Math.abs(change) >= TOLERANCE;
-  const lines = (['front', 'rear'] as const).map((axle) => {
-    const name = axle === 'front' ? 'Ön' : 'Arka';
-    const likely = measured[axle] + change;
-    const off = likely - label[axle];
-    const about = moved ? 'tahminen ' : '';
-    const text = `${name}: ${about}${showPressure(likely, label.unit)}, olması gereken ${showPressure(label[axle], label.unit)}.`;
-    if (Math.abs(off) <= TOLERANCE + 1e-9) return `${text} Uygun.`;
-    return `${text} ${off < 0 ? 'Eksik, hava bas.' : 'Fazla, lastik soğukken indir.'}`;
-  });
-  if (moved)
-    lines.push(
-      `Ölçümden beri hava ${Math.round(Math.abs(temperature! - measured.temperature!))}° ${change < 0 ? 'soğudu' : 'ısındı'}. Yeniden ölç.`,
+  if (!measured)
+    return {
+      title: 'Henüz ölçüm yok',
+      alert: false,
+      notes: ['Lastikler soğukken ölç, dört tekerin değerini gir.'],
+    };
+  const states = wheelStates(tyres);
+  const notes: string[] = [];
+  let title = 'Ölçümün kayıtlı';
+  let alert = false;
+  if (!states) notes.push('Uygun olup olmadığını görmek için önerilen basıncı gir.');
+  else {
+    const low = WHEELS.filter((wheel) => states[wheel] === 'low');
+    const high = WHEELS.filter((wheel) => states[wheel] === 'high');
+    alert = low.length + high.length > 0;
+    if (low.length) title = `${named(low)} havası eksik`;
+    else if (high.length) title = `${named(high)} havası fazla`;
+    else title = 'Lastik basınçların uygun';
+    if (low.length) notes.push('Önerilen basınca kadar hava bas.');
+    if (low.length && high.length) notes.push(`${named(high)} havası fazla.`);
+    if (high.length) notes.push('Fazla havayı lastik soğukken indir.');
+  }
+  const cooled =
+    measured.temperature !== null && temperature !== null ? temperature - measured.temperature : 0;
+  const change = cooled * BAR_PER_DEGREE;
+  if (Math.abs(change) >= TOLERANCE) {
+    const unit = label?.unit ?? measured.unit;
+    notes.push(
+      `Ölçümden beri hava ${Math.round(Math.abs(cooled))}° ${change < 0 ? 'soğudu' : 'ısındı'}, basınç yaklaşık ${showPressure(Math.abs(change), unit)} ${change < 0 ? 'düşmüş' : 'artmış'} olabilir. Yeniden ölç.`,
     );
+  }
   const days = Math.floor((now - measured.time) / 86_400_000);
-  if (days >= TYRE_CHECK_DAYS) lines.push(`Son ölçümün üzerinden ${days} gün geçti. Yeniden ölç.`);
-  return lines;
+  if (days >= TYRE_CHECK_DAYS) notes.push(`Son ölçümün üzerinden ${days} gün geçti. Yeniden ölç.`);
+  return { title, alert, notes };
 }
 
 export function weatherAdvice(days: readonly Day[]): string[] {

@@ -1,7 +1,16 @@
-import { bridge, onRouteChanged } from '../tracking/routeSource';
 import { getPermissionsAsync, requestPermissionsAsync } from 'expo-notifications';
-import { useEffect, useReducer } from 'react';
-import { Alert, AppState, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useReducer, useState } from 'react';
+import {
+  Alert,
+  AppState,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { subscribe } from '../db/changes';
 import {
   assignTrip,
@@ -18,22 +27,41 @@ import {
   unpair,
 } from '../db/fleet';
 import { DueDates } from '../due/DueDates';
-import { clock, date, number } from './trips';
-import { useColors } from './colors';
 import { askingToDelete, selected } from '../haptics';
+import { bridge, onRouteChanged } from '../tracking/routeSource';
+import { pressureNumber, wheelStates } from '../weather/advice';
+import { TyresPage } from '../weather/TyresPage';
+import { readTyres } from '../weather/tyreStore';
+import { CarPhoto } from './CarPhoto';
+import { useColors } from './colors';
 import { askToRemoveCar } from './removeCarDialog';
+import { Back, Group, Row, s } from './rows';
+import { clock, date, number } from './trips';
 
+/** The page of one car, or of its tyres. */
+export type OpenCar = { id: number; tyres?: boolean };
+
+/** The garage: every car with its photo, and behind each a page with all that belongs to it. */
 export function FleetScreen({
   back,
   add,
+  edit,
   move,
+  car,
+  onCar,
 }: {
   back: () => void;
   add: () => void;
+  /** Opens the form of a car, which is the open car from then on. */
+  edit: (id: number) => void;
+  /** A trip to give to another car. */
   move?: number;
+  car?: OpenCar;
+  onCar: (car?: OpenCar) => void;
 }) {
   const c = useColors();
   const [, refresh] = useReducer((v: number) => v + 1, 0);
+  const [recognition, showRecognition] = useState(false);
   useEffect(() => {
     const stop = subscribe(refresh);
     const listener = onRouteChanged(refresh);
@@ -48,25 +76,9 @@ export function FleetScreen({
   const all = cars(),
     routes = bindings(),
     route = audioRoute(),
-    waiting = pending();
+    waiting = pending(),
+    removed = removedCars();
   const label = (id: number) => all.find((v) => v.id === id)?.name ?? 'Araç seçilmedi';
-  const card = { backgroundColor: c.panel, padding: 15, borderRadius: 18, gap: 6 };
-  const title = { color: c.text, fontWeight: '600' as const, fontSize: 17 };
-  const detail = { color: c.muted, lineHeight: 20, fontSize: 14 };
-  const button = (name: string, action: () => void, key = name) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        opacity: pressed ? 0.55 : 1,
-        minHeight: 44,
-        justifyContent: 'center',
-      })}
-      onPress={action}
-    >
-      <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{name}</Text>
-    </Pressable>
-  );
   function link(id: number) {
     const device = audioRoute();
     if (!device || device.uid !== route?.uid) {
@@ -89,161 +101,366 @@ export function FleetScreen({
       ],
     );
   }
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 12, gap: 13, paddingBottom: 36 }}>
-        {move && button('‹  Ana ekran', back)}
-        <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={{ fontWeight: '700', fontSize: 26, color: c.text }}
-          >
-            {move ? 'Yolculuğu taşı' : 'Araçlarım'}
-          </Text>
-          {!move && button('+ Araç ekle', add)}
-        </View>
-        {move ? (
-          <Text style={detail}>
-            Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.
-          </Text>
-        ) : (
-          <>
-            {riding !== null && (
-              <Text style={title}>
-                Sürüş sürüyor · {riding === 0 ? 'Park edince araç seç' : label(riding)}
-              </Text>
-            )}
-            {waiting.length > 0 && <Text style={title}>Araç bekleyen yolculuklar</Text>}
-            {waiting.map((t) => (
-              <View key={t.id} style={card}>
-                <Text style={title}>
-                  {number(t.distanceKm, 1)} km · {clock(t.startedAt)}
-                </Text>
-                <Text style={detail}>{date(t.startedAt)} · Hangi araçtaydın?</Text>
-                {all.map((v) =>
-                  button(v.name + ' aracına kaydet', () => assignTrip(t.id, v.id), String(v.id)),
-                )}
-                {button('Başka araç · Hesaba katma', () => assignTrip(t.id, active, true))}
-              </View>
-            ))}
-            <Text style={detail}>
-              Araç açmak sadece ekranda gördüğün kayıtları değiştirir. Sürüşten önce bir araç
-              seçersen bu seçim bir kez kullanılır ve otomatik eşleştirmenin önüne geçer.
-            </Text>
-            {riding === null &&
-              nextCar !== null &&
-              button('Sıradaki sürüş · ' + label(nextCar) + ' · İptal et', () => chooseNext(null))}
-          </>
+  /** A page of the garage. Each is a new scroll view, so that it opens at its top. */
+  const page = (key: string, leave: () => void, children: ReactNode) => (
+    <ScrollView
+      key={key}
+      style={{ backgroundColor: c.bg }}
+      contentContainerStyle={s.page}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      onAccessibilityEscape={leave}
+    >
+      {children}
+    </ScrollView>
+  );
+  const title = (text: string) => (
+    <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
+      {text}
+    </Text>
+  );
+  const stateOf = (id: number) =>
+    riding === id
+      ? 'Sürüş sürüyor'
+      : riding === null && nextCar === id
+        ? 'Sıradaki sürüş için seçili'
+        : active === id
+          ? 'Ana ekranda'
+          : undefined;
+  /** A car in the list: its photo, its name and what it is doing. */
+  const carRow = (id: number, name: string, onPress: () => void, state = stateOf(id)) => (
+    <Pressable
+      key={id}
+      accessibilityRole="button"
+      accessibilityLabel={state ? `${name}, ${state}` : name}
+      onPress={onPress}
+      style={({ pressed }) => [
+        own.car,
+        { backgroundColor: c.panel, opacity: pressed ? 0.55 : 1 },
+      ]}
+    >
+      <CarPhoto carId={id} style={own.thumbnail} />
+      <View style={{ flex: 1 }}>
+        <Text style={[own.name, { color: c.text }]}>{name}</Text>
+        {state && (
+          <Text style={[s.state, { color: id === active ? c.accent : c.muted }]}>{state}</Text>
         )}
-        {all
-          .filter((v) => !move || v.id !== active)
-          .map((v) => (
-            <View key={v.id} style={card}>
-              <Text style={title}>
-                {v.name} · #{v.id}
-              </Text>
-              {move ? (
-                button('Bu araca taşı', () => {
-                  assignTrip(move, v.id);
-                  selectCar(v.id);
-                  back();
-                })
-              ) : (
-                <>
-                  {button(active === v.id ? '✓ Açık araç · Ana ekrana dön' : 'Aracı aç  ›', () => {
-                    if (v.id !== active) selected();
-                    selectCar(v.id);
-                    back();
-                  })}
-                  {riding === null &&
-                    nextCar !== v.id &&
-                    button('Sıradaki sürüş için seç', () => chooseNext(v.id))}
-                  {routes
-                    .filter((r) => r.carId === v.id)
-                    .map((r) =>
-                      button(r.name + ' · Eşleştirmeyi kaldır', () => unpair(r.uid), r.uid),
-                    )}
-                  {route &&
-                    !routes.some((r) => r.carId === v.id && r.uid === route.uid) &&
-                    button(route.name + ' ile eşleştir', () => link(v.id))}
-                  <DueDates carId={v.id} />
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      askingToDelete();
-                      askToRemoveCar(v.id, v.name, (anyLeft) => anyLeft || back());
-                    }}
-                    style={{ minHeight: 44, justifyContent: 'center' }}
-                  >
-                    <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>
-                  </Pressable>
-                </>
-              )}
+      </View>
+      <Text style={[s.label, { color: c.muted }]}>›</Text>
+    </Pressable>
+  );
+
+  if (move)
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        {page(
+          'move',
+          back,
+          <>
+            <Back label="Ana ekran" onPress={back} />
+            {title('Yolculuğu taşı')}
+            <Text style={[own.text, { color: c.muted }]}>
+              Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.
+            </Text>
+            <View style={own.cars}>
+              {all
+                .filter((v) => v.id !== active)
+                .map((v) =>
+                  carRow(
+                    v.id,
+                    v.name,
+                    () => {
+                      assignTrip(move, v.id);
+                      selectCar(v.id);
+                      back();
+                    },
+                    'Bu araca taşı',
+                  ),
+                )}
             </View>
+          </>,
+        )}
+      </SafeAreaView>
+    );
+
+  const opened = car && all.find((v) => v.id === car.id);
+  if (opened && car.tyres)
+    return page(
+      'tyres' + opened.id,
+      () => onCar({ id: opened.id }),
+      <>
+        <Back label={opened.name} onPress={() => onCar({ id: opened.id })} />
+        <TyresPage carId={opened.id} />
+      </>,
+    );
+  if (opened) {
+    const { id, name } = opened;
+    const paired = routes.filter((r) => r.carId === id);
+    const tyres = readTyres(id);
+    const states = wheelStates(tyres);
+    const state = stateOf(id);
+    const tyreText = states
+      ? Object.values(states).every((v) => v === 'ok')
+        ? 'Uygun'
+        : 'Kontrol et'
+      : tyres.label
+        ? `${pressureNumber(tyres.label.front, tyres.label.unit)} / ${pressureNumber(tyres.label.rear, tyres.label.unit)}`
+        : undefined;
+    const pairable = route && !paired.some((r) => r.uid === route.uid);
+    return page(
+      'car' + id,
+      () => onCar(undefined),
+      <>
+        <Back label="Araçlarım" onPress={() => onCar(undefined)} />
+        <View style={{ alignItems: 'center' }}>
+          <CarPhoto carId={id} style={own.photo} />
+          <Text accessibilityRole="header" style={[own.big, { color: c.text }]}>
+            {name}
+          </Text>
+          {state && <Text style={[s.label, { color: c.muted }]}>{state}</Text>}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (id !== active) selected();
+            selectCar(id);
+            back();
+          }}
+          style={({ pressed }) => [
+            own.open,
+            { backgroundColor: c.accent, opacity: pressed ? 0.55 : 1 },
+          ]}
+        >
+          <Text style={[own.openText, { color: c.onAccent }]}>
+            {id === active ? 'Ana ekrana dön' : 'Ana ekranda göster'}
+          </Text>
+        </Pressable>
+        <Group title="Araç">
+          <Row first label="Bilgileri ve fotoğrafı" onPress={() => edit(id)} />
+          <Row
+            label="Lastik basıncı"
+            value={tyreText}
+            onPress={() => onCar({ id, tyres: true })}
+          />
+        </Group>
+        <Group title="Seyrüsefer ve sigorta">
+          <View style={own.dates}>
+            <DueDates carId={id} />
+          </View>
+        </Group>
+        {all.length > 1 && (riding === null || paired.length > 0 || pairable) && (
+          <Group
+            title="Sürüşler"
+            note={
+              paired.length
+                ? 'Eşleştirdiğin ses sistemi bağlanınca yeni sürüşler bu araca kaydedilir.'
+                : 'Arabanın ses sistemine bağlanınca burada eşleştirebilirsin. Sonra sürüşler kendiliğinden bu araca kaydedilir.'
+            }
+          >
+            {riding === null && (
+              <View style={s.row}>
+                <Text style={[s.label, { color: c.text, flex: 1 }]}>Sıradaki sürüş bu araçla</Text>
+                <Switch
+                  accessibilityLabel="Sıradaki sürüş bu araçla"
+                  value={nextCar === id}
+                  onValueChange={(on) => chooseNext(on ? id : null)}
+                  trackColor={{ true: c.accent }}
+                />
+              </View>
+            )}
+            {paired.map((r, i) => (
+              <Row
+                key={r.uid}
+                first={riding !== null && i === 0}
+                label={r.name}
+                value="Kaldır"
+                opens={false}
+                onPress={() => unpair(r.uid)}
+              />
+            ))}
+            {pairable && (
+              <Row
+                first={riding !== null && !paired.length}
+                label={route.name + ' ile eşleştir'}
+                opens={false}
+                color={c.accent}
+                onPress={() => link(id)}
+              />
+            )}
+          </Group>
+        )}
+        <View style={[s.group, { backgroundColor: c.panel }]}>
+          <Row
+            first
+            label="Aracı kaldır"
+            color={c.red}
+            opens={false}
+            onPress={() => {
+              askingToDelete();
+              askToRemoveCar(id, name, (anyLeft) => {
+                onCar(undefined);
+                if (!anyLeft) back();
+              });
+            }}
+          />
+        </View>
+      </>,
+    );
+  }
+
+  if (recognition) {
+    const leave = () => showRecognition(false);
+    const owner = route && routes.find((r) => r.uid === route.uid);
+    return page(
+      'recognition',
+      leave,
+      <>
+        <Back label="Araçlarım" onPress={leave} />
+        {title('Aracı otomatik tanı')}
+        <Group
+          title="Şimdi bağlı olan"
+          note="Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz."
+        >
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.label, { color: c.text }]}>{route?.name ?? 'Bağlı cihaz yok'}</Text>
+              <Text style={[s.state, { color: c.muted }]}>
+                {!route
+                  ? 'Araç ses sistemini iPhone’da ses çıkışı olarak seç'
+                  : owner
+                    ? label(owner.carId) + ' ile eşleşti'
+                    : 'Bir araçla eşleşmedi'}
+              </Text>
+            </View>
+          </View>
+          <Row label="Bağlantıyı yenile" opens={false} color={c.accent} onPress={refresh} />
+        </Group>
+        <Group
+          title="Nasıl çalışır?"
+          note={
+            'Bluetooth, USB veya CarPlay ile ses çıkışı olan araç, sürüş algılandığında seçilir. Arka planda da çalışması için takibi ve “Her Zaman” konum iznini aç. Yalnızca şarj eden kablo tanınmaz.' +
+            (bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekleyebilirsin.' : '')
+          }
+        >
+          {bridge ? (
+            <Row
+              first
+              label="Kilit ekranı bildirimlerini kontrol et"
+              opens={false}
+              onPress={() => void checkNotifications()}
+            />
+          ) : null}
+        </Group>
+      </>,
+    );
+  }
+
+  return page(
+    'list',
+    back,
+    <>
+      {title('Araçlarım')}
+      {waiting.length > 0 && (
+        <Text style={[own.text, { color: c.text }]}>
+          Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.
+        </Text>
+      )}
+      {waiting.map((t) => (
+        <Group
+          key={t.id}
+          title={`${date(t.startedAt)}, ${clock(t.startedAt)} · ${number(t.distanceKm, 1)} km`}
+        >
+          {all.map((v, i) => (
+            <Row
+              key={v.id}
+              first={i === 0}
+              label={v.name}
+              opens={false}
+              onPress={() => assignTrip(t.id, v.id)}
+            />
           ))}
-        {!move && removedCars().length > 0 && (
-          <View style={card}>
-            <Text style={title}>Kaldırılan araçlar</Text>
-            {removedCars().map((v) =>
-              button(v.name + ' · #' + v.id + ' geri getir', () => {
+          <Row
+            label="Başka araç, hesaba katma"
+            opens={false}
+            onPress={() => assignTrip(t.id, active, true)}
+          />
+        </Group>
+      ))}
+      {riding === 0 && (
+        <Text style={[own.text, { color: c.text }]}>Sürüş sürüyor. Park edince araç seç.</Text>
+      )}
+      <View style={own.cars}>
+        {all.map((v) => carRow(v.id, v.name, () => onCar({ id: v.id })))}
+        <Pressable
+          accessibilityRole="button"
+          onPress={add}
+          style={({ pressed }) => [own.add, { borderColor: c.line, opacity: pressed ? 0.55 : 1 }]}
+        >
+          <Text style={[s.label, { color: c.accent, fontWeight: '600' }]}>+ Araç ekle</Text>
+        </Pressable>
+      </View>
+      {(all.length > 1 || routes.length > 0) && (
+        <View style={[s.group, { backgroundColor: c.panel }]}>
+          <Row first label="Aracı otomatik tanı" onPress={() => showRecognition(true)} />
+        </View>
+      )}
+      {removed.length > 0 && (
+        <Group title="Kaldırılan araçlar">
+          {removed.map((v, i) => (
+            <Row
+              key={v.id}
+              first={i === 0}
+              label={v.name}
+              value="Geri getir"
+              opens={false}
+              onPress={() => {
                 restoreCar(v.id);
                 back();
-              }),
-            )}
-          </View>
-        )}
-        {!move && (
-          <View style={card}>
-            <Text style={title}>Bluetooth, USB ve CarPlay</Text>
-            <Text style={detail}>
-              {route
-                ? 'Ses çıkışı · ' + route.name
-                : 'Araç ses sistemini iPhone’da ses çıkışı olarak seç, sonra bağlantıyı yenile.'}
-            </Text>
-            <Text style={detail}>
-              Yalnızca eşleştirdiğin ses çıkışı sürüş başında tanınır. Birden çok araç varsa
-              tanınmayan sürüşler sen seçene kadar yakıt hesabına katılmaz.
-            </Text>
-            <Text style={detail}>
-              Eşleştirdiğin araç bağlantıda ve sürüş algılandığında otomatik seçilir. Arka plan
-              için takibi ve “Her Zaman” konum iznini aç.
-              {bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekle.' : ''} Sadece şarj eden
-              kablo tanınmaz.
-            </Text>
-            {route && (
-              <Text style={title}>
-                {routes.find((r) => r.uid === route.uid)
-                  ? 'Bağlı · ' + label(routes.find((r) => r.uid === route.uid)!.carId)
-                  : 'Eşleşme bekleniyor'}
-              </Text>
-            )}
-            {bridge &&
-              button('Kilit ekranı bildirimlerini kontrol et', async () => {
-                const current = await getPermissionsAsync();
-                const status =
-                  current.granted || !current.canAskAgain
-                    ? current
-                    : await requestPermissionsAsync();
-                Alert.alert(
-                  status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
-                  status.granted
-                    ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
-                    : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
-                );
-              })}
-            {button('Bağlantıyı yenile', refresh)}
-          </View>
-        )}
-        {!move && (
-          <Text style={detail}>
-            {bridge
-              ? 'Her araç için bir “Aracım” widget’ı ekleyebilirsin. Widget’ı düzenlerken hangi aracın gösterileceğini seç.'
-              : 'Widget, ana ekranda açık olan aracı gösterir.'}
-          </Text>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+              }}
+            />
+          ))}
+        </Group>
+      )}
+    </>,
   );
 }
+
+async function checkNotifications() {
+  const current = await getPermissionsAsync();
+  const status =
+    current.granted || !current.canAskAgain ? current : await requestPermissionsAsync();
+  Alert.alert(
+    status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
+    status.granted
+      ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
+      : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
+  );
+}
+
+const own = StyleSheet.create({
+  text: { fontSize: 15, lineHeight: 21 },
+  cars: { gap: 12 },
+  car: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 16,
+  },
+  thumbnail: { width: 116, height: 76 },
+  name: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  add: {
+    minHeight: 56,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photo: { width: '100%', height: 210 },
+  big: { fontSize: 26, lineHeight: 34, fontWeight: '700', textAlign: 'center' },
+  open: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  openText: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  dates: { paddingVertical: 4 },
+});
