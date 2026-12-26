@@ -64,6 +64,9 @@ const colors = [
   ['Yeşil', '#145646'],
   ['Mor', '#7927da'],
 ];
+// The opening measures the tank below this slot before the photo is ready.
+const plainPhoto = { width: '100%', aspectRatio: 1.5, maxHeight: 230 } as const;
+
 export function GarageImage({
   finish,
   savedCar = false,
@@ -164,7 +167,7 @@ export function GarageImage({
       />
     );
   if (image?.id !== id || image.color !== color)
-    return <ActivityIndicator style={{ height: road ? STANDING_HEIGHT : 160 }} />;
+    return <ActivityIndicator style={road ? { height: STANDING_HEIGHT } : plainPhoto} />;
   if (road)
     return (
       <StandingCar
@@ -182,7 +185,7 @@ export function GarageImage({
       accessibilityLabel={findCar(id)?.name}
       source={{ uri: image.uri }}
       resizeMode="contain"
-      style={{ width: '100%', aspectRatio: 1.5, maxHeight: 230 }}
+      style={plainPhoto}
       onError={() => fail(true)}
     />
   );
