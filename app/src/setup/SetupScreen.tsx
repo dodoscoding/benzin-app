@@ -1,0 +1,380 @@
+import {
+  type ComponentRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Animated,
+  FlatList,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { addCar, saveCarAndLevel } from '../db/history';
+import { fleet, removedCars, restoreCar } from '../db/fleet';
+import { saveFinish, storePhoto } from '../garage/GarageScreen';
+import { CAR_MESSAGES, typedCar } from '../screens/carFields';
+import { useColors } from '../screens/colors';
+import { useReducedMotion } from '../screens/useReducedMotion';
+import { enginesOf, pictureFor, sameCar, type Engine } from './carFinder';
+import { EngineChoices, EngineRow, filtered, type Filters } from './EngineStep';
+import { LastStep } from './LastStep';
+import { LookStep } from './LookStep';
+import { ModelStep } from './ModelStep';
+import {
+  answers,
+  emptySetup,
+  rangeKm,
+  readyToSave,
+  setupReducer,
+  type Action,
+  type Setup,
+} from './setup';
+import { Stage } from './Stage';
+import { Link } from './ui';
+import { YearStep } from './YearStep';
+
+const STEPS = [1, 2, 3, 4, 5];
+
+/** Where the tank size and the consumption on the last step came from. */
+function fuelNote({ manual, engine, model = '' }: Setup) {
+  if (manual) return 'Ruhsatta veya araç kitapçığında yazar.';
+  if (engine === 'none') return 'Bu modelin yakıt bilgisi listede yok. İkisini elle gir.';
+  if (engine === 'unknown')
+    return 'Modelin tipik değerleri, tahmini. Uygulama gerçek tüketimini sürdükçe öğrenir.';
+  const same = sameCar(model);
+  return same ? `${same} verisinden dolduruldu.` : 'Listeden dolduruldu, değiştirebilirsin.';
+}
+
+/** The first car, and every car added later: one question per screen. */
+export function SetupScreen({
+  onSaved,
+  onExit,
+  onTyped,
+  adding = false,
+  covered = false,
+}: {
+  adding?: boolean;
+  /** Something still lies over the screen. */
+  covered?: boolean;
+  /** `restored` says that a removed car was brought back instead of a new one saved. */
+  onSaved: (restored?: boolean) => void;
+  /** Leaves setup from its first step. Without it there is nowhere to go back to. */
+  onExit?: () => void;
+  /** Says whether something was typed or chosen, which a tap on the widget must not lose. */
+  onTyped?: (typed: boolean) => void;
+}) {
+  const c = useColors();
+  const reduced = useReducedMotion();
+  const [state, dispatch] = useReducer(setupReducer, emptySetup);
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState('');
+  const [owner] = useState(() => fleet().active);
+  const { step, manual, model, year, engine, older, color, level } = state;
+  const fields = answers(state);
+
+  const picture = useMemo(
+    () =>
+      !manual && model && year
+        ? pictureFor(model, year, typeof engine === 'object' ? engine.label : undefined)
+        : {},
+    [manual, model, year, engine],
+  );
+  const photo = picture.use ?? (older ? picture.older?.id : undefined);
+  const finish = photo ? { id: photo, color } : undefined;
+  const [failedPhoto, setFailedPhoto] = useState<string>();
+
+  const engines = useMemo(
+    () => (step === 3 && model && year ? enginesOf(model, year) : []),
+    [step, model, year],
+  );
+  // The filters belong to the list they were set on.
+  const list = model + ' ' + year;
+  const [chosenFilters, setChosenFilters] = useState<{ list: string; filters: Filters }>();
+  const filters = chosenFilters?.list === list ? chosenFilters.filters : [];
+  const shown = filtered(engines, filters);
+
+  useEffect(() => () => onTyped?.(false), [onTyped]);
+  const title = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    // VoiceOver reads each step from its title, also once the cover is gone.
+    if (!covered && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
+  }, [covered, step]);
+  const page = useRef<FlatList<Engine>>(null);
+  const [entry] = useState(() => new Animated.Value(1));
+  const previous = useRef(step);
+  useLayoutEffect(() => {
+    if (previous.current === step) return;
+    previous.current = step;
+    page.current?.scrollToOffset({ offset: 0, animated: false });
+    if (reduced !== false) return;
+    entry.setValue(0);
+    const slide = Animated.timing(entry, { toValue: 1, duration: 250, useNativeDriver: true });
+    slide.start();
+    return () => {
+      slide.stop();
+      entry.setValue(1);
+    };
+  }, [step, entry, reduced]);
+  const entering = {
+    opacity: entry,
+    transform: [{ translateX: entry.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
+  };
+
+  const act = (action: Action) => {
+    onTyped?.(true);
+    setError('');
+    dispatch(action);
+  };
+
+  function save(confirmed: boolean) {
+    // The question about unusual values outlives the screen, and a widget may have opened another car.
+    if (!adding && fleet().active !== owner)
+      return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+    try {
+      const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
+      if (problem === 'unusualValues') {
+        Alert.alert(
+          'Değerler alışılmadık',
+          `Depo ${fields.tank} L, tüketim ${fields.average} L/100 km. Doğru mu?`,
+          [
+            { text: 'Düzelt', style: 'cancel' },
+            { text: 'Doğru, kaydet', onPress: () => save(true) },
+          ],
+        );
+      } else if (problem === 'levelNotSaved') {
+        setError('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.');
+      } else if (problem) setError(CAR_MESSAGES[problem]);
+      else {
+        try {
+          saveFinish(finish);
+          if (finish) storePhoto(finish);
+        } catch {
+          Alert.alert(
+            'Araç kaydedildi',
+            'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
+          );
+        }
+        onSaved();
+      }
+    } catch (e) {
+      console.error('Car not saved', e);
+      setError('Kaydedilemedi. Tekrar dene.');
+    }
+  }
+
+  const car = `${model}, ${year}`;
+  const [heading, lead] = {
+    1: ['Aracın hangisi?', 'Depo ve tüketimi biz dolduracağız.'],
+    2: ['Kaç model?', model],
+    3: ['Motoru hangisi?', car],
+    4: [photo ? 'Hangi renk?' : 'Aracın böyle görünecek', car],
+    5: manual
+      ? ['Aracını anlat', 'Dört bilgi yeter.']
+      : [
+          'Son bir bakış',
+          engine === 'none'
+            ? 'Yakıt bilgisini gir, gerisi hazır.'
+            : 'Hepsi hazır, istersen değiştir.',
+        ],
+  }[step];
+  const back = step > 1 ? () => act({ type: 'back' }) : onExit;
+
+  const header = (
+    <View style={{ gap: 14, paddingBottom: 14 }}>
+      <View>
+        <Text ref={title} accessibilityRole="header" style={[s.title, { color: c.text }]}>
+          {heading}
+        </Text>
+        <Text style={[s.lead, { color: c.muted }]}>{lead}</Text>
+      </View>
+      {step > 1 && (
+        <Stage
+          size={step === 4 ? 'large' : step === 5 ? 'low' : 'small'}
+          finish={finish}
+          bodyType={fields.bodyType}
+          name={model ?? 'Araç'}
+          onFailed={() => setFailedPhoto(photo)}
+        />
+      )}
+      <Animated.View style={[{ gap: 14 }, entering]}>
+        {step === 1 && (
+          <>
+            {!onExit &&
+              removedCars().map((vehicle) => (
+                <Link
+                  key={vehicle.id}
+                  label={`${vehicle.name} · #${vehicle.id} aracını geri getir`}
+                  onPress={() => {
+                    restoreCar(vehicle.id);
+                    onSaved(true);
+                  }}
+                />
+              ))}
+            <ModelStep
+              query={query}
+              onQuery={(text) => {
+                onTyped?.(true);
+                setQuery(text);
+              }}
+              onModel={(chosen) => act({ type: 'model', model: chosen })}
+              onManual={() => act({ type: 'manual' })}
+            />
+          </>
+        )}
+        {step === 2 && model && (
+          <YearStep model={model} year={year} onYear={(y) => act({ type: 'year', year: y })} />
+        )}
+        {step === 3 && (
+          <EngineChoices
+            count={engines.length}
+            filters={filters}
+            onFilters={(next) => setChosenFilters({ list, filters: next })}
+            onUnknown={() => act({ type: 'engine', engine: 'unknown' })}
+          />
+        )}
+        {step === 4 && model && year && (
+          <LookStep
+            name={model}
+            year={year}
+            picture={picture}
+            older={older}
+            color={color}
+            bodyType={fields.bodyType}
+            photo={photo}
+            drawn={!photo || failedPhoto === photo}
+            onColour={(chosen) => act({ type: 'colour', color: chosen })}
+            onOlder={(use) => act({ type: 'older', use })}
+            onBody={(bodyType) => act({ type: 'body', bodyType })}
+          />
+        )}
+        {step === 5 && (
+          <LastStep
+            manual={manual}
+            fields={fields}
+            note={fuelNote(state)}
+            level={level}
+            km={rangeKm(state)}
+            onText={(field, text) => act({ type: field, text })}
+            onBody={(bodyType) => act({ type: 'body', bodyType })}
+            onLevel={(chosen) => act({ type: 'level', level: chosen })}
+          />
+        )}
+      </Animated.View>
+    </View>
+  );
+
+  const ready = readyToSave(state);
+  const button = (label: string, onPress: () => void, enabled = true) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !enabled }}
+      disabled={!enabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.button,
+        { backgroundColor: enabled ? c.accent : c.panel, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Text style={[s.buttonText, { color: enabled ? c.onAccent : c.muted }]}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
+      <StatusBar style="auto" />
+      <View style={s.top}>
+        <View style={s.side}>
+          {back && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={step > 1 ? 'Geri' : 'Vazgeç'}
+              onPress={back}
+              style={s.back}
+            >
+              <Text maxFontSizeMultiplier={1.4} style={[s.arrow, { color: c.text }]}>
+                ‹
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Adım ${step} / ${STEPS.length}`}
+          style={s.bar}
+        >
+          {STEPS.map((n) => (
+            <View key={n} style={[s.part, { backgroundColor: n <= step ? c.text : c.line }]} />
+          ))}
+        </View>
+        <View style={s.side} />
+      </View>
+      <FlatList
+        ref={page}
+        data={shown}
+        keyExtractor={(item) => JSON.stringify(item)}
+        ListHeaderComponent={header}
+        ListFooterComponent={
+          step === 3 && !shown.length ? (
+            <Text style={{ color: c.muted }}>Bu seçimle motor kalmadı.</Text>
+          ) : undefined
+        }
+        renderItem={({ item, index }) => (
+          <EngineRow
+            engine={item}
+            first={index === 0}
+            last={index === shown.length - 1}
+            onPress={() => act({ type: 'engine', engine: item })}
+          />
+        )}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={s.page}
+      />
+      {(step === 4 || step === 5) && (
+        <View style={s.foot}>
+          {!!error && (
+            <Text accessibilityRole="alert" style={{ color: c.amber }}>
+              {error}
+            </Text>
+          )}
+          {step === 4
+            ? button('Devam', () => act({ type: 'next' }))
+            : button('Aracımı kaydet', () => save(false), ready)}
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, minHeight: 48 },
+  side: { width: 44 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  arrow: { fontSize: 32, lineHeight: 36 },
+  bar: { flex: 1, flexDirection: 'row', gap: 5, marginHorizontal: 6, paddingVertical: 8 },
+  part: { flex: 1, height: 5, borderRadius: 3 },
+  page: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 20 },
+  title: { fontSize: 29, fontWeight: '700', letterSpacing: -0.6 },
+  lead: { marginTop: 6, fontSize: 16 },
+  foot: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 8, gap: 8 },
+  button: {
+    minHeight: 52,
+    borderRadius: 26,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+});

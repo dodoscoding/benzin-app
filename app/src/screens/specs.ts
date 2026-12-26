@@ -85,3 +85,9 @@ export function queryFor(name: string, year?: number) {
     .filter(Boolean)
     .join(' ');
 }
+
+/** The whole list, for the models that only it knows. */
+export function allSpecs(): Spec[] {
+  index ??= buildIndex();
+  return index;
+}

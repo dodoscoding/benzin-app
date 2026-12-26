@@ -12,6 +12,7 @@
     "stations": "node scripts/stations.mjs",
     "widget-cars": "node scripts/widget-cars.mjs",
     "scenes": "node scripts/scenes/draw.mjs",
+    "setup-tiles": "node scripts/setup-tiles.mjs",
     "prototype": "python3 -m http.server 4187 --bind 127.0.0.1 --directory prototype"
   },
   "dependencies": {

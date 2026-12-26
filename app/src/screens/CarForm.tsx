@@ -1,11 +1,10 @@
-import { fleet, removedCars, restoreCar } from '../db/fleet';
+import { fleet } from '../db/fleet';
 import { Garage, GarageImage, savedFinish, saveFinish } from '../garage/GarageScreen';
 import { autoPhoto } from '../garage/autoPhoto';
 import { photoFor, photoWhileTyping } from '../garage/formPhoto';
 import { findCar } from '../garage/garage';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  AccessibilityInfo,
   Alert,
   KeyboardAvoidingView,
   Pressable,
@@ -17,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { addCar, readHistory, saveCarAndLevel } from '../db/history';
+import { readHistory, saveCarAndLevel } from '../db/history';
 import type { BodyType } from '../db/rules';
 
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
@@ -39,21 +38,15 @@ const BODY_TYPES: [BodyType, string][] = [
   ['suv', 'SUV'],
 ];
 
-/** Saves or changes the car. An omitted level keeps the current estimate. */
+/** Changes the saved car. An omitted level keeps the current estimate. */
 export function CarForm({
   onSaved,
   onExit,
   onRemoved,
   onTyped,
-  adding = false,
-  covered = false,
 }: {
-  adding?: boolean;
-  /** Something still lies over the form. */
-  covered?: boolean;
-  /** `restored` says that a removed car was brought back instead of a new one saved. */
-  onSaved: (restored?: boolean) => void;
-  onExit?: () => void;
+  onSaved: () => void;
+  onExit: () => void;
   /** Offers to remove the car, and is called once it is gone. */
   onRemoved?: () => void;
   /** Says whether the form holds something typed or chosen, which a tap on the widget must not lose. */
@@ -65,22 +58,14 @@ export function CarForm({
 
   const [modelHint, setModelHint] = useState('');
   const [garage, openGarage] = useState(false);
-  const [finish, select] = useState(() => (!adding && readHistory() ? savedFinish() : undefined));
+  const [finish, select] = useState(() => (readHistory() ? savedFinish() : undefined));
   /** The picture that was saved or picked. One that only follows the typed name gives way to it. */
   const [chosen, setChosen] = useState(finish);
-  const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
+  const [fields, setFields] = useState(() => carFields(readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
   const [owner] = useState(() => fleet().active);
   const [error, setError] = useState('');
   useEffect(() => () => onTyped?.(false), [onTyped]);
-  const title = useRef<ComponentRef<typeof Text>>(null);
-  const wasCovered = useRef(covered);
-  useEffect(() => {
-    // VoiceOver found nothing to read under the cover, so it is told where the form starts.
-    if (wasCovered.current && !covered && title.current)
-      AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
-    wasCovered.current = covered;
-  }, [covered]);
   const change = (changed: Partial<CarFields>) => {
     onTyped?.(true);
     setFields({ ...fields, ...changed });
@@ -93,10 +78,9 @@ export function CarForm({
   }
   function save(confirmed: boolean) {
     // The question about unusual values outlives the form, and a widget may have opened another car.
-    if (!adding && fleet().active !== owner)
-      return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+    if (fleet().active !== owner) return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
     try {
-      const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
+      const problem = saveCarAndLevel(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
         Alert.alert(
           'Değerler alışılmadık',
@@ -188,30 +172,12 @@ export function CarForm({
       <StatusBar style="auto" />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-          <Text ref={title} accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            {onExit && !adding ? 'Araç bilgileri' : 'Aracını ekle'}
+          <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
+            Araç bilgileri
           </Text>
           <Text style={{ color: c.muted, lineHeight: 21 }}>
-            {onExit && !adding
-              ? 'Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.'
-              : 'Aracına bir isim ver. Depo ve tüketim bilgilerini modelden otomatik doldurabilirsin.'}
+            Değişiklikler mevcut aracına uygulanır. Geçmiş kayıtların korunur.
           </Text>
-          {!onExit &&
-            removedCars().map((vehicle) => (
-              <Pressable
-                key={vehicle.id}
-                accessibilityRole="button"
-                style={{ paddingVertical: 12 }}
-                onPress={() => {
-                  restoreCar(vehicle.id);
-                  onSaved(true);
-                }}
-              >
-                <Text style={{ color: c.accent }}>
-                  {vehicle.name} · #{vehicle.id} aracını geri getir
-                </Text>
-              </Pressable>
-            ))}
           {finish && <GarageImage finish={finish} />}
           <Pressable
             accessibilityRole="button"
@@ -245,7 +211,13 @@ export function CarForm({
                       marginBottom: 8,
                     }}
                   >
-                    <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>
+                    <Text
+                      style={{
+                        color: c.accent,
+                        fontWeight: '600',
+                        fontSize: 16,
+                      }}
+                    >
                       Yakıt bilgilerini otomatik doldur ›
                     </Text>
                     <Text style={{ color: c.muted, marginTop: 6 }}>
@@ -274,7 +246,14 @@ export function CarForm({
                   change({ [key]: text });
                 }}
                 keyboardType={keyboard}
-                style={[s.input, { backgroundColor: c.panel, color: c.text, borderColor: c.muted }]}
+                style={[
+                  s.input,
+                  {
+                    backgroundColor: c.panel,
+                    color: c.text,
+                    borderColor: c.muted,
+                  },
+                ]}
               />
             </View>
           ))}
@@ -296,11 +275,9 @@ export function CarForm({
               })}
             </View>
           )}
-          {onExit && !adding && (
-            <Text style={{ color: c.muted }}>
-              Yeni seviye seçersen yakıt tahmini bu değerden devam eder.
-            </Text>
-          )}
+          <Text style={{ color: c.muted }}>
+            Yeni seviye seçersen yakıt tahmini bu değerden devam eder.
+          </Text>
           <LevelGauge
             level={level}
             onChange={(chosen) => {
@@ -324,19 +301,15 @@ export function CarForm({
             }}
             onPress={() => save(false)}
           >
-            <Text style={{ color: c.onAccent, fontWeight: '600', fontSize: 16 }}>
-              {onExit ? 'Kaydet' : 'Aracımı kaydet'}
-            </Text>
+            <Text style={{ color: c.onAccent, fontWeight: '600', fontSize: 16 }}>Kaydet</Text>
           </Pressable>
-          {onExit && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onExit}
-              style={{ alignItems: 'center', minHeight: 44 }}
-            >
-              <Text style={{ color: c.accent }}>Vazgeç</Text>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={onExit}
+            style={{ alignItems: 'center', minHeight: 44 }}
+          >
+            <Text style={{ color: c.accent }}>Vazgeç</Text>
+          </Pressable>
           {onRemoved && (
             <Pressable
               accessibilityRole="button"

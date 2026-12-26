@@ -234,7 +234,11 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
 type Props = Entries & {
   name: string;
   /** Given the road it stands on, and how to say that it faces the other way. */
-  garageImage?: (road: Road | undefined, onMirrored: (mirrored: boolean) => void) => ReactNode;
+  garageImage?: (
+    road: Road | undefined,
+    onMirrored: (mirrored: boolean) => void,
+    onFailed: () => void,
+  ) => ReactNode;
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -294,6 +298,9 @@ export function MainScreen({
   const { width } = useWindowDimensions();
   const [scene, setScene] = useState(savedScene);
   const [mirrored, setMirrored] = useState(false);
+  // Set when the saved photo can't be loaded. The drawing takes its place until the next time.
+  const [noPhoto, setNoPhoto] = useState(false);
+  const photo = noPhoto ? undefined : garageImage;
   const [choosing, setChoosing] = useState(false);
   const road = scene === 'plain' ? undefined : scene;
   // The colours of what stands on the road; everything below it keeps the theme's own.
@@ -316,6 +323,7 @@ export function MainScreen({
     if (previous.current === activeId) return;
     previous.current = activeId;
     expand(false);
+    setNoPhoto(false);
     if (reduced !== false) return;
     progress.setValue(0);
     const transition = Animated.timing(progress, {
@@ -355,14 +363,14 @@ export function MainScreen({
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
-      <View style={[s.top, road && { paddingBottom: garageImage ? 38 : 22 }]}>
+      <View style={[s.top, road && { paddingBottom: photo ? 38 : 22 }]}>
         {road && (
           <SceneBackground
             scene={road}
             width={width}
-            wheels={garageImage ? 70 : 94}
-            side={!garageImage}
-            mirrored={!!garageImage && mirrored}
+            wheels={photo ? 70 : 94}
+            side={!photo}
+            mirrored={!!photo && mirrored}
           />
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -481,14 +489,14 @@ export function MainScreen({
         <View>
           <Animated.View
             style={{
-              marginHorizontal: road && garageImage ? -22 : 0,
+              marginHorizontal: road && photo ? -22 : 0,
               opacity: progress,
               transform: [
                 { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
               ],
             }}
           >
-            {garageImage?.(road, setMirrored) ?? (
+            {photo?.(road, setMirrored, () => setNoPhoto(true)) ?? (
               <CarSlides image={image} reduced={reduced} road={road} />
             )}
           </Animated.View>
@@ -503,7 +511,7 @@ export function MainScreen({
           style={({ pressed }) => [
             s.pill,
             s.theme,
-            { bottom: road ? 33 : garageImage ? 26 : 0 },
+            { bottom: road ? 33 : photo ? 26 : 0 },
             { backgroundColor: top.pill, opacity: pressed ? 0.6 : 1 },
           ]}
         >
@@ -519,8 +527,8 @@ export function MainScreen({
               height: StyleSheet.hairlineWidth,
               backgroundColor: c.line,
               opacity: 0.85,
-              marginTop: garageImage ? -20 : 4,
-              marginBottom: garageImage ? 20 : 12,
+              marginTop: photo ? -20 : 4,
+              marginBottom: photo ? 20 : 12,
             }}
           />
         )}
@@ -610,7 +618,13 @@ export function MainScreen({
           </Pressable>
         </View>
         <EntryButtons low={low} onFill={onFill} onReading={onReading} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+          }}
+        >
           {onRecords && (
             <Pressable accessibilityRole="button" onPress={onRecords} style={s.all}>
               <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>

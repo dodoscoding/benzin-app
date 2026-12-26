@@ -8,7 +8,10 @@ const LABEL = 'Yakıt seviyesi';
 export function LevelGauge({
   level,
   onChange,
+  ground,
 }: {
+  /** The buttons' colour, where the gauge stands on a panel. */
+  ground?: string;
   level: number | null;
   onChange: (level: number | null) => void;
 }) {
@@ -25,7 +28,10 @@ export function LevelGauge({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => press(stepLevel(level, step))}
-      style={({ pressed }) => [s.button, { backgroundColor: c.panel, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [
+        s.button,
+        { backgroundColor: ground ?? c.panel, opacity: pressed ? 0.6 : 1 },
+      ]}
     >
       <Text style={[s.sign, { color: c.text }]}>{sign}</Text>
     </Pressable>

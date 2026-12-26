@@ -33,7 +33,10 @@ const images = {
 
 type OpenEntry =
   | { kind: 'reading' }
-  | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
+  | {
+      kind: 'fill';
+      answers?: { question: StationQuestion; full: boolean | null };
+    };
 
 /**
  * A tapped notification or widget, which shows the main screen. Without a question for the widget,
@@ -112,7 +115,11 @@ export function CarScreens({
   if (tap !== handledTap) {
     setHandledTap(tap);
     if (tap) setPage('main');
-    if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
+    if (tap?.question)
+      setEntry({
+        kind: 'fill',
+        answers: { question: tap.question, full: null },
+      });
   }
   useEffect(() => {
     if (connected && !entry) onSwitch?.(connected);
@@ -138,9 +145,7 @@ export function CarScreens({
           onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
         />
       )}
-      {activeId !== undefined && (
-        <PapersCard carId={activeId} onOpen={() => setPage('papers')} />
-      )}
+      {activeId !== undefined && <PapersCard carId={activeId} onOpen={() => setPage('papers')} />}
     </>
   );
   const screens = (
@@ -174,7 +179,7 @@ export function CarScreens({
           name={name}
           garageImage={
             finish &&
-            ((road, onMirrored) => (
+            ((road, onMirrored, onFailed) => (
               <GarageImage
                 key={activeId}
                 finish={finish}
@@ -182,6 +187,8 @@ export function CarScreens({
                 opening={!!opening && !!onOpened}
                 road={road}
                 onMirrored={onMirrored}
+                fallback={null}
+                onFailed={onFailed}
               />
             ))
           }

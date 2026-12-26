@@ -1,0 +1,50 @@
+# First setup redesign
+
+Status: in progress. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
+
+## Goal
+
+The driver finds their car once, checks it and saves it. Everything that can be looked up is filled in. The saved car then appears on the main screen with the right photo, without a loading step.
+
+## Where it applies
+
+The first car, and every car added later ("Araç ekle"). The page for editing a saved car stays as it is, apart from the colour picker. The order after saving doesn't change: the tutorial for a first car, the location explanation if needed, then the main screen.
+
+## The five steps
+
+One question per screen, with a back arrow and a five-part progress bar. From step 2 on the car stands on its stage: a band as wide as the screen, tinted with the car's colour, with the floor under its wheels.
+
+| Step | Title | What it asks |
+| --- | --- | --- |
+| 1 | Aracın hangisi? | Search by make and model. While the search is empty, six cars that are common in Cyprus are shown as pictures. "Aracımı bulamadım" is always there. |
+| 2 | Kaç model? | The year, newest first. |
+| 3 | Motoru hangisi? | The engine. First comes "Motorumu bilmiyorum". With more than six engines there are filters: Benzin or Dizel, Manuel or Otomatik. Skipped when there is no fuel data for that model and year. |
+| 4 | Hangi renk? | Seven colours and "Başka ton". With a drawing instead of a photo the title is "Aracın böyle görünecek" and the body type is asked. |
+| 5 | Son bir bakış | Name, tank size, consumption and fuel level. All but the level are filled in. The level can be skipped. Once it is set, the range is shown at once. |
+
+- "Aracımı bulamadım" goes straight to step 5, titled "Aracını anlat", which then also asks the body type. Back leads to step 1.
+- Back never loses an answer. Choosing another model clears the year, engine and fuel values. Choosing another year clears the engine and fuel values. A name the driver typed is always kept.
+- A driver who removed every car still finds "aracını geri getir" on step 1.
+
+## Finding a car
+
+- A search result is a model, such as "Volkswagen Golf", not a trim or an engine.
+- Fully electric cars are not offered, because the app only estimates fuel.
+- A car sold under a Japanese name uses the fuel data of the same car's other name: Vitz is Yaris, March is Micra, Demio is Mazda 2, Fit is Jazz, Vezel is HR-V. The result says so, and either name finds it. This is a stopgap until there is real data for these models.
+- "Motorumu bilmiyorum" fills in the median tank size and the median consumption of the model's engines in that year, and says that they are an estimate.
+- Engines that would read the same are listed once.
+
+## The right photo
+
+- A photo is used by itself only when its year is at most 3 years from the car's year. Among several photos of a model, the nearest year wins. The chosen engine's own label can point to a nearer one, such as the E90.
+- Otherwise the drawing for the body type is shown, with "<year> modelinin fotoğrafını kullan". That can be undone with "Çizime dön".
+- The painted photo is stored when the car is saved, so the main screen shows it at once.
+- When a photo can't be loaded, the drawing takes its place in setup and on the main screen, and the photo is tried again the next time.
+- Searching never requests a photo. The six pictures on step 1 are part of the app.
+
+## Colour picker
+
+- It replaces the HEX field, also in the garage. Saved colours keep working.
+- From top to bottom: the car, then a swatch beside a square for saturation and brightness, then a hue slider. "Vazgeç" restores the earlier colour.
+- The swatch follows the finger. The car is painted when the finger lifts, because painting takes the JS thread. The earlier picture stays until the new one is ready.
+- The square and the slider can both be adjusted with VoiceOver.
