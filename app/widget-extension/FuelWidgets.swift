@@ -289,6 +289,31 @@ struct FuelView: View {
 struct LockFuelView: View {
   @Environment(\.widgetFamily) var family
   let entry: Entry
+  private var symbol: String { entry.low ? "exclamationmark.triangle.fill" : "fuelpump.fill" }
+  /// An arc of the round widget's ring, which is open at the bottom: `length` of the circle, from the lower left.
+  private func arc(_ length: Double) -> some Shape {
+    Circle().trim(from:0,to:length).rotation(.degrees(135))
+  }
+  @ViewBuilder private var circular: some View {
+    if let level = entry.fraction {
+      let line = StrokeStyle(lineWidth:6,lineCap:.round)
+      ZStack {
+        arc(0.75).stroke(Color.primary.opacity(0.3),style:line).padding(3)
+        // A round cap would draw a dot for an empty tank.
+        if level > 0 { arc(0.75 * min(1,level)).stroke(Color.primary,style:line).padding(3).widgetAccentable() }
+        Text(entry.percent).font(.system(size:18,weight:.bold)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal,9)
+        Image(systemName:symbol).font(.system(size:11))
+          .frame(maxHeight:.infinity,alignment:.bottom).padding(.bottom,2)
+      }
+    } else {
+      VStack(spacing:2) {
+        Image(systemName:"fuelpump.fill").font(.title3)
+        // Only an unknown level: without a car or its content there is nothing to ask about.
+        if entry.range == "Seviye gir" { Text("?").font(.headline) }
+      }
+    }
+  }
   private var rectangular: some View {
     VStack(alignment:.leading,spacing:1) {
       if entry.showsName {
@@ -314,15 +339,8 @@ struct LockFuelView: View {
   }
   var body: some View {
     Group {
-      if family == .accessoryCircular {
-        Gauge(value: entry.fraction ?? 0) {
-          Image(systemName:"fuelpump.fill")
-        } currentValueLabel: {
-          Text(entry.percent.isEmpty ? "–" : entry.percent).font(.caption.bold())
-        }.gaugeStyle(.accessoryCircular)
-      } else {
-        rectangular
-      }
+      if family == .accessoryCircular { circular }
+      else { rectangular }
     }.privacySensitive()
   }
 }
