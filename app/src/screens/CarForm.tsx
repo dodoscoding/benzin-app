@@ -47,7 +47,8 @@ export function CarForm({
   adding = false,
 }: {
   adding?: boolean;
-  onSaved: () => void;
+  /** `restored` says that a removed car was brought back instead of a new one saved. */
+  onSaved: (restored?: boolean) => void;
   onExit?: () => void;
   /** Offers to remove the car, and is called once it is gone. */
   onRemoved?: () => void;
@@ -191,7 +192,7 @@ export function CarForm({
                 style={{ paddingVertical: 12 }}
                 onPress={() => {
                   restoreCar(vehicle.id);
-                  onSaved();
+                  onSaved(true);
                 }}
               >
                 <Text style={{ color: c.accent }}>

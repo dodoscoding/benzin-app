@@ -1,42 +1,105 @@
+import type { SavedCar } from '../db/rules';
 import { rangeDisplay } from './main';
+import { isMirrored, type Stance } from './stance';
 
-/** The example car of the tutorial. None of it is ever saved. */
-export const EXAMPLE = { tankLitres: 50, per100Km: 7.2 };
+/** The fuel in the tutorial is made up, as a share of the driver's own tank. Nothing is saved. */
+const START = 0.5;
 
-/** Width over height of cars/sedan.png, which is 1036 × 320. */
-export const SEDAN_ASPECT = 1036 / 320;
-
-// Page 1 starts with 34 litres, and the whole road is 180 km long.
-const DRIVE_LITRES = 34;
-const DRIVE_KM = 180;
-
-/** The distance driven and the range left, with the car this far along the road, from 0 to 1. */
-export function drivenTo(position: number) {
-  const distance = Math.round(position * DRIVE_KM);
-  const range = (DRIVE_LITRES / EXAMPLE.per100Km) * 100 - distance;
-  return { distance, km: rangeDisplay(range).km };
+export function exampleFuel(
+  { tankLitres, averageConsumption }: Pick<SavedCar, 'tankLitres' | 'averageConsumption'>,
+  share: number,
+) {
+  const full = share >= 1;
+  const litres = share * tankLitres;
+  return {
+    full,
+    litres,
+    ...rangeDisplay((litres / averageConsumption) * 100),
+    level: full ? 'Seviye kesin' : 'Seviye tahmini',
+  };
 }
 
-/** The car's width, and how far it can be dragged, on a road this wide. It moves with the finger. */
-export function driveTravel(road: number) {
-  const car = Math.min(236, Math.round(road * 0.6));
-  return { car, travel: road - car - 44 };
+export const STATION = 0.25;
+
+// Ten steps of 0.1 add up to just under 1.
+const snapped = (value: number) => (value > 0.985 ? 1 : value);
+
+/** Where the car is, from 0 to 1. It never goes back, as driving back gives no fuel back. */
+export function driveTo(at: number, to: number) {
+  return snapped(Math.min(1, Math.max(at, to)));
 }
 
-/** Where the car is after a drag of `dx` points from `start`. */
-export function drivePosition(start: number, dx: number, travel: number) {
-  return Math.min(1, Math.max(0, start + dx / travel));
+/** The fuel left with the car this far along the road. */
+export function driveShare(at: number) {
+  return START - (START - STATION) * at;
 }
 
-/** The distance of the trip that letting go here records, or null when it records none. */
-export function savedTrip(position: number, last: number | null) {
-  const { distance } = drivenTo(position);
-  return distance < 5 || distance === last ? null : distance;
+const FILL_PER_SECOND = 0.3;
+
+/** The tank after holding the pump for `ms`. It stops by itself at full. */
+export function filledShare(from: number, ms: number) {
+  return snapped(Math.min(1, from + (ms / 1000) * FILL_PER_SECOND));
 }
 
-/** One tick for every 10 km the shown range dropped. */
-export function ticksBetween(before: number, after: number) {
-  return Math.max(0, Math.round((before - after) / 10));
+/** VoiceOver gets a set amount from one activation, without holding. */
+export function pumpedByVoice(share: number) {
+  return Math.min(1, share + 0.25);
+}
+
+// The allowance keeps a level that lands on a tick from missing it by a rounding error.
+const whole = (value: number) => Math.floor(value + 1e-9);
+
+/** Ticks while driving, counted by the way, so that every car gets the same 18. */
+export function driveTicks(before: number, after: number) {
+  return whole(after * 18) - whole(before * 18);
+}
+
+export type FillTick = 'light' | 'medium' | 'strong' | 'full';
+
+/** The haptics for filling from one share of the tank to another: one every twentieth. */
+export function fillTicks(before: number, after: number) {
+  const ticks: FillTick[] = [];
+  for (let i = whole(before * 20) + 1; i <= whole(after * 20); i++) {
+    ticks.push(i === 20 ? 'full' : i < 10 ? 'light' : i < 15 ? 'medium' : 'strong');
+  }
+  return ticks;
+}
+
+/** "Sonraki" waits for the station in step 1 and for a full tank in step 2. */
+export function stepDone(step: number, at: number, share: number) {
+  return step === 0 ? at >= 1 : step === 1 ? share >= 1 : true;
+}
+
+// How far above the scene's lower edge the wheels stand.
+const WHEELS_UP = 26;
+
+/**
+ * Where the car stands on a road scene of this size: its picture's size and top, and its left edge
+ * at the start and at the station. `photoWheels` is how far down a photo its wheels are; the drawn
+ * cars stand at the bottom of their pictures.
+ */
+export function roadCar(
+  scene: { width: number; height: number },
+  aspect: number,
+  photoWheels?: number,
+) {
+  const photo = photoWheels !== undefined;
+  // A photo has a margin around the car, so it gets more room.
+  const width = Math.min(scene.width * (photo ? 0.62 : 0.5), (scene.height * 0.62) / aspect);
+  const height = width * aspect;
+  const start = photo ? 8 : 20;
+  return {
+    width,
+    height,
+    top: scene.height - WHEELS_UP - (photoWheels ?? 1) * height,
+    start,
+    stop: Math.max(start, Math.min(scene.width * 0.4, scene.width - width - 8)),
+  };
+}
+
+/** The car drives to the right. The drawings look left, and so do most photos. */
+export function turnedOnRoad(stance?: Stance) {
+  return !stance || !isMirrored(stance);
 }
 
 // iOS drops haptics that follow each other too closely.

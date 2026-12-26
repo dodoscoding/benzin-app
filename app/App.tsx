@@ -25,9 +25,16 @@ import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
 import { Intro } from './src/screens/Intro';
 import { LocationIntro } from './src/screens/LocationIntro';
-import { afterWidgetTap, openingPage, pageAfterTutorial, type Page } from './src/screens/pages';
+import {
+  afterWidgetTap,
+  openingPage,
+  pageAfterFirstCar,
+  pageAfterTutorial,
+  type Page,
+} from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
 import { RecordsScreen } from './src/screens/RecordsScreen';
+import { Tutorial } from './src/screens/Tutorial';
 import {
   forceMoving,
   locationNeverAsked,
@@ -62,7 +69,7 @@ export default function App() {
 
 function Dashboard() {
   const [page, setPage] = useState<Page>(() => openingPage(garage));
-  // The tutorial as opened from the main screen, not on the way to the first car.
+  // The tutorial as opened from the main screen, not after the first car.
   const [reopened, setReopened] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const typed = useRef(false);
@@ -165,15 +172,25 @@ function Dashboard() {
     startTrackingIfAllowed()
       .then(readStatus)
       .catch((e) => console.error('Tracking not started', e));
-  /** The first car: location is explained before iOS may ask for it. */
-  const firstCarSaved = () => {
-    void startIfAllowed();
+  /** The location is explained before iOS may ask for it. */
+  const toLocationStep = () => {
     needsLocationIntro()
       .then((needed) => setPage(needed ? 'locationIntro' : 'car'))
       .catch((e) => {
         console.error('Location access not read', e);
         setPage('car');
       });
+  };
+  const firstCarSaved = (restored = false) => {
+    void startIfAllowed();
+    setReopened(false);
+    if (pageAfterFirstCar(garage, restored) === 'tutorial') setPage('tutorial');
+    else toLocationStep();
+  };
+  const leaveTutorial = () => {
+    const next = pageAfterTutorial(garage, reopened);
+    if (next === 'locationStep') toLocationStep();
+    else setPage(next);
   };
   const deleteData = () => {
     setDeleting(true);
@@ -204,20 +221,15 @@ function Dashboard() {
       </View>
     );
   }
-  if (page === 'welcome' || page === 'tutorial') {
+  // The first car's form stands under the welcome screen's curtain, so both are in one place.
+  if (page === 'welcome' || page === 'setup') {
     return (
-      <Intro
-        page={page}
-        reopened={reopened}
-        onStart={() => {
-          setReopened(false);
-          setPage('tutorial');
-        }}
-        onLeave={() => setPage(pageAfterTutorial(garage))}
-        onTestPage={leave}
-      />
+      <Intro welcome={page === 'welcome'} onStart={() => setPage('setup')} onTestPage={leave}>
+        <CarForm onTyped={onTyped} onSaved={firstCarSaved} />
+      </Intro>
     );
   }
+  if (page === 'tutorial') return <Tutorial reopened={reopened} onLeave={leaveTutorial} />;
   if (page === 'locationIntro') {
     return (
       <LocationIntro
@@ -319,16 +331,14 @@ function Dashboard() {
         <Button title="Tekrar dene" onPress={openCar} />
       </View>
     );
-  if (page === 'setup' || page === 'editForm' || page === 'settingsEdit')
+  if (page === 'editForm' || page === 'settingsEdit')
     return (
       <CarForm
-        key={page} // the form of a removed car must not become the next one's
+        key={page}
         onTyped={onTyped}
-        onRemoved={page === 'setup' ? undefined : openCar}
-        onSaved={page === 'setup' ? firstCarSaved : home}
-        onExit={
-          page === 'setup' ? undefined : page === 'settingsEdit' ? () => setPage('settings') : home
-        }
+        onRemoved={openCar}
+        onSaved={home}
+        onExit={page === 'settingsEdit' ? () => setPage('settings') : home}
       />
     );
   if (page === 'records') return <RecordsScreen back={home} />;

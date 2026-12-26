@@ -1,138 +1,363 @@
-import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  AppState,
   Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { readHistory } from '../db/history';
+import { savedFinish, useSavedPhoto } from '../garage/GarageScreen';
+import { arrived, pumped, rangeDropped } from '../haptics';
 import { useColors } from './colors';
+import { tankDisplay } from './main';
 import { tutorialButtons } from './pages';
-import { drivePage } from './TutorialDrive';
-import { fillPage } from './TutorialFill';
-import { widgetPage } from './TutorialWidget';
+import { TankBar } from './TankBar';
+import { number } from './trips';
+import {
+  driveShare,
+  driveTicks,
+  driveTo,
+  exampleFuel,
+  fillTicks,
+  pumpedByVoice,
+  STATION,
+  stepDone,
+  turnedOnRoad,
+} from './tutorialExample';
+import { TutorialPump } from './TutorialPump';
+import { TutorialRoad, type RoadHandle } from './TutorialRoad';
+import { TutorialFlight, TutorialWidget, type Leg } from './TutorialWidget';
+import { useHapticQueue } from './useHapticQueue';
+import { useReducedMotion } from './useReducedMotion';
+import { exampleWidget, flightFrom, type Place } from './widgetExample';
 
-export type TutorialPage = {
-  title: string;
-  text: string;
-  Example: ComponentType<ExampleProps>;
-};
+const STEPS = [
+  { title: 'Sen sadece sür.', text: 'Yol aldıkça menzilin azalır.' },
+  { title: 'Benzin alınca gir.', text: 'Depoyu doldurunca tahmin kesinleşir.' },
+  { title: 'Çıkmadan önce bak.', text: "Menzilin ana ekranındaki widget'ta." },
+];
 
-export type ExampleProps = {
-  /** Call it once the example was tried. */
-  onTried: () => void;
-  /** Tells the frame to stop scrolling while a sideways drag moves the example. */
-  onSideways: (active: boolean) => void;
-};
+/** The car the tutorial is told with, read once. */
+function readCar() {
+  try {
+    const car = readHistory()?.car;
+    return car && { car, finish: savedFinish() };
+  } catch (e) {
+    console.error('Car not read', e);
+  }
+}
 
-// In the order they are read.
-const PAGES: TutorialPage[] = [drivePage, fillPage, widgetPage];
-
-/** What all pages share: the dots, "Örnek", "Geç", scrolling and the button at the bottom. */
+/** One story in three steps with the driver's own car and made-up fuel. Nothing is saved. */
 export function Tutorial({
-  reopened = false,
-  covered = false,
+  reopened,
   onLeave,
 }: {
-  /** Opened again by a driver who has a car. */
-  reopened?: boolean;
-  /** Something still lies over the page. */
-  covered?: boolean;
+  /** Opened again from the main screen. */
+  reopened: boolean;
   onLeave: () => void;
 }) {
+  const [own] = useState(readCar);
+  const leave = useEffectEvent(onLeave);
+  // Without a car there is no story: go where the app would open.
+  useEffect(() => {
+    if (!own) leave();
+  }, [own]);
+  return own ? <Story {...own} reopened={reopened} onLeave={onLeave} /> : null;
+}
+
+function Story({
+  car,
+  finish,
+  reopened,
+  onLeave,
+}: NonNullable<ReturnType<typeof readCar>> & { reopened: boolean; onLeave: () => void }) {
   const c = useColors();
-  const [index, setIndex] = useState(0);
-  const [tried, setTried] = useState<number[]>([]);
+  const compact = useWindowDimensions().height < 700;
+  const reduced = useReducedMotion();
+  const saved = useSavedPhoto(finish);
+  const [broken, setBroken] = useState(false);
+  const photo = broken ? undefined : saved;
+  const feel = useHapticQueue();
+
+  const [step, setStep] = useState(0);
+  const [at, setAt] = useState(0);
+  const atNow = useRef(0); // also between two renders
+  const [poured, setPoured] = useState(STATION);
+  const pouredNow = useRef(STATION);
+  const [pumping, setPumping] = useState(false);
   const [held, setHeld] = useState(false);
-  const title = useRef<ComponentRef<typeof Text>>(null);
-  const { title: heading, text, Example } = PAGES[index];
-  const { skip, button, next } = tutorialButtons(index, PAGES.length, reopened);
-  const done = tried.includes(index);
-  const show = (page: number) => {
-    setHeld(false);
-    setIndex(page);
+  const share = step === 0 ? driveShare(at) : poured;
+  const fuel = exampleFuel(car, share);
+  const done = stepDone(step, at, poured);
+  const { skip, button } = tutorialButtons(step, reopened);
+  // Taken once, so that the widget's time stands still.
+  const [content] = useState(() => exampleWidget(car, Date.now()));
+
+  const drive = (to: number) => {
+    const before = atNow.current;
+    const next = driveTo(before, to);
+    if (next === before) return;
+    atNow.current = next;
+    setAt(next);
+    feel(driveTicks(before, next), rangeDropped);
+    if (next < 1) return;
+    feel(1, arrived);
+    AccessibilityInfo.announceForAccessibility('İstasyona vardın');
+  };
+  const pour = (to: number) => {
+    const before = pouredNow.current;
+    if (to <= before) return;
+    pouredNow.current = to;
+    setPoured(to);
+    for (const tick of fillTicks(before, to)) feel(1, () => pumped(tick));
+  };
+  const pourByVoice = () => {
+    if (pouredNow.current >= 1) return;
+    const to = pumpedByVoice(pouredNow.current);
+    pour(to);
+    const next = exampleFuel(car, to);
+    AccessibilityInfo.announceForAccessibilityWithOptions(
+      [
+        next.full ? 'Depo doldu' : null,
+        tankDisplay(next.litres, car.tankLitres, !next.full).label,
+        next.level,
+        'tahmini menzil yaklaşık ' + number(next.km) + ' km',
+      ]
+        .filter(Boolean)
+        .join(', '),
+      { queue: true },
+    );
   };
 
+  // The flight into the widget: waiting until both ends are measured, gone once it is over.
+  const [flight, setFlight] = useState<'waiting' | { car: Leg; range: Leg }>();
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const road = useRef<RoadHandle>(null);
+  const range = useRef<ComponentRef<typeof View>>(null);
+  const carTarget = useRef<ComponentRef<typeof View>>(null);
+  const rangeTarget = useRef<ComponentRef<typeof View>>(null);
+  const from = useRef<{ car?: Place; range?: Place }>({});
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const measure = (view: ComponentRef<typeof View> | null, found: (place: Place) => void) =>
+    view?.measureInWindow((x, y, width, height) => found({ x, y, width, height }));
+  const next = () => {
+    if (step === 2) return onLeave();
+    if (step === 1 && reduced === false) {
+      from.current = {};
+      road.current?.measureCar((place) => (from.current.car = place));
+      measure(range.current, (place) => (from.current.range = place));
+      setFlight('waiting');
+    }
+    setHeld(false);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    setStep(step + 1);
+  };
+  const takeOff = () =>
+    requestAnimationFrame(() =>
+      measure(root.current, (origin) =>
+        measure(carTarget.current, (carTo) =>
+          measure(rangeTarget.current, (rangeTo) => {
+            const leg = (start: Place | undefined, end: Place): Leg | undefined => {
+              if (!start || !flightFrom(start, end)) return undefined;
+              const inRoot = (p: Place) => ({ ...p, x: p.x - origin.x, y: p.y - origin.y });
+              return { from: inRoot(start), to: inRoot(end) };
+            };
+            const legs = {
+              car: leg(from.current.car, carTo),
+              range: leg(from.current.range, rangeTo),
+            };
+            setFlight((now) =>
+              now === 'waiting' && legs.car && legs.range
+                ? { car: legs.car, range: legs.range }
+                : undefined,
+            );
+          }),
+        ),
+      ),
+    );
+  // Whatever happens to the flight, the widget gets its car and range.
   useEffect(() => {
-    if (covered) return;
+    if (step !== 2) return;
+    const land = () => setFlight(undefined);
+    const late = setTimeout(land, 1800);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') land();
+    });
+    return () => {
+      clearTimeout(late);
+      appState.remove();
+    };
+  }, [step]);
+
+  const title = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
     // VoiceOver picks its own first element when a page appears, so this comes just after.
     const timer = setTimeout(() => {
       if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
     }, 100);
     return () => clearTimeout(timer);
-  }, [index, covered]);
+  }, [step]);
 
   return (
-    <SafeAreaView style={[s.fill, { backgroundColor: c.bg }]} accessibilityElementsHidden={covered}>
-      <StatusBar style="auto" />
-      <View style={s.top}>
-        <View style={s.dots}>
-          {PAGES.map((page, i) => (
-            <Pressable
-              key={page.title}
-              accessibilityRole="button"
-              accessibilityLabel={'Sayfa ' + (i + 1)}
-              accessibilityState={{ selected: i === index }}
-              onPress={() => show(i)}
-              style={s.dot}
-            >
+    <View ref={root} collapsable={false} style={[s.fill, { backgroundColor: c.bg }]}>
+      <SafeAreaView style={s.fill}>
+        <StatusBar style="auto" />
+        <View style={s.top}>
+          <View accessible accessibilityLabel={'Adım ' + (step + 1) + ' / 3'} style={s.marks}>
+            {STEPS.map((_, i) => (
               <View
-                style={{
-                  width: i === index ? 26 : 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: i === index ? c.text : c.line,
-                }}
+                key={i}
+                style={[s.stepMark, { backgroundColor: i <= step ? c.text : c.line }]}
               />
-            </Pressable>
-          ))}
-        </View>
-        <Text maxFontSizeMultiplier={1.7} style={[s.mark, { color: c.muted, borderColor: c.line }]}>
-          Örnek
-        </Text>
-        <Pressable accessibilityRole="button" onPress={onLeave} style={s.skip}>
-          <Text maxFontSizeMultiplier={1.7} style={[s.strong, { color: c.muted }]}>
-            {skip}
+            ))}
+          </View>
+          <Text
+            maxFontSizeMultiplier={1.7}
+            style={[s.mark, { color: c.muted, borderColor: c.line }]}
+          >
+            Örnek
           </Text>
-        </Pressable>
-      </View>
-      <ScrollView
-        key={index}
-        alwaysBounceVertical={false}
-        scrollEnabled={!held}
-        contentContainerStyle={s.page}
-      >
-        <Text
-          ref={title}
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.7}
-          style={[s.title, { color: c.text }]}
+          <Pressable accessibilityRole="button" onPress={onLeave} style={s.skip}>
+            <Text maxFontSizeMultiplier={1.7} style={[s.strong, { color: c.muted }]}>
+              {skip}
+            </Text>
+          </Pressable>
+        </View>
+        <ScrollView
+          ref={scroll}
+          alwaysBounceVertical={false}
+          scrollEnabled={!held && !pumping && !flight}
+          contentContainerStyle={s.content}
         >
-          {heading}
-        </Text>
-        {/* Larger than this, the longest words of the pages break on a narrow iPhone. */}
-        <Text maxFontSizeMultiplier={2.3} style={[s.text, { color: c.muted }]}>
-          {text}
-        </Text>
-        <Example
-          onTried={() => setTried((all) => (all.includes(index) ? all : [...all, index]))}
-          onSideways={setHeld}
+          <Text
+            ref={title}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={1.7}
+            style={[s.title, compact && s.titleCompact, { color: c.text }]}
+          >
+            {STEPS[step].title}
+          </Text>
+          {/* Larger than this, the longest words break on a narrow iPhone. */}
+          <Text maxFontSizeMultiplier={2.3} style={[s.text, { color: c.muted }]}>
+            {STEPS[step].text}
+          </Text>
+          {step === 2 ? (
+            <TutorialWidget
+              content={content}
+              bodyType={car.bodyType}
+              photo={photo}
+              arriving={!!flight}
+              carRef={carTarget}
+              rangeRef={rangeTarget}
+              onLaidOut={takeOff}
+              onPhotoError={() => setBroken(true)}
+            />
+          ) : (
+            <>
+              <View
+                accessible
+                accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
+                style={s.range}
+              >
+                <Text style={[s.small, { color: c.muted }]}>Tahmini menzil</Text>
+                <View ref={range} collapsable={false}>
+                  <Text
+                    maxFontSizeMultiplier={1.5}
+                    style={[
+                      s.number,
+                      compact && s.numberCompact,
+                      { color: fuel.low ? c.amber : c.text },
+                    ]}
+                  >
+                    ~{number(fuel.km)}
+                    <Text style={s.unit}> km</Text>
+                  </Text>
+                </View>
+              </View>
+              <TutorialRoad
+                ref={road}
+                bodyType={car.bodyType}
+                name={car.name}
+                photo={photo}
+                at={at}
+                km={fuel.km}
+                still={reduced !== false}
+                pouring={step === 1 && (pumping || (poured > STATION && !fuel.full))}
+                onDrive={step === 0 ? drive : undefined}
+                onSideways={setHeld}
+                onPhotoError={() => setBroken(true)}
+              />
+              <View style={s.tank}>
+                <View style={s.fill}>
+                  <TankBar
+                    litres={fuel.litres}
+                    capacity={car.tankLitres}
+                    low={fuel.low}
+                    estimated={!fuel.full}
+                    standing
+                    reduced={reduced}
+                    onSideways={setHeld}
+                  />
+                </View>
+                <Text
+                  maxFontSizeMultiplier={1.5}
+                  style={[s.level, { color: fuel.full ? c.accent : c.muted }]}
+                >
+                  {fuel.level.replace(' ', '\n')}
+                </Text>
+              </View>
+              <View style={s.act}>
+                {step === 0 ? (
+                  <Text style={[s.hint, { color: done ? c.accent : c.muted }]}>
+                    {done ? 'İstasyona vardın' : 'Arabayı istasyona sürükle'}
+                  </Text>
+                ) : (
+                  <TutorialPump
+                    full={fuel.full}
+                    level={() => pouredNow.current}
+                    onPour={pour}
+                    onHold={setPumping}
+                    onVoice={pourByVoice}
+                  />
+                )}
+              </View>
+            </>
+          )}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !done }}
+          disabled={!done}
+          onPress={next}
+          style={({ pressed }) => [
+            s.button,
+            {
+              backgroundColor: done ? c.accent : c.panel,
+              opacity: pressed || !done ? 0.65 : 1,
+            },
+          ]}
+        >
+          <Text style={[s.strong, { color: done ? c.onAccent : c.muted }]}>{button}</Text>
+        </Pressable>
+      </SafeAreaView>
+      {typeof flight === 'object' && (
+        <TutorialFlight
+          {...flight}
+          content={content}
+          bodyType={car.bodyType}
+          photo={photo}
+          turns={turnedOnRoad(photo?.stance)}
+          onDone={() => setFlight(undefined)}
         />
-      </ScrollView>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => (next === undefined ? onLeave() : show(next))}
-        style={({ pressed }) => [
-          s.button,
-          { backgroundColor: done ? c.accent : c.panel, opacity: pressed ? 0.65 : 1 },
-        ]}
-      >
-        <Text style={[s.strong, { color: done ? c.onAccent : c.text }]}>{button}</Text>
-      </Pressable>
-    </SafeAreaView>
+      )}
+    </View>
   );
 }
 
@@ -142,10 +367,10 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
   },
-  dots: { flexDirection: 'row', minWidth: 44 },
-  dot: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  marks: { flexDirection: 'row', gap: 5, minWidth: 88 },
+  stepMark: { width: 26, height: 5, borderRadius: 3 },
   mark: {
     borderWidth: 1,
     borderRadius: 20,
@@ -153,16 +378,26 @@ const s = StyleSheet.create({
     paddingVertical: 3,
     fontSize: 13,
   },
-  skip: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  page: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 12 },
+  skip: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'flex-end' },
+  content: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8 },
   title: { fontSize: 31, fontWeight: '700', letterSpacing: -1 },
-  text: { fontSize: 17, lineHeight: 24, marginTop: 10 },
+  titleCompact: { fontSize: 26 },
+  text: { fontSize: 16, lineHeight: 22, marginTop: 6 },
+  range: { alignItems: 'flex-start', marginTop: 8 },
+  small: { fontSize: 13, lineHeight: 18 },
+  number: { fontSize: 60, fontWeight: '600', letterSpacing: -2, fontVariant: ['tabular-nums'] },
+  numberCompact: { fontSize: 44 },
+  unit: { fontSize: 20, fontWeight: '500', letterSpacing: 0 },
+  tank: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  level: { fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'right' },
+  act: { minHeight: 60, justifyContent: 'center', marginVertical: 8 },
+  hint: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
   strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
   button: {
     minHeight: 52,
     borderRadius: 26,
     marginHorizontal: 22,
-    marginVertical: 12,
+    marginVertical: 10,
     paddingVertical: 12,
     paddingHorizontal: 16,
     alignItems: 'center',

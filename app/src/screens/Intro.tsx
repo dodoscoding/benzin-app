@@ -1,40 +1,40 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { dark } from './colors';
 import { ScreenLiquid } from './ScreenLiquid';
-import { Tutorial } from './Tutorial';
 import { COVERED_AT, CURTAIN_SECONDS, curtainLevel } from './tutorialExample';
 import { useReducedMotion } from './useReducedMotion';
 import { WelcomeScreen } from './WelcomeScreen';
 
-/** The welcome screen and the tutorial, with the liquid that leads from one into the other. */
+/** The welcome screen and the car form, with the liquid that leads from one into the other. */
 export function Intro({
-  page,
-  reopened,
+  welcome,
   onStart,
-  onLeave,
   onTestPage,
+  children,
 }: {
-  page: 'welcome' | 'tutorial';
-  /** The tutorial was opened from the main screen. */
-  reopened: boolean;
-  /** Shows the tutorial. */
+  welcome: boolean;
+  /** Shows the car form. */
   onStart: () => void;
-  onLeave: () => void;
   onTestPage: () => void;
+  /** The car form, shown when `welcome` is over. */
+  children: ReactNode;
 }) {
   const reduced = useReducedMotion();
   const [rising, setRising] = useState(false);
   return (
     <View style={s.fill}>
-      {page === 'welcome' ? (
+      {welcome ? (
         <WelcomeScreen
           // With Reduce Motion the page changes at once.
           onStart={() => (reduced === false ? setRising(true) : onStart())}
           onTestPage={onTestPage}
         />
       ) : (
-        <Tutorial reopened={reopened} covered={rising} onLeave={onLeave} />
+        // The form keeps its place here when the curtain goes, so it isn't mounted anew.
+        <View style={s.fill} accessibilityElementsHidden={rising}>
+          {children}
+        </View>
       )}
       {rising && <Curtain onCovered={onStart} onDone={() => setRising(false)} />}
     </View>
