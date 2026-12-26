@@ -16,13 +16,8 @@ import { dark } from './colors';
 import { ScreenLiquid } from './ScreenLiquid';
 import { Star } from './Star';
 import { useReducedMotion } from './useReducedMotion';
-import {
-  restLevel,
-  RISE_SECONDS,
-  SENTENCE_MAX_SCALE,
-  starWidth,
-  welcomeLevel,
-} from './welcome';
+import { restLevel, RISE_SECONDS, SENTENCE_MAX_SCALE, starWidth, welcomeLevel } from './welcome';
+import { t } from '../i18n';
 
 /** What a driver without a car sees first. Black in light and dark. */
 export function WelcomeScreen({
@@ -94,7 +89,7 @@ export function WelcomeScreen({
                 <Pressable
                   accessibilityRole="image"
                   accessibilityLabel="FueLLog"
-                  accessibilityHint="Sürüş testini açmak için basılı tut"
+                  accessibilityHint={t('Sürüş testini açmak için basılı tut')}
                   onLongPress={onTestPage}
                 >
                   <Star width={star} />
@@ -104,8 +99,12 @@ export function WelcomeScreen({
           </View>
           <Animated.View style={{ opacity: shown }}>
             {/* Larger than this, its longest word no longer fits on a line. */}
-            <Text accessibilityRole="header" maxFontSizeMultiplier={SENTENCE_MAX_SCALE} style={s.say}>
-              Arabaya binmeden ne kadar yolun kaldığını gör.
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={SENTENCE_MAX_SCALE}
+              style={s.say}
+            >
+              {t('Arabaya binmeden ne kadar yolun kaldığını gör.')}
             </Text>
           </Animated.View>
         </ScrollView>
@@ -123,7 +122,7 @@ export function WelcomeScreen({
             }}
             style={({ pressed }) => [s.button, pressed && s.pressed]}
           >
-            <Text style={s.buttonText}>Başla</Text>
+            <Text style={s.buttonText}>{t('Başla')}</Text>
           </Pressable>
         </Animated.View>
       </SafeAreaView>

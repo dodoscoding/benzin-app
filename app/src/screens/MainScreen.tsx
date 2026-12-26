@@ -27,6 +27,7 @@ import { useReducedMotion } from './useReducedMotion';
 import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
 import { useLocalDay } from './useLocalDay';
 import { fuelDisplay, updateText } from './main';
+import { t } from '../i18n';
 
 const paths = {
   ok: 'm5 13 4 4L19 7',
@@ -78,7 +79,7 @@ function savedScene(): Scene {
 /** On a road the texts are white in both themes, as every sky is dark at the top. */
 const onScene = { text: '#ffffff', muted: '#e3e9f1', pill: '#0b121c8c' };
 
-const slides = ['Soldan görünüm', 'Sağdan görünüm', 'Yakından görünüm'];
+const slides = ['Soldan görünüm', 'Sağdan görünüm', 'Yakından görünüm'] as const;
 function CarSlides({
   image,
   reduced,
@@ -107,7 +108,7 @@ function CarSlides({
   const height = road ? STANDING_HEIGHT : 256,
     ground = 26;
   // Enlarged, it would no longer fit the road.
-  const views = road ? slides.slice(0, 2) : slides;
+  const views = (road ? slides.slice(0, 2) : slides).map((view) => t(view));
   // The largest size that still shows the roof and the wheels.
   const close = (height - ground) / ratio;
   const whole = Math.min(width * 0.97, close);
@@ -236,7 +237,7 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
         onPress={onFill}
       >
         <Icon name="pump" color={ink} />
-        <Text style={[s.strong, { color: ink }]}>Yakıt ekle</Text>
+        <Text style={[s.strong, { color: ink }]}>{t('Yakıt ekle')}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -247,7 +248,7 @@ export function EntryButtons({ low, onFill, onReading }: Entries & { low: boolea
         onPress={onReading}
       >
         <Icon name="meter" color={c.text} />
-        <Text style={[s.strong, { color: c.text }]}>Km gir</Text>
+        <Text style={[s.strong, { color: c.text }]}>{t('Km gir')}</Text>
       </Pressable>
     </View>
   );
@@ -358,7 +359,8 @@ export function MainScreen({
   const now = useLocalDay();
   const updated = updateText(updatedAt, now);
   const day = lastTrip && date(lastTrip.startedAt);
-  const when = day === date(now) ? 'bugün' : day === date(dayBefore(now)) ? 'dün' : day;
+  const when =
+    day === date(now) ? t('bugün') : day === date(dayBefore(now)) ? t('dün') : (day ?? '');
   return (
     <ScrollView
       contentContainerStyle={s.page}
@@ -385,12 +387,15 @@ export function MainScreen({
             onPress={onEditCar && (() => expand(!expanded))}
             accessibilityState={onEditCar ? { expanded } : undefined}
             accessibilityLabel={
-              onEditCar && name + (switchable ? ' · Araç değiştir veya düzenle' : ' · Düzenle')
+              onEditCar &&
+              name + (switchable ? t(' · Araç değiştir veya düzenle') : t(' · Düzenle'))
             }
             accessibilityRole={onEditCar ? 'button' : undefined}
             onLongPress={onExitPreview}
             disabled={!onExitPreview && !onEditCar}
-            accessibilityHint={onExitPreview ? 'Sürüş testine dönmek için basılı tut' : undefined}
+            accessibilityHint={
+              onExitPreview ? t('Sürüş testine dönmek için basılı tut') : undefined
+            }
           >
             <Text
               accessibilityRole="header"
@@ -409,8 +414,8 @@ export function MainScreen({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tema seç"
-            accessibilityValue={{ text: SCENE_NAMES[scene] }}
+            accessibilityLabel={t('Tema seç')}
+            accessibilityValue={{ text: t(SCENE_NAMES[scene]) }}
             onPress={() => setChoosing(true)}
             style={({ pressed }) => [
               s.theme,
@@ -448,11 +453,11 @@ export function MainScreen({
                 }}
                 style={s.all}
               >
-                <Text style={[s.strong, { color: c.accent }]}>İsmi düzenle ›</Text>
+                <Text style={[s.strong, { color: c.accent }]}>{t('İsmi düzenle ›')}</Text>
               </Pressable>
             )}
             <Pressable accessibilityRole="button" onPress={onEditCar} style={s.all}>
-              <Text style={[s.strong, { color: c.accent }]}>Araç bilgilerini düzenle ›</Text>
+              <Text style={[s.strong, { color: c.accent }]}>{t('Araç bilgilerini düzenle ›')}</Text>
             </Pressable>
           </View>
         )}
@@ -517,14 +522,16 @@ export function MainScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            km === null ? 'Yakıt seviyesi bilinmiyor' : 'Tahmini menzil yaklaşık ' + km + ' km'
+            km === null
+              ? t('Yakıt seviyesi bilinmiyor')
+              : t('Tahmini menzil yaklaşık {km} km', { km })
           }
-          accessibilityHint="Yakıt ayrıntısını açar"
+          accessibilityHint={t('Yakıt ayrıntısını açar')}
           onPress={onFuel}
           style={({ pressed }) => [s.go, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
         >
           <Text style={[s.text, { flex: 1, color: km === null ? c.text : c.muted }]}>
-            {km === null ? 'Yakıt seviyesi bilinmiyor' : 'Tahmini menzil'}
+            {km === null ? t('Yakıt seviyesi bilinmiyor') : t('Tahmini menzil')}
           </Text>
           {km !== null && (
             <Text style={[s.range, { color: low ? c.amber : c.text }]}>
@@ -543,7 +550,7 @@ export function MainScreen({
               { backgroundColor: c.accent, opacity: pressed ? 0.65 : 1 },
             ]}
           >
-            <Text style={[s.strong, { color: c.onAccent }]}>Seviyeyi gir</Text>
+            <Text style={[s.strong, { color: c.onAccent }]}>{t('Seviyeyi gir')}</Text>
           </Pressable>
         )}
         <EntryButtons low={low} onFill={onFill} onReading={onReading} />
@@ -551,7 +558,7 @@ export function MainScreen({
         {lastTrip && (
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Yolculukları açar"
+            accessibilityHint={t('Yolculukları açar')}
             onPress={onTrips}
             style={({ pressed }) => [s.last, { opacity: pressed ? 0.6 : 1 }]}
           >
@@ -565,7 +572,7 @@ export function MainScreen({
             <View style={{ flex: 1 }}>
               <Text style={[s.strong, { color: c.text }]}>{number(lastTrip.distanceKm, 1)} km</Text>
               <Text style={[s.small, { color: c.muted }]}>
-                Son yolculuk, {when} {clock(lastTrip.startedAt)}
+                {t('Son yolculuk, {when} {time}', { when, time: clock(lastTrip.startedAt) })}
               </Text>
             </View>
             <Icon name="next" size={17} color={c.muted} />
@@ -578,7 +585,7 @@ export function MainScreen({
             onPress={onRecords}
             style={[s.all, { alignItems: 'center' }]}
           >
-            <Text style={[s.strong, { color: c.accent }]}>Kayıt geçmişi</Text>
+            <Text style={[s.strong, { color: c.accent }]}>{t('Kayıt geçmişi')}</Text>
           </Pressable>
         )}
       </View>

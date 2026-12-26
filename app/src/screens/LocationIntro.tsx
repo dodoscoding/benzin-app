@@ -3,6 +3,7 @@ import { Button, SafeAreaView, ScrollView, StyleSheet, Text } from 'react-native
 import { StatusBar } from 'expo-status-bar';
 import { startTracking } from '../tracking/tracker';
 import { useColors } from './colors';
+import { t } from '../i18n';
 
 /**
  * Says why the app needs location before iOS asks. A plain stand-in until #17 restyles it.
@@ -23,17 +24,17 @@ export function LocationIntro({ onDone }: { onDone: () => void }) {
       <StatusBar style="auto" />
       <ScrollView contentContainerStyle={s.page}>
         <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-          Yolculukların kendiliğinden kaydedilsin
+          {t('Yolculukların kendiliğinden kaydedilsin')}
         </Text>
         <Text style={[s.text, { color: c.text }]}>
-          Sen bir şeye basmadan yolculukların kaydedilir, menzil de ona göre güncellenir.
+          {t('Sen bir şeye basmadan yolculukların kaydedilir, menzil de ona göre güncellenir.')}
         </Text>
         <Text style={[s.text, { color: c.text }]}>
-          Bunun için konum iznini “Her Zaman” olarak vermen gerekiyor.
+          {t('Bunun için konum iznini “Her Zaman” olarak vermen gerekiyor.')}
         </Text>
-        <Text style={[s.text, { color: c.text }]}>Konum kayıtların telefonunda kalır.</Text>
-        <Button title="Devam" onPress={allow} disabled={asking} />
-        <Button title="Şimdi değil" onPress={onDone} disabled={asking} />
+        <Text style={[s.text, { color: c.text }]}>{t('Konum kayıtların telefonunda kalır.')}</Text>
+        <Button title={t('Devam')} onPress={allow} disabled={asking} />
+        <Button title={t('Şimdi değil')} onPress={onDone} disabled={asking} />
       </ScrollView>
     </SafeAreaView>
   );

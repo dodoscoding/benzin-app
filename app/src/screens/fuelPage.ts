@@ -1,28 +1,32 @@
 import type { Estimate, Warning } from 'fuel-engine';
 import type { Fill } from './entries';
 import { date, number } from './trips';
+import { locale, t } from '../i18n';
 
 /** The percentage in the tank. Divides first, so that a level of an exact half isn't rounded down. */
 export const tankPercent = (litres: number, tankLitres: number) =>
   Math.round(Math.min(100, Math.max(0, (litres / tankLitres) * 100)));
 
 export function fuelDate(time: number, now: number) {
-  if (date(time) === date(now)) return 'Bugün';
+  if (date(time) === date(now)) return t('Bugün');
   const d = new Date(time);
   if (d.getFullYear() !== new Date(now).getFullYear()) return date(time);
-  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 }
 
 function warningText(warning: Warning) {
   if (warning.kind === 'otherCar') {
-    return 'Yolculuklar kilometre sayacından uzun. Başka araçla yaptıklarını Yolculuklar’da işaretle.';
+    return t(
+      'Yolculuklar kilometre sayacından uzun. Başka araçla yaptıklarını Yolculuklar’da işaretle.',
+    );
   }
   const { measuredConsumption } = warning;
   return measuredConsumption === null
-    ? 'Depo doldurmaları arasında kayıtlı yol yok. Yakıt ve kilometre kayıtlarını kontrol et.'
-    : 'Depo doldurmaları arasında ölçülen tüketim ' +
-        number(measuredConsumption, 1) +
-        ' L/100 km, beklenenden çok farklı. Kayıtlarını kontrol et. Doğruysa girilen ortalama tüketim yanlış olabilir.';
+    ? t('Depo doldurmaları arasında kayıtlı yol yok. Yakıt ve kilometre kayıtlarını kontrol et.')
+    : t(
+        'Depo doldurmaları arasında ölçülen tüketim {average} L/100 km, beklenenden çok farklı. Kayıtlarını kontrol et. Doğruysa girilen ortalama tüketim yanlış olabilir.',
+        { average: number(measuredConsumption, 1) },
+      );
 }
 
 export function fuelPageData(estimate: Estimate, fillUps: readonly Fill[], now: number) {
@@ -33,7 +37,7 @@ export function fuelPageData(estimate: Estimate, fillUps: readonly Fill[], now: 
       : null,
     city: number(consumption.city, 1) + ' L/100 km',
     highway: number(consumption.highway, 1) + ' L/100 km',
-    correction: lastCorrection ? fuelDate(lastCorrection.time, now) : 'Henüz yok',
+    correction: lastCorrection ? fuelDate(lastCorrection.time, now) : t('Henüz yok'),
     fills: [...fillUps].sort((a, b) => b.time - a.time),
     warnings: warnings.map(warningText),
   };

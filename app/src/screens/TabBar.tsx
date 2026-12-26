@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { t } from '../i18n';
 
 const TABS = [
   { key: 'main', label: 'Ana ekran', icon: 'car' },
@@ -36,7 +37,7 @@ export function TabBar({
           <Pressable
             key={key}
             accessibilityRole="tab"
-            accessibilityLabel={label}
+            accessibilityLabel={t(label)}
             accessibilityState={{ selected: chosen }}
             onPress={() => {
               if (!chosen) onChange(key);
@@ -50,7 +51,7 @@ export function TabBar({
               maxFontSizeMultiplier={1.3}
               style={[s.label, { color }]}
             >
-              {label}
+              {t(label)}
             </Text>
           </Pressable>
         );

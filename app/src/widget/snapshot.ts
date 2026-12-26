@@ -6,6 +6,7 @@ import { number } from '../screens/trips';
 
 import { artworkFor } from './artwork';
 import type { Finish } from '../garage/garage';
+import { t } from '../i18n';
 
 /**
  * What the widgets show of a car, as texts. `later` holds the texts that change by themselves
@@ -19,8 +20,8 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
       fraction: '',
       percent: '',
       low: '',
-      name: 'Benzin',
-      range: 'Aracını ekle',
+      name: t('Benzin'),
+      range: t('Aracını ekle'),
       remaining: '',
       last: '',
       line: '',
@@ -53,10 +54,12 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
     percent: tank.percent ?? '',
     low: display.low ? 'yes' : '',
     name: history.car.name,
-    range: range ? range + ' km' : 'Seviye gir',
+    range: range ? range + ' km' : t('Seviye gir'),
     remaining: display.litres?.left ?? '',
     last: trip
-      ? (trip.id === null ? 'Sürüş ' : 'Son sürüş ') + number(trip.distanceKm, 1) + ' km'
+      ? t(trip.id === null ? 'Sürüş {km} km' : 'Son sürüş {km} km', {
+          km: number(trip.distanceKm, 1),
+        })
       : '',
   };
 }

@@ -1,7 +1,11 @@
-/** Seyrüsefer is the road licence in Northern Cyprus. */
+import {
+  locale,
+  t,
+  type Text,
+} from '../i18n'; /** Seyrüsefer is the road licence in Northern Cyprus. */
 export const KINDS = ['seyrusefer', 'sigorta'] as const;
 export type Kind = (typeof KINDS)[number];
-export const KIND_NAMES: Record<Kind, string> = { seyrusefer: 'Seyrüsefer', sigorta: 'Sigorta' };
+export const KIND_NAMES: Record<Kind, Text> = { seyrusefer: 'Seyrüsefer', sigorta: 'Sigorta' };
 
 /** How many days ahead the first reminder can come. */
 export const LEADS = [7, 15, 30] as const;
@@ -31,10 +35,10 @@ export function daysLeft(day: string, now: number): number {
 }
 
 export function leftText(days: number): string {
-  if (days < 0) return `${-days} gün önce bitti`;
-  if (days === 0) return 'bugün bitiyor';
-  if (days === 1) return 'yarın bitiyor';
-  return `${days} gün kaldı`;
+  if (days < 0) return t('{n} gün önce bitti', { n: -days });
+  if (days === 0) return t('bugün bitiyor');
+  if (days === 1) return t('yarın bitiyor');
+  return t('{n} gün kaldı', { n: days });
 }
 
 /** Those that have come within their reminder's time, or have passed, the most urgent first. */
@@ -56,12 +60,15 @@ export function reminders(dues: readonly NamedDueDate[], now: number): Reminder[
     [...new Set([due.daysBefore, 1, 0])]
       .map((before) => ({
         identifier: dueKey(due) + before,
-        title: `${KIND_NAMES[due.kind]} ${before > 1 ? `${before} gün sonra bitiyor` : leftText(before)}`,
-        body: `${due.carName} · Son gün ${fromDay(due.day).toLocaleDateString('tr-TR', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })}`,
+        title: `${t(KIND_NAMES[due.kind])} ${before > 1 ? t('{n} gün sonra bitiyor', { n: before }) : leftText(before)}`,
+        body: t('{car} · Son gün {day}', {
+          car: due.carName,
+          day: fromDay(due.day).toLocaleDateString(locale(), {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }),
+        }),
         at: fromDay(due.day, before, NOTIFY_HOUR).getTime(),
       }))
       .filter(({ at }) => at > now),

@@ -6,6 +6,7 @@ import { useColors } from '../screens/colors';
 import { DRAWINGS } from '../screens/TutorialRoad';
 import { mix } from './ui';
 import { Wash } from './Wash';
+import { t } from '../i18n';
 
 /** The car's size on its stage. The last step's is lowest, so that the fuel level is in view. */
 export type StageSize = 'small' | 'large' | 'low';
@@ -33,7 +34,7 @@ export function CarPicture({
   const centred = { ...size, alignSelf: 'center' as const };
   const drawing = (
     <Image
-      accessibilityLabel={name + ' çizimi'}
+      accessibilityLabel={t('{model} çizimi', { model: name })}
       source={DRAWINGS[bodyType].source}
       resizeMode="contain"
       style={centred}

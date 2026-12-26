@@ -14,6 +14,10 @@ The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bund
 
 The rainy, snowy, sunset and night roads behind the car are drawn by our own code in `app/scripts/scenes`, so no picture rights are involved. `npm run scenes -w app` draws them again. They use the camera of the garage photos, which were all taken from nearly the same place, and a second set seen from the side goes with the three drawn cars.
 
+## Texts
+
+The Turkish text stands in the code and is the key to its English in `app/src/i18n/en.ts`: `t('Yakıt ekle')`. A key without English doesn't compile, and a test finds Turkish texts that skip `t`. Lists outside a function keep the plain Turkish text and call `t` when it is shown, so that a change of language reaches them. A new language is another file like `en.ts`, its code in `i18n/index.ts` and `i18n/choice.ts`, and `app/languages` for what iOS shows.
+
 ## Language
 
 **Range** (Menzil):

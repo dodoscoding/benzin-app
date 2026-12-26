@@ -10,6 +10,12 @@ Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve 
 
 İlk adımdaki altı küçük görsel uygulamayla gelir. Telefonda altı fotoğraf boyamak yavaş olduğu için `npm run setup-tiles -w app` bunları kaynak görsellerden uygulamanın boyama koduyla üretir.
 
+## Boyama
+
+Telefonda fotoğrafı `app/modules/car-paint` içindeki Swift kodu, ekranı durdurmadan boyar. Aynı hesap `app/src/garage/garage.ts` içindeki `paint` işlevinde de vardır. Testler ve `setup-tiles` onu kullanır, uygulama da yerel kod yoksa veya hata verirse ona döner. Biri değişirse öteki de değişmelidir.
+
+Uygulamayla gelen 60 fotoğraf `app/src/garage/references` klasöründe PNG olarak durur. Yeni bir fotoğraf `references.ts` listesine de eklenir. Dosyalar `zopflipng` ile kayıpsız küçültüldü.
+
 ## Açılışta araç görseli
 
 Uygulama kaynak PNG’leri modele göre saklar. Ayrıca ana ekranda gösterilen son aracın boyanmış görselini ve tekerlek konumlarını cihazda tutar. Model ve renk eşleştiğinde açılışta bu kaydı kullanır. Kaynak PNG’ye veya ağ bağlantısına ihtiyaç duymaz. Hazır görsel yoksa kaynak yüklenebilir. Boyama ve tekerlek hesabı animasyon tamamlandığında veya atlandığında başlar. Bu ilk seferde araç kısa bir süre sonra görünür. **Tüm verileri sil** bu kayıtları da kaldırır.
@@ -24,7 +30,7 @@ Uygulama varsayılan olarak `app/src/garage/catalog.json` içindeki `png` adresi
 
 ## Test
 
-Uygulama klasöründe `npm test` ağ erişimi gerektirmeyen kontrolleri çalıştırır. `GARAGE_TEST_CDN=1 npm test` gerçek HTTPS bağlantılarını ve her araçta sekiz rengi sınar. Yerel orijinaller varsa `GARAGE_COMPARE_LOCAL=1` eklemek PNG dosyalarının baytlarını da karşılaştırır.
+Uygulama klasöründe `npm test` ağ erişimi gerektirmeyen kontrolleri çalıştırır. `GARAGE_TEST_CDN=1 npm test` gerçek HTTPS bağlantılarını ve her araçta sekiz rengi sınar. Yerel orijinaller varsa `GARAGE_COMPARE_LOCAL=1` eklemek PNG dosyalarının piksellerini de karşılaştırır.
 
 ## İsteğe bağlı yerel geliştirme
 

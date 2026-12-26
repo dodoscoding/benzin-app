@@ -51,12 +51,13 @@ import { TutorialFlight, TutorialWidget, type Leg } from './TutorialWidget';
 import { useHapticQueue } from './useHapticQueue';
 import { useReducedMotion } from './useReducedMotion';
 import { exampleWidget, flightFrom, type Place } from './widgetExample';
+import { t } from '../i18n';
 
 const STEPS = [
   { title: 'Sen sadece sür.', text: 'Yol aldıkça menzilin azalır.' },
   { title: 'Benzin alınca gir.', text: 'Depoyu doldurunca tahmin kesinleşir.' },
   { title: 'Çıkmadan önce bak.', text: "Menzilin ana ekranındaki widget'ta." },
-];
+] as const;
 
 /** The car the tutorial is told with, read once. */
 function readCar() {
@@ -155,10 +156,10 @@ function Story({
   const announceFuel = (next: ReturnType<typeof exampleFuel>) =>
     announce(
       [
-        next.full ? 'Depo doldu' : null,
+        next.full ? t('Depo doldu') : null,
         tankDisplay(next.litres, car.tankLitres, !next.full).label,
         next.level,
-        'tahmini menzil yaklaşık ' + number(next.km) + ' km',
+        t('tahmini menzil yaklaşık {km} km', { km: number(next.km) }),
       ]
         .filter(Boolean)
         .join(', '),
@@ -172,7 +173,7 @@ function Story({
     feel(driveTicks(before, after), rangeDropped);
     if (after < 1 || before >= 1) return;
     feel(1, arrived);
-    announce('İstasyona vardın');
+    announce(t('İstasyona vardın'));
   };
   // The road lies behind the text that scrolls, and goes along with it. Where large text makes the
   // page longer than its room, the car starts that much further down.
@@ -500,7 +501,11 @@ function Story({
             </Animated.View>
           </View>
           <View style={s.top}>
-            <View accessible accessibilityLabel={'Adım ' + (step + 1) + ' / 3'} style={s.marks}>
+            <View
+              accessible
+              accessibilityLabel={t('Adım {step} / {total}', { step: step + 1, total: 3 })}
+              style={s.marks}
+            >
               {STEPS.map((_, i) => (
                 <View
                   key={i}
@@ -509,7 +514,7 @@ function Story({
               ))}
             </View>
             <Text maxFontSizeMultiplier={1.7} style={s.mark}>
-              Örnek
+              {t('Örnek')}
             </Text>
             <Pressable accessibilityRole="button" onPress={onLeave} style={s.skip}>
               <Text maxFontSizeMultiplier={1.7} style={[s.strong, s.faint]}>
@@ -537,11 +542,11 @@ function Story({
                 maxFontSizeMultiplier={1.7}
                 style={[s.title, compact && s.titleCompact]}
               >
-                {STEPS[step].title}
+                {t(STEPS[step].title)}
               </Text>
               {/* Larger than this, the longest words break on a narrow iPhone. */}
               <Text maxFontSizeMultiplier={2.3} style={s.text}>
-                {STEPS[step].text}
+                {t(STEPS[step].text)}
               </Text>
             </View>
             {step === 2 ? (
@@ -565,7 +570,7 @@ function Story({
               >
                 <View
                   accessible
-                  accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
+                  accessibilityLabel={t('Tahmini menzil yaklaşık {km} km', { km: number(fuel.km) })}
                   style={[s.digits, { top: headroom + roof - BASELINE * digits }]}
                 >
                   <View ref={range} collapsable={false} style={s.baseline}>
@@ -640,7 +645,7 @@ function Story({
               />
               <View style={s.amounts}>
                 <Text maxFontSizeMultiplier={DECK_TEXT} style={s.amount}>
-                  {number(fuel.litres, 1) + ' L kaldı'}
+                  {t('{litres} L kaldı', { litres: number(fuel.litres, 1) })}
                 </Text>
                 <Text
                   maxFontSizeMultiplier={DECK_TEXT}
@@ -656,13 +661,13 @@ function Story({
               key={step}
               disabled={loading}
               maxFontSizeMultiplier={DECK_TEXT}
-              label={step === 0 ? 'Sürmek için basılı tut' : 'Doldurmak için basılı tut'}
+              label={step === 0 ? t('Sürmek için basılı tut') : t('Doldurmak için basılı tut')}
               progress={step === 0 ? at : (poured - STATION) / (1 - STATION)}
               onHold={step === 0 ? holdDrive : holdPump}
               onVoice={step === 0 ? driveByVoice : pourByVoice}
-              accessibilityLabel={step === 0 ? 'Arabayı sür' : 'Depoyu doldur'}
+              accessibilityLabel={step === 0 ? t('Arabayı sür') : t('Depoyu doldur')}
               accessibilityHint={
-                step === 0 ? 'Yolun dörtte birini sürer' : 'Deponun dörtte birini ekler'
+                step === 0 ? t('Yolun dörtte birini sürer') : t('Deponun dörtte birini ekler')
               }
             />
           ) : (

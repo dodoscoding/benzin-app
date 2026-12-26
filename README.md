@@ -4,7 +4,7 @@
 
 **FueLLog aims to help drivers decide when to refuel before they get in the car.** The goal is to show how much fuel is left and how far it should take them, right on their iPhone Home Screen.
 
-The first version is designed for drivers in Turkey who use one car. It has a Turkish interface and uses data for cars common in Turkey. It requires no connection to the vehicle or extra hardware.
+The first version is designed for drivers in Turkey who use one car. Its interface is in Turkish and English, and it uses data for cars common in Turkey. It requires no connection to the vehicle or extra hardware.
 
 ## How it will work
 
@@ -78,6 +78,8 @@ Once a car is saved, the app opens on the main screen, after a two-second openin
 
 **Ayarlar → Görünüm** sets the app to light (**Açık**), dark (**Koyu**) or the same as the phone (**Telefonla aynı**, the default).
 
+**Ayarlar → Dil** sets the app's language: **Türkçe**, **English**, or the same as the phone (the default), which means Turkish on a Turkish phone and English on any other. The screens, the notifications, the widgets and the drive card follow it. What iOS shows itself, such as the permission questions and the names in the widget gallery, follows the phone.
+
 The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it.
 
 With more than one car, swipe the car image to open the next or previous one, or tap the car's name for the list. Each change you make is felt as a tick, and a drawn car's views then change with the dots only.
@@ -100,7 +102,7 @@ The app's own database and the location library's two databases are compacted, a
 
 ### Preview the main screen
 
-Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` module. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` and `car-paint` modules. Without `car-paint` the cars are still painted, but slowly. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
@@ -137,6 +139,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
+| [Car paint](app/modules/car-paint/ios/CarPhoto.swift) | A small native module that paints the car photos without holding up the screen |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. Also runs every notification task one at a time |
 | [Due dates](app/src/due) | The seyrüsefer and insurance dates of each car, their card and their notifications |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |

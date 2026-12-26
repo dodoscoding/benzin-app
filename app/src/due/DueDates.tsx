@@ -18,6 +18,7 @@ import {
 } from './due';
 import { allowReminders } from './reminders';
 import { deleteDueDate, dueDates, saveDueDate } from './store';
+import { t } from '../i18n';
 
 /** The last days of one car's papers. Its screen redraws after every change to the history. */
 export function DueDates({ carId }: { carId: number }) {
@@ -45,7 +46,7 @@ export function DueDates({ carId }: { carId: number }) {
       action();
     } catch (error) {
       console.error('Due date not changed', error);
-      Alert.alert('Kaydedilemedi', 'Tekrar dene.');
+      Alert.alert(t('Kaydedilemedi'), t('Tekrar dene.'));
       return false;
     }
     setDraft(undefined);
@@ -58,11 +59,11 @@ export function DueDates({ carId }: { carId: number }) {
       .then((allowed) => {
         if (allowed) return;
         Alert.alert(
-          'Tarih kaydedildi, bildirimler kapalı',
-          'Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.',
+          t('Tarih kaydedildi, bildirimler kapalı'),
+          t('Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.'),
           [
-            { text: 'Şimdi değil', style: 'cancel' },
-            { text: 'Ayarları aç', onPress: () => void Linking.openSettings().catch(() => {}) },
+            { text: t('Şimdi değil'), style: 'cancel' },
+            { text: t('Ayarları aç'), onPress: () => void Linking.openSettings().catch(() => {}) },
           ],
         );
       })
@@ -86,18 +87,22 @@ export function DueDates({ carId }: { carId: number }) {
         const due = saved.find((d) => d.kind === kind);
         if (draft?.kind !== kind) {
           if (!due)
-            return <View key={kind}>{button(`+ ${KIND_NAMES[kind]} tarihi ekle`, () => open(kind))}</View>;
+            return (
+              <View key={kind}>
+                {button(t('+ {kind} tarihi ekle', { kind: t(KIND_NAMES[kind]) }), () => open(kind))}
+              </View>
+            );
           const left = daysLeft(due.day, now);
           return (
             <Pressable
               key={kind}
               accessibilityRole="button"
-              accessibilityHint="Tarihi değiştirir"
+              accessibilityHint={t('Tarihi değiştirir')}
               onPress={() => open(kind)}
               style={{ minHeight: 44, justifyContent: 'center' }}
             >
               <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
-                {KIND_NAMES[kind]} · {date(fromDay(due.day).getTime())}  ›
+                {t(KIND_NAMES[kind])} · {date(fromDay(due.day).getTime())} ›
               </Text>
               <Text style={{ color: left <= due.daysBefore ? c.amber : c.muted, fontSize: 14 }}>
                 {leftText(left)}
@@ -108,7 +113,7 @@ export function DueDates({ carId }: { carId: number }) {
         return (
           <View key={kind} style={{ gap: 8, paddingVertical: 8 }}>
             <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
-              {KIND_NAMES[kind]} son günü
+              {t('{kind} son günü', { kind: t(KIND_NAMES[kind]) })}
             </Text>
             <DateTimePicker
               value={fromDay(draft.day)}
@@ -120,7 +125,7 @@ export function DueDates({ carId }: { carId: number }) {
               style={{ height: 44, alignSelf: 'stretch' }}
             />
             <Text style={{ color: c.muted, fontSize: 14 }}>
-              İlk hatırlatma kaç gün önce gelsin? Bir gün önce ve son gün de hatırlatılır.
+              {t('İlk hatırlatma kaç gün önce gelsin? Bir gün önce ve son gün de hatırlatılır.')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {LEADS.map((days) => {
@@ -142,16 +147,16 @@ export function DueDates({ carId }: { carId: number }) {
                     }}
                   >
                     <Text style={{ color: selected ? c.onAccent : c.text, fontWeight: '600' }}>
-                      {days} gün
+                      {t('{n} gün', { n: days })}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
             <View style={{ flexDirection: 'row', gap: 22 }}>
-              {button('Kaydet', () => save(draft))}
-              {button('Vazgeç', () => setDraft(undefined), c.muted)}
-              {due && button('Sil', () => change(() => deleteDueDate(carId, kind)), '#dc4747')}
+              {button(t('Kaydet'), () => save(draft))}
+              {button(t('Vazgeç'), () => setDraft(undefined), c.muted)}
+              {due && button(t('Sil'), () => change(() => deleteDueDate(carId, kind)), '#dc4747')}
             </View>
           </View>
         );

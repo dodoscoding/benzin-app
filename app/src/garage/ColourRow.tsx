@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from '../screens/colors';
 import { red } from './garage';
+import { t } from '../i18n';
 
 export const COLOURS = [
   ['Siyah', '#17191e'],
@@ -14,7 +15,7 @@ export const COLOURS = [
 ] as const;
 
 const presetName = (color: string) => COLOURS.find(([, hex]) => hex === color.toLowerCase())?.[0];
-export const colourName = (color: string) => presetName(color) ?? 'Özel ton';
+export const colourName = (color: string) => t(presetName(color) ?? 'Özel ton');
 
 const SIZE = 30;
 const WEDGES = 12;
@@ -74,9 +75,9 @@ export function ColourRow({
       <Text style={[s.name, { color: c.text }]}>{colourName(color)}</Text>
       <View style={s.row}>
         {COLOURS.map(([name, hex]) =>
-          swatch(name, color.toLowerCase() === hex, () => onChange(hex), hex),
+          swatch(t(name), color.toLowerCase() === hex, () => onChange(hex), hex),
         )}
-        {swatch('Başka ton', !presetName(color), onOther)}
+        {swatch(t('Başka ton'), !presetName(color), onOther)}
       </View>
     </View>
   );

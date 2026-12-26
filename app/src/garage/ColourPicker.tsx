@@ -15,6 +15,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useColors } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
 import { hexToHsv, hsvToHex, hueAt, shadeAt, stepHue, stepShade, type Hsv } from './colour';
+import { t } from '../i18n';
 
 /** Any colour for the car. Shown while it is mounted. */
 export function ColourPicker({
@@ -32,7 +33,7 @@ export function ColourPicker({
   const c = useColors();
   const reduced = useReducedMotion();
   const [hsv, setHsv] = useState(() => hexToHsv(color));
-  // Painting takes the JS thread, so the car waits for the finger to lift.
+  // Every colour is a whole new picture, so the car waits for the finger to lift.
   const [painted, setPainted] = useState(color);
   const [dragging, setDragging] = useState(false);
   const latest = useRef(hsv);
@@ -68,23 +69,25 @@ export function ColourPicker({
         onAccessibilityEscape={onCancel}
       >
         <View style={s.header}>
-          {link('Vazgeç', onCancel)}
+          {link(t('Vazgeç'), onCancel)}
           <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            Başka ton
+            {t('Başka ton')}
           </Text>
-          {link('Tamam', () => onDone(hex))}
+          {link(t('Tamam'), () => onDone(hex))}
         </View>
         <ScrollView scrollEnabled={!dragging} contentContainerStyle={s.page}>
           {car(painted)}
           <View style={s.pick}>
             <View style={{ flex: 31, backgroundColor: hex }} />
             <Area
-              label="Parlaklık ve canlılık"
+              label={t('Parlaklık ve canlılık')}
               value={shadeText(hsv)}
-              hint="Yukarı veya aşağı kaydırınca parlaklık değişir. Canlılık için eylemleri kullan."
+              hint={t(
+                'Yukarı veya aşağı kaydırınca parlaklık değişir. Canlılık için eylemleri kullan.',
+              )}
               actions={[
-                { label: 'Daha canlı', run: () => vivid(1) },
-                { label: 'Daha soluk', run: () => vivid(-1) },
+                { label: t('Daha canlı'), run: () => vivid(1) },
+                { label: t('Daha soluk'), run: () => vivid(-1) },
               ]}
               style={{ flex: 69 }}
               onStart={() => setDragging(true)}
@@ -110,8 +113,8 @@ export function ColourPicker({
             </Area>
           </View>
           <Area
-            label="Renk tonu"
-            value={Math.round(hsv.h) + ' derece'}
+            label={t('Renk tonu')}
+            value={t('{n} derece', { n: Math.round(hsv.h) })}
             style={s.hue}
             onStart={() => setDragging(true)}
             onMove={(x) => move(hueAt(latest.current, x))}
@@ -143,7 +146,10 @@ export function ColourPicker({
 }
 
 const shadeText = ({ s, v }: Hsv) =>
-  `Parlaklık yüzde ${Math.round(v * 100)}, canlılık yüzde ${Math.round(s * 100)}`;
+  t('Parlaklık yüzde {light}, canlılık yüzde {vivid}', {
+    light: Math.round(v * 100),
+    vivid: Math.round(s * 100),
+  });
 
 function Knob({ color, left, top }: { color: string; left: number; top: number }) {
   return (

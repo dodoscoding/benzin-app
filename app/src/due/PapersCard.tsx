@@ -3,6 +3,7 @@ import { useColors } from '../screens/colors';
 import { useLocalDay } from '../screens/useLocalDay';
 import { daysLeft, dueSoon, KIND_NAMES, KINDS, leftText } from './due';
 import { activeDueDates } from './store';
+import { t } from '../i18n';
 
 /**
  * The seyrüsefer and insurance of the car on the main screen. Always there, also before a date is
@@ -16,7 +17,7 @@ export function PapersCard({ carId, onOpen }: { carId: number; onOpen: () => voi
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Tarihleri eklemek veya değiştirmek için açar"
+      accessibilityHint={t('Tarihleri eklemek veya değiştirmek için açar')}
       onPress={onOpen}
       style={({ pressed }) => [s.card, { backgroundColor: c.panel, opacity: pressed ? 0.65 : 1 }]}
     >
@@ -27,9 +28,9 @@ export function PapersCard({ carId, onOpen }: { carId: number; onOpen: () => voi
           const soon = due && left !== undefined && left <= due.daysBefore;
           return (
             <View key={kind} style={s.half}>
-              <Text style={[s.small, { color: c.muted }]}>{KIND_NAMES[kind]}</Text>
+              <Text style={[s.small, { color: c.muted }]}>{t(KIND_NAMES[kind])}</Text>
               <Text style={[s.strong, { color: !due ? c.accent : soon ? c.amber : c.text }]}>
-                {left === undefined ? '+ Tarih ekle' : leftText(left)}
+                {left === undefined ? t('+ Tarih ekle') : leftText(left)}
               </Text>
             </View>
           );
@@ -38,7 +39,7 @@ export function PapersCard({ carId, onOpen }: { carId: number; onOpen: () => voi
       </View>
       {others.map((due) => (
         <Text key={due.carId + due.kind} style={[s.small, { color: c.amber }]}>
-          {due.carName} · {KIND_NAMES[due.kind]} {leftText(daysLeft(due.day, now))}
+          {due.carName} · {t(KIND_NAMES[due.kind])} {leftText(daysLeft(due.day, now))}
         </Text>
       ))}
     </Pressable>

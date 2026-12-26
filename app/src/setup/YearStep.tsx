@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { yearsOf } from './carFinder';
 import { Choice, Row } from './ui';
@@ -13,9 +14,10 @@ export function YearStep({
 }) {
   // Four to a row, and fewer with large text.
   const { fontScale } = useWindowDimensions();
+  const years = useMemo(() => yearsOf(model, new Date().getFullYear()), [model]);
   return (
     <Row>
-      {yearsOf(model, new Date().getFullYear()).map((y) => (
+      {years.map((y) => (
         <Choice
           key={y}
           label={String(y)}
