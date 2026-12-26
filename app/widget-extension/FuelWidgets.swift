@@ -65,6 +65,11 @@ struct Entry: TimelineEntry {
   /// The garage is empty. The lock screen widgets then ask for a car.
   var noCar = false
 
+  /// Unlike a missing car or unreadable content, which have no fraction either.
+  var levelUnknown: Bool { range == "Seviye gir" }
+  /// What the lock screen widgets say in place of the numbers.
+  var request: String { noCar ? "Aracını ekle" : range }
+
   /// This entry, and one for every later time at which its texts change.
   var timeline: Timeline<Entry> {
     let changes = later.sorted { $0.at < $1.at }.map { texts in
@@ -118,14 +123,14 @@ struct Provider: AppIntentTimelineProvider {
     }
     let selected = (configuration.vehicle?.id).flatMap { value in cars.first(where: { $0.id == value })?.id }
     guard let id = selected ?? fallback else {
-      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle",noCar:cars.isEmpty)
+      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle",noCar:Vehicle.garageIsEmpty)
     }
     return readVehicle(id, name:configuration.vehicle?.name)
   }
   func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",vehicle:id) }
+      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",showsName:Vehicle.all().count > 1,vehicle:id) }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
@@ -267,7 +272,7 @@ struct FuelView: View {
         if !small { Text(entry.name).font(.system(size:15,weight:.semibold)).lineLimit(1) }
         Spacer(minLength:0)
         if entry.fraction == nil {
-          Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range)
+          Text(entry.levelUnknown ? "Yakıt seviyesi bilinmiyor" : entry.range)
             .font(.system(size:small ? 13 : 15,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
@@ -294,8 +299,6 @@ struct LockFuelView: View {
   private func arc(_ length: Double) -> some Shape {
     Circle().trim(from:0,to:length).rotation(.degrees(135))
   }
-  /// The range, or what to do when there is none.
-  private var range: String { entry.noCar ? "Aracını ekle" : entry.range }
   @ViewBuilder private var circular: some View {
     if let level = entry.fraction {
       let line = StrokeStyle(lineWidth:6,lineCap:.round)
@@ -312,7 +315,7 @@ struct LockFuelView: View {
       VStack(spacing:2) {
         Image(systemName:"fuelpump.fill").font(.title3)
         // Only an unknown level: without a car or its content there is nothing to ask about.
-        if entry.range == "Seviye gir" { Text("?").font(.headline) }
+        if entry.levelUnknown { Text("?").font(.headline) }
       }
     }
   }
@@ -325,16 +328,16 @@ struct LockFuelView: View {
         }.font(.caption.bold())
       }
       if let level = entry.fraction {
-        // Shrinks only when a full tank, a four-figure range and the warning don't fit.
+        // Shrinks only when a full tank and a four-figure range don't fit.
         HStack(alignment:.lastTextBaseline,spacing:4) {
-          if entry.low { Image(systemName:"exclamationmark.triangle.fill").font(.headline) }
+          if entry.low { Image(systemName:symbol).font(.headline) }
           Text(entry.percent).font(.system(size:26,weight:.bold)).monospacedDigit()
           Spacer(minLength:4)
           Text(entry.range).font(.system(size:16,weight:.medium)).monospacedDigit()
         }.lineLimit(1).minimumScaleFactor(0.75)
         if !entry.showsName { ProgressView(value:level).progressViewStyle(.linear).widgetAccentable() }
       } else {
-        Text(range).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+        Text(entry.request).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
       }
       if !entry.line.isEmpty { Text(entry.line).font(.caption).lineLimit(1).minimumScaleFactor(0.8) }
     }.frame(maxWidth:.infinity,alignment:.leading)
@@ -344,7 +347,7 @@ struct LockFuelView: View {
       if family == .accessoryCircular { circular }
       else if family == .accessoryInline {
         // iOS sets the font and colour of this line.
-        Label(entry.fraction == nil ? range : entry.percent + " · " + entry.range,systemImage:symbol)
+        Label(entry.fraction == nil ? entry.request : entry.percent + " · " + entry.range,systemImage:symbol)
       } else { rectangular }
     }.privacySensitive()
   }
@@ -365,11 +368,15 @@ struct WidgetContent: View {
     if accessory { LockFuelView(entry:entry) }
     else { FuelView(entry:entry,small:family == .systemSmall,dark:scheme == .dark) }
   }
+  /// The round widget has only a symbol without a car, so VoiceOver needs the request in words.
+  private var label: String {
+    entry.label.isEmpty && accessory && entry.fraction == nil ? entry.request : entry.label
+  }
   var body: some View {
     let dark = scheme == .dark
     Group {
-      if entry.label.isEmpty { texts }
-      else { texts.accessibilityElement(children:.ignore).accessibilityLabel(entry.label) }
+      if label.isEmpty { texts }
+      else { texts.accessibilityElement(children:.ignore).accessibilityLabel(label) }
     }.widgetURL(home).containerBackground(for:.widget) {
       if accessory { Color.clear }
       else if dark { Color(red:18/255,green:23/255,blue:31/255) }
@@ -401,7 +408,7 @@ struct ActiveProvider: TimelineProvider {
     completion(entry().timeline)
   }
   func entry()->Entry {
-    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç",noCar:Vehicle.all().isEmpty) }
+    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç",noCar:Vehicle.garageIsEmpty) }
     guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:"Araç ekle") }
     return Provider().readVehicle(id,name:nil)
   }

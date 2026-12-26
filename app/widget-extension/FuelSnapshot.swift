@@ -53,6 +53,8 @@ struct Vehicle: AppEntity, Codable {
     guard let data = FuelSnapshot.read("cars") else { return [] }
     return (try? JSONDecoder().decode([Vehicle].self, from:data)) ?? []
   }
+  /// Not when the list can't be read, such as before the first unlock after a restart.
+  static var garageIsEmpty: Bool { FuelSnapshot.read("cars") == Data("[]".utf8) }
 }
 @available(iOS 17.0, *)
 struct Vehicles: EntityQuery {

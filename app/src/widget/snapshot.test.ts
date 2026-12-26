@@ -1,4 +1,4 @@
-import { it, expect, vi } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { sampleHistory } from '../fuel/sampleHistory';
 import { snapshot } from './snapshot';
 it('distinguishes setup, unknown fuel and zero litres', () => {
@@ -43,19 +43,19 @@ it('says "dün" from midnight on, and shows a location warning in place of the t
   });
 });
 
+afterEach(() => void vi.useRealTimers());
+
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();
 
 /** What the widgets show at noon of a 50 L car whose gauge showed `level` at 08:40. */
 function atNoon(level: number | null, warning?: string) {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   const time = new Date(2026, 11, 24, 8, 40).getTime();
-  const data = snapshot(
+  return snapshot(
     { ...sampleHistory('new'), levelReadings: level === null ? [] : [{ level, time }] },
     undefined,
     warning,
   );
-  vi.useRealTimers();
-  return data;
 }
 
 it('gives the time of the last update in the bottom line', () => {
