@@ -1,9 +1,11 @@
 import storage from 'expo-sqlite/kv-store';
-import { usualStance, type Stance } from '../screens/stance';
+import type { Stance } from '../screens/stance';
 import { cacheKey, renderedPhotoKey } from './garageStore';
 import { findWheels } from './findWheels';
-import { loadBase, paint, pixelsOf, stanceOf, type Finish } from './garage';
+import { pixelsOf, type Finish } from './garage';
+import { loadBase } from './loadBase';
 import { movingParts, type MovingParts } from './movingParts';
+import { paintPhoto } from './paintPhoto';
 
 type Base = { id: string; png: string; cached: boolean };
 /** `wheels` is only there for a photo that moving.json doesn't have: null when none were found. */
@@ -120,30 +122,32 @@ export function addWheels(photo: Finish & Photo, source: string): Finish & Photo
   }
 }
 
-export function mainPhoto(
+export async function mainPhoto(
   { id, color }: Finish,
   source: string,
   {
     opening,
     wheels,
     uri,
+    wanted,
   }: {
     opening: boolean;
     /** Looks for the wheels too, in a photo that moving.json doesn't have. */
     wheels?: boolean;
     /** The source already painted in this colour, so it isn't painted again. */
     uri?: string;
+    /** Whether the car still has this photo once it is painted. If not, nothing is saved. */
+    wanted?: () => boolean;
   },
-): Photo | undefined {
-  // PNG decoding and painting share the opening's JS frame clock.
+): Promise<Photo | undefined> {
+  // Finding wheels, and painting without the native part, share the opening's JS frame clock.
   if (opening) return;
-  const painted = uri ?? 'data:image/png;base64,' + paint(source, color);
-  const pixels = pixelsOf(source);
-  const stance = stanceOf(pixels) ?? usualStance;
-  const photo: Photo = { uri: painted, stance };
+  const { png, stance } = await paintPhoto(source, uri ? undefined : color);
+  if (wanted && !wanted()) return;
+  const photo: Photo = { uri: uri ?? 'data:image/png;base64,' + png, stance };
   if (wheels && !movingParts(id)) {
     try {
-      photo.wheels = findWheels(pixels, stance) ?? null;
+      photo.wheels = findWheels(pixelsOf(source), stance) ?? null;
     } catch (e) {
       console.error('Wheels not found', e);
       photo.wheels = null;
@@ -172,7 +176,7 @@ export function preparePhoto(
     uri?: string;
     /** Whether the car still has this photo once it is loaded. If not, nothing is saved. */
     wanted?: () => boolean;
-    /** Called when the loaded photo is about to be worked on, which holds up the JS thread. */
+    /** Called when the loaded photo is about to be worked on, which may hold up the JS thread. */
     onWork?: () => void;
   } = {},
 ): Promise<Photo | undefined> {
@@ -192,18 +196,19 @@ export function preparePhoto(
           retry: false,
           wheels: true,
         });
-        let work: () => Photo | undefined;
+        let work: () => Photo | Promise<Photo | undefined>;
         if ('uri' in loaded) {
           const { source, ...saved } = loaded;
           if (!source) return saved;
           work = () => addWheels(saved, source);
         } else {
-          work = () => mainPhoto(finish, loaded.png, { opening: false, wheels: true, uri });
+          work = () => mainPhoto(finish, loaded.png, { opening: false, wheels: true, uri, wanted });
         }
         start();
-        // Painting and finding wheels take the JS thread, so the screen is drawn first.
+        // Finding wheels takes the JS thread, so the screen is drawn first.
         await new Promise((drawn) => setTimeout(drawn, 60));
-        return !wanted || wanted() ? work() : undefined;
+        // Awaited here, so that who asks during the painting still gets this one.
+        return !wanted || wanted() ? await work() : undefined;
       } finally {
         clearTimeout(timeout);
         preparing.delete(key);

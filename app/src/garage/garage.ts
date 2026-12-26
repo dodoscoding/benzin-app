@@ -1,4 +1,3 @@
-import { bundledPhoto } from './references';
 import { fromByteArray, toByteArray } from 'base64-js';
 import { decode, encode } from 'fast-png';
 import { indexLabel, vehicleQuery } from './match';
@@ -30,6 +29,7 @@ export function search(query: string, kktcOnly = false) {
 }
 
 // Keep glass, neutral trim, highlights and alpha from the red reference.
+// The phone paints with modules/car-paint, which does the same outside the JS thread: change both.
 export function paint(source: string, color: string) {
   if (!validColor(color)) throw Error('Invalid paint');
   const bytes = toByteArray(source);
@@ -83,16 +83,4 @@ export function stanceOf({ data, width, height }: ReturnType<typeof pixelsOf>): 
     lowest.push(y);
   }
   return stanceFrom(lowest, width, height);
-}
-
-export async function loadBase(id: string, root: string, signal: AbortSignal) {
-  const car = findCar(id);
-  if (!car) throw Error('Unknown vehicle');
-  if ('png' in car && car.png === 'bundle:' + car.id) return bundledPhoto(car.id);
-  const url = root ? root.replace(/\/$/, '') + '/' + id + '.png' : car.png;
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw Error('Missing PNG');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > 1500000) throw Error('Oversized PNG');
-  return fromByteArray(bytes);
 }

@@ -95,7 +95,7 @@ The app's own database and the location library's two databases are compacted, a
 
 ### Preview the main screen
 
-Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` module. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
+Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` and `car-paint` modules. Without `car-paint` the cars are still painted, but slowly. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
 Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
 
@@ -132,6 +132,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
+| [Car paint](app/modules/car-paint/ios/CarPhoto.swift) | A small native module that paints the car photos without holding up the screen |
 | [Station notifications](app/src/stations/notifications.ts) | Show a station question in a notification and report a tap on it. Also runs every notification task one at a time |
 | [Due dates](app/src/due) | The seyrüsefer and insurance dates of each car, their card and their notifications |
 | [Drive test](app/src/driveTest.ts) | Connects the tracker to storage and station questions |
