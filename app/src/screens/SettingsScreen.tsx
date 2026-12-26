@@ -90,7 +90,8 @@ function ActiveCarTyres() {
 const extras = {
   weather: { label: 'Lastik basıncı ve hava', page: <ActiveCarTyres /> },
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
-  account: { label: 'BMW ve Volvo hesabı', page: <CarLinkCard /> },
+  account: { label: 'Araç hesapları (API)', page: <CarLinkCard /> },
+  developer: { label: 'Geliştirici: tüm markalar', page: <CarLinkCard all /> },
 };
 
 /** Light, dark or as the phone: all three in view, the chosen one filled. */
@@ -225,6 +226,7 @@ export function SettingsScreen({
       <Group title="Yakıtı araçtan oku" note="İsteğe bağlı. Her araç bu bilgiyi vermez.">
         <Row first label={extras.obd.label} onPress={() => open('obd')} />
         {CAR_ACCOUNTS && <Row label={extras.account.label} onPress={() => open('account')} />}
+        {CAR_ACCOUNTS && <Row label={extras.developer.label} onPress={() => open('developer')} />}
       </Group>
       <Group title="Verilerim" note="Kayıtların telefonunda durur.">
         <Row first label="Verileri paylaş" onPress={chooseWhatToShare} opens={false} />

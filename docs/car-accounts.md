@@ -1,6 +1,7 @@
 # Araç hesabından yakıt okuma
 
-Ayarlar › Araç hesabı. Okunan değer, aracın onu bildirdiği zamanla bir seviye girişi olarak
+Ayarlar › Araç hesapları (API). Burada yalnızca garajdaki araçların markaları görünür. Tüm
+markalar Ayarlar › Geliştirici: tüm markalar altındadır (liste: `app/src/carLink/brands.ts`). Okunan değer, aracın onu bildirdiği zamanla bir seviye girişi olarak
 kaydedilir ve tahmin buna göre düzelir. Gerçek bir araçla henüz denenmedi.
 
 ## BMW ve MINI

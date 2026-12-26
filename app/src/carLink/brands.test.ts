@@ -1,0 +1,14 @@
+import { expect, it } from 'vitest';
+import popular from '../garage/popular.json';
+import { brandOf } from './brands';
+
+it('knows the maker of every listed model', () => {
+  for (const { make, model } of popular) expect(brandOf(`${make} ${model}`)).toBeDefined();
+});
+
+it('goes by the picture first, then the name, and says when neither tells', () => {
+  expect(brandOf('BMW 320i', 'Kırmızı')?.api).toBe('bmw');
+  expect(brandOf('', 'Volvo XC60')?.api).toBe('volvo');
+  expect(brandOf('Toyota Vitz', 'BMW')?.name).toBe('Toyota');
+  expect(brandOf('', 'Annemin arabası')).toBeUndefined();
+});

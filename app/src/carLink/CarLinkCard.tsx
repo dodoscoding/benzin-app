@@ -11,6 +11,8 @@ import { readHistory } from '../db/history';
 import { lastRead } from '../liveFuel/store';
 import { useColors } from '../screens/colors';
 import * as bmw from './bmw';
+import { BRANDS } from './brands';
+import { garageBrands } from './garageBrands';
 import { LinkError } from './http';
 import { readBmwCar, saveCarData, saveCarFuel } from './read';
 import { CAR_ACCOUNTS } from './reading';
@@ -39,7 +41,11 @@ type Login = {
   tokens?: bmw.Tokens;
 };
 
-export function CarLinkCard() {
+/**
+ * The account fields for the makers of the cars in the garage. With `all`, every maker's, for the
+ * developer.
+ */
+export function CarLinkCard({ all = false }: { all?: boolean }) {
   const c = useColors();
   const [link, setLink] = useState<BmwLink | null>(null);
   const [login, setLogin] = useState<Login>();
@@ -168,66 +174,113 @@ export function CarLinkCard() {
   const detail = { color: c.muted, fontSize: 15, lineHeight: 21 };
 
   if (!CAR_ACCOUNTS || !car) return null;
+  const garage = garageBrands();
+  const activeApi = garage.find((other) => other.id === fleet().active)?.brand?.api;
+  const has = (api: string) => all || garage.some((other) => other.brand?.api === api);
+  const heading = { color: c.text, fontWeight: '600' as const };
+  /** A car is linked or read only while it is the active one, which gets the values. */
+  const usable = (api: string) => all || activeApi === api;
+  const others = all
+    ? BRANDS.filter((brand) => brand.api === 'none').map((brand) => ({
+        key: brand.name,
+        title: brand.name,
+        note: brand.note,
+      }))
+    : garage
+        .filter((other) => !other.brand || other.brand.api === 'none')
+        .map((other) => ({
+          key: String(other.id),
+          title: other.name,
+          note:
+            other.brand?.note ??
+            'Markası anlaşılamadı. Araç bilgilerinde adına markasını yaz (ör. BMW 320i).',
+        }));
+
   return (
     <View style={card}>
-      <Text style={title}>Araç hesabı (isteğe bağlı)</Text>
+      <Text style={title}>{all ? 'Tüm markalar (geliştirici)' : 'Araç hesabı (isteğe bağlı)'}</Text>
       <Text style={detail}>
-        {car.name} aracının bildirdiği yakıtı BMW veya Volvo’dan al. Bilgiler telefonundan doğrudan
-        üreticiye gider.
+        {all
+          ? `Değerler aktif araca (${car.name}) kaydedilir.`
+          : 'Yalnızca garajındaki araçların markaları görünür. Bilgiler telefonundan doğrudan üreticiye gider.'}
       </Text>
 
-      <Text style={{ color: c.text, fontWeight: '600' }}>BMW</Text>
-      {link ? (
+      {(has('bmw') || link) && (
         <>
-          {link.carId === fleet().active ? (
+          <Text style={heading}>BMW / MINI</Text>
+          {link ? (
             <>
-              <Text style={detail}>
-                Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok yarım
-                saatte bir.
-              </Text>
-              {auto?.carId === link.carId && (
-                <Text style={detail}>
-                  Son otomatik okuma ({new Date(auto.time).toLocaleString('tr-TR')}): {auto.text}
-                </Text>
+              {link.carId === fleet().active ? (
+                <>
+                  <Text style={detail}>
+                    Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok
+                    yarım saatte bir.
+                  </Text>
+                  {auto?.carId === link.carId && (
+                    <Text style={detail}>
+                      Son otomatik okuma ({new Date(auto.time).toLocaleString('tr-TR')}):{' '}
+                      {auto.text}
+                    </Text>
+                  )}
+                  {action('read', 'Şimdi al', readBmw)}
+                </>
+              ) : (
+                <Text style={detail}>BMW hesabı garajdaki başka bir araca bağlı.</Text>
               )}
-              {action('read', 'Şimdi al', readBmw)}
+              {action('unlink', 'Bağlantıyı kaldır', unlink)}
+            </>
+          ) : !usable('bmw') ? (
+            <Text style={detail}>Bağlamak için önce BMW aracını aktif araç yap.</Text>
+          ) : choice ? (
+            choice.vins.map((vin) =>
+              action(vin, 'Şasi …' + vin.slice(-6), () =>
+                run(() => keep(login!.clientId, vin, choice.tokens, choice.carId)),
+              ),
+            )
+          ) : login ? (
+            <>
+              <Text style={detail}>BMW sayfasında bu kodu onayla: {login.code}</Text>
+              {action('open', 'BMW sayfasını aç', () => void Linking.openURL(login.url))}
+              {action('approved', 'Onayladım', approved)}
+              {action('cancel', 'Vazgeç', () => setLogin(undefined))}
             </>
           ) : (
-            <Text style={detail}>BMW hesabı garajdaki başka bir araca bağlı.</Text>
+            <>
+              {field('BMW CarData Client ID', clientId, setClientId)}
+              {action('start', 'BMW hesabını bağla', start)}
+            </>
           )}
-          {action('unlink', 'Bağlantıyı kaldır', unlink)}
-        </>
-      ) : choice ? (
-        choice.vins.map((vin) =>
-          action(vin, 'Şasi …' + vin.slice(-6), () =>
-            run(() => keep(login!.clientId, vin, choice.tokens, choice.carId)),
-          ),
-        )
-      ) : login ? (
-        <>
-          <Text style={detail}>BMW sayfasında bu kodu onayla: {login.code}</Text>
-          {action('open', 'BMW sayfasını aç', () => void Linking.openURL(login.url))}
-          {action('approved', 'Onayladım', approved)}
-          {action('cancel', 'Vazgeç', () => setLogin(undefined))}
-        </>
-      ) : (
-        <>
-          {field('BMW CarData Client ID', clientId, setClientId)}
-          {action('start', 'BMW hesabını bağla', start)}
         </>
       )}
 
-      <Text style={{ color: c.text, fontWeight: '600' }}>Volvo (geliştirici testi)</Text>
-      {field('VCC API anahtarı', volvoKey, setVolvoKey)}
-      {field('Test access token', volvoToken, setVolvoToken)}
-      {action('volvo', 'Yakıtı Volvo’dan al', () =>
-        run(async () => {
-          const id = fleet().active;
-          const value = await volvoFuel(volvoKey.trim(), volvoToken.trim());
-          if (fleet().active !== id) throw new LinkError('Aktif araç değişti.');
-          setStatus(saveCarFuel(value));
-        }),
+      {has('volvo') && (
+        <>
+          <Text style={heading}>Volvo (geliştirici testi)</Text>
+          {usable('volvo') ? (
+            <>
+              {field('VCC API anahtarı', volvoKey, setVolvoKey)}
+              {field('Test access token', volvoToken, setVolvoToken)}
+              {action('volvo', 'Yakıtı Volvo’dan al', () =>
+                run(async () => {
+                  const id = fleet().active;
+                  const value = await volvoFuel(volvoKey.trim(), volvoToken.trim());
+                  if (fleet().active !== id) throw new LinkError('Aktif araç değişti.');
+                  setStatus(saveCarFuel(value));
+                }),
+              )}
+            </>
+          ) : (
+            <Text style={detail}>Okumak için önce Volvo aracını aktif araç yap.</Text>
+          )}
+        </>
       )}
+
+      {others.map((other) => (
+        <View key={other.key} style={{ gap: 2 }}>
+          <Text style={heading}>{other.title}</Text>
+          <Text style={detail}>{other.note}</Text>
+        </View>
+      ))}
       {!!status && (
         <Text accessibilityRole="alert" style={{ color: c.amber }}>
           {status}
