@@ -8,6 +8,7 @@ import { LinkError } from './http';
 import { pleosCars } from './pleos';
 import { newProof, randomText, type Proof } from './proof';
 import { saveCarData } from './read';
+import { smartcarCars } from './smartcar';
 import { skodaData } from './skoda';
 import {
   finishVolvoLogin,
@@ -18,7 +19,7 @@ import {
   type VolvoTokens,
 } from './volvo';
 
-export type AccountApi = 'hyundai' | 'kia' | 'skoda' | 'volvo';
+export type AccountApi = 'hyundai' | 'kia' | 'skoda' | 'smartcar' | 'volvo';
 
 const HELP: Record<AccountApi, { page: string; text: string }> = {
   hyundai: {
@@ -33,6 +34,10 @@ const HELP: Record<AccountApi, { page: string; text: string }> = {
     page: 'https://go.skoda.eu/api-keys',
     text: 'MyŠkoda uygulamasında kişisel bir API anahtarı oluştur, anahtarı ve aracın şasi numarasını buraya yaz. Yakıt gelir, lastik basıncı gelmez.',
   },
+  smartcar: {
+    page: 'https://dashboard.smartcar.com',
+    text: 'Deneme: ücretsiz planla bir araç bağlanır. Smartcar’da uygulama oluştur, yakıt ve lastik verilerini seç, Vehicle Access sayfasındaki bağlantıyla aracını bağla. Sonra Client ID ve Client Secret’ı buraya yaz. Bilgiler Smartcar üzerinden gelir.',
+  },
   volvo: {
     page: 'https://developer.volvocars.com',
     text: `Volvo ID’nle gir, bir uygulama oluştur ve Publish’e bas. Bütün izinleri seç, Redirect URI olarak ${VOLVO_REDIRECT} yaz. Volvo yakıtı verir, lastik basıncını vermez.`,
@@ -40,7 +45,9 @@ const HELP: Record<AccountApi, { page: string; text: string }> = {
 };
 
 type Login = { proof: Proof; state: string; tokens?: VolvoTokens };
-type Found = { vin: string; name: string; account: Account };
+type Found = { id: string; name: string; account: Account };
+
+const chassis = (vin: string) => 'şasi …' + vin.slice(-6);
 
 /** One maker's fields for the active car: its keys, or the account once linked. */
 export function AccountSection({
@@ -105,17 +112,40 @@ export function AccountSection({
     checkKeys();
     const mine = { brand, clientId: keys.clientId, secret: keys.secret };
     const cars = await pleosCars(mine);
-    await choose(cars.map((car) => ({ ...car, account: { api: 'pleos', ...mine, vin: car.vin } })));
+    await choose(
+      cars.map(({ vin, name }) => ({
+        id: vin,
+        name: `${name} ${chassis(vin)}`.trim(),
+        account: { api: 'pleos', ...mine, vin },
+      })),
+    );
+  };
+
+  const linkSmartcar = async () => {
+    checkKeys();
+    const mine = { clientId: keys.clientId, secret: keys.secret };
+    const cars = await smartcarCars(mine);
+    if (cars.length === 0)
+      throw new LinkError(
+        'Smartcar’da bağlı araç yok. Önce Vehicle Access sayfasından aracını bağla.',
+      );
+    await choose(
+      cars.map((car) => ({
+        id: car.vehicle,
+        name: car.name || 'Araç',
+        account: { api: 'smartcar', ...mine, ...car },
+      })),
+    );
   };
 
   const linkSkoda = async () => {
-    const chassis = vin.replace(/\s/g, '').toUpperCase();
+    const number = vin.replace(/\s/g, '').toUpperCase();
     if (!keys.apiKey) throw new LinkError('Bütün alanları doldur.');
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(chassis))
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(number))
       throw new LinkError('Şasi numarası 17 karakter olmalı. Ruhsatta yazar.');
     // Only a key that works is kept.
-    await skodaData(keys.apiKey, chassis);
-    await keep({ api: 'skoda', apiKey: keys.apiKey, vin: chassis });
+    await skodaData(keys.apiKey, number);
+    await keep({ api: 'skoda', apiKey: keys.apiKey, vin: number });
   };
 
   const startVolvo = async () => {
@@ -135,8 +165,8 @@ export function AccountSection({
     const vins = await volvoCars(keys.apiKey, tokens.access);
     await choose(
       vins.map((vin) => ({
-        vin,
-        name: '',
+        id: vin,
+        name: chassis(vin),
         account: { api: 'volvo', ...keys, refresh: tokens.refresh, vin },
       })),
     );
@@ -147,8 +177,9 @@ export function AccountSection({
     return (
       <>
         <Text style={text}>
-          Hesap bağlı (şasi …{account.vin.slice(-6)}). Uygulama açıldığında veriler kendiliğinden
-          alınır, en çok yarım saatte bir.
+          Hesap bağlı (
+          {account.api === 'smartcar' ? account.name || 'Smartcar' : chassis(account.vin)}).
+          Uygulama açıldığında veriler kendiliğinden alınır, en çok yarım saatte bir.
         </Text>
         {auto?.carId === carId && (
           <Text style={text}>
@@ -168,11 +199,7 @@ export function AccountSection({
       </>
     );
   if (found)
-    return found.map((car) =>
-      action(car.vin, `${car.name} şasi …${car.vin.slice(-6)}`.trim(), () =>
-        run(() => keep(car.account)),
-      ),
-    );
+    return found.map((car) => action(car.id, car.name, () => run(() => keep(car.account))));
   if (login)
     return (
       <>
@@ -202,7 +229,15 @@ export function AccountSection({
         </>
       )}
       {action('link', busy ? 'Bekle…' : 'Hesabı bağla', () =>
-        run(api === 'volvo' ? startVolvo : api === 'skoda' ? linkSkoda : linkPleos(api)),
+        run(
+          api === 'volvo'
+            ? startVolvo
+            : api === 'skoda'
+              ? linkSkoda
+              : api === 'smartcar'
+                ? linkSmartcar
+                : linkPleos(api),
+        ),
       )}
     </>
   );

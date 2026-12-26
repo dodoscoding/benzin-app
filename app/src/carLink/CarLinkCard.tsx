@@ -21,6 +21,7 @@ const ACCOUNTS: { api: AccountApi; name: string }[] = [
   { api: 'kia', name: 'Kia' },
   { api: 'skoda', name: 'Škoda' },
   { api: 'volvo', name: 'Volvo' },
+  { api: 'smartcar', name: 'Smartcar' },
 ];
 
 type Login = {
@@ -245,7 +246,16 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
 
       {ACCOUNTS.filter(({ api }) => has(api)).map(({ api, name }) => (
         <Fragment key={api}>
-          <Text style={heading}>{name}</Text>
+          <Text style={heading}>
+            {api === 'smartcar'
+              ? BRANDS.filter(
+                  (brand) =>
+                    brand.api === api && (all || garage.some((other) => other.brand === brand)),
+                )
+                  .map((brand) => brand.name)
+                  .join(', ') + ' (Smartcar)'
+              : name}
+          </Text>
           {usable(api) ? (
             <AccountSection
               key={fleet().active}
@@ -253,7 +263,7 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
               say={setStatus}
             />
           ) : (
-            <Text style={detail}>Bağlamak için önce {name} aracını aktif araç yap.</Text>
+            <Text style={detail}>Bağlamak için önce bağlayacağın aracı aktif araç yap.</Text>
           )}
         </Fragment>
       ))}
