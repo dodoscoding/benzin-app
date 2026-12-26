@@ -10,9 +10,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { refused, saved } from '../haptics';
+import { refused, saved, selected } from '../haptics';
 import { useColors } from './colors';
-import { selected } from '../haptics';
 import { Icon } from './MainScreen';
 import {
   dateFields,
