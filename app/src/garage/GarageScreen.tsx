@@ -345,9 +345,6 @@ export function Garage({
               {car.name} · {car.year}
             </Text>
             <GarageImage key={id} finish={{ id: car.id, color }} />
-            {car.name === 'Ford Transit' && (
-              <Text style={{ color: c.muted }}>Bu aracın kasası doğrulanmadı.</Text>
-            )}
             <Text
               accessibilityRole="link"
               style={{ color: c.muted }}
