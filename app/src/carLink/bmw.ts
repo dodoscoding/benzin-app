@@ -2,12 +2,25 @@
  * BMW CarData for a driver's own car, with the client ID that the driver creates on BMW's site.
  * Everything goes straight from the phone to BMW. MINI shares this service.
  */
+import { WHEELS, type Axles, type Wheel } from '../weather/advice';
 import { carFuel, json, LinkError, type CarFuel } from './http';
 import { t } from '../i18n';
 
 const OAUTH = 'https://customer.bmwgroup.com/gcdm/oauth/';
 const API = 'https://api-cardata.bmwgroup.com/customers/';
 const FUEL = 'vehicle.drivetrain.fuelSystem.remainingFuel';
+const PLACES: Record<Wheel, string> = {
+  frontLeft: 'row1.wheel.left',
+  frontRight: 'row1.wheel.right',
+  rearLeft: 'row2.wheel.left',
+  rearRight: 'row2.wheel.right',
+};
+const pressureKey = (wheel: Wheel, name: 'pressure' | 'pressureTarget') =>
+  `vehicle.chassis.axle.${PLACES[wheel]}.tire.${name}`;
+const TYRES = WHEELS.flatMap((wheel) => [
+  pressureKey(wheel, 'pressure'),
+  pressureKey(wheel, 'pressureTarget'),
+]);
 const RETRY = 'BMW bağlantısı geçersiz. Hesabı yeniden bağla.';
 
 export type Proof = { verifier: string; challenge: string };
@@ -89,13 +102,12 @@ export async function ownCars(access: string): Promise<string[]> {
     .map((car) => String(car.vin));
 }
 
-/** BMW only answers for values listed in a "container", which is made once and then reused. */
-export async function createContainer(access: string): Promise<string> {
+async function container(access: string, technicalDescriptors: string[]): Promise<string> {
   const data = await json(
     await api('containers', access, {
       name: 'FueLLog',
-      purpose: 'Fuel level',
-      technicalDescriptors: [FUEL],
+      purpose: 'Fuel level and tyre pressures',
+      technicalDescriptors,
     }),
     t('BMW veri listesi oluşturulamadı.'),
   );
@@ -103,9 +115,58 @@ export async function createContainer(access: string): Promise<string> {
   return String(data.containerId);
 }
 
-export async function fuel(access: string, vin: string, containerId: string): Promise<CarFuel> {
+/**
+ * BMW only answers for values listed in a "container", which is made once and then reused. The
+ * names of the tyre values are not confirmed with a real account, so a refusal leaves the fuel.
+ */
+export const createContainer = (access: string): Promise<string> =>
+  container(access, [FUEL, ...TYRES]).catch(() => container(access, [FUEL]));
+
+/** Pressures in bar, with the time of the oldest of the four. */
+export type CarTyres = { time: number; pressures: Record<Wheel, number>; target?: Axles };
+export type CarData = { fuel: CarFuel | null; tyres: CarTyres | null };
+
+type Item = { value?: unknown; unit?: unknown; timestamp?: unknown };
+
+/** A pressure in bar, or null for anything a car's tyre can't have. BMW's unit is kPa. */
+function bar(item: Item | undefined): number | null {
+  const unit = String(item?.unit ?? 'kPa').toLowerCase();
+  // Divided, so that 260 kPa is exactly 2.6 bar.
+  const perBar = unit === 'kpa' ? 100 : unit === 'bar' ? 1 : unit === 'psi' ? 14.5038 : NaN;
+  const value = Number(item?.value ?? NaN) / perBar;
+  return value >= 0.5 && value <= 6 ? value : null;
+}
+
+function carTyres(items: Record<string, Item | undefined>): CarTyres | null {
+  const pressures = {} as Record<Wheel, number>;
+  const targets = {} as Record<Wheel, number | null>;
+  const times: number[] = [];
+  for (const wheel of WHEELS) {
+    const item = items[pressureKey(wheel, 'pressure')];
+    const value = bar(item);
+    const time = Date.parse(String(item?.timestamp));
+    if (value === null || !Number.isFinite(time)) return null;
+    pressures[wheel] = value;
+    times.push(time);
+    targets[wheel] = bar(items[pressureKey(wheel, 'pressureTarget')]);
+  }
+  const { frontLeft, frontRight, rearLeft, rearRight } = targets;
+  const front = frontLeft ?? frontRight;
+  const rear = rearLeft ?? rearRight;
+  const target = front !== null && rear !== null ? { front, rear } : undefined;
+  return { time: Math.min(...times), pressures, target };
+}
+
+/** What the car last reported. Fails only when it has reported neither fuel nor tyres. */
+export async function carData(access: string, vin: string, containerId: string): Promise<CarData> {
   const path = `vehicles/${encodeURIComponent(vin)}/telematicData?containerId=${encodeURIComponent(containerId)}`;
-  const data = await json(await api(path, access), t('BMW yakıt bilgisi alınamadı.'));
-  const item = data.telematicData?.[FUEL];
-  return carFuel(item?.value, item?.timestamp);
+  const data = await json(await api(path, access), t('BMW araç bilgisi alınamadı.'));
+  const items = data.telematicData ?? {};
+  const tyres = carTyres(items);
+  try {
+    return { fuel: carFuel(items[FUEL]?.value, items[FUEL]?.timestamp), tyres };
+  } catch (error) {
+    if (!tyres) throw error;
+    return { fuel: null, tyres };
+  }
 }

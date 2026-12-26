@@ -19,8 +19,8 @@ const readAdapter = vi.fn(async () => 0.5);
 vi.mock('../obd/session', () => ({ readAdapter }));
 let link: { carId: number } | null = null;
 vi.mock('../carLink/stored', () => ({ readLink: async () => link }));
-const readBmwFuel = vi.fn(async () => ({ litres: 30, time: 0 }));
-vi.mock('../carLink/read', () => ({ readBmwFuel, saveCarFuel: () => 'ok' }));
+const readBmwCar = vi.fn(async () => ({ fuel: null, tyres: null }));
+vi.mock('../carLink/read', () => ({ readBmwCar, saveCarData: () => 'ok' }));
 
 const { autoRead, BMW_EVERY, OBD_EVERY } = await import('./auto');
 const { forgetAdapter, lastRead, rememberAdapter } = await import('./store');
@@ -36,7 +36,7 @@ beforeEach(() => {
 it('reads nothing that the driver has not set up', async () => {
   await autoRead();
   expect(readAdapter).not.toHaveBeenCalled();
-  expect(readBmwFuel).not.toHaveBeenCalled();
+  expect(readBmwCar).not.toHaveBeenCalled();
 });
 
 it('saves what the accepted adapter says, and not again right after', async () => {
@@ -71,12 +71,12 @@ it('saves nothing for another car, or once switched off', async () => {
 
 it('asks BMW at most every half hour, also after a failure', async () => {
   link = { carId: 1 };
-  readBmwFuel.mockRejectedValueOnce(new Error('offline'));
+  readBmwCar.mockRejectedValueOnce(new Error('offline'));
   await autoRead();
   await autoRead();
-  expect(readBmwFuel).toHaveBeenCalledOnce();
+  expect(readBmwCar).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(BMW_EVERY);
   await autoRead();
-  expect(readBmwFuel).toHaveBeenCalledTimes(2);
+  expect(readBmwCar).toHaveBeenCalledTimes(2);
   expect(lastRead('bmw')).toMatchObject({ ok: true, text: 'ok' });
 });

@@ -2,6 +2,7 @@ import { fleet } from '../db/fleet';
 import { levelReadings, readHistory } from '../db/history';
 import { locale, t } from '../i18n';
 import { number } from '../screens/trips';
+import { readTyres, saveTyres } from '../weather/tyreStore';
 import * as bmw from './bmw';
 import { LinkError, type CarFuel } from './http';
 import { levelFrom } from './reading';
@@ -21,7 +22,24 @@ export function saveCarFuel(value: CarFuel): string {
   });
 }
 
-async function ask(): Promise<CarFuel> {
+/** Takes over the car's tyre pressures unless a newer measurement is there. */
+function saveCarTyres({ time, pressures, target }: bmw.CarTyres, carId: number): string {
+  const { label, measured } = readTyres(carId);
+  const unit = measured?.unit ?? label?.unit ?? 'bar';
+  const newer = !measured || time > measured.time;
+  saveTyres(carId, {
+    // What the driver copied from the car's label stays.
+    label: target && (!label || label.fromCar) ? { ...target, unit, fromCar: true } : label,
+    measured: newer ? { ...pressures, unit, time, temperature: null, fromCar: true } : measured,
+  });
+  return newer ? t('Lastik basınçları alındı.') : t('Lastik basınçlarında yeni veri yok.');
+}
+
+export function saveCarData({ fuel, tyres }: bmw.CarData, carId: number): string {
+  return [fuel && saveCarFuel(fuel), tyres && saveCarTyres(tyres, carId)].filter(Boolean).join(' ');
+}
+
+async function ask(): Promise<bmw.CarData> {
   const era = linkEra();
   const stillLinked = () => {
     if (era !== linkEra()) throw new LinkError(t('BMW bağlantısı kaldırıldı.'));
@@ -31,20 +49,26 @@ async function ask(): Promise<CarFuel> {
   const tokens = await bmw.refresh(link.clientId, link.refresh);
   stillLinked();
   await saveLink({ ...link, refresh: tokens.refresh });
-  const value = await bmw.fuel(tokens.access, link.vin, link.containerId);
+  let { containerId } = link;
+  if (link.keys !== 2) {
+    containerId = await bmw.createContainer(tokens.access);
+    stillLinked();
+    await saveLink({ ...link, refresh: tokens.refresh, containerId, keys: 2 });
+  }
+  const data = await bmw.carData(tokens.access, link.vin, containerId);
   stillLinked();
   // The driver may have switched cars while BMW answered.
   if (fleet().active !== link.carId) throw new LinkError(t('Aktif araç değişti.'));
-  return value;
+  return data;
 }
 
-let asking: Promise<CarFuel> | undefined;
+let asking: Promise<bmw.CarData> | undefined;
 
 /**
- * The fuel of the linked BMW. A second call while one runs gets the same answer, because BMW's
+ * The fuel and tyres of the linked BMW. A second call while one runs gets the same answer, because BMW's
  * refresh token works only once.
  */
-export function readBmwFuel(): Promise<CarFuel> {
+export function readBmwCar(): Promise<bmw.CarData> {
   asking ??= ask().finally(() => (asking = undefined));
   return asking;
 }

@@ -49,7 +49,10 @@ describe('BMW', () => {
         'vehicle.drivetrain.fuelSystem.remainingFuel': { value: '31.5', unit: 'l', timestamp: AT },
       },
     });
-    expect(await bmw.fuel('a', 'VIN', 'c')).toEqual({ litres: 31.5, time: Date.parse(AT) });
+    expect((await bmw.carData('a', 'VIN', 'c')).fuel).toEqual({
+      litres: 31.5,
+      time: Date.parse(AT),
+    });
   });
 
   it('does not take a missing value for an empty tank', async () => {
@@ -59,8 +62,37 @@ describe('BMW', () => {
           'vehicle.drivetrain.fuelSystem.remainingFuel': { value, timestamp: AT },
         },
       });
-      await expect(bmw.fuel('a', 'VIN', 'c')).rejects.toThrow(/bildirmiyor/);
+      await expect(bmw.carData('a', 'VIN', 'c')).rejects.toThrow(/bildirmiyor/);
     }
+  });
+
+  it('reads four tyres and the car’s targets, in bar', async () => {
+    const at = (value: string) => ({ value, unit: 'kPa', timestamp: AT });
+    const telematicData: Record<string, object> = {};
+    for (const [place, value] of [
+      ['row1.wheel.left', '260'],
+      ['row1.wheel.right', '250'],
+      ['row2.wheel.left', '240'],
+      ['row2.wheel.right', '230'],
+    ]) {
+      telematicData[`vehicle.chassis.axle.${place}.tire.pressure`] = at(value!);
+      telematicData[`vehicle.chassis.axle.${place}.tire.pressureTarget`] = at('250');
+    }
+    server({ telematicData });
+    expect(await bmw.carData('a', 'VIN', 'c')).toEqual({
+      fuel: null,
+      tyres: {
+        time: Date.parse(AT),
+        pressures: { frontLeft: 2.6, frontRight: 2.5, rearLeft: 2.4, rearRight: 2.3 },
+        target: { front: 2.5, rear: 2.5 },
+      },
+    });
+  });
+
+  it('keeps the fuel when BMW refuses the tyre values', async () => {
+    const send = server(400, { containerId: 'fuel-only' });
+    expect(await bmw.createContainer('a')).toBe('fuel-only');
+    expect(send.mock.calls[1]![1]!.body).not.toContain('tire');
   });
 
   it('says when the daily limit is reached', async () => {

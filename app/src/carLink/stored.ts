@@ -8,6 +8,8 @@ export type BmwLink = {
   refresh: string;
   vin: string;
   containerId: string;
+  /** Missing when the container asks for the fuel only. */
+  keys?: 2;
   carId: number;
 };
 

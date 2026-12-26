@@ -94,7 +94,8 @@ function ActiveCarTyres() {
 const extras = {
   weather: { label: 'Lastik basıncı ve hava', page: <ActiveCarTyres /> },
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
-  account: { label: 'BMW ve Volvo hesabı', page: <CarLinkCard /> },
+  account: { label: 'Araç hesapları (API)', page: <CarLinkCard /> },
+  developer: { label: 'Geliştirici: tüm markalar', page: <CarLinkCard all /> },
 } as const;
 
 /** All choices in view, the chosen one filled. 'auto' has the longest name, so it is wider. */
@@ -259,6 +260,9 @@ export function SettingsScreen({
       <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
         <Row first label={t(extras.obd.label)} onPress={() => open('obd')} />
         {CAR_ACCOUNTS && <Row label={t(extras.account.label)} onPress={() => open('account')} />}
+        {CAR_ACCOUNTS && (
+          <Row label={t(extras.developer.label)} onPress={() => open('developer')} />
+        )}
       </Group>
       <Group title={t('Verilerim')} note={t('Kayıtların telefonunda durur.')}>
         <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />

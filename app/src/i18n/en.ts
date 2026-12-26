@@ -99,12 +99,24 @@ export const en = {
   'Bağlantı telefondan silindi. BMW sitesinden de iznini kaldırabilirsin.':
     'The connection was deleted from the phone. You can also withdraw the permission on BMW’s website.',
   'Araç hesabı (isteğe bağlı)': 'Car account (optional)',
-  '{car} aracının bildirdiği yakıtı BMW veya Volvo’dan al. Bilgiler telefonundan doğrudan üreticiye gider.':
-    'Get the fuel that {car} reports from BMW or Volvo. Your details go straight from your phone to the manufacturer.',
-  'Uygulama açıldığında yakıt kendiliğinden alınır, en çok yarım saatte bir.':
-    'The fuel is read by itself when the app opens, at most every half hour.',
+  'Yalnızca garajındaki araçların markaları görünür. Bilgiler telefonundan doğrudan üreticiye gider.':
+    'Only the makes of the cars in your garage are shown. Your details go straight from your phone to the manufacturer.',
+  'Tüm markalar (geliştirici)': 'All makes (developer)',
+  'Değerler aktif araca ({car}) kaydedilir.': 'The values are saved for the open car ({car}).',
+  'Bağlamak için önce BMW aracını aktif araç yap.': 'To connect, open your BMW in the app first.',
+  'Okumak için önce Volvo aracını aktif araç yap.': 'To read it, open your Volvo in the app first.',
+  'Markası anlaşılamadı. Araç bilgilerinde adına markasını yaz (ör. BMW 320i).':
+    'The make is not clear. Add it to the car’s name in its details (e.g. BMW 320i).',
+  'Bu marka için uygulamada henüz API yok. OBD-II adaptörünü deneyebilirsin.':
+    'The app has no API for this make yet. You can try an OBD-II adapter.',
+  'Mercedes verisini yalnızca şirketlere satıyor. OBD-II adaptörünü deneyebilirsin.':
+    'Mercedes sells its data to companies only. You can try an OBD-II adapter.',
+  'Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok yarım saatte bir.':
+    'The fuel and tyre pressures are read by themselves when the app opens, at most every half hour.',
   'Son otomatik okuma ({when}): {result}': 'Last automatic reading ({when}): {result}',
-  'Yakıtı şimdi al': 'Get the fuel now',
+  'Şimdi al': 'Read now',
+  'Lastik basınçları alındı.': 'Tyre pressures received.',
+  'Lastik basınçlarında yeni veri yok.': 'No new tyre pressures.',
   'BMW bağlantısı kaldırıldı.': 'The BMW account was disconnected.',
   'BMW hesabı bağlı değil.': 'No BMW account is connected.',
   'Okunuyor…': 'Reading…',
@@ -129,7 +141,7 @@ export const en = {
     'BMW has not confirmed it yet. Confirm the code and try again.',
   'BMW araç listesi alınamadı.': 'BMW’s list of cars could not be loaded.',
   'BMW veri listesi oluşturulamadı.': 'BMW’s data list could not be created.',
-  'BMW yakıt bilgisi alınamadı.': 'The fuel level could not be loaded from BMW.',
+  'BMW araç bilgisi alınamadı.': 'The car’s data could not be loaded from BMW.',
   'Günlük sorgu sınırı doldu. Yarın tekrar dene.':
     'The daily request limit is reached. Try again tomorrow.',
   'Araç yakıt miktarını bildirmiyor.': 'The car does not report its fuel.',
@@ -504,7 +516,8 @@ export const en = {
   'Takip durdurulamadı. Tekrar dene.': 'Tracking could not be stopped. Try again.',
   'Lastik basıncı ve hava': 'Tyre pressure and weather',
   'OBD-II adaptörü': 'OBD-II adapter',
-  'BMW ve Volvo hesabı': 'BMW and Volvo account',
+  'Araç hesapları (API)': 'Car accounts (API)',
+  'Geliştirici: tüm markalar': 'Developer: all makes',
   'Güncelleniyor…': 'Updating…',
   'Kapalı, sürüşlerin kaydedilmiyor': 'Off, your trips are not recorded',
   'Konum izni sınırlı': 'Location access is limited',
@@ -704,6 +717,8 @@ export const en = {
   Eksik: 'Low',
   Fazla: 'High',
   'Son ölçüm: {day}': 'Last measured: {day}',
+  'Araçtan alındı: {day}': 'From the car: {day}',
+  'Aracın bildirdiği hedef basınca göre.': 'Based on the target pressure that the car reports.',
   'Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.':
     'Measure while the tyres are cold. You can type bar, psi or kPa.',
   'Kaydediliyor…': 'Saving…',

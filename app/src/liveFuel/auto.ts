@@ -1,5 +1,5 @@
 /** Reads the car's fuel when the app opens, from what the driver has already set up. */
-import { readBmwFuel, saveCarFuel } from '../carLink/read';
+import { readBmwCar, saveCarData } from '../carLink/read';
 import { LinkError } from '../carLink/http';
 import { CAR_ACCOUNTS } from '../carLink/reading';
 import { readLink } from '../carLink/stored';
@@ -46,8 +46,8 @@ async function fromBmw() {
   // Noted before asking, so that a failing link doesn't use up the day's requests.
   done(false, t('Okunuyor…'));
   try {
-    const value = await readBmwFuel();
-    if (fleet().active === link.carId) done(true, saveCarFuel(value));
+    const data = await readBmwCar();
+    if (fleet().active === link.carId) done(true, saveCarData(data, link.carId));
   } catch (error) {
     done(false, error instanceof LinkError ? error.message : t('Bağlantı kurulamadı.'));
   }
