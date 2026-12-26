@@ -1,7 +1,9 @@
 import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { AppState, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path, Text, Rect, G, Defs, ClipPath, Circle } from 'react-native-svg';
+import { liquidMoved } from '../haptics';
 import { useColors } from './colors';
+import { type LiquidTicks, liquidTick, startTicks } from './liquidTicks';
 import { tankDisplay } from './main';
 import { createLiquid, FULL, HEIGHT, settled, splash, step, still, sway, wave } from './tank';
 
@@ -52,6 +54,7 @@ export function TankBar({
   estimated,
   standing,
   reduced,
+  haptics,
   onSideways,
 }: {
   /** Set while the opening plays: it lands on this bar, so the liquid starts at its level. */
@@ -65,6 +68,8 @@ export function TankBar({
   /** The liquid stands at its level from the start, instead of rising from empty. */
   standing?: boolean;
   reduced?: boolean;
+  /** Ticks under a sideways drag. The tutorial has its own haptics, so it leaves this off. */
+  haptics?: boolean;
   /** Tells the page to stop scrolling while a sideways drag moves the liquid. */
   onSideways?: (active: boolean) => void;
 }) {
@@ -79,6 +84,9 @@ export function TankBar({
     x: number;
     from: { x: number; y: number };
     sideways: boolean;
+    /** When the finger last moved or landed. */
+    at: number;
+    ticks?: LiquidTicks;
   } | null>(null);
   const play = useRef<(() => void) | null>(null);
   const [frame, setFrame] = useState({ front: '', back: '', bubbles: liquid.drops });
@@ -170,7 +178,13 @@ export function TankBar({
         if (target === 0) return;
         release();
         const from = { x: e.pageX, y: e.pageY };
-        touch.current = { id: e.identifier, x: e.locationX, from, sideways: false };
+        touch.current = {
+          id: e.identifier,
+          x: e.locationX,
+          from,
+          sideways: false,
+          at: e.timestamp,
+        };
         push(e.locationX, e.locationY, e.locationX < liquid.fraction * width ? 5 : -5);
       }}
       onTouchMove={(event) => {
@@ -187,6 +201,13 @@ export function TankBar({
             onSideways?.(true);
           }
         }
+        if (haptics && held.sideways) {
+          const before = held.ticks ?? startTicks(held.at);
+          const { ticks, tick } = liquidTick(before, e.locationX - held.x, e.timestamp, target);
+          held.ticks = ticks;
+          if (tick) liquidMoved(tick);
+        }
+        held.at = e.timestamp;
         const force = (e.locationX - held.x) * 0.42;
         held.x = e.locationX;
         push(e.locationX, e.locationY, Math.max(-7, Math.min(7, force)));

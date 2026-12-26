@@ -58,3 +58,10 @@ export const refused = () => notify(Haptics.NotificationFeedbackType.Error);
 
 /** A question before deleting opens. */
 export const askingToDelete = () => notify(Haptics.NotificationFeedbackType.Warning);
+
+/** The liquid in the tank bar is dragged: a tick, stronger the faster it goes. */
+export function liquidMoved(strength: 'soft' | 'light' | 'medium') {
+  if (strength === 'soft') return impact(Haptics.ImpactFeedbackStyle.Soft);
+  if (strength === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
+  impact(Haptics.ImpactFeedbackStyle.Medium);
+}

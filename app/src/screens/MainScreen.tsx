@@ -551,6 +551,7 @@ export function MainScreen({
           capacity={capacity}
           low={low}
           reduced={reduced}
+          haptics
           onSideways={setSlosh}
         />
         <View style={s.amounts}>
