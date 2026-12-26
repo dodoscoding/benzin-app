@@ -10,26 +10,31 @@ export function HoldButton({
   onVoice,
   accessibilityLabel,
   accessibilityHint,
+  disabled = false,
+  maxFontSizeMultiplier,
 }: {
   label: string;
   /** From 0 to 1. */
   progress: number;
-  onHold: (down: boolean) => void;
+  /** `gone` when it lets go because the button is taken away. */
+  onHold: (down: boolean, gone?: boolean) => void;
   /** One VoiceOver activation, which can't hold. */
   onVoice: () => void;
   accessibilityLabel: string;
   accessibilityHint: string;
+  disabled?: boolean;
+  maxFontSizeMultiplier?: number;
 }) {
   const c = useColors();
   const [down, setDown] = useState(false);
   /** The finger that holds it. */
   const finger = useRef<number | string | null>(null);
 
-  const stop = () => {
+  const stop = (gone?: boolean) => {
     if (finger.current === null) return;
     finger.current = null;
     setDown(false);
-    onHold(false);
+    onHold(false, gone);
   };
   // Only the finger that pressed it lets it go.
   const released = ({ nativeEvent }: GestureResponderEvent) => {
@@ -47,7 +52,7 @@ export function HoldButton({
     });
     return () => {
       appState.remove();
-      stopNow.current();
+      stopNow.current(true);
     };
   }, []);
 
@@ -57,10 +62,11 @@ export function HoldButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      onAccessibilityTap={onVoice}
+      accessibilityState={{ disabled }}
+      onAccessibilityTap={disabled ? undefined : onVoice}
       // Touch events, as on the tank bar: a press would let go when the finger moves away.
       onTouchStart={({ nativeEvent }) => {
-        if (finger.current !== null) return;
+        if (disabled || finger.current !== null) return;
         finger.current = nativeEvent.identifier;
         setDown(true);
         onHold(true);
@@ -72,11 +78,14 @@ export function HoldButton({
         {
           backgroundColor: down ? c.line : c.panel,
           transform: [{ scale: down ? 0.97 : 1 }],
+          opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
       <View pointerEvents="none" style={[s.fill, { width: `${progress * 100}%` }]} />
-      <Text style={[s.text, { color: c.text }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[s.text, { color: c.text }]}>
+        {label}
+      </Text>
     </View>
   );
 }

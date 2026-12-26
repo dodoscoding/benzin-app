@@ -29,6 +29,7 @@ import {
 } from './garage';
 
 import { loadPhoto, mainPhoto } from './mainPhoto';
+import type { MovingParts } from './movingParts';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -38,6 +39,7 @@ import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
 type Photo = Finish & { uri: string; stance?: Stance };
+type SavedPhoto = { uri: string; stance: Stance; wheels?: MovingParts['wheels'] | null };
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -65,18 +67,24 @@ const colors = [
 ];
 /**
  * The saved car's photo in its finish, for a place that shows something else until it is there:
- * nothing while it loads, and nothing when it can't be loaded.
+ * undefined while it loads, and null when there is none or it can't be loaded.
  */
 export function useSavedPhoto(finish?: Finish) {
   const { id, color } = finish ?? {};
-  const [photo, setPhoto] = useState<{ uri: string; stance: Stance }>();
+  const [photo, setPhoto] = useState<SavedPhoto | null>();
   useEffect(() => {
     if (!id || !color) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     let painting: ReturnType<typeof setTimeout> | undefined;
     let left = false;
-    loadPhoto(id, { savedColor: color, root: root(), signal: controller.signal, retry: false })
+    loadPhoto(id, {
+      savedColor: color,
+      root: root(),
+      signal: controller.signal,
+      retry: false,
+      wheels: true,
+    })
       .then((loaded) => {
         if (controller.signal.aborted) return;
         if ('uri' in loaded) return setPhoto(loaded);
@@ -84,16 +92,19 @@ export function useSavedPhoto(finish?: Finish) {
         painting = setTimeout(() => {
           try {
             const painted = mainPhoto({ id, color }, loaded.png, { opening: false });
-            if (!painted) return;
+            if (!painted) return setPhoto(null);
             recent.set(id + ':' + color, painted.uri);
             setPhoto(painted);
           } catch (e) {
             console.error('Car photo not painted', e);
+            setPhoto(null);
           }
         }, 60);
       })
       .catch((e) => {
-        if (!left) console.error('Car photo not loaded', e);
+        if (left) return;
+        console.error('Car photo not loaded', e);
+        setPhoto(null);
       })
       .finally(() => clearTimeout(timeout));
     return () => {
@@ -103,7 +114,7 @@ export function useSavedPhoto(finish?: Finish) {
       clearTimeout(painting);
     };
   }, [id, color]);
-  return photo;
+  return id && color ? photo : null;
 }
 
 // The opening measures the tank below this slot before the photo is ready.
