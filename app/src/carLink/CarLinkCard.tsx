@@ -7,20 +7,17 @@ import {
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { fleet } from '../db/fleet';
-import { levelReadings, readHistory } from '../db/history';
+import { readHistory } from '../db/history';
+import { lastRead } from '../liveFuel/store';
 import { useColors } from '../screens/colors';
-import { number } from '../screens/trips';
 import * as bmw from './bmw';
-import { LinkError, type CarFuel } from './http';
-import { levelFrom } from './reading';
+import { LinkError } from './http';
+import { readBmwFuel, saveCarFuel } from './read';
+import { CAR_ACCOUNTS } from './reading';
 import { forgetLink, readLink, saveLink, type BmwLink } from './stored';
 import { volvoFuel } from './volvo';
 
-/**
- * Personal use with the driver's own keys. Set to false before an App Store release unless BMW and
- * Volvo have allowed this use in writing (docs/car-accounts.md).
- */
-export const CAR_ACCOUNTS = true;
+export { CAR_ACCOUNTS };
 
 const base64url = (text: string) => text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -42,28 +39,22 @@ type Login = {
   tokens?: bmw.Tokens;
 };
 
-/** Saves the car's value for the active car and says what happened. */
-function save(value: CarFuel): string {
-  const history = readHistory();
-  if (!history) return 'Kaydedilemedi.';
-  const reading = levelFrom(value, history.car.tankLitres, history.levelReadings, Date.now());
-  const when = new Date(value.time).toLocaleString('tr-TR');
-  if (!reading) return `Yeni veri yok. Aracın son bildirimi: ${when}.`;
-  if (levelReadings.add(reading)) return 'Kaydedilemedi.';
-  return `${number(value.litres, 1)} L kaydedildi. Aracın bildirim zamanı: ${when}.`;
-}
-
 export function CarLinkCard() {
   const c = useColors();
   const [link, setLink] = useState<BmwLink | null>(null);
   const [login, setLogin] = useState<Login>();
-  const [choice, setChoice] = useState<{ vins: string[]; tokens: bmw.Tokens; carId: number }>();
+  const [choice, setChoice] = useState<{
+    vins: string[];
+    tokens: bmw.Tokens;
+    carId: number;
+  }>();
   const [clientId, setClientId] = useState('');
   const [volvoKey, setVolvoKey] = useState('');
   const [volvoToken, setVolvoToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const car = readHistory()?.car;
+  const auto = lastRead('bmw');
 
   useEffect(() => {
     readLink().then(setLink, () => setStatus('Kayıtlı bağlantı okunamadı.'));
@@ -118,17 +109,7 @@ export function CarLinkCard() {
       setStatus('Hangi araç?');
     });
 
-  const readBmw = () =>
-    run(async () => {
-      const tokens = await bmw.refresh(link!.clientId, link!.refresh);
-      const next = { ...link!, refresh: tokens.refresh };
-      await saveLink(next);
-      setLink(next);
-      const value = await bmw.fuel(tokens.access, next.vin, next.containerId);
-      // The driver may have switched cars while BMW answered.
-      if (fleet().active !== next.carId) throw new LinkError('Aktif araç değişti.');
-      setStatus(save(value));
-    });
+  const readBmw = () => run(async () => setStatus(saveCarFuel(await readBmwFuel())));
 
   const unlink = () =>
     run(async () => {
@@ -163,10 +144,21 @@ export function CarLinkCard() {
       autoCapitalize="none"
       autoCorrect={false}
       secureTextEntry
-      style={{ color: c.text, borderColor: c.line, borderWidth: 1, borderRadius: 10, padding: 12 }}
+      style={{
+        color: c.text,
+        borderColor: c.line,
+        borderWidth: 1,
+        borderRadius: 10,
+        padding: 12,
+      }}
     />
   );
-  const card = { backgroundColor: c.panel, padding: 16, borderRadius: 18, gap: 6 };
+  const card = {
+    backgroundColor: c.panel,
+    padding: 16,
+    borderRadius: 18,
+    gap: 6,
+  };
   const title = { color: c.text, fontSize: 18, fontWeight: '600' as const };
   const detail = { color: c.muted, fontSize: 15, lineHeight: 21 };
 
@@ -183,7 +175,17 @@ export function CarLinkCard() {
       {link ? (
         <>
           {link.carId === fleet().active ? (
-            action('read', 'Yakıtı BMW’den al', readBmw)
+            <>
+              <Text style={detail}>
+                Uygulama açıldığında yakıt kendiliğinden alınır, en çok yarım saatte bir.
+              </Text>
+              {auto?.carId === link.carId && (
+                <Text style={detail}>
+                  Son otomatik okuma ({new Date(auto.time).toLocaleString('tr-TR')}): {auto.text}
+                </Text>
+              )}
+              {action('read', 'Yakıtı şimdi al', readBmw)}
+            </>
           ) : (
             <Text style={detail}>BMW hesabı garajdaki başka bir araca bağlı.</Text>
           )}
@@ -217,7 +219,7 @@ export function CarLinkCard() {
           const id = fleet().active;
           const value = await volvoFuel(volvoKey.trim(), volvoToken.trim());
           if (fleet().active !== id) throw new LinkError('Aktif araç değişti.');
-          setStatus(save(value));
+          setStatus(saveCarFuel(value));
         }),
       )}
       {!!status && (

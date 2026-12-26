@@ -21,4 +21,11 @@ export const saveLink = (link: BmwLink) =>
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 
-export const forgetLink = () => SecureStore.deleteItemAsync(KEY);
+let era = 0;
+/** Changes when the link is removed, so that a reading under way doesn't save it back. */
+export const linkEra = () => era;
+
+export function forgetLink() {
+  era++;
+  return SecureStore.deleteItemAsync(KEY);
+}
