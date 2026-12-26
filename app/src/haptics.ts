@@ -26,22 +26,19 @@ export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
 /** Liquid coming to rest: one very soft tap. */
 export const liquidRested = () => impact(Haptics.ImpactFeedbackStyle.Soft);
 
-/** Tutorial page 1: the range dropped by 10 km, a light tick. */
+/** Tutorial, driving: the range dropped, a light tick. */
 export const rangeDropped = () => tick();
 
-/** Tutorial page 2: a tick while filling, stronger as the tank gets full, and success at full. */
+/** Tutorial: the car reached the petrol station, one soft tap. */
+export const arrived = () => impact(Haptics.ImpactFeedbackStyle.Soft);
+
+/** Tutorial, filling: a tick while filling, stronger as the tank gets full, and success at full. */
 export function pumped(tick: 'light' | 'medium' | 'strong' | 'full') {
   if (tick === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
   if (tick === 'medium') return impact(Haptics.ImpactFeedbackStyle.Medium);
   if (tick === 'strong') return impact(Haptics.ImpactFeedbackStyle.Heavy);
   notify(Haptics.NotificationFeedbackType.Success);
 }
-
-/** Tutorial page 1: the trip is saved. */
-export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
-
-/** Tutorial page 3: the widget opens. */
-export const widgetOpened = () => impact(Haptics.ImpactFeedbackStyle.Light);
 
 /** The driver's choice changed something: one light tick. */
 export const selected = () => tick();

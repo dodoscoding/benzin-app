@@ -526,3 +526,15 @@ it('refuses removal of a car while recording its drive', async () => {
   expect(s.removeCar(1)).toBe(false);
   expect(s.fleet().riding).toBe(1);
 });
+
+it('adds no car when its level can’t be saved, so trying again adds only one', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  sqlite.exec(
+    "CREATE TRIGGER no_level BEFORE INSERT ON level_reading BEGIN SELECT RAISE(ABORT, 'full'); END",
+  );
+  expect(() => s.addCar({ ...car, name: 'Golf' }, 0.5)).toThrow();
+  sqlite.exec('DROP TRIGGER no_level');
+  expect(s.addCar({ ...car, name: 'Golf' }, 0.5)).toBeNull();
+  expect(s.cars().map((c) => c.name)).toEqual(['C 200', 'Golf']);
+});

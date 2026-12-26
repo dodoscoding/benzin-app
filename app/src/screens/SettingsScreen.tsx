@@ -17,7 +17,13 @@ import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
-import { askingToDelete } from '../haptics';
+import { askingToDelete, selected } from '../haptics';
+import {
+  APPEARANCE_NAMES,
+  APPEARANCES,
+  chooseAppearance,
+  savedAppearance,
+} from './appearance';
 import { MESSAGES } from './entries';
 
 function share(withLocations: boolean) {
@@ -124,6 +130,41 @@ function Row({
   );
 }
 
+/** Light, dark or as the phone: all three in view, the chosen one filled. */
+function AppearanceChoices() {
+  const c = useColors();
+  const [chosen, choose] = useState(savedAppearance);
+  return (
+    <View style={s.choices}>
+      {APPEARANCES.map((choice) => {
+        const checked = choice === chosen;
+        return (
+          <Pressable
+            key={choice}
+            accessibilityRole="radio"
+            accessibilityState={{ checked }}
+            onPress={() => {
+              if (checked) return;
+              selected();
+              choose(choice);
+              chooseAppearance(choice);
+            }}
+            style={[
+              s.choice,
+              { flexGrow: choice === 'auto' ? 1.7 : 1 },
+              checked && { backgroundColor: c.accent },
+            ]}
+          >
+            <Text style={[s.choiceText, { color: checked ? c.onAccent : c.text }]}>
+              {APPEARANCE_NAMES[choice]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function SettingsScreen({
   back,
   edit,
@@ -185,6 +226,9 @@ export function SettingsScreen({
       <Group title="Araç">
         <Row first label="Araç bilgileri ve fotoğrafı" onPress={edit} />
         <Row label={extras.weather.label} onPress={() => open('weather')} />
+      </Group>
+      <Group title="Görünüm">
+        <AppearanceChoices />
       </Group>
       <Group
         title="Yolculuk takibi"
@@ -259,6 +303,15 @@ const s = StyleSheet.create({
   arrow: { marginLeft: 'auto' },
   state: { fontSize: 13, lineHeight: 18 },
   error: { fontSize: 14, lineHeight: 20, paddingBottom: 12 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginHorizontal: -12, padding: 4 },
+  choice: {
+    minHeight: 44,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  choiceText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   legal: { alignItems: 'center', gap: 2 },
   small: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });

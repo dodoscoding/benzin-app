@@ -1,277 +1,260 @@
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-  type LayoutRectangle,
-} from 'react-native';
-import { widgetOpened } from '../haptics';
-import { useColors } from './colors';
+import { type ComponentRef, type Ref, useEffect, useState } from 'react';
+import { Animated, Easing, Image, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import type { BodyType } from '../db/rules';
+import type { WidgetContent } from '../widget/widgetContent';
+import { useColors, useScenery } from './colors';
 import { Star } from './Star';
-import { HEIGHT } from './tank';
-import { TankBar } from './TankBar';
-import type { ExampleProps, TutorialPage } from './Tutorial';
-import { useReducedMotion } from './useReducedMotion';
-import { EXAMPLE, SEDAN_ASPECT } from './tutorialExample';
-import { EXAMPLE_LITRES, exampleWidget, growFrom } from './widgetExample';
+import { DRAWINGS } from './TutorialRoad';
+import { flightFrom, type Place } from './widgetExample';
 
-const sedan = require('./cars/sedan.png');
-// The real widget's own pictures of the example car.
+// The real widget's own pictures of the drawn cars.
 const pictures = {
-  light: {
-    empty: require('../widget/cars/sedan-empty-light.png'),
-    full: require('../widget/cars/sedan-full-light.png'),
+  sedan: {
+    light: require('../widget/cars/sedan-full-light.png'),
+    dark: require('../widget/cars/sedan-full-dark.png'),
+    low: require('../widget/cars/sedan-low.png'),
   },
-  dark: {
-    empty: require('../widget/cars/sedan-empty-dark.png'),
-    full: require('../widget/cars/sedan-full-dark.png'),
+  hatchback: {
+    light: require('../widget/cars/hatchback-full-light.png'),
+    dark: require('../widget/cars/hatchback-full-dark.png'),
+    low: require('../widget/cars/hatchback-low.png'),
+  },
+  suv: {
+    light: require('../widget/cars/suv-full-light.png'),
+    dark: require('../widget/cars/suv-full-dark.png'),
+    low: require('../widget/cars/suv-low.png'),
   },
 };
-const CAR_ASPECT = 148 / 480;
 
-/** The widget of widget/FuelWidget.tsx, rebuilt here. Like the real one, its text has one size. */
-function ExampleWidget({ content }: { content: ReturnType<typeof exampleWidget> }) {
+/** The car in the widget: the garage photo as it is, or the body type's full picture. */
+function useWidgetPicture(bodyType: BodyType, low: boolean, photo?: { uri: string }) {
+  const theme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  return photo
+    ? { source: { uri: photo.uri }, aspect: 2 / 3 }
+    : { source: pictures[bodyType][low ? 'low' : theme], aspect: DRAWINGS[bodyType].aspect };
+}
+
+function WidgetRange({ content }: { content: WidgetContent }) {
   const c = useColors();
-  const car = useColorScheme() === 'dark' ? pictures.dark : pictures.light;
-  const [width, setWidth] = useState(0);
-  // Narrower on a small iPhone, so that the range doesn't reach under the car.
-  const size = { width: Math.min(158, Math.round(width * 0.48)), height: 0 };
-  size.height = size.width * CAR_ASPECT;
+  const color = content.low ? c.amber : c.text;
   return (
-    <View
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={[s.widget, { backgroundColor: c.bg }]}
-    >
-      <View style={[s.gauge, size]}>
-        <Image source={car.empty} style={size} />
-        <View style={[s.level, { height: size.height * content.level }]}>
-          <Image source={car.full} style={[s.bottom, size]} />
-        </View>
-      </View>
-      <Text allowFontScaling={false} style={[s.name, { color: c.text }]}>
-        {content.name}
+    <View style={s.baseline}>
+      <Text
+        allowFontScaling={false}
+        // Stretched like the main screen's digits, which takes no room by itself.
+        style={[s.range, { color, marginHorizontal: content.range.length * 38 * 0.06 }]}
+      >
+        {content.range}
       </Text>
-      <View style={s.numbers}>
-        <View style={s.baseline}>
-          <Text
-            allowFontScaling={false}
-            style={[
-              s.range,
-              {
-                color: c.text,
-                marginHorizontal: content.range.length * 38 * 0.06,
-              },
-            ]}
-          >
-            {content.range}
-          </Text>
-          <Text allowFontScaling={false} style={[s.km, { color: c.text }]}>
-            km
-          </Text>
-        </View>
-        <View style={[s.baseline, { gap: 12 }]}>
-          <Text allowFontScaling={false} style={[s.percent, { color: c.accent }]}>
-            {content.percent}
-          </Text>
-          <Text allowFontScaling={false} style={[s.updated, { color: c.muted }]}>
-            {content.updated}
-          </Text>
-        </View>
-      </View>
+      <Text allowFontScaling={false} style={[s.km, { color }]}>
+        km
+      </Text>
     </View>
   );
 }
 
-function Widget({ onTried }: ExampleProps) {
+type ViewRef = Ref<ComponentRef<typeof View>>;
+
+/**
+ * A home screen with the widget of widget/FuelWidget.tsx, rebuilt here. Like the real one, its text
+ * has one size.
+ */
+export function TutorialWidget({
+  content,
+  bodyType,
+  photo,
+  arriving,
+  carRef,
+  rangeRef,
+  onLaidOut,
+  onPhotoError,
+}: {
+  content: WidgetContent;
+  bodyType: BodyType;
+  photo?: { uri: string };
+  /** The car and the range are still on their way, so their places are empty. */
+  arriving: boolean;
+  carRef: ViewRef;
+  rangeRef: ViewRef;
+  /** The places for the car and the range can be measured. */
+  onLaidOut: () => void;
+  onPhotoError: () => void;
+}) {
   const c = useColors();
-  const dark = useColorScheme() === 'dark';
-  const reduced = useReducedMotion();
-  // Taken once, so that the widget's time stands still.
-  const [content] = useState(() => exampleWidget(Date.now()));
-  const [open, setOpen] = useState(false);
-  const [screen, setScreen] = useState<LayoutRectangle>();
-  const [widget, setWidget] = useState<LayoutRectangle>();
-  const [grown] = useState(() => new Animated.Value(0));
-  const main = useRef<ComponentRef<typeof View>>(null);
-
-  const tap = () => {
-    widgetOpened();
-    setOpen(true);
-    onTried();
-    if (reduced === false) {
-      Animated.timing(grown, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-        useNativeDriver: true,
-      }).start();
-    } else grown.setValue(1);
-  };
-
-  // The widget is gone for VoiceOver now, so its focus goes to what took its place.
+  const scenery = useScenery();
+  const { source, aspect } = useWidgetPicture(bodyType, content.low, photo);
+  const [width, setWidth] = useState(0);
+  // Narrower on a small iPhone, so that the range doesn't reach under the car.
+  const car = { width: Math.min(158, Math.round(width * 0.44)), height: 0 };
+  car.height = car.width * aspect;
+  const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (!open) return;
-    const timer = setTimeout(() => {
-      if (main.current) AccessibilityInfo.sendAccessibilityEvent(main.current, 'focus');
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [open]);
-
-  const from = screen && widget ? growFrom(widget, screen) : undefined;
-  const to = (start: number, end: number) =>
-    grown.interpolate({ inputRange: [0, 1], outputRange: [start, end] });
-  const fade = (inputRange: number[], outputRange: number[]) =>
-    grown.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
+    Animated.timing(shown, { toValue: 1, duration: 450, useNativeDriver: true }).start();
+  }, [shown]);
+  useEffect(() => {
+    if (width) onLaidOut();
+    // Once, when the width is known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width]);
 
   return (
     <View style={s.play}>
-      {/* The two screens lie on each other in a row, so that the taller one gives the height. */}
-      <View
-        onLayout={(e) => setScreen(e.nativeEvent.layout)}
-        style={[s.stage, { backgroundColor: dark ? '#080b10' : '#cfd8e2' }]}
-      >
-        <View style={[s.layer, s.home]} accessibilityElementsHidden={open}>
-          <Animated.View
-            // Measured here, as the card grows from this place on the stage.
-            onLayout={(e) => setWidget(e.nativeEvent.layout)}
-            style={{ opacity: fade([0, 0.4], [1, 0]) }}
+      <View style={s.stage}>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: scenery.wallpaper, opacity: shown }]}
+        />
+        <View
+          accessible
+          accessibilityLabel={'Örnek widget: ' + content.label}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          style={[s.widget, { backgroundColor: c.bg }]}
+        >
+          <View
+            ref={carRef}
+            collapsable={false}
+            style={[s.gauge, car, { opacity: arriving ? 0 : 1 }]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={'Örnek widget: ' + content.label}
-              accessibilityHint="Uygulamayı açar"
-              disabled={open}
-              onPress={tap}
-              style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
-            >
-              <ExampleWidget content={content} />
-            </Pressable>
-          </Animated.View>
-          <View accessibilityElementsHidden style={s.apps}>
-            {[0, 4].map((row) => (
-              <View key={row} style={s.row}>
-                {[0, 1, 2, 3].map((i) =>
-                  row + i === 0 ? (
-                    <View key={i} style={[s.app, s.ours]}>
-                      <Star width={30} />
-                    </View>
-                  ) : (
-                    <View key={i} style={[s.app, s.other, { backgroundColor: c.panel }]} />
-                  ),
-                )}
-              </View>
-            ))}
+            <Image source={source} onError={photo ? onPhotoError : undefined} style={car} />
+          </View>
+          <Text allowFontScaling={false} numberOfLines={1} style={[s.name, { color: c.text }]}>
+            {content.name}
+          </Text>
+          <View style={s.numbers}>
+            <View ref={rangeRef} collapsable={false} style={{ opacity: arriving ? 0 : 1 }}>
+              <WidgetRange content={content} />
+            </View>
+            <View style={[s.baseline, { gap: 12 }]}>
+              <Text allowFontScaling={false} style={[s.percent, { color: c.accent }]}>
+                {content.percent}
+              </Text>
+              <Text allowFontScaling={false} style={[s.updated, { color: c.muted }]}>
+                {content.updated}
+              </Text>
+            </View>
           </View>
         </View>
-        <View
-          ref={main}
-          accessible={open}
-          accessibilityLabel={'Örnek ana ekran: ' + content.screenLabel}
-          accessibilityElementsHidden={!open}
-          // Until then, taps go through to the widget underneath.
-          pointerEvents={open ? 'auto' : 'none'}
-          style={[s.layer, s.over]}
-        >
-          {/* Only this empty card is stretched: what stands on it keeps its shape. */}
-          {from && (
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                s.card,
-                {
-                  backgroundColor: c.bg,
-                  opacity: fade([0, 0.15], [0, 1]),
-                  transform: [
-                    { translateX: to(from.translateX, 0) },
-                    { translateY: to(from.translateY, 0) },
-                    { scaleX: to(from.scaleX, 1) },
-                    { scaleY: to(from.scaleY, 1) },
-                  ],
-                },
-              ]}
-            />
-          )}
-          <Animated.View
-            style={[
-              s.main,
-              {
-                opacity: fade([0.2, 1], [0, 1]),
-                transform: [{ scale: to(from?.scaleX ?? 1, 1) }],
-              },
-            ]}
-          >
-            <Text maxFontSizeMultiplier={1.5} style={[s.mainName, { color: c.text }]}>
-              {content.name}
-            </Text>
-            <Image source={sedan} resizeMode="contain" style={s.car} />
-            {/* The bar comes in with the screen, so that its liquid is seen rising. It can't be
-                touched: here it is part of a picture of the app. */}
-            <View pointerEvents="none" style={{ height: HEIGHT }}>
-              {open && (
-                <TankBar
-                  litres={EXAMPLE_LITRES}
-                  capacity={EXAMPLE.tankLitres}
-                  low={content.low}
-                  reduced={reduced}
-                />
+        <View accessibilityElementsHidden style={s.apps}>
+          {[0, 4].map((row) => (
+            <View key={row} style={s.row}>
+              {[0, 1, 2, 3].map((i) =>
+                row + i === 0 ? (
+                  <View key={i} style={[s.app, s.ours]}>
+                    <Star width={30} />
+                  </View>
+                ) : (
+                  <View key={i} style={[s.app, s.other, { backgroundColor: c.panel }]} />
+                ),
               )}
             </View>
-            <View style={s.go}>
-              <Text maxFontSizeMultiplier={1.5} style={[s.text, { color: c.text }]}>
-                Tahmini menzil
-              </Text>
-              <View style={s.baseline}>
-                <Text maxFontSizeMultiplier={1.5} style={[s.goRange, { color: c.text }]}>
-                  {content.range}
-                </Text>
-                <Text maxFontSizeMultiplier={1.5} style={[s.km, { color: c.text }]}>
-                  km
-                </Text>
-              </View>
-            </View>
-          </Animated.View>
+          ))}
         </View>
       </View>
-      <Text style={[s.text, s.hint, { color: c.muted }]}>
-        {open ? 'Uygulama açıldı' : "Widget'a dokun"}
+      <Text style={[s.how, { color: c.text }]}>
+        Eklemek için ana ekranında boş bir yere basılı tut, <Text style={s.bold}>Düzenle</Text>
+        {"'ye ve "}
+        <Text style={s.bold}>Araç Takımı Ekle</Text>
+        {"'ye dokun."}
       </Text>
     </View>
   );
 }
 
-export const widgetPage: TutorialPage = {
-  title: 'Çıkmadan önce bak.',
-  text: "Tahmini menzilin uygulamada ve ana ekranındaki widget'ta.",
-  Example: Widget,
-};
+/** Where one thing flies from and to, both measured against the tutorial's own corner. */
+export type Leg = { from: Place; to: Place };
+
+/** The car and its range on their way from the road into the widget. */
+export function TutorialFlight({
+  car,
+  range,
+  content,
+  bodyType,
+  photo,
+  turns,
+  onDone,
+}: {
+  car: Leg;
+  range: Leg;
+  content: WidgetContent;
+  bodyType: BodyType;
+  photo?: { uri: string };
+  /** The car looked right on the road, and turns back on the way. */
+  turns: boolean;
+  onDone: () => void;
+}) {
+  const { source } = useWidgetPicture(bodyType, content.low, photo);
+  const [flown] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const flight = Animated.timing(flown, {
+      toValue: 1,
+      duration: 1000,
+      easing: Easing.bezier(0.45, 0, 0.15, 1),
+      useNativeDriver: true,
+    });
+    // Also when it is cut short: the widget must not stay without them.
+    flight.start(onDone);
+    return () => flight.stop();
+    // Started once. `onDone` only sets state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flown]);
+
+  const between = (from: number, to: number) =>
+    flown.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
+  const moving = ({ from, to }: Leg) => {
+    const start = flightFrom(from, to)!;
+    return {
+      position: 'absolute' as const,
+      left: to.x,
+      top: to.y,
+      width: to.width,
+      height: to.height,
+      transform: [
+        { translateX: between(start.translateX, 0) },
+        { translateY: between(start.translateY, 0) },
+        { scale: between(start.scale, 1) },
+      ],
+    };
+  };
+  const size = { width: car.to.width, height: car.to.height };
+
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
+      <Animated.View style={moving(car)}>
+        <Animated.View
+          style={{
+            transform: [
+              { perspective: 700 },
+              {
+                rotateY: flown.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [turns ? '180deg' : '0deg', '0deg'],
+                }),
+              },
+            ],
+          }}
+        >
+          <Image source={source} style={size} />
+          {/* The drawing takes on the widget's colours on the way. */}
+          {!photo && (
+            <Animated.Image
+              source={DRAWINGS[bodyType].source}
+              style={[s.over, size, { opacity: between(1, 0) }]}
+            />
+          )}
+        </Animated.View>
+      </Animated.View>
+      <Animated.View style={moving(range)}>
+        <WidgetRange content={content} />
+      </Animated.View>
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
-  play: { flexGrow: 1, justifyContent: 'center', gap: 12, paddingVertical: 14 },
-  stage: { flexDirection: 'row', borderRadius: 38, overflow: 'hidden' },
-  layer: { width: '100%' },
-  home: { padding: 20 },
-  over: { marginLeft: '-100%' },
-  widget: {
-    minHeight: 158,
-    borderRadius: 26,
-    padding: 16,
-    justifyContent: 'space-between',
-  },
-  gauge: { position: 'absolute', top: 44, right: 16 },
-  level: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-  },
-  bottom: { position: 'absolute', bottom: 0 },
+  play: { flexGrow: 1, justifyContent: 'center', gap: 12, paddingVertical: 12 },
+  stage: { borderRadius: 38, overflow: 'hidden', padding: 18 },
+  widget: { minHeight: 158, borderRadius: 26, padding: 16, justifyContent: 'space-between' },
+  gauge: { position: 'absolute', top: 40, right: 14 },
+  over: { position: 'absolute', left: 0, top: 0 },
   name: { fontSize: 15, fontWeight: '600' },
   numbers: { alignItems: 'flex-start', marginTop: 8 },
   baseline: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
@@ -284,8 +267,7 @@ const s = StyleSheet.create({
   km: { fontSize: 15, fontWeight: '500' },
   percent: { fontSize: 15, fontWeight: '700' },
   updated: { fontSize: 12 },
-  card: { borderRadius: 38 },
-  apps: { gap: 18, marginTop: 20 },
+  apps: { gap: 16, marginTop: 18 },
   row: { flexDirection: 'row', justifyContent: 'space-around' },
   app: {
     width: 54,
@@ -296,30 +278,6 @@ const s = StyleSheet.create({
   },
   ours: { backgroundColor: '#000' },
   other: { opacity: 0.6 },
-  main: { padding: 20, gap: 10 },
-  mainName: { fontSize: 20, fontWeight: '600', letterSpacing: -0.2 },
-  car: {
-    width: '88%',
-    height: undefined,
-    aspectRatio: SEDAN_ASPECT,
-    alignSelf: 'center',
-  },
-  go: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    minHeight: 40,
-  },
-  goRange: {
-    fontSize: 25,
-    fontWeight: '600',
-    letterSpacing: -0.75,
-    fontVariant: ['tabular-nums'],
-    transform: [{ scaleX: 1.2 }],
-    marginHorizontal: 10,
-  },
-  text: { fontSize: 15, lineHeight: 21 },
-  hint: { textAlign: 'center', minHeight: 21 },
+  how: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  bold: { fontWeight: '700' },
 });

@@ -58,9 +58,7 @@ export function LevelGauge({
   return (
     <View style={{ gap: 8 }}>
       <View style={s.head}>
-        <Text style={{ color: c.text, flexShrink: 1 }}>
-          Göstergedeki yakıt seviyesi (isteğe bağlı)
-        </Text>
+        <Text style={{ color: c.text, flexShrink: 1 }}>Göstergedeki yakıt (isteğe bağlı)</Text>
         {chosen && (
           <Pressable
             accessibilityRole="button"

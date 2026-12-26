@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { loadBase, paint, readStance } from './garage';
 import { deleteGarage } from './garageStore';
-import { loadPhoto, mainPhoto } from './mainPhoto';
+import { loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 
 const stored = new Map<string, string>();
 vi.mock('expo-sqlite/kv-store', () => ({
@@ -65,4 +65,17 @@ it('never substitutes the previous car or colour, including on retry and after d
   expect(await loadPhoto(silver.id, { ...options, retry: true })).toHaveProperty('png');
   deleteGarage();
   expect(await loadPhoto(silver.id, options)).toHaveProperty('png');
+});
+
+it('paints a photo once for everyone who asks for it at the same time', async () => {
+  const first = preparePhoto(silver, '');
+  const second = preparePhoto(silver, '');
+  expect(second).toBe(first);
+  expect(preparingPhoto(silver)).toBe(first);
+  expect(preparingPhoto({ ...silver, color: '#225297' })).toBeUndefined();
+  expect(await first).toEqual({
+    uri: 'data:image/png;base64,' + paint(source, silver.color),
+    stance: readStance(source),
+  });
+  expect(preparingPhoto(silver)).toBeUndefined();
 });

@@ -6,6 +6,7 @@ import {
   openingAfter,
   openingNow,
   openingPage,
+  pageAfterFirstCar,
   pageAfterTutorial,
   pageAfterWidgetTap,
   tutorialButtons,
@@ -216,30 +217,63 @@ describe('where a tap on the widget leads', () => {
   });
 });
 
+describe('after the first car is saved', () => {
+  it('shows the tutorial', () => {
+    expect(pageAfterFirstCar(garage({}), false)).toBe('tutorial');
+  });
+
+  it('goes on to the location step when a removed car was brought back', () => {
+    // Restoring the only removed car leaves none removed.
+    expect(pageAfterFirstCar(garage({}, 0), true)).toBe('locationStep');
+  });
+
+  it('goes on to the location step for a driver who removed cars', () => {
+    expect(pageAfterFirstCar(garage({}, 1), false)).toBe('locationStep');
+  });
+
+  it('goes on to the location step when the removed cars can’t be read', () => {
+    const unreadable = {
+      readCar: () => ({}),
+      countRemoved: (): number => {
+        throw new Error('broken');
+      },
+    };
+    expect(pageAfterFirstCar(unreadable, false)).toBe('locationStep');
+  });
+});
+
+describe('leaving the tutorial', () => {
+  it('leads on to the location step on the way to the main screen', () => {
+    expect(pageAfterTutorial(garage({}), false)).toBe('locationStep');
+  });
+
+  it('returns to the main screen when it was reopened', () => {
+    expect(pageAfterTutorial(garage({}), true)).toBe('car');
+  });
+
+  it('goes where the app opens without a car, or after a failed read', () => {
+    expect(pageAfterTutorial(garage(null), false)).toBe('welcome');
+    expect(pageAfterTutorial(garage(null, 1), true)).toBe('setup');
+    expect(pageAfterTutorial(broken, false)).toBe('failed');
+    expect(pageAfterTutorial(broken, true)).toBe('failed');
+  });
+});
+
 describe('the tutorial', () => {
-  it('leads to the car form without a car, and to the main screen with one', () => {
-    expect(pageAfterTutorial(garage(null))).toBe('setup');
-    expect(pageAfterTutorial(garage({}))).toBe('car');
-  });
-
-  it('is left for the page to try again when the read fails', () => {
-    expect(pageAfterTutorial(broken)).toBe('failed');
-  });
-
   it('stays through a tap on the widget', () => {
     expect(pageAfterWidgetTap('tutorial', 'welcome', false)).toBe('tutorial');
     expect(pageAfterWidgetTap('tutorial', 'car', false)).toBe('tutorial');
     expect(pageAfterWidgetTap('tutorial', 'car', true)).toBe('tutorial');
   });
 
-  it('says "Geç" and "Sonraki", and "Aracını ekle" on the last of its pages', () => {
-    expect(tutorialButtons(0, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 1 });
-    expect(tutorialButtons(1, 3, false)).toEqual({ skip: 'Geç', button: 'Sonraki', next: 2 });
-    expect(tutorialButtons(2, 3, false)).toEqual({ skip: 'Geç', button: 'Aracını ekle' });
+  it('says "Geç" and "Sonraki", and "Devam" on the last of its steps', () => {
+    expect(tutorialButtons(0, false)).toEqual({ skip: 'Geç', button: 'Sonraki' });
+    expect(tutorialButtons(1, false)).toEqual({ skip: 'Geç', button: 'Sonraki' });
+    expect(tutorialButtons(2, false)).toEqual({ skip: 'Geç', button: 'Devam' });
   });
 
   it('says "Kapat" and "Tamam" when it was reopened', () => {
-    expect(tutorialButtons(0, 3, true)).toEqual({ skip: 'Kapat', button: 'Sonraki', next: 1 });
-    expect(tutorialButtons(2, 3, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
+    expect(tutorialButtons(0, true)).toEqual({ skip: 'Kapat', button: 'Sonraki' });
+    expect(tutorialButtons(2, true)).toEqual({ skip: 'Kapat', button: 'Tamam' });
   });
 });
