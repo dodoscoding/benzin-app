@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest';
 import { decode } from 'fast-png';
 import { toByteArray } from 'base64-js';
-import { catalog, loadBase, paint, red } from './garage';
+import { catalog, paint, red } from './garage';
+import { loadBase } from './loadBase';
 
 const port = process.env.GARAGE_TEST_PORT;
 const live = process.env.GARAGE_TEST_CDN === '1';
@@ -25,7 +26,9 @@ it.skipIf(!port && !live)(
       if (process.env.GARAGE_COMPARE_LOCAL === '1') {
         const { readFileSync } = await import('node:fs');
         const original = readFileSync('../garage-assets/' + id + '.png');
-        expect(original.equals(toByteArray(source)), id).toBe(true);
+        // The bundled files are packed smaller, so only their pixels are the same.
+        const pixels = [original, toByteArray(source)].map((png) => Buffer.from(decode(png).data));
+        expect(pixels[0].equals(pixels[1]), id).toBe(true);
       }
       const { data } = decode(toByteArray(source));
       const variants = new Set<string>();

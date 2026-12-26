@@ -32,7 +32,7 @@ export function ColourPicker({
   const c = useColors();
   const reduced = useReducedMotion();
   const [hsv, setHsv] = useState(() => hexToHsv(color));
-  // Painting takes the JS thread, so the car waits for the finger to lift.
+  // Every colour is a whole new picture, so the car waits for the finger to lift.
   const [painted, setPainted] = useState(color);
   const [dragging, setDragging] = useState(false);
   const latest = useRef(hsv);

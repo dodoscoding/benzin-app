@@ -47,6 +47,14 @@ describe('what the screens show', () => {
     expect(updatedAt).toBe(3 * HOUR);
   });
 
+  it('is calculated once for a history, and again after a change', () => {
+    const source = memorySource(history());
+    const before = fuelState(source.read());
+    expect(fuelState(source.read())).toBe(before);
+    source.addFillUp({ time: 4 * HOUR, litres: 5, full: false });
+    expect(fuelState(source.read())).not.toBe(before);
+  });
+
   it('gives trips the fuel use that was learned', () => {
     // 14 L pumped where 11.9 L was predicted, all on the highway.
     const fillUps = [...history().fillUps, { time: 4 * HOUR, litres: 14, full: true }];

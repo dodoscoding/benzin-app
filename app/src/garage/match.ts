@@ -1,6 +1,8 @@
 export function normalized(text: string) {
-  return text
-    .toLowerCase()
+  const lower = text.toLowerCase();
+  // Nearly every name in the long lists is plain, and the rest is slow on the phone.
+  if (!/[^\0-\x7f]/.test(lower)) return lower;
+  return lower
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ı/g, 'i');
