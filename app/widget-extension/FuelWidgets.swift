@@ -36,6 +36,8 @@ struct LaterTexts: Decodable {
   let at: Double
   let stamp: String
   let updated: String
+  /// Content saved by an older version of the app lacks it.
+  let line: String?
   let label: String
 }
 
@@ -43,7 +45,6 @@ struct Entry: TimelineEntry {
   var date = Date()
   var name = "Benzin"
   var range = "Aracını ekle"
-  var remaining = ""
   var last = ""
   var fraction: Double?
   var percent = ""
@@ -52,11 +53,22 @@ struct Entry: TimelineEntry {
   var gauge: GaugeArtwork?
   var stamp = ""
   var updated = ""
+  /// The bottom line of the rectangular lock screen widget.
+  var line = ""
+  /// With more than one car in the garage that widget names the car instead of drawing a bar.
+  var showsName = false
   /// The whole widget for VoiceOver, as one sentence.
   var label = ""
   var later: [LaterTexts] = []
   /// The id of the car shown, which a tap opens. Without one the app keeps the car it has.
   var vehicle: String?
+  /// The garage is empty. The lock screen widgets then ask for a car.
+  var noCar = false
+
+  /// Unlike a missing car or unreadable content, which have no fraction either.
+  var levelUnknown: Bool { range == "Seviye gir" }
+  /// What the lock screen widgets say in place of the numbers.
+  var request: String { noCar ? "Aracını ekle" : range }
 
   /// This entry, and one for every later time at which its texts change.
   var timeline: Timeline<Entry> {
@@ -65,6 +77,7 @@ struct Entry: TimelineEntry {
       entry.date = Date(timeIntervalSince1970:texts.at)
       entry.stamp = texts.stamp
       entry.updated = texts.updated
+      entry.line = texts.line ?? texts.updated
       entry.label = texts.label
       return entry
     }
@@ -85,8 +98,8 @@ struct Provider: AppIntentTimelineProvider {
   /// The place in the garage of the car shown while none is chosen. Without one it is the open car.
   var fallbackIndex: Int?
   func placeholder(in context: Context) -> Entry {
-    Entry(name:"Benzin",range:"~420 km",remaining:"29,5 L kaldı",last:"Son sürüş 12 km",
-          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",low:false))
+    Entry(name:"Benzin",range:"~420 km",last:"Son sürüş 12 km",
+          fraction:0.59,percent:"%59",gauge:GaugeArtwork(style:"sedan",low:false),line:"Güncelleme 08:40")
   }
   func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
     let entry = read(configuration)
@@ -110,14 +123,14 @@ struct Provider: AppIntentTimelineProvider {
     }
     let selected = (configuration.vehicle?.id).flatMap { value in cars.first(where: { $0.id == value })?.id }
     guard let id = selected ?? fallback else {
-      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle")
+      return Entry(name:"Benzin",range:cars.isEmpty ? "Uygulamayı aç" : "Araç ekle",noCar:Vehicle.garageIsEmpty)
     }
     return readVehicle(id, name:configuration.vehicle?.name)
   }
   func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",vehicle:id) }
+      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",showsName:Vehicle.all().count > 1,vehicle:id) }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
@@ -129,9 +142,10 @@ struct Provider: AppIntentTimelineProvider {
       car = UIImage(named:body)
     }
     let cropped = car.map(centeredCar)
-    return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
+    return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
                  low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
+                 line:d["line"] ?? d["updated"] ?? "",showsName:Vehicle.all().count > 1,
                  label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
   }
 }
@@ -258,7 +272,7 @@ struct FuelView: View {
         if !small { Text(entry.name).font(.system(size:15,weight:.semibold)).lineLimit(1) }
         Spacer(minLength:0)
         if entry.fraction == nil {
-          Text(entry.range == "Seviye gir" ? "Yakıt seviyesi bilinmiyor" : entry.range)
+          Text(entry.levelUnknown ? "Yakıt seviyesi bilinmiyor" : entry.range)
             .font(.system(size:small ? 13 : 15,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
@@ -280,28 +294,61 @@ struct FuelView: View {
 struct LockFuelView: View {
   @Environment(\.widgetFamily) var family
   let entry: Entry
+  private var symbol: String { entry.low ? "exclamationmark.triangle.fill" : "fuelpump.fill" }
+  /// An arc of the round widget's ring, which is open at the bottom: `length` of the circle, from the lower left.
+  private func arc(_ length: Double) -> some Shape {
+    Circle().trim(from:0,to:length).rotation(.degrees(135))
+  }
+  @ViewBuilder private var circular: some View {
+    if let level = entry.fraction {
+      let line = StrokeStyle(lineWidth:6,lineCap:.round)
+      ZStack {
+        arc(0.75).stroke(Color.primary.opacity(0.3),style:line).padding(3)
+        // A round cap would draw a dot for an empty tank.
+        if level > 0 { arc(0.75 * min(1,level)).stroke(Color.primary,style:line).padding(3).widgetAccentable() }
+        Text(entry.percent).font(.system(size:18,weight:.bold)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal,9)
+        Image(systemName:symbol).font(.system(size:11))
+          .frame(maxHeight:.infinity,alignment:.bottom).padding(.bottom,2)
+      }
+    } else {
+      VStack(spacing:2) {
+        Image(systemName:"fuelpump.fill").font(.title3)
+        // Only an unknown level: without a car or its content there is nothing to ask about.
+        if entry.levelUnknown { Text("?").font(.headline) }
+      }
+    }
+  }
+  private var rectangular: some View {
+    VStack(alignment:.leading,spacing:1) {
+      if entry.showsName {
+        HStack(spacing:4) {
+          Image(systemName:"car.fill")
+          Text(entry.name).lineLimit(1).truncationMode(.tail)
+        }.font(.caption.bold())
+      }
+      if let level = entry.fraction {
+        // Shrinks only when a full tank and a four-figure range don't fit.
+        HStack(alignment:.lastTextBaseline,spacing:4) {
+          if entry.low { Image(systemName:symbol).font(.headline) }
+          Text(entry.percent).font(.system(size:26,weight:.bold)).monospacedDigit()
+          Spacer(minLength:4)
+          Text(entry.range).font(.system(size:16,weight:.medium)).monospacedDigit()
+        }.lineLimit(1).minimumScaleFactor(0.75)
+        if !entry.showsName { ProgressView(value:level).progressViewStyle(.linear).widgetAccentable() }
+      } else {
+        Text(entry.request).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+      }
+      if !entry.line.isEmpty { Text(entry.line).font(.caption).lineLimit(1).minimumScaleFactor(0.8) }
+    }.frame(maxWidth:.infinity,alignment:.leading)
+  }
   var body: some View {
     Group {
-      if family == .accessoryCircular {
-        Gauge(value: entry.fraction ?? 0) {
-          Image(systemName:"fuelpump.fill")
-        } currentValueLabel: {
-          Text(entry.percent.isEmpty ? "–" : entry.percent).font(.caption.bold())
-        }.gaugeStyle(.accessoryCircular)
-      } else {
-        VStack(alignment:.leading,spacing:3) {
-          HStack(spacing:4) {
-            Image(systemName:"car.fill")
-            Text(entry.name).font(.caption.bold())
-          }
-          HStack {
-            Text(entry.range).font(.headline)
-            Spacer()
-            Text(entry.remaining.replacingOccurrences(of:" kaldı",with:"")).font(.caption.monospacedDigit())
-          }
-          ProgressView(value:entry.fraction ?? 0).progressViewStyle(.linear)
-        }.lineLimit(1).minimumScaleFactor(0.7)
-      }
+      if family == .accessoryCircular { circular }
+      else if family == .accessoryInline {
+        // iOS sets the font and colour of this line.
+        Label(entry.fraction == nil ? entry.request : entry.percent + " · " + entry.range,systemImage:symbol)
+      } else { rectangular }
     }.privacySensitive()
   }
 }
@@ -314,16 +361,22 @@ struct WidgetContent: View {
     guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(".fuel") else { return nil }
     return URL(string:String(id.dropLast(5)) + "://" + (entry.vehicle.map { "car/" + $0 } ?? ""))
   }
+  private var accessory: Bool {
+    family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
+  }
   @ViewBuilder private var texts: some View {
-    if family == .accessoryCircular || family == .accessoryRectangular { LockFuelView(entry:entry) }
+    if accessory { LockFuelView(entry:entry) }
     else { FuelView(entry:entry,small:family == .systemSmall,dark:scheme == .dark) }
   }
+  /// The round widget has only a symbol without a car, so VoiceOver needs the request in words.
+  private var label: String {
+    entry.label.isEmpty && accessory && entry.fraction == nil ? entry.request : entry.label
+  }
   var body: some View {
-    let accessory = family == .accessoryCircular || family == .accessoryRectangular
     let dark = scheme == .dark
     Group {
-      if entry.label.isEmpty { texts }
-      else { texts.accessibilityElement(children:.ignore).accessibilityLabel(entry.label) }
+      if label.isEmpty { texts }
+      else { texts.accessibilityElement(children:.ignore).accessibilityLabel(label) }
     }.widgetURL(home).containerBackground(for:.widget) {
       if accessory { Color.clear }
       else if dark { Color(red:18/255,green:23/255,blue:31/255) }
@@ -336,7 +389,7 @@ struct CarWidget: Widget {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 
@@ -345,7 +398,7 @@ struct SecondWidget: Widget {
     AppIntentConfiguration(kind:"SecondFuelWidget",intent:PickVehicle.self,provider:Provider(fallbackIndex:1)) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("İkinci aracım").description("İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 struct ActiveProvider: TimelineProvider {
@@ -355,7 +408,7 @@ struct ActiveProvider: TimelineProvider {
     completion(entry().timeline)
   }
   func entry()->Entry {
-    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç") }
+    guard let id = Provider.openCar() else { return Entry(range:"Uygulamayı aç",noCar:Vehicle.garageIsEmpty) }
     guard Vehicle.all().contains(where: { $0.id == id }) else { return Entry(range:"Araç ekle") }
     return Provider().readVehicle(id,name:nil)
   }
@@ -365,7 +418,7 @@ struct ActiveWidget: Widget {
     StaticConfiguration(kind:"ActiveFuelWidget",provider:ActiveProvider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aktif araç").description("Uygulamada açık olan aracı takip eder.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 struct DriveActivity: Widget {

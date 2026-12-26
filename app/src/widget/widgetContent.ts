@@ -36,6 +36,8 @@ export function widgetContent(history: CarHistory, now: number, warning?: string
   const known = km !== null;
   const warned = known ? warning : undefined;
   const stamp = known ? updateStamp(updatedAt, now) : null;
+  const note = known ? '' : 'Yakıt seviyesi bilinmiyor';
+  const line = warned ?? (stamp ? (low ? 'Az yakıt · ' : 'Güncelleme ') + stamp : note);
   // What is missing is an empty text: the widget's store refuses a null, and with it everything.
   const label = [
     name,
@@ -54,8 +56,10 @@ export function widgetContent(history: CarHistory, now: number, warning?: string
     level: target,
     updated: warned ?? ((known && updateText(updatedAt, now)) || ''),
     stamp: warned ?? stamp ?? '',
+    /** The bottom line of the rectangular lock screen widget. */
+    line,
     /** Shown in place of the numbers. */
-    note: known ? '' : 'Yakıt seviyesi bilinmiyor',
+    note,
     /** The whole widget for VoiceOver, as one sentence. */
     label: label.filter(Boolean).join(', '),
   };

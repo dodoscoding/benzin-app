@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { sampleHistory } from '../fuel/sampleHistory';
 import { snapshot } from './snapshot';
 it('distinguishes setup, unknown fuel and zero litres', () => {
@@ -41,4 +41,65 @@ it('says "dün" from midnight on, and shows a location warning in place of the t
     updated: 'Konum kapalı',
     later: '[]',
   });
+});
+
+afterEach(() => void vi.useRealTimers());
+
+const NOW = new Date(2026, 11, 24, 12, 0).getTime();
+
+/** What the widgets show at noon of a 50 L car whose gauge showed `level` at 08:40. */
+function atNoon(level: number | null, warning?: string) {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  const time = new Date(2026, 11, 24, 8, 40).getTime();
+  return snapshot(
+    { ...sampleHistory('new'), levelReadings: level === null ? [] : [{ level, time }] },
+    undefined,
+    warning,
+  );
+}
+
+it('gives the time of the last update in the bottom line', () => {
+  expect(atNoon(0.5).line).toBe('Güncelleme 08:40');
+});
+
+it('names low fuel in the bottom line, beside the time', () => {
+  expect(atNoon(0.1)).toMatchObject({ low: 'yes', line: 'Az yakıt · 08:40' });
+});
+
+it('names a location problem in the bottom line, also while the fuel is low', () => {
+  expect(atNoon(0.5, 'Konum sınırlı').line).toBe('Konum sınırlı');
+  expect(atNoon(0.1, 'Konum kapalı')).toMatchObject({ low: 'yes', line: 'Konum kapalı' });
+});
+
+it('says in the bottom line that the level is unknown, also with a location problem', () => {
+  expect(atNoon(null).line).toBe('Yakıt seviyesi bilinmiyor');
+  expect(atNoon(null, 'Konum kapalı').line).toBe('Yakıt seviyesi bilinmiyor');
+});
+
+it('treats an empty tank as low, not as unknown', () => {
+  expect(atNoon(0)).toMatchObject({
+    fraction: '0',
+    percent: '%0',
+    low: 'yes',
+    line: 'Az yakıt · 08:40',
+  });
+});
+
+it('has the bottom line of every later time, with and without low fuel', () => {
+  const lines = (level: number) =>
+    JSON.parse(atNoon(level).later).map((texts: { line: string }) => texts.line);
+  expect(lines(0.5)).toEqual([
+    'Güncelleme dün 08:40',
+    'Güncelleme 24 Aralık 08:40',
+    'Güncelleme 24 Aralık 2026 08:40',
+  ]);
+  expect(lines(0.1)).toEqual([
+    'Az yakıt · dün 08:40',
+    'Az yakıt · 24 Aralık 08:40',
+    'Az yakıt · 24 Aralık 2026 08:40',
+  ]);
+});
+
+it('has no bottom line without a car', () => {
+  expect(snapshot(null).line).toBe('');
 });
