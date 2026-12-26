@@ -29,6 +29,7 @@ describe('what the widget shows', () => {
       level: 0.75,
       updated: 'Güncelleme 08:46',
       stamp: '08:46', // the small widget has no room for the word
+      line: 'Güncelleme 08:46',
       note: '',
       label: 'C 200, tahmini menzil yaklaşık 540 km, depo yüzde 75 dolu, güncelleme 08:46',
     });
@@ -62,6 +63,7 @@ describe('what the widget shows', () => {
       level: 0,
       updated: '',
       stamp: '',
+      line: 'Yakıt seviyesi bilinmiyor',
       note: 'Yakıt seviyesi bilinmiyor',
       label: 'C 200, yakıt seviyesi bilinmiyor',
     });
@@ -102,6 +104,7 @@ describe('the location warning', () => {
       ...widgetContent(history(0.75), now),
       updated: 'Konum kapalı',
       stamp: 'Konum kapalı',
+      line: 'Konum kapalı',
       label: 'C 200, tahmini menzil yaklaşık 540 km, depo yüzde 75 dolu, konum kapalı',
     });
   });

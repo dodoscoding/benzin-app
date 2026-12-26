@@ -1,6 +1,5 @@
 import type { SavedCar } from '../db/rules';
 import { rangeDisplay } from './main';
-import { isMirrored, type Stance } from './stance';
 
 /** The fuel in the tutorial is made up, as a share of the driver's own tank. Nothing is saved. */
 const START = 0.5;
@@ -24,9 +23,9 @@ export const STATION = 0.25;
 // Ten steps of 0.1 add up to just under 1.
 const snapped = (value: number) => (value > 0.985 ? 1 : value);
 
-/** Where the car is, from 0 to 1. It never goes back, as driving back gives no fuel back. */
-export function driveTo(at: number, to: number) {
-  return snapped(Math.min(1, Math.max(at, to)));
+/** VoiceOver drives this much further with one activation; the way is from 0 to 1. */
+export function drivenByVoice(at: number) {
+  return Math.min(1, at + 0.25);
 }
 
 /** The fuel left with the car this far along the road. */
@@ -68,38 +67,6 @@ export function fillTicks(before: number, after: number) {
 /** "Sonraki" waits for the station in step 1 and for a full tank in step 2. */
 export function stepDone(step: number, at: number, share: number) {
   return step === 0 ? at >= 1 : step === 1 ? share >= 1 : true;
-}
-
-// How far above the scene's lower edge the wheels stand.
-const WHEELS_UP = 26;
-
-/**
- * Where the car stands on a road scene of this size: its picture's size and top, and its left edge
- * at the start and at the station. `photoWheels` is how far down a photo its wheels are; the drawn
- * cars stand at the bottom of their pictures.
- */
-export function roadCar(
-  scene: { width: number; height: number },
-  aspect: number,
-  photoWheels?: number,
-) {
-  const photo = photoWheels !== undefined;
-  // A photo has a margin around the car, so it gets more room.
-  const width = Math.min(scene.width * (photo ? 0.62 : 0.5), (scene.height * 0.62) / aspect);
-  const height = width * aspect;
-  const start = photo ? 8 : 20;
-  return {
-    width,
-    height,
-    top: scene.height - WHEELS_UP - (photoWheels ?? 1) * height,
-    start,
-    stop: Math.max(start, Math.min(scene.width * 0.4, scene.width - width - 8)),
-  };
-}
-
-/** The car drives to the right. The drawings look left, and so do most photos. */
-export function turnedOnRoad(stance?: Stance) {
-  return !stance || !isMirrored(stance);
 }
 
 // iOS drops haptics that follow each other too closely.

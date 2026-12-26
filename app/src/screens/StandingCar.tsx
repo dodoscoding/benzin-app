@@ -1,3 +1,4 @@
+import { memo, type ReactNode } from 'react';
 import { Image, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 import type { Road } from './scenes';
@@ -5,7 +6,7 @@ import type { Stance } from './stance';
 
 /** The height a car on a road takes up, and how far above its lower edge the wheels stand. */
 export const STANDING_HEIGHT = 236;
-const WHEELS_UP = 32;
+export const WHEELS_UP = 32;
 
 type Light = {
   /** What the scene's light leaves of the photo's colours, which were taken in a bright studio. */
@@ -63,38 +64,38 @@ const SOFT = 9;
 /** Room around the shadow, so that its soft edge isn't cut. */
 const ROOM = 60;
 
-/** A car in the light of its road, with its wheels on the ground. */
-export function StandingCar({
-  source,
-  label,
-  stance,
-  width,
-  ratio,
-  road,
-  side = false,
-  mirrored = false,
-  onError,
-}: {
-  source: ImageSourcePropType;
-  label?: string;
-  stance: Stance;
-  width: number;
-  /** The picture's height for a width of 1. */
-  ratio: number;
-  road: Road;
-  side?: boolean;
-  /** Turns the picture around. */
-  mirrored?: boolean;
-  onError?: () => void;
-}) {
-  const light = lights[road];
+/** Where the picture lies in a standing car of this width. */
+export function standingBox(stance: Stance, width: number, ratio: number, side: boolean) {
   // The drawn cars fill their picture, the photos have a margin.
   const w = side ? width * 0.94 : width;
   const h = w * ratio;
-  const at = ({ x, y }: { x: number; y: number }) => ({ x: x * w, y: y * h });
-  const [left, near, right] = [stance.left, stance.near, stance.right].map(at);
-  const size = { position: 'absolute', left: 0, top: 0, width: w, height: h } as const;
+  return {
+    left: (width - w) / 2,
+    top: STANDING_HEIGHT - WHEELS_UP - stance.near.y * h,
+    width: w,
+    height: h,
+  };
+}
 
+const wheelPoints = ({ left, near, right }: Stance, w: number, h: number) =>
+  [left, near, right].map(({ x, y }) => ({ x: x * w, y: y * h }));
+
+/** The soft shadow on the ground, drawn again only when the car or its road changes. */
+const Shadow = memo(function Shadow({
+  road,
+  side,
+  stance,
+  w,
+  h,
+}: {
+  road: Road;
+  side: boolean;
+  stance: Stance;
+  w: number;
+  h: number;
+}) {
+  const light = lights[road];
+  const [left, near, right] = wheelPoints(stance, w, h);
   // The fourth wheel is hidden, but the shadow lies under it too.
   const outline = side
     ? [
@@ -130,6 +131,72 @@ export function StandingCar({
       />
     ));
 
+  return (
+    <Svg
+      pointerEvents="none"
+      width={w + 2 * ROOM}
+      height={h + 2 * ROOM}
+      style={{ position: 'absolute', left: -ROOM, top: -ROOM }}
+    >
+      {soft(area(light.cast.x, light.cast.y), 34, 0.055 * light.depth)}
+      {soft(area(0, 0), 13, 0.16 * light.depth)}
+      {[left, near, right].map(({ x, y }, i) => (
+        <Ellipse
+          key={i}
+          cx={x + ROOM}
+          cy={y + ROOM - 1.5}
+          rx={w * 0.04}
+          ry={3.2}
+          fill={light.shadow}
+          opacity={0.75 * light.depth}
+        />
+      ))}
+    </Svg>
+  );
+});
+
+/** A car in the light of its road, with its wheels on the ground. */
+export function StandingCar({
+  source,
+  label,
+  stance,
+  width,
+  ratio,
+  road,
+  side = false,
+  mirrored = false,
+  onError,
+  tone,
+  children,
+}: {
+  source: ImageSourcePropType;
+  label?: string;
+  stance: Stance;
+  width: number;
+  /** The picture's height for a width of 1. */
+  ratio: number;
+  road: Road;
+  side?: boolean;
+  /** Turns the picture around. */
+  mirrored?: boolean;
+  onError?: () => void;
+  /** Replaces what the road's light leaves of the colours. */
+  tone?: string;
+  /** Lies on the picture, in its own box, and is lit like it. */
+  children?: ReactNode;
+}) {
+  const light = lights[road];
+  const box = standingBox(stance, width, ratio, side);
+  const { width: w, height: h } = box;
+  const [left, near, right] = wheelPoints(stance, w, h);
+  const size = {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: w,
+    height: h,
+  } as const;
+
   /** One side of the car upside down, its wheels against those of the car. */
   const reflection = (from: number, to: number, other: { x: number; y: number }) => {
     const slope = other.x === near.x ? 0 : (other.y - near.y) / (other.x - near.x);
@@ -162,42 +229,14 @@ export function StandingCar({
   const turned: ViewStyle = { transform: [{ scaleX: mirrored ? -1 : 1 }] };
   return (
     <View style={{ width, height: STANDING_HEIGHT }}>
-      <View
-        style={{
-          position: 'absolute',
-          left: (width - w) / 2,
-          top: STANDING_HEIGHT - WHEELS_UP - near.y,
-          width: w,
-          height: h,
-          ...turned,
-        }}
-      >
+      <View style={{ position: 'absolute', ...box, ...turned }}>
         {light.mirror > 0 && (
           <>
             {reflection(0, near.x, left)}
             {reflection(near.x, w, right)}
           </>
         )}
-        <Svg
-          pointerEvents="none"
-          width={w + 2 * ROOM}
-          height={h + 2 * ROOM}
-          style={{ position: 'absolute', left: -ROOM, top: -ROOM }}
-        >
-          {soft(area(light.cast.x, light.cast.y), 34, 0.055 * light.depth)}
-          {soft(area(0, 0), 13, 0.16 * light.depth)}
-          {[left, near, right].map(({ x, y }, i) => (
-            <Ellipse
-              key={i}
-              cx={x + ROOM}
-              cy={y + ROOM - 1.5}
-              rx={w * 0.04}
-              ry={3.2}
-              fill={light.shadow}
-              opacity={0.75 * light.depth}
-            />
-          ))}
-        </Svg>
+        <Shadow road={road} side={side} stance={stance} w={w} h={h} />
         <Image
           accessible={false}
           source={source}
@@ -210,10 +249,15 @@ export function StandingCar({
         />
         <View style={{ ...size, isolation: 'isolate' }}>
           <Image accessibilityLabel={label} source={source} style={size} onError={onError} />
+          {children}
           <Image
             accessible={false}
             source={source}
-            style={{ ...size, tintColor: light.tone, mixBlendMode: 'multiply' }}
+            style={{
+              ...size,
+              tintColor: tone ?? light.tone,
+              mixBlendMode: 'multiply',
+            }}
           />
         </View>
       </View>

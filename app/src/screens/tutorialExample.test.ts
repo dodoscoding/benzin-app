@@ -3,13 +3,11 @@ import {
   curtainLevel,
   exampleFuel,
   stepDone,
-  roadCar,
-  turnedOnRoad,
   driveTicks,
   fillTicks,
   filledShare,
   pumpedByVoice,
-  driveTo,
+  drivenByVoice,
   driveShare,
   tickTimes,
 } from './tutorialExample';
@@ -29,7 +27,10 @@ describe('the example fuel', () => {
 
   it('has a quarter left at the station, and is exact only when full', () => {
     expect(exampleFuel(car, 0.25)).toMatchObject({ litres: 12.5, km: 170 });
-    expect(exampleFuel(car, 0.99)).toMatchObject({ full: false, level: 'Seviye tahmini' });
+    expect(exampleFuel(car, 0.99)).toMatchObject({
+      full: false,
+      level: 'Seviye tahmini',
+    });
     expect(exampleFuel(car, 1)).toMatchObject({
       full: true,
       litres: 50,
@@ -47,18 +48,11 @@ describe('the example fuel', () => {
 });
 
 describe('driving to the station', () => {
-  it('only goes forward', () => {
-    expect(driveTo(0, 0.4)).toBe(0.4);
-    expect(driveTo(0.4, 0.2)).toBe(0.4);
-    expect(driveTo(0.4, -1)).toBe(0.4);
-    expect(driveTo(0.4, 7)).toBe(1);
-  });
-
-  it('arrives in ten steps, as with VoiceOver, despite rounding', () => {
-    let at = 0;
-    for (let i = 0; i < 9; i++) at = driveTo(at, at + 0.1);
-    expect(at).toBeLessThan(1);
-    expect(driveTo(at, at + 0.1)).toBe(1);
+  it('goes a quarter of the way with each VoiceOver activation', () => {
+    expect(drivenByVoice(0)).toBe(0.25);
+    expect(drivenByVoice(0.4)).toBe(0.65);
+    expect(drivenByVoice(0.9)).toBe(1);
+    expect(drivenByVoice(1)).toBe(1);
   });
 
   it('uses fuel from half a tank down to a quarter', () => {
@@ -92,12 +86,7 @@ describe('the ticks', () => {
   it('are 18 over the whole drive, however fast it goes', () => {
     expect(driveTicks(0, 1)).toBe(18);
     let slow = 0;
-    let at = 0;
-    for (let i = 0; i < 10; i++) {
-      const to = driveTo(at, at + 0.1);
-      slow += driveTicks(at, to);
-      at = to;
-    }
+    for (let at = 0; at < 1; at = drivenByVoice(at)) slow += driveTicks(at, drivenByVoice(at));
     expect(slow).toBe(18);
     expect(driveTicks(0.5, 0.5)).toBe(0);
   });
@@ -128,38 +117,6 @@ describe('moving on', () => {
     expect(stepDone(1, 1, 0.99)).toBe(false);
     expect(stepDone(1, 1, 1)).toBe(true);
     expect(stepDone(2, 1, 1)).toBe(true);
-  });
-});
-
-describe('the car on the road', () => {
-  const stance = { left: { x: 0.2, y: 0.8 }, near: { x: 0.5, y: 0.8 }, right: { x: 0.8, y: 0.8 } };
-
-  it('stands with its wheels on the road and stops short of the right edge', () => {
-    // A drawing is half the road wide, with the bottom of the picture 26 points up.
-    expect(roadCar({ width: 400, height: 200 }, 0.25)).toEqual({
-      width: 200,
-      height: 50,
-      top: 124,
-      start: 20,
-      stop: 160,
-    });
-    // A photo is wider, as it has a margin around the car.
-    expect(roadCar({ width: 400, height: 250 }, 0.5, 0.8)).toEqual({
-      width: 248,
-      height: 124,
-      top: 124.8,
-      start: 8,
-      stop: 144,
-    });
-  });
-
-  it('faces right: the drawing and most photos look left', () => {
-    expect(turnedOnRoad()).toBe(true);
-    expect(turnedOnRoad(stance)).toBe(true);
-    // This one's long side is on the left, so it looks right already.
-    expect(turnedOnRoad({ ...stance, left: { x: 0.2, y: 0.65 }, right: { x: 0.8, y: 0.75 } })).toBe(
-      false,
-    );
   });
 });
 

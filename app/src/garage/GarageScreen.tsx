@@ -19,19 +19,12 @@ import { useColors } from '../screens/colors';
 import type { Road } from '../screens/scenes';
 import { isMirrored, usualStance, type Stance } from '../screens/stance';
 import { STANDING_HEIGHT, StandingCar } from '../screens/StandingCar';
-import {
-  findCar,
-  paint,
-  readFinish,
-  readStance,
-  red,
-  validColor,
-  type Finish,
-} from './garage';
+import { findCar, paint, readFinish, readStance, red, validColor, type Finish } from './garage';
 
 import { ColourPicker } from './ColourPicker';
 import { ColourRow } from './ColourRow';
 import { loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
+import type { MovingParts } from './movingParts';
 import { browse, type ModelChoice } from './browse';
 import { searchModels, type Model } from './models';
 import { changed } from '../db/changes';
@@ -41,6 +34,7 @@ import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
 const recent = new Map<string, string>();
 type Photo = Finish & { uri: string; stance?: Stance };
+type SavedPhoto = { uri: string; stance: Stance; wheels?: MovingParts['wheels'] | null };
 export function savedFinish(id = fleet().active) {
   try {
     return readFinish(storage.getItemSync(selectedKey(id)));
@@ -59,32 +53,48 @@ function root() {
 }
 /**
  * The saved car's photo in its finish, for a place that shows something else until it is there:
- * nothing while it loads, and nothing when it can't be loaded.
+ * undefined while it loads, 'painting' while the loaded source is worked on (which ends with a photo
+ * or null), and null when there is none or it can't be loaded.
  */
 export function useSavedPhoto(finish?: Finish) {
   const { id, color } = finish ?? {};
-  const [photo, setPhoto] = useState<{ uri: string; stance: Stance }>();
+  const [photo, setPhoto] = useState<SavedPhoto | 'painting' | null>();
   useEffect(() => {
     if (!id || !color) return;
     let left = false;
-    prepare({ id, color })
+    // Leaving stops only the listening: others may be waiting for the same photo.
+    prepare({ id, color }, () => {
+      if (!left) setPhoto('painting');
+    })
       .then((ready) => {
-        if (!left && ready) setPhoto(ready);
+        if (!left) setPhoto(ready ?? null);
       })
       .catch((e) => {
-        if (!left) console.error('Car photo not ready', e);
+        if (left) return;
+        console.error('Car photo not ready', e);
+        setPhoto(null);
       });
     return () => {
       left = true;
     };
   }, [id, color]);
-  return photo;
+  return id && color ? photo : null;
 }
 
 /** Has the saved car's photo painted once and keeps it for the screens that show it next. */
-async function prepare(finish: Finish) {
-  const ready = await preparePhoto(finish, root());
-  if (ready) recent.set(finish.id + ':' + finish.color, ready.uri);
+async function prepare(finish: Finish, onWork?: () => void) {
+  const key = finish.id + ':' + finish.color;
+  // The car form has usually just painted it.
+  const ready = await preparePhoto(finish, root(), {
+    uri: recent.get(key),
+    // A slow download may end after the car, its colour or all data is gone.
+    wanted: () => {
+      const saved = savedFinish();
+      return saved?.id === finish.id && saved.color === finish.color;
+    },
+    onWork,
+  });
+  if (ready) recent.set(key, ready.uri);
   return ready;
 }
 
@@ -186,7 +196,7 @@ export function GarageImage({
           ? mainPhoto({ id, color }, base.png, { opening })
           : {
               uri: 'data:image/png;base64,' + paint(base.png, color),
-              stance: road ? readStance(base.png) ?? usualStance : undefined,
+              stance: road ? (readStance(base.png) ?? usualStance) : undefined,
             };
         if (!photo) return;
         setImage({ id, color, ...photo });
