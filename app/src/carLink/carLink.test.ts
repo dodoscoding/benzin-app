@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bmw from './bmw';
 import { levelFrom } from './reading';
-import { volvoFuel } from './volvo';
+import { pleosCars, pleosData } from './pleos';
+import { smartcarCars, smartcarData } from './smartcar';
+import { skodaData } from './skoda';
+import { finishVolvoLogin, volvoCars, volvoCode, volvoData, volvoLoginUrl } from './volvo';
 
 const AT = '2026-12-20T10:00:00Z';
 const proof = { verifier: 'verifier', challenge: 'challenge' };
@@ -101,13 +104,79 @@ describe('BMW', () => {
   });
 });
 
-it('reads Volvo’s first car', async () => {
-  const send = server(
-    { data: [{ vin: 'VIN1' }] },
-    { data: { fuelAmount: { value: 40, unit: 'l', timestamp: AT } } },
-  );
-  expect(await volvoFuel('key', 'token')).toEqual({ litres: 40, time: Date.parse(AT) });
-  expect(send.mock.calls[1]![0]).toContain('/VIN1/fuel');
+describe('Volvo', () => {
+  const keys = { apiKey: 'key', clientId: 'id', secret: 's' };
+
+  it('takes the code only from the address of its own sign-in', () => {
+    const url = volvoLoginUrl('id', 'mine', proof);
+    expect(url).toContain('state=mine');
+    expect(url).not.toContain('verifier');
+    expect(volvoCode(' https://localhost/fuellog?state=mine&code=a%2Fb ', 'mine')).toBe('a/b');
+    expect(() => volvoCode('https://localhost/fuellog?state=other&code=a', 'mine')).toThrow();
+    expect(() => volvoCode('https://localhost/fuellog', 'mine')).toThrow();
+  });
+
+  it('signs in and reads the litres of a car', async () => {
+    const send = server(
+      { access_token: 'a', refresh_token: 'r' },
+      { data: [{ vin: 'VIN1' }] },
+      { data: { fuelAmount: { value: 40, unit: 'l', timestamp: AT } } },
+    );
+    expect(await finishVolvoLogin(keys, 'code', proof)).toEqual({ access: 'a', refresh: 'r' });
+    expect(send.mock.calls[0]![1]!.body).toContain('code_verifier=verifier');
+    expect(await volvoCars('key', 'a')).toEqual(['VIN1']);
+    expect(await volvoData('key', 'a', 'VIN1')).toEqual({
+      fuel: { litres: 40, time: Date.parse(AT) },
+      tyres: null,
+    });
+  });
+});
+
+describe('Hyundai and Kia', () => {
+  const keys = { brand: 'kia' as const, clientId: 'id', secret: 's' };
+  const token = { data: { accessToken: 'a' } };
+  const status = (unit: string, value: number) => ({
+    data: { timestamp: AT, tire: [0, 1].map(() => ({ left: value, right: value, unit })) },
+  });
+
+  it('lists the cars of the key', async () => {
+    const send = server(token, { data: [{ vin: 'V', nickname: 'Kızıl' }] });
+    expect(await pleosCars(keys)).toEqual([{ vin: 'V', name: 'Kızıl' }]);
+    expect(send.mock.calls[1]![1]!.headers).toMatchObject({ Brand: 'kia' });
+  });
+
+  it('reads the level and the tyres in each unit', async () => {
+    for (const [unit, value, bar] of [
+      ['psi', 36, 2.48],
+      ['kpa', 50, 2.5],
+      ['bar', 24, 2.4],
+    ] as const) {
+      server(token, { data: { timestamp: AT, engine: { fuelLevel: 62 } } }, status(unit, value));
+      const { fuel, tyres } = await pleosData(keys, 'V');
+      expect(fuel).toEqual({ level: 0.62, time: Date.parse(AT) });
+      expect(tyres!.pressures.rearRight).toBeCloseTo(bar, 2);
+    }
+  });
+
+  it('takes neither an unknown level nor an invalid pressure for a value', async () => {
+    const engine = (fuelLevel: number | null) => ({
+      data: { timestamp: AT, engine: { fuelLevel } },
+    });
+    server(token, engine(50), status('psi', 255));
+    expect((await pleosData(keys, 'V')).tyres).toBeNull();
+    for (const level of [null, 0]) {
+      server(token, engine(level), status('psi', 255));
+      await expect(pleosData(keys, 'V')).rejects.toThrow(/bildirmiyor/);
+    }
+  });
+
+  it('keeps one of the two when the other fails', async () => {
+    server(token, 500, status('bar', 24));
+    expect(await pleosData(keys, 'V')).toMatchObject({
+      fuel: null,
+      tyres: { time: Date.parse(AT) },
+    });
+  });
 });
 
 describe('levelFrom', () => {
@@ -119,5 +188,89 @@ describe('levelFrom', () => {
     expect(reading).toEqual({ time: report.time, level: 0.5 });
     expect(levelFrom(report, 60, [reading], now)).toBeNull();
     expect(levelFrom(report, 25, [], now)!.level).toBe(1);
+    expect(levelFrom({ level: 0.3, time: report.time }, 60, [], now)!.level).toBe(0.3);
+  });
+});
+
+describe('Škoda', () => {
+  const answer = (fuelStatus: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ vehicle: { fuelStatus } }))),
+    );
+
+  it('reads the engine that burns fuel', async () => {
+    answer({
+      primaryEngineRange: { engineType: 'ELECTRIC', currentFuelLevelInPercent: 90 },
+      secondaryEngineRange: { engineType: 'GASOLINE', currentFuelLevelInPercent: 48 },
+      carCapturedTimestamp: '2026-12-01T10:00:00Z',
+    });
+    expect(await skodaData('key', 'V')).toEqual({
+      fuel: { level: 0.48, time: Date.parse('2026-12-01T10:00:00Z') },
+      tyres: null,
+    });
+  });
+
+  it('says so when the car reports no fuel', async () => {
+    answer({ primaryEngineRange: { engineType: 'ELECTRIC' } });
+    await expect(skodaData('key', 'V')).rejects.toThrow(/bildirmiyor/);
+  });
+});
+
+describe('Smartcar', () => {
+  const keys = { clientId: 'c', secret: 's' };
+  const car = { vehicle: 'v', user: 'u' };
+  const signal = (body: object) => ({ data: { attributes: { body }, meta: { oemUpdatedAt: AT } } });
+  const wheels = (unit: string, pressure: number) => ({
+    unit,
+    values: [0, 1].flatMap((row) =>
+      [0, 1].map((column) => ({ row, column, tirePressure: pressure + row })),
+    ),
+  });
+  const answers = (signals: Record<string, object>) => {
+    const send = vi.fn(async (url: string, _config?: RequestInit) => {
+      if (url.includes('iam.')) return Response.json({ access_token: 'a' });
+      const found = signals[url.split('/').pop()!];
+      return found ? Response.json(found) : new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', send);
+    return send;
+  };
+
+  it('lists the linked cars', async () => {
+    answers({
+      connections: {
+        data: [
+          {
+            attributes: { vehicle: { make: 'FORD', model: 'Focus', year: 2019 } },
+            relationships: { vehicle: { data: { id: 'v' } }, user: { data: { id: 'u' } } },
+          },
+        ],
+      },
+    });
+    expect(await smartcarCars(keys)).toEqual([{ ...car, name: 'FORD Focus 2019' }]);
+  });
+
+  it('reads fuel and tyres for the car’s own user', async () => {
+    const send = answers({
+      'internalcombustionengine-fuellevel': signal({ value: 65, unit: 'percent' }),
+      'wheel-tires': signal(wheels('kPa', 230)),
+    });
+    const time = Date.parse(AT);
+    expect(await smartcarData(keys, car)).toEqual({
+      fuel: { level: 0.65, time },
+      tyres: {
+        time,
+        pressures: { frontLeft: 2.3, frontRight: 2.3, rearLeft: 2.31, rearRight: 2.31 },
+      },
+    });
+    expect(send.mock.lastCall![1]!.headers).toMatchObject({ 'sc-user-id': 'u' });
+  });
+
+  it('takes one without the other, and says so when both are missing', async () => {
+    answers({ 'internalcombustionengine-amountremaining': signal({ value: 30, unit: 'liters' }) });
+    expect(await smartcarData(keys, car)).toMatchObject({ fuel: { litres: 30 }, tyres: null });
+    answers({ 'wheel-tires': signal(wheels('kPa', 32)) });
+    await expect(smartcarData(keys, car)).rejects.toThrow(/vermedi/);
   });
 });

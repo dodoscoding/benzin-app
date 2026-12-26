@@ -104,7 +104,6 @@ export const en = {
   'Tüm markalar (geliştirici)': 'All makes (developer)',
   'Değerler aktif araca ({car}) kaydedilir.': 'The values are saved for the open car ({car}).',
   'Bağlamak için önce BMW aracını aktif araç yap.': 'To connect, open your BMW in the app first.',
-  'Okumak için önce Volvo aracını aktif araç yap.': 'To read it, open your Volvo in the app first.',
   'Markası anlaşılamadı. Araç bilgilerinde adına markasını yaz (ör. BMW 320i).':
     'The make is not clear. Add it to the car’s name in its details (e.g. BMW 320i).',
   'Bu marka için uygulamada henüz API yok. OBD-II adaptörünü deneyebilirsin.':
@@ -129,9 +128,7 @@ export const en = {
   'BMW sayfasını aç': 'Open BMW’s page',
   Onayladım: 'I have confirmed it',
   'BMW hesabını bağla': 'Connect a BMW account',
-  'Volvo (geliştirici testi)': 'Volvo (developer test)',
   'VCC API anahtarı': 'VCC API key',
-  'Yakıtı Volvo’dan al': 'Get the fuel from Volvo',
   'BMW bağlantısı geçersiz. Hesabı yeniden bağla.':
     'The BMW connection is no longer valid. Connect the account again.',
   'BMW bağlantıyı başlatmadı. Client ID’yi ve CarData API iznini kontrol et.':
@@ -142,12 +139,62 @@ export const en = {
   'BMW araç listesi alınamadı.': 'BMW’s list of cars could not be loaded.',
   'BMW veri listesi oluşturulamadı.': 'BMW’s data list could not be created.',
   'BMW araç bilgisi alınamadı.': 'The car’s data could not be loaded from BMW.',
-  'Günlük sorgu sınırı doldu. Yarın tekrar dene.':
-    'The daily request limit is reached. Try again tomorrow.',
   'Araç yakıt miktarını bildirmiyor.': 'The car does not report its fuel.',
-  'Volvo yanıt vermedi. API anahtarını ve test token’ını kontrol et.':
-    'Volvo did not answer. Check the API key and the test token.',
-  'Bu token ile araç bulunamadı.': 'No car was found with this token.',
+  'Bağlamak için önce bağlayacağın aracı aktif araç yap.':
+    'To connect, open the car that you want to connect in the app first.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Hyundai’yi seç, Bluelink hesabınla gir ve verilen anahtarları buraya yaz. Yakıt ve lastik basıncı gelir.':
+    'Join Pleos Playground, choose Hyundai under Workspace › My Vehicle Data API, sign in with your Bluelink account and type the keys that you get here. You get the fuel and the tyre pressures.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Kia’yı seç, Kia Connect hesabınla gir ve verilen anahtarları buraya yaz. Yakıt ve lastik basıncı gelir.':
+    'Join Pleos Playground, choose Kia under Workspace › My Vehicle Data API, sign in with your Kia Connect account and type the keys that you get here. You get the fuel and the tyre pressures.',
+  'MyŠkoda uygulamasında kişisel bir API anahtarı oluştur, anahtarı ve aracın şasi numarasını buraya yaz. Yakıt gelir, lastik basıncı gelmez.':
+    'Create a personal API key in the MyŠkoda app, and type the key and the car’s VIN here. You get the fuel but no tyre pressures.',
+  'Deneme: ücretsiz planla bir araç bağlanır. Smartcar’da uygulama oluştur, yakıt ve lastik verilerini seç, Vehicle Access sayfasındaki bağlantıyla aracını bağla. Sonra Client ID ve Client Secret’ı buraya yaz. Bilgiler Smartcar üzerinden gelir.':
+    'Trial: the free plan connects one car. Create an application at Smartcar, choose the fuel and tyre data, and connect your car with the link on the Vehicle Access page. Then type the Client ID and Client Secret here. The data comes through Smartcar.',
+  'Volvo ID’nle gir, bir uygulama oluştur ve Publish’e bas. Bütün izinleri seç, Redirect URI olarak {address} yaz. Volvo yakıtı verir, lastik basıncını vermez.':
+    'Sign in with your Volvo ID, create an application and press Publish. Choose all permissions, and type {address} as the Redirect URI. Volvo gives the fuel but no tyre pressures.',
+  'şasi …{vin}': 'VIN …{vin}',
+  'Bütün alanları doldur.': 'Fill in all the fields.',
+  'Bu hesapta araç bulunamadı.': 'No car was found in this account.',
+  'Smartcar’da bağlı araç yok. Önce Vehicle Access sayfasından aracını bağla.':
+    'No car is connected at Smartcar. Connect yours on the Vehicle Access page first.',
+  'Şasi numarası 17 karakter olmalı. Ruhsatta yazar.':
+    'The VIN must have 17 characters. It is in the car’s registration document.',
+  'Hesap bağlı ({car}). Uygulama açıldığında veriler kendiliğinden alınır, en çok yarım saatte bir.':
+    'Account connected ({car}). The data is read by itself when the app opens, at most every half hour.',
+  'Anahtarlar telefondan silindi. Üreticinin sitesinden de kaldırabilirsin.':
+    'The keys were deleted from the phone. You can also remove them on the manufacturer’s website.',
+  'Volvo sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.':
+    'Finish signing in on Volvo’s page. At the end you see a page that does not open, which is normal. Copy the whole address from the address bar and paste it here.',
+  'Adres (https://localhost/…)': 'Address (https://localhost/…)',
+  Bağla: 'Connect',
+  'Anahtar alma sayfasını aç': 'Open the page that gives the keys',
+  'API anahtarı': 'API key',
+  'Şasi numarası (VIN)': 'Vehicle identification number (VIN)',
+  'Hesabı bağla': 'Connect the account',
+  'Bağlantı kaldırıldı.': 'The account was disconnected.',
+  'Bu araca bağlı hesap yok.': 'No account is connected to this car.',
+  'Üreticinin sorgu sınırı doldu. Daha sonra tekrar dene.':
+    'The manufacturer’s request limit is reached. Try again later.',
+  'Client ID ve Client Secret kabul edilmedi. Süresi dolduysa Pleos’ta yenile.':
+    'The Client ID and Client Secret were not accepted. If they have expired, renew them at Pleos.',
+  'Client ID ve Client Secret kabul edilmedi.':
+    'The Client ID and Client Secret were not accepted.',
+  'Araç bilgisi alınamadı.': 'The car’s data could not be loaded.',
+  'Araç yakıt veya lastik basıncı bildirmiyor.':
+    'The car reports neither its fuel nor its tyre pressures.',
+  'Škoda yanıt vermedi. API anahtarını ve şasi numarasını kontrol et.':
+    'Škoda did not answer. Check the API key and the VIN.',
+  'Smartcar araç bilgisini vermedi.': 'Smartcar did not give the car’s data.',
+  'Smartcar bu araç için yakıt veya lastik basıncı vermedi. Planında veya araçta olmayabilir.':
+    'Smartcar gave no fuel or tyre pressures for this car. Your plan or the car may not have them.',
+  'Adres eksik veya bu girişe ait değil. Adres çubuğunun tamamını yapıştır.':
+    'The address is incomplete or belongs to another sign-in. Paste everything in the address bar.',
+  'Volvo girişi tamamlanamadı. Client ID ve Client Secret’ı kontrol edip yeniden dene.':
+    'The Volvo sign-in could not be finished. Check the Client ID and Client Secret and try again.',
+  'Volvo bağlantısı geçersiz. Hesabı yeniden bağla.':
+    'The Volvo connection is no longer valid. Connect the account again.',
+  'Volvo yanıt vermedi. VCC API anahtarını kontrol et.':
+    'Volvo did not answer. Check the VCC API key.',
 
   // Road licence and insurance
   Seyrüsefer: 'Road licence',

@@ -8,7 +8,9 @@ it('knows the maker of every listed model', () => {
 
 it('goes by the picture first, then the name, and says when neither tells', () => {
   expect(brandOf('BMW 320i', 'Kırmızı')?.api).toBe('bmw');
+  expect(brandOf('Kia Sportage')?.api).toBe('kia');
   expect(brandOf('', 'Volvo XC60')?.api).toBe('volvo');
+  expect(brandOf('Ford Focus')?.api).toBe('smartcar');
   expect(brandOf('Toyota Vitz', 'BMW')?.name).toBe('Toyota');
   expect(brandOf('', 'Annemin arabası')).toBeUndefined();
 });

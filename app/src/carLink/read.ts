@@ -4,12 +4,12 @@ import { locale, t } from '../i18n';
 import { number } from '../screens/trips';
 import { readTyres, saveTyres } from '../weather/tyreStore';
 import * as bmw from './bmw';
-import { LinkError, type CarFuel } from './http';
+import { LinkError, type CarData, type CarFuel, type CarTyres } from './http';
 import { levelFrom } from './reading';
 import { linkEra, readLink, saveLink } from './stored';
 
 /** Saves the car's value for the active car and says what happened. */
-export function saveCarFuel(value: CarFuel): string {
+function saveCarFuel(value: CarFuel): string {
   const history = readHistory();
   if (!history) return t('Kaydedilemedi.');
   const reading = levelFrom(value, history.car.tankLitres, history.levelReadings, Date.now());
@@ -17,13 +17,13 @@ export function saveCarFuel(value: CarFuel): string {
   if (!reading) return t('Yeni veri yok. Aracın son bildirimi: {when}.', { when });
   if (levelReadings.add(reading)) return t('Kaydedilemedi.');
   return t('{litres} L kaydedildi. Aracın bildirim zamanı: {when}.', {
-    litres: number(value.litres, 1),
+    litres: number(reading.level * history.car.tankLitres, 1),
     when,
   });
 }
 
 /** Takes over the car's tyre pressures unless a newer measurement is there. */
-function saveCarTyres({ time, pressures, target }: bmw.CarTyres, carId: number): string {
+function saveCarTyres({ time, pressures, target }: CarTyres, carId: number): string {
   const { label, measured } = readTyres(carId);
   const unit = measured?.unit ?? label?.unit ?? 'bar';
   const newer = !measured || time > measured.time;
@@ -35,11 +35,11 @@ function saveCarTyres({ time, pressures, target }: bmw.CarTyres, carId: number):
   return newer ? t('Lastik basınçları alındı.') : t('Lastik basınçlarında yeni veri yok.');
 }
 
-export function saveCarData({ fuel, tyres }: bmw.CarData, carId: number): string {
+export function saveCarData({ fuel, tyres }: CarData, carId: number): string {
   return [fuel && saveCarFuel(fuel), tyres && saveCarTyres(tyres, carId)].filter(Boolean).join(' ');
 }
 
-async function ask(): Promise<bmw.CarData> {
+async function ask(): Promise<CarData> {
   const era = linkEra();
   const stillLinked = () => {
     if (era !== linkEra()) throw new LinkError(t('BMW bağlantısı kaldırıldı.'));
@@ -62,13 +62,13 @@ async function ask(): Promise<bmw.CarData> {
   return data;
 }
 
-let asking: Promise<bmw.CarData> | undefined;
+let asking: Promise<CarData> | undefined;
 
 /**
  * The fuel and tyres of the linked BMW. A second call while one runs gets the same answer, because BMW's
  * refresh token works only once.
  */
-export function readBmwCar(): Promise<bmw.CarData> {
+export function readBmwCar(): Promise<CarData> {
   asking ??= ask().finally(() => (asking = undefined));
   return asking;
 }
