@@ -1,6 +1,6 @@
 # Tutorial redesign
 
-Status: agreed in a design interview, except the point under "Open". Not implemented yet. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
+Status: agreed in a design interview, not implemented yet. The look is being chosen with the [prototype](../../../app/prototype/tutorial.html). The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
 
 ## Goal
 
@@ -27,12 +27,9 @@ One continuous scene with the driver's own car, using its picture, tank size and
 ## Moving on
 
 - "Sonraki" leads from one step to the next. The last button is "Devam", or "Tamam" when the tutorial was opened again.
+- "Sonraki" can't be pressed until the step is done: the car reached the station, or the tank is full.
 - "Geç" is always there, and is "Kapat" when the tutorial was opened again. Both skip only the tutorial: on the first run the location explanation still follows.
 - Every step can be done with VoiceOver. With Reduce Motion the scene changes without movement.
-
-## Open
-
-- What "Sonraki" does before the step was tried. Proposed: it always works, and the scene finishes the step by itself, so the next one starts from the right fuel level.
 
 ## To check while building
 

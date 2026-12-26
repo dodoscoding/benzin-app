@@ -1,0 +1,269 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Do not ship; rewrite the winner in the app.
+     Question: what should the one-scene tutorial look like, and does drive -> fill -> widget feel like one story?
+     Three variants on one page, switchable with ?variant=A|B|C, #yol|#arac|#harita, the bottom bar or the arrow keys.
+     A Yol:    a road seen from the side. Drag the car to the station.
+     B Araç:   the car itself is the tank, as in the widget. One button: hold to drive, hold to fill.
+     C Harita: a map with the range as a circle. Drag the car along the route; places inside the circle light up.
+     Decisions: docs/superpowers/specs/2026-12-26-tutorial-design.md. Run: npm run prototype -w app, then /tutorial.html -->
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FueLLog tutorial prototipi</title>
+<meta name="claude:search" content="Clickable prototype of a three-step phone app tutorial in Turkish: drive a car to a petrol station, hold to fill the tank, see the range on a home screen widget. Three switchable designs: a side-view road, a car that fills like a tank, and a map with a range circle.">
+<style>
+:root{--ground:#e8edf3;--raised:#fafcfe;--line:#c5cfdb;--ink:#121a24;--muted:#4e5c6d;--blue:#0a63d6;--on-blue:#f4f9ff;--stage:#cfd8e2;--sky:#cfe0f0;--far:#b3c6d6;--near:#93aa9f;--road:#55606d;--dash:#dfe6ee;--sea:#bcd3e6;--land:#e9ece4;--street:#cdd3cd;color-scheme:light}
+:root[data-look=dark]{--ground:#12171f;--raised:#1f2733;--line:#323d4c;--ink:#f1f5fa;--muted:#a3b0c1;--blue:#3fa4ff;--on-blue:#03172c;--stage:#080b10;--sky:#1a2740;--far:#22324b;--near:#1b2a33;--road:#2b333f;--dash:#8b98a8;--sea:#0c1a2b;--land:#18212b;--street:#2c3846;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--stage);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:hidden}
+h1,h2,p{margin:0}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+img,svg{display:block}small{font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+main{display:flex;justify-content:center;align-items:center;gap:clamp(32px,7vw,100px);min-height:100vh;padding:18px 16px 78px}
+.phone{position:relative;width:390px;height:844px;flex-shrink:0;border-radius:54px;overflow:hidden;background:var(--ground);box-shadow:0 0 0 9px #05070b,0 0 0 11px #5d6775;isolation:isolate;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.screen{position:absolute;inset:0;padding:54px 22px 30px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px;flex-shrink:0;position:relative;z-index:5}
+.steps{display:flex;gap:5px}.steps i{width:26px;height:5px;border-radius:3px;background:var(--line);transition:background .3s}.steps .on{background:var(--ink)}
+.mark{border:1px solid var(--line);border-radius:20px;padding:3px 11px;font-size:13px;color:var(--muted)}
+.skip{color:var(--muted);font-weight:600;min-height:44px;min-width:44px;text-align:right}
+.big{font-size:31px;line-height:1.12;font-weight:700;letter-spacing:-.035em}.lead{font-size:17px;line-height:1.4;color:var(--muted);margin-top:7px}
+.words{position:relative;z-index:4;flex-shrink:0;min-height:92px}.words>div{animation:in .45s both}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.wide{font-stretch:expanded;font-variant-numeric:tabular-nums}
+.num{font-weight:640;letter-spacing:-.045em;white-space:nowrap;line-height:1}.num b{font-weight:inherit}.num span{font-size:.32em;font-weight:500;letter-spacing:0;margin-left:.2em}
+.btn{min-height:52px;border-radius:26px;width:100%;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;background:var(--blue);color:var(--on-blue);flex-shrink:0;transition:background .3s,color .3s;position:relative;z-index:4}
+.btn:disabled{background:var(--raised);color:var(--muted);cursor:default;opacity:.75}
+.hold{min-height:68px;border-radius:34px;background:var(--raised);color:var(--ink);touch-action:none;transition:transform .12s,background .2s}.hold svg{color:var(--blue)}.hold.down{transform:scale(.97);background:var(--line)}
+.act{position:relative;z-index:4;min-height:68px;display:grid;align-items:center;margin:12px 0;flex-shrink:0}.act p{text-align:center;color:var(--muted)}
+.drag{touch-action:none;cursor:grab}.drag:active{cursor:grabbing}
+.sure{color:var(--blue)!important;font-weight:600}
+.nudge{animation:nudge 1.5s ease-in-out infinite}@keyframes nudge{50%{transform:translateX(9px)}}
+
+/* A: the road */
+.A .num{font-size:60px}
+.scene{position:relative;flex:1;min-height:150px;max-height:290px;margin:14px -22px 14px;overflow:hidden;background:linear-gradient(var(--sky),var(--ground))}
+.scene>*{position:absolute}.hills{left:0;right:0;background-repeat:repeat-x}
+.road{left:0;right:0;bottom:0;height:46px;background:var(--road)}.road:after{content:'';position:absolute;left:0;right:0;top:27px;height:3px;background:repeating-linear-gradient(90deg,var(--dash) 0 26px,transparent 26px 56px);background-position-x:var(--x,0)}
+.ride{bottom:26px;filter:drop-shadow(0 5px 4px #0006)}.ride>img{width:100%;transform:scaleX(-1)}
+.wheel{position:absolute;border-radius:50%;overflow:hidden}.wheel i{position:absolute;inset:0;border-radius:50%}
+.station{bottom:40px;width:230px;height:158px}.hose{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.tank{position:relative;height:84px;border-radius:30px;background:var(--raised);overflow:hidden;flex-shrink:0}
+.tank .t{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-weight:600}.tank .t b{font-size:38px;letter-spacing:-.04em}
+.tank .full{background:var(--blue);color:var(--on-blue)}
+
+/* B: the car is the tank */
+.B .words{min-height:88px}.B .mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;gap:4px}
+.B .num{font-size:88px}.B .num span{font-size:24px}
+.body{position:relative;width:calc(100% + 16px);margin:20px -8px 0}.body img{width:100%}.body .f{position:absolute;inset:0}
+.under{position:relative;align-self:stretch;height:3px;margin:3px -22px 0;background:repeating-linear-gradient(90deg,var(--muted) 0 30px,transparent 30px 74px);background-position-x:var(--x,0);opacity:.6}
+.body.shake{animation:shake .16s linear infinite}@keyframes shake{50%{transform:translateY(-1.2px)}}
+
+/* C: the map */
+.C .screen{padding-top:54px}.map{position:absolute;inset:0;width:100%;height:100%;background:var(--sea)}
+.C .top,.C .words{text-shadow:0 0 14px var(--ground),0 0 5px var(--ground)}
+.C .veil{position:absolute;inset:0 0 auto;height:250px;background:linear-gradient(var(--ground) 45%,transparent);pointer-events:none}
+.sheet{position:relative;margin:auto -22px -30px;padding:16px 22px 30px;background:var(--ground);border-radius:34px 34px 0 0;box-shadow:0 -6px 30px #0003;z-index:4}
+.sheet .num{font-size:46px}.sheet .pic{width:142px}.map text{font:600 12px -apple-system,system-ui,sans-serif;fill:var(--muted);transition:fill .3s}.map .place circle{fill:var(--muted);transition:fill .3s}.map .in text{fill:var(--ink)}.map .in circle{fill:var(--blue)}
+.C .act{margin:10px 0}
+
+/* step 3 */
+.homescreen{position:relative;flex:1;min-height:210px;max-height:420px;margin-top:14px;border-radius:38px;background:linear-gradient(160deg,var(--sky),var(--stage) 70%);overflow:hidden;padding:18px;animation:fade .5s .1s both}@keyframes fade{from{opacity:0}}
+.w{position:relative;height:158px;border-radius:26px;background:var(--ground);padding:15px 17px;display:flex;flex-direction:column;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{transform:scale(1.25,2.1);opacity:0}}
+.w .name{font-weight:650}.w .end{margin-top:auto}.w .num{font-size:38px}.w .num span{font-size:15px}.pct{color:var(--blue);font-weight:700;margin-right:8px}
+.gauge{position:absolute;right:15px;top:42px;width:46%}.gauge img{width:100%}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px;justify-items:center}.apps i{width:54px;height:54px;border-radius:13px;background:var(--raised);opacity:.65}.apps .us{background:#000;opacity:1;display:grid;place-items:center}
+.how{margin:14px 4px;text-align:center;flex-shrink:0;line-height:1.42}
+.fly{position:absolute;z-index:20;transform-origin:0 0;pointer-events:none}
+
+/* beside the phone: not part of the design */
+aside{width:300px;display:grid;gap:18px}aside h2{font-size:15px;margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--ground)}.chips [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;background:var(--ground);border-radius:14px;padding:12px 14px}dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.switch{position:fixed;z-index:60;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#fff;color:#000;border-radius:26px;box-shadow:0 4px 22px #0009;font-weight:600;white-space:nowrap}
+.switch button{min-width:48px;height:46px;display:grid;place-items:center}.switch span{min-width:104px;text-align:center}.switch .opt{display:none;border-left:1px solid #ccc;padding:0 14px}
+@media(max-width:839px){
+  main{display:block;padding:0;min-height:0}.phone{width:100%;height:calc(100dvh - 58px);border-radius:0;box-shadow:none}.screen{padding-top:8px;padding-bottom:14px}.C .screen{padding-top:8px}.sheet{margin-bottom:-14px;padding-bottom:14px}
+  .switch{bottom:6px}.switch .opt{display:grid}
+  aside{display:none;position:fixed;z-index:50;left:10px;right:10px;bottom:62px;width:auto;background:var(--stage);border-radius:24px;padding:18px;box-shadow:0 4px 30px #000a;max-height:75dvh;overflow:auto}aside.open{display:grid}
+}
+@media(max-height:700px) and (max-width:839px){.big{font-size:26px}.lead{font-size:15px}.words{min-height:76px}.A .num{font-size:44px}.B .num{font-size:66px}.tank{height:62px}.act{margin:6px 0;min-height:56px}.hold{min-height:56px}.scene{margin:8px -22px}.scene{min-height:120px}}
+.calm *{animation:none!important;transition:none!important}
+</style></head><body>
+<main><div class="phone"></div><aside></aside></main>
+<nav class="switch" aria-label="Tasarım seçenekleri"><button data-do="turn" data-v="-1" aria-label="Önceki tasarım">‹</button><span></span><button data-do="turn" data-v="1" aria-label="Sonraki tasarım">›</button><button class="opt" data-do="options">Ayarlar</button></nav>
+<script>
+{
+const $=(q,e=document)=>e.querySelector(q),$$=(q,e=document)=>[...e.querySelectorAll(q)],phone=$('.phone')
+const VAR={A:'Yol',B:'Araç',C:'Harita'},HASH={yol:'A',arac:'B',harita:'C'}
+// Made-up cars: picture ratio, wheels as shares of the picture's width (x, y, tyre radius), filler cap.
+const CARS={
+  sedan:{name:'Kara Şimşek',cap:50,avg:7.2,ar:320/1036,wheels:[[.184,.236,.071],[.795,.236,.071]],lid:[.87,.1]},
+  hatchback:{name:'Polo',cap:40,avg:6,ar:420/1026,wheels:[[.204,.32,.086],[.85,.32,.086]],lid:[.88,.17]},
+  suv:{name:'Dağcı',cap:60,avg:12,ar:438/1040,wheels:[[.194,.326,.089],[.807,.326,.089]],lid:[.85,.165]}}
+const params=new URLSearchParams(location.search)
+let variant=VAR[params.get('variant')]?params.get('variant'):HASH[location.hash.slice(1)]||'A'
+let body='sedan',look=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light',reopened=false
+let calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+let step=1,p=0,f=.5,down=false,shown=null,live=null
+const car=()=>CARS[body],clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t
+const kmOf=x=>x*car().cap/car().avg*100,km=()=>Math.round(kmOf(f)/10)*10,done=()=>step===1?p>=1:step===2?f>=1:true
+const I={pump:'M3 21h12M5 21V4q0-1 1-1h6q1 0 1 1v17M5 10h8m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4',ok:'m5 13 4 4L19 7',go:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M3.4 10.5l6.2.8m11-.8-6.2.8M12 14.5V21'}
+const icon=(k,w=24)=>`<svg viewBox="0 0 24 24" width="${w}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[k]}"/></svg>`
+const STAR='M605 394L652 506 929 318 748 612 843 668 687 712 643 860 592 767 384 932 506 690 384 637 531 574Z'
+const buzz=n=>{try{navigator.vibrate?.(n)}catch{}}
+const pic=()=>`cars/${body}.png`,tint=s=>`widget-cars/${body}-${s}-${look}.png`
+
+const WORDS={1:['Sen sadece sür.','Yol aldıkça menzilin azalır.'],2:['Benzin alınca gir.','Depoyu doldurunca tahmin kesinleşir.'],3:['Çıkmadan önce bak.',"Menzilin ana ekranındaki widget'ta."]}
+const words=()=>`<div class="words" aria-live="polite"><div><h1 class="big wide">${WORDS[step][0]}</h1><p class="lead">${WORDS[step][1]}</p></div></div>`
+const top=()=>`<div class="top"><div class="steps" role="img" aria-label="Adım ${step} / 3">${[1,2,3].map(i=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div><span class="mark">Örnek</span><button class="skip" data-do="end">${reopened?'Kapat':'Geç'}</button></div>`
+const range=()=>`<span class="num wide">~<b></b><span>km</span></span>`
+const next=()=>`<button class="btn next" data-do="next">${step<3?'Sonraki':reopened?'Tamam':'Devam'}</button>`
+const pump=()=>`<button class="btn hold" data-hold>${icon('pump')}<span>Doldurmak için basılı tut</span></button>`
+const wheels=(k,flip)=>car().wheels.map(([x,y,r])=>{const R=r*.74,W=k,d=2*R*W;return `<span class="wheel" style="width:${d}px;height:${d}px;left:${((flip?1-x:x)-R)*W}px;top:${(y-R)*W}px"><i style="background:url(${pic()}) ${-(x-R)*W}px ${-(y-R)*W}px/${W}px auto"></i></span>`}).join('')
+
+/* A wavy edge: level 0..1 of w (sideways) as a clip path. It sloshes with `s`. */
+const slosh={x:0,v:0};let time=0
+function wave(w,h,level){
+  if(level>=.999)return `path("M0 0H${w}V${h}H0Z")`
+  let d=`M0 0`;for(let i=0;i<=16;i++){const y=i/16*h,a=calm?0:Math.sin(time*2+i*.42)*2.4+Math.sin(time*1.3-i*.7)*1.6+slosh.x*Math.cos(i/16*Math.PI);d+=`L${(clamp(level*w+a,0,w)).toFixed(1)} ${y.toFixed(1)}`}
+  return `path("${d}V${h}H0Z")`}
+
+const hill=(c,h,seed)=>{let d=`M0 ${h}`;for(let x=0;x<=400;x+=8)d+=`L${x} ${(h*.5-Math.sin(x/400*Math.PI*2*seed)*h*.24-Math.sin(x/400*Math.PI*2*(seed+3))*h*.13).toFixed(1)}`;return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='400' height='${h}'><path d='${d}V${h}Z' fill='${c}'/></svg>`)}")`}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()
+
+/* Holding a button runs `run(dt)` every frame. Space and Enter hold it too. */
+function holdable(b,run){
+  const set=on=>{if(on&&done())return;down=on;b.classList.toggle('down',on)}
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);set(true)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(false)
+  b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();set(true)}};b.onkeyup=b.onblur=()=>set(false);b.oncontextmenu=e=>e.preventDefault()
+  live.hold=dt=>{if(down){run(dt);if(done())set(false)}}}
+const fill=dt=>{f=Math.min(1,f+dt*.3);slosh.v+=(Math.random()-.4)*24*dt*10}
+// Driving only goes forward: a road that is driven back doesn't give the fuel back.
+const drive=to=>{const was=p;p=clamp(Math.max(p,to));if(p>.985)p=1;f=.5-.25*p;slosh.v-=(p-was)*260}
+function pumpState(){const b=$('[data-hold]');if(b&&step===2&&done()&&!b.disabled){b.disabled=true;b.innerHTML=icon('ok')+'<span>Depo doldu</span>'}}
+const sure=()=>{const e=$('.level');if(e){const full=step===2&&f>=1;e.textContent=full?'Seviye kesin':'Seviye tahmini';e.classList.toggle('sure',full)}}
+
+/* ---- A: the road from the side ---- */
+function A(){
+  phone.innerHTML=`<div class="screen">${top()}${words()}<div class="row" style="align-items:flex-end;margin-top:10px"><div><small>Tahmini menzil</small><br>${range()}</div></div>
+  <div class="scene" role="slider" tabindex="0" aria-label="Arabayı istasyona sür" aria-valuemin="0" aria-valuemax="100"><div class="hills far"></div><div class="hills near"></div><div class="road"></div>
+    <svg class="station" viewBox="0 0 230 158"><rect x="10" y="14" width="210" height="22" rx="5" fill="var(--blue)"/><text x="115" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="var(--on-blue)" font-family="system-ui">BENZİN</text><path d="M28 36h9v122h-9zM193 36h9v122h-9z" fill="var(--muted)"/><rect x="52" y="78" width="36" height="80" rx="6" fill="var(--raised)" stroke="var(--line)" stroke-width="2"/><rect x="59" y="86" width="22" height="16" rx="3" fill="var(--blue)"/></svg>
+    <div class="ride"></div><svg class="hose"><path fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></svg></div>
+  <div class="tank"><div class="t"><b class="wide pc"></b><span class="level"></span></div><div class="t full" aria-hidden="true"><b class="wide pc"></b><span class="level2"></span></div></div>
+  <div class="act">${step===1?'<p class="nudge">Arabayı istasyona sürükle →</p>':pump()}</div>${next()}</div>`
+  const s=$('.scene'),ride=$('.ride'),W=s.clientWidth,H=s.clientHeight,cw=Math.min(W*.5,H*.62/car().ar)
+  ride.style.width=cw+'px';ride.innerHTML=`<img src="${pic()}" alt="" draggable="false">`+wheels(cw,true)
+  const far=$('.far'),near=$('.near');far.style.cssText=`bottom:46px;height:90px;background-image:${hill(css('--far'),90,2)}`;near.style.cssText=`bottom:46px;height:48px;background-image:${hill(css('--near'),48,3)}`
+  const st=$('.station'),stop=W*.4,x0=20,world=W*3.2
+  live.draw=()=>{const x=mix(x0,stop,p),go=p*world
+    ride.style.left=x+'px';far.style.backgroundPositionX=-go*.15+'px';near.style.backgroundPositionX=-go*.4+'px';$('.road').style.setProperty('--x',-go+'px')
+    st.style.left=stop-62+(1-p)*world+'px';$$('.wheel i',ride).forEach(i=>i.style.transform=`rotate(${(go+x)/(cw*.07)}rad)`)
+    const t=$('.tank'),c=wave(t.clientWidth,t.clientHeight,f);$('.tank .full').style.clipPath=c;$$('.pc').forEach(e=>e.textContent=(f>=1?'%':'~%')+Math.round(f*100));$('.level2').textContent=f>=1&&step===2?'Seviye kesin':'Seviye tahmini'
+    s.setAttribute('aria-valuenow',Math.round(p*100));s.setAttribute('aria-valuetext',`Menzil yaklaşık ${km()} km`)
+    // The hose hangs from the pump to the filler cap while filling.
+    const hx=stop+(1-car().lid[0])*cw,hy=H-26-car().ar*cw+car().lid[1]*cw,px=stop-62+88,py=H-40-60
+    $('.hose path').setAttribute('d',step===2&&(down||f<1&&f>.25)?`M${px} ${py}C${px+16} ${py+34} ${hx-26} ${hy+30} ${hx} ${hy}`:'')
+    if(step===1&&done())$('.act p').className='sure',$('.act p').textContent='İstasyona vardın'}
+  if(step===1){s.classList.add('drag');dragging(s,dx=>dx/(W*.62))}else{s.removeAttribute('tabindex');s.setAttribute('role','img');holdable($('[data-hold]'),fill)}
+}
+/* Sideways drag from where the finger went down, and arrow keys. */
+function dragging(el,share){let from=null
+  el.onpointerdown=e=>{from=[e.clientX,p];el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(from)drive(from[1]+share(e.clientX-from[0]))};el.onpointerup=el.onpointercancel=()=>from=null
+  el.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();drive(p+.1)}else if(e.key.startsWith('Arrow')){e.preventDefault();e.stopPropagation()}}}
+
+/* ---- B: the car is the tank ---- */
+function B(){
+  phone.innerHTML=`<div class="screen">${top()}${words()}<div class="mid"><small>Tahmini menzil</small>${range()}<div class="body"><img src="${tint('empty')}" alt=""><img class="f" src="${tint('full')}" alt=""></div><div class="under"></div>
+  <div class="row" style="align-self:stretch;margin-top:16px;font-weight:600"><span class="pc wide"></span><span class="level"></span></div></div>
+  <div class="act">${step===1?`<button class="btn hold" data-hold>${icon('go')}<span>Sürmek için basılı tut</span></button>`:pump()}</div>${next()}</div>`
+  const b=$('.body');let road=p*2600
+  holdable($('[data-hold]'),step===1?dt=>{drive(p+dt/2.6);road+=dt*620}:fill)
+  live.draw=()=>{const w=b.clientWidth,h=b.clientHeight;b.classList.toggle('shake',down&&step===1)
+    // The level rises from the wheels to the roof, as in the widget.
+    let d='';for(let i=0;i<=24;i++){const a=calm||f>=1?0:Math.sin(time*2.2+i*.5)*1.8+slosh.x*.5*Math.cos(i/24*Math.PI);d+=`${i?'L':'M'}${(i/24*w).toFixed(1)} ${clamp((1-f)*h+a,0,h).toFixed(1)}`}
+    $('.f').style.clipPath=`path("${d}V${h}H0Z")`;$('.under').style.setProperty('--x',road+'px')
+    $('.pc').textContent=(f>=1?'Depo %':'Depo ~%')+Math.round(f*100)
+    const l=$('[data-hold]');if(step===1&&done()&&!l.disabled){l.disabled=true;l.innerHTML=icon('ok')+'<span>İstasyona vardın</span>'}}
+}
+
+/* ---- C: the map ---- */
+// Half a tank reaches HALF map points; the route uses a quarter, so it is half as long as that.
+const HALF=230,ROUTE='M-58 34C-30 34 -34 -8 -6 -8S26 26 54 14',PLACES=[['Kale',-120,-62],['Göl',92,-58],['Liman',146,66],['Yayla',-40,-128],['Sahil',-128,112],['Tepe',36,122],['Orman',212,-112],['Fener',-236,-20]]
+function C(){
+  phone.innerHTML=`<svg class="map drag" tabindex="0" role="slider" aria-label="Arabayı istasyona sür" aria-valuemin="0" aria-valuemax="100"><g class="cam"><path d="M-330 -250C-200 -330 60 -300 190 -270S400 -120 330 0 300 200 140 230 -120 190 -230 230 -390 90 -350 -40 -400 -190 -330 -250Z" fill="var(--land)"/><path d="M95 -90q30 -18 46 4t-14 28 -34 -8 2 -24Z" fill="var(--sea)"/>
+   <g fill="none" stroke="var(--street)" stroke-width="5" stroke-linecap="round"><path d="M-58 34L-128 112M-58 34L-120 -62L-236 -20M-120 -62L-40 -128L92 -58L212 -112M-6 -8L-40 -128M54 14L92 -58M54 14L146 66M54 14L36 122L-128 112M36 122L146 66"/></g>
+   <circle class="reach" fill="var(--blue)" fill-opacity=".16" stroke="var(--blue)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+   <path d="${ROUTE}" fill="none" stroke="var(--street)" stroke-width="9" stroke-linecap="round"/><path class="way" d="${ROUTE}" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 8"/><path class="gone" d="${ROUTE}" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linecap="round"/></g><g class="pins"></g></svg><div class="veil"></div>
+  <div class="screen" style="pointer-events:none">${top()}${words()}<div class="sheet"><div class="row"><div><small>Tahmini menzil</small><br>${range()}</div><img class="pic" src="${pic()}" alt=""></div><div class="row" style="margin-top:8px;font-weight:600"><span class="pc wide"></span><span class="level"></span></div>
+  <div class="act">${step===1?'<p>Mavi noktayı istasyona sürükle</p>':pump()}</div>${next()}</div></div>`
+  $$('.top button,.sheet').forEach(e=>e.style.pointerEvents='auto')
+  const m=$('.map'),W=phone.clientWidth,wEnd=$('.sheet').offsetTop||phone.clientHeight*.62,cx=W/2,cy=(wEnd+$('.words').offsetTop+$('.words').offsetHeight)/2+4
+  const gone=$('.gone'),len=gone.getTotalLength(),pins=$('.pins');gone.style.strokeDasharray=len
+  const pin=(c,t,x,y)=>`<g class="${c}" data-x="${x}" data-y="${y}">${t}</g>`
+  pins.innerHTML=PLACES.map(([n,x,y])=>pin('place',`<circle r="5"/><text x="10" y="4">${n}</text>`,x,y)).join('')
+    +pin('home',`<circle r="7" fill="var(--ink)"/><text x="0" y="24" text-anchor="middle" style="fill:var(--ink)">Ev</text>`,-58,34)
+    +pin('st',`<rect x="-15" y="-46" width="30" height="30" rx="9" fill="var(--ink)"/><path d="M-5 -17h10l-5 9z" fill="var(--ink)"/><g transform="translate(-10 -41) scale(.84)" fill="none" stroke="var(--ground)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${I.pump}"/></g>`,54,14)
+    +pin('me',`<circle class="halo" r="26" fill="var(--blue)" opacity=".22"/><circle r="13" fill="var(--blue)" stroke="#fff" stroke-width="3.5"/>`,0,0)
+  const small=Math.min(1,(wEnd-cy)/150);let z=small*(step===1?.76:1.05)
+  const zoomFor=()=>small*(step===1?mix(.76,1.05,p):mix(1.05,.36,clamp((f-.25)/.75)))
+  live.draw=dt=>{z=calm?zoomFor():z+(zoomFor()-z)*Math.min(1,dt*7);const at=gone.getPointAtLength(p*len),mid={x:at.x*.72,y:at.y*.72}
+    const sx=x=>cx+(x-mid.x)*z,sy=y=>cy+(y-mid.y)*z,R=HALF*f*2
+    $('.cam').setAttribute('transform',`translate(${cx-mid.x*z} ${cy-mid.y*z}) scale(${z})`);const r=$('.reach');r.setAttribute('cx',at.x);r.setAttribute('cy',at.y);r.setAttribute('r',R);gone.style.strokeDashoffset=len*(1-p)
+    $('.me').dataset.x=at.x;$('.me').dataset.y=at.y;$$('[data-x]',pins).forEach(g=>g.setAttribute('transform',`translate(${sx(+g.dataset.x)} ${sy(+g.dataset.y)})`))
+    $$('.place',pins).forEach(g=>g.classList.toggle('in',Math.hypot(g.dataset.x-at.x,g.dataset.y-at.y)<=R))
+    // Zoomed out, these two would cover the places.
+    $$('.home,.st',pins).forEach(g=>g.style.opacity=clamp((.8-f)/.2))
+    $('.halo').setAttribute('r',step===1&&p<1&&!calm?24+Math.sin(time*4)*5:20)
+    $('.pc').textContent=(f>=1?'Depo %':'Depo ~%')+Math.round(f*100);m.setAttribute('aria-valuenow',Math.round(p*100));m.setAttribute('aria-valuetext',`Menzil yaklaşık ${km()} km`)
+    if(step===1&&done())$('.act p').className='sure',$('.act p').textContent='İstasyona vardın'}
+  if(step===1)dragging(m,dx=>dx/110);else{m.classList.remove('drag');m.removeAttribute('tabindex');m.setAttribute('role','img');holdable($('[data-hold]'),fill)}
+}
+
+/* ---- step 3, the same end for all: the car and the range fly into the widget ---- */
+function widget(from){
+  phone.innerHTML=`<div class="screen">${top()}${words()}<div class="homescreen"><div class="w" role="img" aria-label="Örnek widget: ${car().name}, tahmini menzil yaklaşık ${km()} km"><span class="name">${car().name}</span><span class="gauge"><img src="${tint('full')}" alt=""></span><span class="end">${range()}<br><span class="pct">%100</span><small>şimdi</small></span></div>
+  <div class="apps"><i class="us"><svg viewBox="300 290 660 670" width="34"><path d="${STAR}" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/></svg></i>${'<i></i>'.repeat(7)}</div></div>
+  <p class="how">Eklemek için ana ekranında boş bir yere basılı tut, <b>Düzenle</b>'ye ve <b>Araç Takımı Ekle</b>'ye dokun.</p>${next()}</div>`
+  live.draw=()=>{}
+  number();if(calm||!from)return
+  const box=phone.getBoundingClientRect(),fly=(html,a,target,flip)=>{
+    // The widget grows while things fly, so its layout place is measured, not its animated one.
+    const w=$('.w'),old=w.style.animation;w.style.animation='none';const b=target.getBoundingClientRect();w.style.animation=old
+    const e=document.createElement('div');e.className='fly';e.style.cssText=`left:${b.left-box.left}px;top:${b.top-box.top}px;width:${b.width}px;height:${b.height}px`;e.innerHTML=html;phone.append(e);target.style.visibility='hidden'
+    const s=a.width/b.width,t=`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${s})`
+    e.animate([{transform:t},{transform:t,offset:.12},{transform:'none'}],{duration:1050,easing:'cubic-bezier(.45,0,.15,1)'}).finished.then(()=>{e.remove();target.style.visibility=''},()=>{})
+    // The car on the road looks right, the one in the widget left: it turns on the way.
+    if(flip)e.firstElementChild.animate([{transform:'perspective(700px) rotateY(180deg)'},{transform:'perspective(700px) rotateY(0)'}],{duration:1050,easing:'ease-in-out'})}
+  const n=$('.w .num'),g=$('.gauge img');fly(`<div class="num wide" style="font-size:38px">${n.innerHTML.replace('<span>','<span style="font-size:15px">')}</div>`,from.num,n)
+  fly(variant==='B'?`<img src="${tint('full')}" style="width:100%">`:`<div style="position:relative"><img src="${pic()}" style="width:100%"><img src="${tint('full')}" style="position:absolute;inset:0;width:100%;animation:fade 1s both"></div>`,from.car,g,variant==='A')
+}
+function end(){step=4;live={};phone.innerHTML=`<div class="screen" style="justify-content:center;gap:14px"><span class="mark" style="align-self:flex-start">Tutorial bitti</span><h1 class="big wide">${reopened?'Ana ekrana dönülür.':'Sırada konum izni var.'}</h1><p class="lead">${reopened?'Kullanıcı tutorial\'ı soru işaretinden açtı.':'Yolculukların kendiliğinden kaydedilmesi için neden gerektiğini anlatan sayfa açılır, sonra ana ekran.'}</p><button class="btn" data-do="restart" style="margin-top:12px">Baştan oyna</button></div>`;panel()}
+
+const number=()=>{const n=km();$$('.num b').forEach(e=>e.textContent=n);if(shown!==null&&shown!==n&&step<3)buzz(6);shown=n}
+function show(from){live={};down=false;document.documentElement.dataset.look=look;phone.className='phone '+variant;document.body.classList.toggle('calm',calm)
+  if(step===3)widget(from);else ({A,B,C})[variant]();live.done=null;frame(0);panel()}
+function restart(){step=1;p=0;f=.5;shown=null;show()}
+function frame(dt){if(!live?.draw)return;live.hold?.(dt);live.draw(dt);number();sure();if(step===2)pumpState()
+  const d=done();if(d!==live.done){live.done=d;const n=$('.next');if(n)n.disabled=!d;if(d&&step<3&&p+f>0)buzz([18,60,30])}
+  state()}
+let prev=0;requestAnimationFrame(function tick(ms){const dt=Math.min(.05,(ms-(prev||ms))/1000);prev=ms;time+=dt;slosh.v+=(-60*slosh.x-3.2*slosh.v)*dt;slosh.x=clamp(slosh.x+slosh.v*dt,-14,14);frame(dt);requestAnimationFrame(tick)})
+
+const chip=(k,v,l,on)=>`<button data-do="set" data-k="${k}" data-v="${v}" aria-pressed="${on}">${l}</button>`
+function panel(){$('.switch span').textContent=variant+' · '+VAR[variant]
+  $('aside').innerHTML=`<div><h2>Araç</h2><div class="chips">${Object.entries({sedan:'Sedan',hatchback:'Hatchback',suv:'SUV'}).map(([k,l])=>chip('body',k,l,body===k)).join('')}</div></div>
+  <div><h2>Görünüm</h2><div class="chips">${chip('look','light','Açık',look==='light')}${chip('look','dark','Koyu',look==='dark')}${chip('calm','',"Hareketi Azalt",calm)}</div></div>
+  <div><h2>Nereden açıldı</h2><div class="chips">${chip('reopened','',"İlk araçtan sonra",!reopened)}${chip('reopened','1','Soru işaretinden',reopened)}</div></div>
+  <dl><dt>Adım</dt><dd id="d1"></dd><dt>Gidilen yol</dt><dd id="d2"></dd><dt>Yakıt</dt><dd id="d3"></dd><dt>Menzil</dt><dd id="d4"></dd><dt>Sonraki</dt><dd id="d5"></dd></dl>
+  <div class="chips"><button data-do="restart">Baştan oyna</button></div>`;state()}
+function state(){const set=(i,t)=>{const e=$('#d'+i);if(e&&e.textContent!==t)e.textContent=t};const l=f*car().cap
+  set(1,step>3?'Bitti':step+' / 3');set(2,Math.round(kmOf(.25)*p)+' km');set(3,l.toLocaleString('tr-TR',{maximumFractionDigits:1})+' / '+car().cap+' L');set(4,'~'+km()+' km');set(5,step>3?'—':done()?'Açık':'Kapalı')}
+const DO={
+  turn(v){const k=Object.keys(VAR);variant=k[(k.indexOf(variant)+ +v+3)%3];try{history.replaceState(null,'','#'+Object.keys(HASH).find(h=>HASH[h]===variant))}catch{}restart()},
+  options(){$('aside').classList.toggle('open')},
+  set(v,k){if(k==='body')body=v;if(k==='look')look=v;if(k==='calm')calm=!calm;if(k==='reopened')reopened=!!v;restart()},
+  next(){if(!done())return;const c=$('.ride')||$('.body')||$('.pic'),n=$('.num'),from=step===2&&{car:c.getBoundingClientRect(),num:n.getBoundingClientRect()};if(step===3)return end();step++;show(from)},
+  end,restart(){$('aside').classList.remove('open');restart()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)DO[b.dataset.do](b.dataset.v,b.dataset.k)})
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')DO.turn(-1);if(e.key==='ArrowRight')DO.turn(1)})
+let width=innerWidth;addEventListener('resize',()=>{if(innerWidth!==width){width=innerWidth;show()}})
+restart()
+}
+</script></body></html>
