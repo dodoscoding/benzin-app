@@ -1,4 +1,4 @@
-/** Which page App shows. */
+import { t } from '../i18n'; /** Which page App shows. */
 export type Page =
   | 'welcome'
   | 'tutorial'
@@ -82,8 +82,8 @@ export function afterWidgetTap(
 /** The words on the tutorial's two buttons in its step 0, 1 or 2. */
 export function tutorialButtons(step: number, reopened: boolean) {
   return {
-    skip: reopened ? 'Kapat' : 'Geç',
-    button: step < 2 ? 'Sonraki' : reopened ? 'Tamam' : 'Devam',
+    skip: reopened ? t('Kapat') : t('Geç'),
+    button: step < 2 ? t('Sonraki') : reopened ? t('Tamam') : t('Devam'),
   };
 }
 

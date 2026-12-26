@@ -3,9 +3,10 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LocationProblem } from '../tracking/locationProblem';
 import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
 import { useColors } from './colors';
+import { t, type Text as Words } from '../i18n';
 
 /** The words in quotes and after "Ayarlar" are the ones iOS shows in Turkish. */
-const TEXT: Record<LocationProblem, string> = {
+const TEXT: Record<LocationProblem, Words> = {
   neverAsked: 'Konum izni verilmedi, yolculukların kaydedilmiyor.',
   servicesOff:
     'Konum Servisleri kapalı, yolculukların kaydedilmiyor. iPhone’da Ayarlar > Gizlilik ve Güvenlik > Konum Servisleri’ni aç.',
@@ -24,11 +25,11 @@ export function TrackingCard({ onAllow }: { onAllow: () => void }) {
   if (!problem) return null;
   const [label, onPress] =
     problem === 'neverAsked'
-      ? (['İzin ver', onAllow] as const)
-      : (['Ayarları aç', () => void Linking.openSettings()] as const);
+      ? ([t('İzin ver'), onAllow] as const)
+      : ([t('Ayarları aç'), () => void Linking.openSettings()] as const);
   return (
     <View style={[s.card, { backgroundColor: c.panel }]}>
-      <Text style={[s.text, { color: c.text }]}>{TEXT[problem]}</Text>
+      <Text style={[s.text, { color: c.text }]}>{t(TEXT[problem])}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}

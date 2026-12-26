@@ -32,6 +32,7 @@ import { setArtwork } from '../widget/artwork';
 
 import { fleet } from '../db/fleet';
 import { cacheKey, colorKey, selectedKey } from './garageStore';
+import { t } from '../i18n';
 const recent = new Map<string, string>();
 type Photo = Finish & { uri: string; stance?: Stance };
 type SavedPhoto = { uri: string; stance: Stance; wheels?: MovingParts['wheels'] | null };
@@ -227,7 +228,7 @@ export function GarageImage({
   if (failed)
     return (
       <Button
-        title="Görsel yüklenemedi · Tekrar dene"
+        title={t('Görsel yüklenemedi · Tekrar dene')}
         onPress={() => {
           fail(false);
           setBase(undefined);
@@ -328,9 +329,9 @@ export function Garage({
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
         >
           <Text accessibilityRole="header" style={heading}>
-            Garaj
+            {t('Garaj')}
           </Text>
-          <Button title="Vazgeç" onPress={onExit} />
+          <Button title={t('Vazgeç')} onPress={onExit} />
         </View>
         {car ? (
           <>
@@ -339,7 +340,7 @@ export function Garage({
             </Text>
             <GarageImage key={id} finish={{ id: car.id, color }} />
             {car.name === 'Ford Transit' && (
-              <Text style={{ color: c.muted }}>Bu aracın kasası doğrulanmadı.</Text>
+              <Text style={{ color: c.muted }}>{t('Bu aracın kasası doğrulanmadı.')}</Text>
             )}
             <Text
               accessibilityRole="link"
@@ -350,9 +351,9 @@ export function Garage({
                 ).catch(() => {})
               }
             >
-              Görsel · {meter ? 'Car Image API' : 'CarImagery'}
+              {t('Görsel · {source}', { source: meter ? 'Car Image API' : 'CarImagery' })}
             </Text>
-            <Button title="Başka araç seç" onPress={() => choose(undefined)} />
+            <Button title={t('Başka araç seç')} onPress={() => choose(undefined)} />
             <ColourRow color={color} onChange={setColor} onOther={() => setPicking(true)} />
             {picking && (
               <ColourPicker
@@ -368,9 +369,9 @@ export function Garage({
               />
             )}
             <Text style={{ color: c.muted }}>
-              {color === red ? 'Ön çapraz' : 'Yaklaşık renk · Telefonda oluşturuldu'}
+              {color === red ? t('Ön çapraz') : t('Yaklaşık renk · Telefonda oluşturuldu')}
             </Text>
-            <Button title="Görseli seç" onPress={() => onSave({ id: car.id, color })} />
+            <Button title={t('Görseli seç')} onPress={() => onSave({ id: car.id, color })} />
           </>
         ) : choice ? (
           <>
@@ -378,8 +379,8 @@ export function Garage({
               {choice.make} {choice.model}
             </Text>
             <TextInput
-              accessibilityLabel="Model yılı"
-              placeholder="Model yılı"
+              accessibilityLabel={t('Model yılı')}
+              placeholder={t('Model yılı')}
               placeholderTextColor={c.muted}
               style={input}
               value={year}
@@ -387,9 +388,9 @@ export function Garage({
               keyboardType="number-pad"
               maxLength={4}
             />
-            <Text style={{ color: c.muted }}>Bu modelde genel kasa görseli kullanılır.</Text>
+            <Text style={{ color: c.muted }}>{t('Bu modelde genel kasa görseli kullanılır.')}</Text>
             <Button
-              title="Modeli seç"
+              title={t('Modeli seç')}
               disabled={year.length !== 4 || +year < 1900 || +year > new Date().getFullYear() + 1}
               onPress={() =>
                 onModel?.({
@@ -400,7 +401,7 @@ export function Garage({
                 })
               }
             />
-            <Button title="Listeye dön" onPress={() => pick(undefined)} />
+            <Button title={t('Listeye dön')} onPress={() => pick(undefined)} />
           </>
         ) : (
           <>
@@ -427,10 +428,12 @@ export function Garage({
                 </Pressable>
               ))}
             </View>
-            <Text style={{ color: c.muted }}>{results.length} araç · Araç görselleri</Text>
+            <Text style={{ color: c.muted }}>
+              {t('{n} araç · Araç görselleri', { n: results.length })}
+            </Text>
             <TextInput
-              accessibilityLabel="Araç ara"
-              placeholder="Marka, model veya yıl"
+              accessibilityLabel={t('Araç ara')}
+              placeholder={t('Marka, model veya yıl')}
               placeholderTextColor={c.muted}
               style={input}
               value={query}
@@ -442,7 +445,7 @@ export function Garage({
               }}
             />
             {!results.length && !models.length && (
-              <Text style={{ color: c.muted }}>Bu aramayla eşleşen araç yok.</Text>
+              <Text style={{ color: c.muted }}>{t('Bu aramayla eşleşen araç yok.')}</Text>
             )}
             {results.map((item) => (
               <Pressable
@@ -472,15 +475,17 @@ export function Garage({
                 }}
               >
                 <Text style={{ flex: 1, color: c.text, fontSize: 17 }}>{item.name}</Text>
-                <Text style={{ color: c.muted }}>{item.year ?? 'Yıl seç ›'}</Text>
+                <Text style={{ color: c.muted }}>{item.year ?? t('Yıl seç ›')}</Text>
               </Pressable>
             ))}
             {!!models.length && (
               <>
                 <Text style={{ color: c.muted, fontWeight: '600' }}>
-                  Diğer modeller · {models.length}
+                  {t('Diğer modeller · {count}', { count: models.length })}
                 </Text>
-                <Text style={{ color: c.muted }}>Bu modellerde genel kasa görseli kullanılır.</Text>
+                <Text style={{ color: c.muted }}>
+                  {t('Bu modellerde genel kasa görseli kullanılır.')}
+                </Text>
                 {models.slice(0, limit).map((m) => (
                   <Pressable
                     accessibilityRole="button"
@@ -489,11 +494,11 @@ export function Garage({
                     style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}
                   >
                     <Text style={{ flex: 1, color: c.text, fontSize: 16 }}>{m.name}</Text>
-                    <Text style={{ color: c.muted }}>{m.year ?? 'Seç'} ›</Text>
+                    <Text style={{ color: c.muted }}>{m.year ?? t('Seç')} ›</Text>
                   </Pressable>
                 ))}
                 {limit < models.length && (
-                  <Button title="Daha fazla göster" onPress={() => setLimit(limit + 30)} />
+                  <Button title={t('Daha fazla göster')} onPress={() => setLimit(limit + 30)} />
                 )}
               </>
             )}

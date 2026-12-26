@@ -3,6 +3,7 @@
  * Everything goes straight from the phone to BMW. MINI shares this service.
  */
 import { carFuel, json, LinkError, type CarFuel } from './http';
+import { t } from '../i18n';
 
 const OAUTH = 'https://customer.bmwgroup.com/gcdm/oauth/';
 const API = 'https://api-cardata.bmwgroup.com/customers/';
@@ -33,17 +34,17 @@ export async function startLogin(clientId: string, proof: Proof) {
       code_challenge: proof.challenge,
       code_challenge_method: 'S256',
     }),
-    'BMW bağlantıyı başlatmadı. Client ID’yi ve CarData API iznini kontrol et.',
+    t('BMW bağlantıyı başlatmadı. Client ID’yi ve CarData API iznini kontrol et.'),
   );
   const url = data.verification_uri_complete ?? data.verification_uri;
   // Only ever open a BMW page.
   if (!data.device_code || !/^https:\/\/(?:[a-z0-9-]+\.)*bmw(?:group)?\.com\//i.test(url))
-    throw new LinkError('BMW beklenmeyen bir yanıt verdi.');
+    throw new LinkError(t('BMW beklenmeyen bir yanıt verdi.'));
   return { url: String(url), code: String(data.user_code), deviceCode: String(data.device_code) };
 }
 
 function tokens(data: any): Tokens {
-  if (!data.access_token || !data.refresh_token) throw new LinkError(RETRY);
+  if (!data.access_token || !data.refresh_token) throw new LinkError(t(RETRY));
   return { access: data.access_token, refresh: data.refresh_token };
 }
 
@@ -55,7 +56,7 @@ export async function finishLogin(clientId: string, deviceCode: string, proof: P
     code_verifier: proof.verifier,
     grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
   });
-  return tokens(await json(response, 'BMW onayı henüz gelmedi. Kodu onaylayıp tekrar dene.'));
+  return tokens(await json(response, t('BMW onayı henüz gelmedi. Kodu onaylayıp tekrar dene.')));
 }
 
 /** BMW gives a new refresh token every time, so the one returned has to be saved. */
@@ -65,7 +66,7 @@ export async function refresh(clientId: string, refreshToken: string) {
     refresh_token: refreshToken,
     grant_type: 'refresh_token',
   });
-  return tokens(await json(response, RETRY));
+  return tokens(await json(response, t(RETRY)));
 }
 
 const api = (path: string, access: string, body?: object) =>
@@ -82,7 +83,7 @@ const api = (path: string, access: string, body?: object) =>
 
 /** The cars for which this account is the main user. */
 export async function ownCars(access: string): Promise<string[]> {
-  const data = await json(await api('vehicles/mappings', access), 'BMW araç listesi alınamadı.');
+  const data = await json(await api('vehicles/mappings', access), t('BMW araç listesi alınamadı.'));
   return (Array.isArray(data) ? data : [data])
     .filter((car) => car?.mappingType === 'PRIMARY' && car.vin)
     .map((car) => String(car.vin));
@@ -96,15 +97,15 @@ export async function createContainer(access: string): Promise<string> {
       purpose: 'Fuel level',
       technicalDescriptors: [FUEL],
     }),
-    'BMW veri listesi oluşturulamadı.',
+    t('BMW veri listesi oluşturulamadı.'),
   );
-  if (!data.containerId) throw new LinkError('BMW veri listesi oluşturulamadı.');
+  if (!data.containerId) throw new LinkError(t('BMW veri listesi oluşturulamadı.'));
   return String(data.containerId);
 }
 
 export async function fuel(access: string, vin: string, containerId: string): Promise<CarFuel> {
   const path = `vehicles/${encodeURIComponent(vin)}/telematicData?containerId=${encodeURIComponent(containerId)}`;
-  const data = await json(await api(path, access), 'BMW yakıt bilgisi alınamadı.');
+  const data = await json(await api(path, access), t('BMW yakıt bilgisi alınamadı.'));
   const item = data.telematicData?.[FUEL];
   return carFuel(item?.value, item?.timestamp);
 }

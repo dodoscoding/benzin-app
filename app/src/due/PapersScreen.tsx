@@ -2,6 +2,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { cars } from '../db/fleet';
 import { useColors } from '../screens/colors';
 import { DueDates } from './DueDates';
+import { t } from '../i18n';
 
 /** The seyrüsefer and insurance dates of every car, the one on the main screen first. */
 export function PapersScreen({ carId, back }: { carId: number; back: () => void }) {
@@ -21,13 +22,16 @@ export function PapersScreen({ carId, back }: { carId: number; back: () => void 
           opacity: pressed ? 0.55 : 1,
         })}
       >
-        <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>‹  Ana ekran</Text>
+        <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>
+          ‹{'  '}
+          {t('Ana ekran')}
+        </Text>
       </Pressable>
       <Text accessibilityRole="header" style={{ color: c.text, fontSize: 23, fontWeight: '700' }}>
-        Seyrüsefer ve sigorta
+        {t('Seyrüsefer ve sigorta')}
       </Text>
       <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>
-        Son günlerini gir, süre bitmeden bildirimle hatırlatalım.
+        {t('Son günlerini gir, süre bitmeden bildirimle hatırlatalım.')}
       </Text>
       {all.map(({ id, name }) => (
         <View

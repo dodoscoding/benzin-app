@@ -12,6 +12,7 @@ import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
 import { onArtwork } from './widget/artwork';
 import { currentWarning, keepWarning } from './widget/warning';
+import { currentLanguage, type Language, locale, onLanguageChanged } from './i18n';
 
 const listeners = new Set<() => void>();
 
@@ -21,11 +22,12 @@ export function onTripsChanged(listener: () => void): () => void {
 }
 
 export const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
 
 let lastActive: number | undefined;
+let sentLanguage: Language | undefined;
 /** While only the trip in progress changes, the widgets are redrawn this often at most. */
 const TRIP_UPDATE_MS = 10 * 60_000;
 type Sent = {
@@ -48,6 +50,11 @@ const sent = new Map<number, Sent>();
 function publishWidget() {
   if (!bridge) return;
   try {
+    // For the few texts that the widgets make themselves, such as those without a car.
+    if (sentLanguage !== currentLanguage()) {
+      sentLanguage = currentLanguage();
+      bridge.language?.(sentLanguage);
+    }
     const active = fleet().active;
     const vehicles = cars();
     const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
@@ -72,6 +79,7 @@ function publishWidget() {
         data.artKey,
         warning,
         catalog,
+        currentLanguage(),
       ]);
       const now = Date.now();
       // A clock that was moved back doesn't count as too soon.
@@ -110,6 +118,7 @@ export const prepareDriveTest = () => {
   subscribe(publishWidget);
   onArtwork(publishWidget);
   onLocationProblemChanged(publishWidget);
+  onLanguageChanged(publishWidget);
   publishWidget();
   onTrackingWake(checkVehicle);
   startVehicleChecks();

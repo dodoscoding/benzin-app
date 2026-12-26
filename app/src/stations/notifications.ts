@@ -15,6 +15,7 @@ import {
 } from 'expo-notifications';
 import { clock } from '../screens/trips';
 import type { StationNotifier } from './stationQuestions';
+import { t } from '../i18n';
 
 const identifier = (questionId: number) => `station-question-${questionId}`;
 
@@ -35,8 +36,8 @@ export const stationNotifier: StationNotifier = {
       await scheduleNotificationAsync({
         identifier: identifier(id),
         content: {
-          title: 'Yakıt aldın mı?',
-          body: `Saat ${clock(stoppedAt)}: istasyonda durdun.`,
+          title: t('Yakıt aldın mı?'),
+          body: t('Saat {time}: istasyonda durdun.', { time: clock(stoppedAt) }),
           data: { questionId: id },
           // Without its entitlement this is expected to act like an ordinary notification. A free
           // Apple account can't sign that. With a paid one, add to ios.entitlements in app.json:

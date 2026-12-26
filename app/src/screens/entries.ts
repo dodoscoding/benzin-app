@@ -2,6 +2,7 @@ import type { FillUp, OdometerReading } from 'fuel-engine';
 import { fillUpProblem, odometerProblem } from '../db/rules';
 import type { EntryProblem } from '../fuel/historySource';
 import type { AnswerProblem } from '../stations/stationQuestions';
+import { t, type Text } from '../i18n';
 
 export type Reading = OdometerReading;
 export type Fill = FillUp;
@@ -16,7 +17,7 @@ export type Draft = { raw: string; fields: Fields | null; start?: number } & (
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
-export const MESSAGES: Record<EntryProblem | AnswerProblem | 'notFound', string> = {
+export const MESSAGES: Record<EntryProblem | AnswerProblem | 'notFound', Text> = {
   notFound: 'Bu kayıt artık mevcut değil.',
   noCar: 'Önce araç bilgilerini kaydet.',
   invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
@@ -45,13 +46,13 @@ export function parseEntry(draft: Draft, now: number): { entry: Entry } | { erro
     const { full } = draft;
     const entry = { time, litres: decimal(draft.raw), full: full ?? false };
     const problem = fillUpProblem(entry, draft.capacity, now);
-    if (problem) return { error: MESSAGES[problem] };
-    return full === null ? { error: 'Depo doldu mu, kısmi alım mı? Birini seç.' } : { entry };
+    if (problem) return { error: t(MESSAGES[problem]) };
+    return full === null ? { error: t('Depo doldu mu, kısmi alım mı? Birini seç.') } : { entry };
   }
   const raw = draft.raw.trim();
   const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };
   const problem = odometerProblem(entry, draft.history, now);
-  return problem ? { error: MESSAGES[problem] } : { entry };
+  return problem ? { error: t(MESSAGES[problem]) } : { entry };
 }
 
 export function mask(raw: string, sep: '.' | ':') {

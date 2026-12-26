@@ -4,6 +4,7 @@ import { useColors } from '../screens/colors';
 import { findModels } from './carFinder';
 import { Link, mix } from './ui';
 import { Wash } from './Wash';
+import { t } from '../i18n';
 
 /** Six cars that are common in Cyprus, painted by scripts/setup-tiles.mjs. */
 const TILES = [
@@ -33,8 +34,8 @@ export function ModelStep({
   return (
     <View style={{ gap: 12 }}>
       <TextInput
-        accessibilityLabel="Aracını ara"
-        placeholder="Marka veya model"
+        accessibilityLabel={t('Aracını ara')}
+        placeholder={t('Marka veya model')}
         placeholderTextColor={c.muted}
         value={query}
         onChangeText={onQuery}
@@ -45,7 +46,7 @@ export function ModelStep({
       />
       {query.trim() === '' ? (
         <>
-          <Text style={{ color: c.muted }}>Kıbrıs’ta yaygın</Text>
+          <Text style={{ color: c.muted }}>{t('Kıbrıs’ta yaygın')}</Text>
           <View style={s.tiles}>
             {TILES.map(({ name, tone, picture }) => (
               <Pressable
@@ -71,18 +72,20 @@ export function ModelStep({
               style={[s.result, { borderColor: c.line }]}
             >
               <Text style={[s.model, { color: c.text }]}>{name}</Text>
-              {same && <Text style={{ color: c.muted }}>{same} ile aynı</Text>}
+              {same && (
+                <Text style={{ color: c.muted }}>{t('{model} ile aynı', { model: same })}</Text>
+              )}
             </Pressable>
           ))}
           {found.length === 0 && (
-            <Text style={[s.result, { color: c.muted }]}>Bu aramayla eşleşen araç yok.</Text>
+            <Text style={[s.result, { color: c.muted }]}>{t('Bu aramayla eşleşen araç yok.')}</Text>
           )}
           {found.length > SHOWN && (
-            <Text style={[s.result, { color: c.muted }]}>Devamı için yazmayı sürdür.</Text>
+            <Text style={[s.result, { color: c.muted }]}>{t('Devamı için yazmayı sürdür.')}</Text>
           )}
         </View>
       )}
-      <Link label="Aracımı bulamadım" onPress={onManual} />
+      <Link label={t('Aracımı bulamadım')} onPress={onManual} />
     </View>
   );
 }

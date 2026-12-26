@@ -7,6 +7,7 @@ import { useColors } from './colors';
 import { useReducedMotion } from './useReducedMotion';
 import { tankPercent } from './fuelPage';
 import { arc, arcLength, dialLevels, dialPlaces, emptyLevels, glide, type Levels } from './dial';
+import { percentText } from '../i18n';
 
 /** The drawn part of the dial, apart from the texts so that only it redraws while it moves. */
 function Arcs({ target, color }: { target: Levels | null; color: string }) {
@@ -107,7 +108,7 @@ export function FuelDial({ fuel, tankLitres }: { fuel: Fuel | null; tankLitres: 
               <Text style={{ fontSize: 17, letterSpacing: 0 }}> km</Text>
             </Text>
             <Text style={[{ color, fontWeight: '600', fontSize: 20 }]}>
-              %{tankPercent(fuel.litres, tankLitres)}
+              {percentText(tankPercent(fuel.litres, tankLitres))}
             </Text>
           </View>
           <Text

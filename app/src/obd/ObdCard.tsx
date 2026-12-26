@@ -5,19 +5,20 @@ import { levelReadings, readHistory } from '../db/history';
 import { useColors } from '../screens/colors';
 import { number } from '../screens/trips';
 import { ObdError, readFuelLevel, startAdapter } from './elm';
+import { percentText, t, translated } from '../i18n';
 
 const PROBLEMS = {
   noCar: 'Araçtan yanıt gelmedi. Kontağı açıp tekrar dene.',
   unsupported:
     'Bu araç depo seviyesini OBD üzerinden bildirmiyor. Uygulama tahmin etmeye devam eder.',
-};
+} as const;
 
 const message = (error: unknown) =>
   error instanceof ObdError
-    ? PROBLEMS[error.problem]
+    ? t(PROBLEMS[error.problem])
     : error instanceof Error
-      ? error.message
-      : 'Adaptöre ulaşılamadı.';
+      ? translated(error.message)
+      : t('Adaptöre ulaşılamadı.');
 
 // Disconnecting an unused module would ask for the Bluetooth permission.
 let used = false;
@@ -52,16 +53,16 @@ export function ObdCard() {
   };
 
   const search = () =>
-    run('Adaptör aranıyor…', async () => {
+    run(t('Adaptör aranıyor…'), async () => {
       used = true;
       setLevel(undefined);
       const found = await obdBluetooth().scan();
       setAdapters(found);
-      setStatus(found.length ? 'Adaptörünü seç.' : 'Yakında adaptör bulunamadı.');
+      setStatus(found.length ? t('Adaptörünü seç.') : t('Yakında adaptör bulunamadı.'));
     });
 
   const read = (adapter: Adapter) =>
-    run('Araçtan okunuyor…', async () => {
+    run(t('Araçtan okunuyor…'), async () => {
       const obd = obdBluetooth();
       try {
         await obd.connect(adapter.id);
@@ -77,7 +78,7 @@ export function ObdCard() {
     if (level === undefined) return;
     const problem = addReading(level);
     if (!problem) setLevel(undefined);
-    setStatus(problem ? 'Kaydedilemedi.' : 'Tahmin bu değere göre düzeltildi.');
+    setStatus(problem ? t('Kaydedilemedi.') : t('Tahmin bu değere göre düzeltildi.'));
   };
 
   const action = (key: string, label: string, onPress: () => void) => (
@@ -101,21 +102,25 @@ export function ObdCard() {
   return (
     <View style={{ backgroundColor: c.panel, padding: 16, borderRadius: 18, gap: 6 }}>
       <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>
-        Araç bağlantısı (isteğe bağlı)
+        {t('Araç bağlantısı (isteğe bağlı)')}
       </Text>
       <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>
-        Kablosuz (Bluetooth LE) OBD-II adaptörün varsa depo seviyesini {car.name} aracından okuyabilirsin. Her
-        araç bu bilgiyi vermez. Lastik basıncı OBD-II’den okunmaz.
+        {t(
+          'Kablosuz (Bluetooth LE) OBD-II adaptörün varsa depo seviyesini {car} aracından okuyabilirsin. Her araç bu bilgiyi vermez. Lastik basıncı OBD-II’den okunmaz.',
+          { car: car.name },
+        )}
       </Text>
-      {action('search', 'Adaptör ara', search)}
+      {action('search', t('Adaptör ara'), search)}
       {adapters.map((adapter) => action(adapter.id, adapter.name + '  ›', () => read(adapter)))}
       {level !== undefined && (
         <>
           <Text style={{ color: c.text, fontSize: 16 }}>
-            Araçtan okunan: %{number(level * 100)} (yaklaşık {number(level * car.tankLitres, 1)} L).
-            Göstergenle uyuşuyorsa kaydet.
+            {t('Araçtan okunan: {percent} (yaklaşık {litres} L). Göstergenle uyuşuyorsa kaydet.', {
+              percent: percentText(Math.round(level * 100)),
+              litres: number(level * car.tankLitres, 1),
+            })}
           </Text>
-          {action('save', 'Tahmini buna göre düzelt', save)}
+          {action('save', t('Tahmini buna göre düzelt'), save)}
         </>
       )}
       {!!status && (

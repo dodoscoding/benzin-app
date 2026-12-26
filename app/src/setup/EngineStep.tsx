@@ -2,13 +2,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../screens/colors';
 import type { Engine } from './carFinder';
 import { Choice, Row } from './ui';
+import { decimalSign, t, type Text as Words } from '../i18n';
 
-const decimal = (n: number) => String(n).replace('.', ',');
-const FUELS = { petrol: '', diesel: ' dizel', hybrid: ' hibrit' };
-const GEARBOXES = { manual: 'Manuel', automatic: 'Otomatik' };
+const FUELS = { petrol: null, diesel: 'dizel', hybrid: 'hibrit' } as const;
+const GEARBOXES = { manual: 'Manuel', automatic: 'Otomatik' } as const;
 
 /** Filters of one pair exclude each other. */
-const FILTERS: [string, (engine: Engine) => boolean][][] = [
+const FILTERS: [Words, (engine: Engine) => boolean][][] = [
   [
     ['Benzin', (e) => e.fuel !== 'diesel'],
     ['Dizel', (e) => e.fuel === 'diesel'],
@@ -50,8 +50,8 @@ export function EngineChoices({
         style={[s.unknown, { borderColor: c.accent }]}
       >
         <View style={{ flex: 1 }}>
-          <Text style={[s.strong, { color: c.accent }]}>Motorumu bilmiyorum</Text>
-          <Text style={{ color: c.muted }}>Bu yılın tipik değerleriyle devam et</Text>
+          <Text style={[s.strong, { color: c.accent }]}>{t('Motorumu bilmiyorum')}</Text>
+          <Text style={{ color: c.muted }}>{t('Bu yılın tipik değerleriyle devam et')}</Text>
         </View>
         <Text style={{ color: c.accent, fontSize: 24 }}>›</Text>
       </Pressable>
@@ -61,7 +61,7 @@ export function EngineChoices({
             pair.map(([name]) => (
               <Choice
                 key={name}
-                label={name}
+                label={t(name)}
                 selected={filters[i] === name}
                 onPress={() => {
                   const next = [...filters];
@@ -90,8 +90,11 @@ export function EngineRow({
   onPress: () => void;
 }) {
   const c = useColors();
-  const { title, fuel, gearbox, hp, body, tank, average } = engine;
-  const details = [gearbox && GEARBOXES[gearbox], hp && hp + ' HP', body].filter(Boolean);
+  const { fuel, gearbox, hp, body, tank, average } = engine;
+  const extra = FUELS[fuel];
+  const name = engine.title === 'Motor' ? t('Motor') : engine.title;
+  const title = extra ? `${name} ${t(extra)}` : name;
+  const details = [gearbox && t(GEARBOXES[gearbox]), hp && hp + ' HP', body].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
@@ -104,12 +107,14 @@ export function EngineRow({
       ]}
     >
       <View style={{ flexShrink: 1 }}>
-        <Text style={[s.strong, { color: c.text }]}>{title + FUELS[fuel]}</Text>
+        <Text style={[s.strong, { color: c.text }]}>{title}</Text>
         <Text style={{ color: c.muted }}>{details.join(', ')}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', marginLeft: 'auto' }}>
-        <Text style={{ color: c.muted }}>{decimal(tank)} L depo</Text>
-        <Text style={{ color: c.muted }}>~{decimal(average)} L/100 km</Text>
+        <Text style={{ color: c.muted }}>
+          {t('{litres} L depo', { litres: decimalSign(tank) })}
+        </Text>
+        <Text style={{ color: c.muted }}>~{decimalSign(average)} L/100 km</Text>
       </View>
     </Pressable>
   );
