@@ -70,8 +70,11 @@ export function paint(source: string, color: string) {
 }
 
 /** Finds where a garage photo's wheels touch the ground, or undefined when it can't tell. */
-export function readStance(source: string): Stance | undefined {
-  const { data, width, height } = decode(toByteArray(source));
+export const readStance = (source: string) => stanceOf(pixelsOf(source));
+
+export const pixelsOf = (source: string) => decode(toByteArray(source));
+
+export function stanceOf({ data, width, height }: ReturnType<typeof pixelsOf>): Stance | undefined {
   // The lowest solid pixel of every column. The soft shadow in some photos isn't solid.
   const lowest: number[] = [];
   for (let x = 0; x < width; x++) {

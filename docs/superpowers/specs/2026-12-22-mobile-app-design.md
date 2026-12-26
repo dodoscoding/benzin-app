@@ -15,9 +15,9 @@ These are roadmap thresholds to be checked with real drives, not guarantees.
 
 ## Scope
 
-In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, trip data export for testing. Turkish interface. The app is called FueLLog.
+In: iPhone, one car, background trip detection, fill-ups, odometer readings, on-device storage, small and medium widgets, lock screen widgets, trip data export for testing. Turkish interface. The app is called FueLLog.
 
-Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, lock screen widgets, App Store release.
+Out: Android, server, accounts, backup, a vehicle catalogue beyond the bundled list of cars common in Turkey, payments, analytics, Smartcar, OBD-II, plug-in hybrids, LPG, App Store release.
 
 Less typing: the phone notices a stop at a petrol station and asks whether the driver bought fuel, in a notification and on a card. The rules are in [the station question spec (#38)](https://github.com/dodoscoding/benzin-app/issues/38).
 

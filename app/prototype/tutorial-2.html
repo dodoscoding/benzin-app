@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Do not ship; rewrite the winner in the app.
+     Question: how can the tutorial feel like the app itself, with the driver's real garage photo?
+     A Yolculuk: the main screen's own road comes alive. Hold to drive from sunset into night, up to a lit petrol station.
+     B Işık:     a black studio. The car is the tank: its colour drains while it drives and rises when it is filled.
+     ?variant=A|B or #yolculuk|#isik. Run: npm run prototype -w app, then /tutorial-2.html
+     The roads are the app's scenes (scripts/scenes) without what moves; everything that moves uses that same camera. -->
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FueLLog tutorial: yeni yönler</title>
+<meta name="claude:search" content="Clickable phone prototype of a three-step car app tutorial in Turkish, in two dark cinematic looks. Hold to drive a real car photo from sunset into night, fill it at a lit petrol station, then watch it shrink into a home screen widget. The second look shows the car itself filling with light like a tank.">
+<style>
+:root{--blue:#3fa4ff;--on:#03172c;--ink:#f1f5fa;--muted:#a3b0c1;--panel:#1f2733;--bg:#12171f;--amber:#f5ab3d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#05070b;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:hidden auto}
+h1,h2,p{margin:0}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+main{display:flex;justify-content:center;align-items:center;gap:clamp(32px,7vw,100px);min-height:100vh;padding:18px 16px 78px}
+.phone{position:relative;width:390px;height:844px;flex-shrink:0;border-radius:54px;overflow:hidden;background:#04060f;box-shadow:0 0 0 9px #000,0 0 0 11px #454d59;isolation:isolate;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#back{transition:filter .8s,transform .8s}.s3 #back{filter:blur(16px) brightness(.6);transform:scale(1.12)}#front{z-index:3;transform-origin:0 0;pointer-events:none}
+.top{position:absolute;z-index:8;left:22px;right:22px;top:var(--safe,54px);height:44px;display:flex;align-items:center;justify-content:space-between}
+.steps{display:flex;gap:5px;width:88px}.steps i{width:26px;height:4px;border-radius:3px;background:#fff4;transition:background .4s}.steps .on{background:#fff}
+.mark{border:1px solid #fff5;border-radius:20px;padding:2px 11px;font-size:13px;color:#fffc}.skip{width:88px;text-align:right;min-height:44px;font-weight:600;color:#fffc}
+.words{position:absolute;z-index:8;left:22px;right:22px;top:calc(var(--safe,54px) + 50px);text-shadow:0 1px 18px #0007}
+.words h1{font-size:31px;line-height:1.1;font-weight:700;letter-spacing:-.035em}.words p{font-size:16px;color:#ffffffd0;margin-top:5px}
+.words>div{animation:in .6s both cubic-bezier(.2,.8,.2,1)}@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.km{position:absolute;z-index:2;left:0;right:0;text-align:center;white-space:nowrap;font-weight:650;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:#fff;transform-origin:50% 50%;text-shadow:0 2px 34px #0009}
+.km b{font-weight:inherit;display:inline-block;transform:scaleX(1.13)}.km small{font-size:.24em;letter-spacing:0;font-weight:600;margin-left:.95em;opacity:.85}.km.low{color:var(--amber)}
+.deck{position:absolute;z-index:6;left:0;right:0;bottom:0;height:236px;padding:12px 22px 30px;display:flex;flex-direction:column;gap:10px;transition:transform .7s cubic-bezier(.5,0,.2,1),opacity .5s}
+.tank{position:relative;height:84px;border-radius:34px;overflow:hidden;background:#ffffff1c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);flex-shrink:0}
+.tank canvas{position:absolute}.row{display:flex;justify-content:space-between;font-weight:600;padding:0 4px}.row span:last-child{color:var(--muted)}.row .sure{color:var(--blue)!important}
+.btn{margin-top:auto;height:64px;border-radius:32px;width:100%;font-weight:650;font-size:16px;position:relative;overflow:hidden;background:#ffffff1f;color:#fff;transition:background .35s,color .35s,transform .15s;flex-shrink:0;touch-action:none}
+.btn.go{background:var(--blue);color:var(--on)}.btn.down{transform:scale(.97);background:#ffffff38}.btn i{position:absolute;inset:0;background:#ffffff26;transform-origin:0 50%;transform:scaleX(0)}.btn span{position:relative}.btn.ghost{background:none;color:#ffffffc8;cursor:default}
+/* step 3 */
+.home{position:absolute;z-index:1;inset:0;opacity:0;pointer-events:none;transition:opacity .7s .25s}.s3 .home{opacity:1}.home:before{content:'';position:absolute;inset:0;background:linear-gradient(#0009,#0003 45%,#000b 88%)}
+.widget{position:absolute;left:22px;right:22px;height:162px;border-radius:26px;background:#12171fd9;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:16px 18px;box-shadow:0 14px 40px #0007}
+.widget .n{font-size:15px;font-weight:650}.widget .u{position:absolute;left:18px;bottom:15px;font-size:12px;color:var(--muted)}.widget .u b{color:var(--blue);font-size:15px;margin-right:9px}
+.apps{position:absolute;left:28px;right:28px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;justify-items:center}.apps i{width:58px;height:58px;border-radius:14px;background:#ffffff24;display:grid;place-items:center}.apps .us{background:#000}
+.how{text-wrap:balance;position:absolute;z-index:7;left:26px;right:26px;bottom:112px;text-align:center;opacity:0;transition:opacity .6s .8s;pointer-events:none;color:#fffffff0}.s3 .how{opacity:1}
+.s3 .deck{transform:translateY(0)}.s3 .tank,.s3 .deck .row{opacity:0;transform:translateY(60px);transition:.45s}
+#tint{position:absolute;z-index:4;opacity:0;pointer-events:none}
+aside{width:290px;display:grid;gap:18px}aside h2{font-size:15px;margin-bottom:7px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:#ffffff14}.chips [aria-pressed=true]{background:#fff;color:#000}
+.switch{position:fixed;z-index:60;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#fff;color:#000;border-radius:26px;box-shadow:0 4px 22px #0009;font-weight:600;white-space:nowrap}.switch button{min-width:48px;height:46px}.switch span{min-width:130px;text-align:center}.switch .opt{display:none;border-left:1px solid #ccc;padding:0 14px}
+@media(max-width:839px){body{overflow:hidden}main{display:block;padding:0;min-height:0}.phone{--safe:6px;width:100%;height:calc(100dvh - 56px);border-radius:0;box-shadow:none}.deck{padding-bottom:14px;height:220px}.how{bottom:92px}.switch{bottom:5px}.switch .opt{display:block}aside{display:none;position:fixed;z-index:50;left:10px;right:10px;bottom:62px;width:auto;background:#1a212c;border-radius:24px;padding:18px}aside.open{display:grid}}
+.short .words h1{font-size:25px}.short .words p{font-size:14px}.short .tank{height:62px}.short .deck{height:186px}.short .btn{height:54px}.short .apps i:nth-child(n+5){display:none}
+</style></head><body>
+<main><div class="phone"><canvas id="back"></canvas><div class="home"></div><div class="km"><b></b><small>km</small></div><canvas id="front"></canvas><img id="tint" alt=""><div class="top"></div><div class="words" aria-live="polite"></div><p class="how"></p><div class="deck"></div></div><aside></aside></main>
+<nav class="switch" aria-label="Tasarım seçenekleri"><button data-do="turn" aria-label="Önceki tasarım">‹</button><span></span><button data-do="turn" aria-label="Sonraki tasarım">›</button><button class="opt" data-do="options">Araç</button></nav>
+<script>
+{
+const $=q=>document.querySelector(q),phone=$('.phone'),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
+const NAMES={A:'Yolculuk',B:'Işık'},HASH={yolculuk:'A',isik:'B'}
+// Lamps as shares of the photo. Fuel numbers are made up.
+const CARS={demio:{f:'mazda-demio-2017',n:'Demio',cap:44,avg:5.8,c:'#b31b28',lamps:[[.085,.485],[.43,.49]]},vitz:{f:'toyota-vitz-2018',n:'Vitz',cap:42,avg:5.6,c:'#a6b0bb',lamps:[[.105,.465],[.43,.475]]},hrv:{f:'honda-hr-v-2019',n:'HR-V',cap:50,avg:7.4,c:'#225297',lamps:[[.105,.46],[.37,.455]]}}
+let variant=new URLSearchParams(location.search).get('variant')||HASH[location.hash.slice(1)]||'A';if(!NAMES[variant])variant='A'
+let who='demio',calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+let step=1,s=0,v=0,f=.5,down=false,time=0,W=390,H=844,K=1,bottom=0,flash=0,left=null
+const TRIP=78 // metres of road until the station
+const car=()=>CARS[who],p=()=>s/TRIP,done=()=>step===1?s>=TRIP:step===2?f>=1:true,km=()=>Math.round(f*car().cap/car().avg*10)*10
+const back=$('#back').getContext('2d'),front=$('#front').getContext('2d'),tintImg=$('#tint')
+const buzz=x=>{try{navigator.vibrate?.(x)}catch{}}
+
+/* ---- the camera of the garage photos, from scripts/scenes: picture of 1206 x 1500 ---- */
+const PW=1206,PH=1500,HZ=949,LENS=3708,TURN=54*Math.PI/180,C=Math.cos(TURN),S=Math.sin(TURN),CAM=1.06,NEAR=11.6
+/** u metres along the car (away from where it drives), v across the road, up above it. */
+const at=(u,w,up=0)=>{const Z=Math.max(1.2,NEAR+u*S+w*C),X=u*C-w*S;return[PW/2+LENS*X/Z,HZ+LENS*(CAM-up)/Z]}
+const poly=(g,pts,fill)=>{g.beginPath();for(const q of pts)g.lineTo(...at(...q));g.closePath();g.fillStyle=fill;g.fill()}
+const wall=(g,u0,u1,w,a,b,fill)=>poly(g,[[u0,w,a],[u1,w,a],[u1,w,b],[u0,w,b]],fill)
+
+/* ---- pictures ---- */
+const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src}),sky={},photos={}
+const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+/** The app's paint(), for the garage colours. */
+function paint(img,hex){const c=make(600,400),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);const d=g.getImageData(0,0,600,400),a=d.data,rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+  if(hex!=='#b31b28')for(let i=0;i<a.length;i+=4){if(a[i+3]<200)continue;const r=a[i],G=a[i+1],b=a[i+2],lo=Math.min(G,b),ch=r-lo,k=Math.min(1,Math.max(0,(r-Math.max(G,b)-5)/20),Math.max(0,1.4-Math.abs(G-b)/Math.max(ch,1)*2));if(k)for(let j=0;j<3;j++)a[i+j]+=k*(lo+ch*rgb[j]-a[i+j])}
+  const low=[];for(let x=0;x<600;x++){let y=399;while(y>=0&&a[(y*600+x)*4+3]<=200)y--;low.push(y)}
+  let x0=low.findIndex(y=>y>=0),x1=low.findLastIndex(y=>y>=0),topY=0;while(topY<399&&![...Array(600).keys()].some(x=>a[(topY*600+x)*4+3]>200))topY++
+  const wheel=(l,r)=>{const st=Math.round(x0+l*(x1-x0)),part=low.slice(st,Math.round(x0+r*(x1-x0))),y=Math.max(...part),t=part.flatMap((q,i)=>q>=y-1?[i]:[]);return[(st+t[t.length>>1])/600,(y+1)/400]}
+  g.putImageData(d,0,0)
+  // The widget's blue, and the dark shape for B.
+  const tint=(fn)=>{const q=make(600,400),h=q.getContext('2d'),e=new ImageData(new Uint8ClampedArray(a),600,400),z=e.data;for(let i=0;i<z.length;i+=4){const l=(z[i]*.3+z[i+1]*.59+z[i+2]*.11)/255,o=fn(l);z[i]=o[0];z[i+1]=o[1];z[i+2]=o[2]}h.putImageData(e,0,0);return q}
+  return{c,left:wheel(0,.25),near:wheel(.25,.65),right:wheel(.7,1),roof:topY/400,x0:x0/600,x1:x1/600,blue:tint(l=>{l=Math.pow(l,.62);return[40*l+l*l*150,130*l+l*l*105,255*Math.min(1,l*1.5)]}),dark:tint(l=>[10+l*46,14+l*52,22+l*64])}}
+async function photo(k){if(photos[k])return;const j=await(await fetch(`garage/${CARS[k].f}.json`)).json();photos[k]=paint(await load('data:image/png;base64,'+j.png),CARS[k].c)}
+
+/* ---- the car, in the light of where it is ---- */
+const work=make(PW,804),wg=work.getContext('2d')
+const box=()=>{const q=photos[who];return{x:603-q.near[0]*PW,y:1290-q.near[1]*804}}
+function shadow(g,q,b,a){const P=o=>[b.x+o[0]*PW,b.y+o[1]*804],[l,n,r]=[q.left,q.near,q.right].map(P),o=[l,n,r,[l[0]+r[0]-n[0],l[1]+r[1]-n[1]]]
+  g.save();g.shadowColor=`rgba(0,0,5,${a})`;g.fillStyle='#000';for(const [blur,k] of [[46,1.1],[18,1.02]]){g.shadowBlur=blur*K;g.shadowOffsetX=4000*K;g.beginPath();const mx=o.reduce((t,x)=>t+x[0],0)/4,my=o.reduce((t,x)=>t+x[1],0)/4;for(const x of o)g.lineTo(mx+(x[0]-mx)*k-4000,my+(x[1]-my)*k);g.closePath();g.fill()}g.restore()}
+const hex=(a,b,t)=>`rgb(${[0,1,2].map(i=>Math.round(mix(a[i],b[i],t)))})`
+function glow(g,x,y,r,col,a){if(a<=.004)return;const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(${col},${a})`);q.addColorStop(.2,`rgba(${col},${a*.4})`);q.addColorStop(.5,`rgba(${col},${a*.1})`);q.addColorStop(1,`rgba(${col},0)`);g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}
+function drawCar(g,night,lit,bob){
+  const q=photos[who],b=box();b.y+=bob
+  if(variant==='A'){
+    shadow(g,q,b,.62)
+    wg.globalCompositeOperation='source-over';wg.clearRect(0,0,PW,804);wg.drawImage(q.c,0,0,PW,804)
+    wg.globalCompositeOperation='multiply';wg.fillStyle=lit>0?hex([mix(239,122,night),mix(201,134,night),mix(179,180,night)],[232,240,255],lit):hex([239,201,179],[122,134,180],night);wg.fillRect(0,0,PW,804)
+    // Lamps go by overhead, and the station's light falls from above.
+    wg.globalCompositeOperation='screen'
+    if(night>.3&&lit<.5&&!calm){const w=((s/13)%1)*2200-500,L=wg.createLinearGradient(w-260,0,w+260,120);L.addColorStop(0,'rgba(255,190,110,0)');L.addColorStop(.5,`rgba(255,196,120,${.34*night*clamp(v/9)})`);L.addColorStop(1,'rgba(255,190,110,0)');wg.fillStyle=L;wg.fillRect(0,0,PW,804)}
+    if(night<1){const L=wg.createLinearGradient(0,150,700,500);L.addColorStop(0,`rgba(255,150,80,${.30*(1-night)})`);L.addColorStop(1,'rgba(255,120,60,0)');wg.fillStyle=L;wg.fillRect(0,0,PW,804)}
+    if(lit>0){const L=wg.createLinearGradient(0,60,0,460);L.addColorStop(0,`rgba(190,220,255,${.42*lit})`);L.addColorStop(1,'rgba(120,180,255,0)');wg.fillStyle=L;wg.fillRect(0,0,PW,804)}
+    wg.globalCompositeOperation='destination-in';wg.drawImage(q.c,0,0,PW,804);g.drawImage(work,b.x,b.y)
+  }else{
+    // The level rises from the wheels to the roof.
+    const y0=q.near[1]*804,y1=q.roof*804,y=mix(y0,y1,f),edge=x=>f>=1?-20:y+(calm?0:Math.sin(time*2.3+x*.009)*7+Math.sin(time*1.6-x*.016)*4+slosh.x*Math.cos(x/PW*Math.PI)*1.6)
+    // The floor mirrors the lit car.
+    g.drawImage(q.dark,b.x,b.y,PW,804)
+    const line=h=>{h.beginPath();h.moveTo(0,edge(0));for(let x=30;x<=PW;x+=30)h.lineTo(x,edge(x))}
+    wg.globalCompositeOperation='source-over';wg.clearRect(0,0,PW,804);wg.save();line(wg);wg.lineTo(PW,804);wg.lineTo(0,804);wg.closePath();wg.clip();wg.drawImage(q.c,0,0,PW,804)
+    const L=wg.createLinearGradient(0,y-20,0,y+240);L.addColorStop(0,`rgba(63,164,255,${f>=1?0:.5})`);L.addColorStop(1,'rgba(63,164,255,0)');wg.globalCompositeOperation='screen';wg.fillStyle=L;wg.fillRect(0,0,PW,804);wg.restore()
+    if(f<1){wg.globalCompositeOperation='source-over';line(wg);wg.lineWidth=5;wg.strokeStyle='#9ed3ff';wg.stroke()}
+    wg.globalCompositeOperation='destination-in';wg.drawImage(q.c,0,0,PW,804);g.drawImage(work,b.x,b.y)
+  }
+  const on=variant==='A'?Math.max(sm(.25,.6,p())*(step<3?1:.6),0):f>=1&&step>1?1:.0
+  g.save();g.globalCompositeOperation='lighter';for(const[x,y]of car().lamps){const X=b.x+x*PW,Y=b.y+y*804;glow(g,X,Y,150+flash*260,'225,238,255',.75*on+flash*.5);glow(g,X,Y,46,'255,255,255',.9*on)}g.restore()
+}
+
+/* ---- what moves on the road ---- */
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647
+const STREAKS=Array.from({length:70},()=>({u:rnd()*40,v:-1.3+rnd()*8,a:.05+rnd()*.16})),BEAMS=Array.from({length:46},()=>({u:rnd()*70,v:1.5+rnd()*12,up:rnd()*4.2,c:rnd()<.72?'120,190,255':'255,255,255',a:.2+rnd()*.6}))
+function road(g,night){
+  const speed=clamp(v/20),blur=calm?0:v*.05
+  // Dashes every 9 metres.
+  g.fillStyle=`rgba(${hex([255,214,170],[165,185,230],night).slice(4,-1)},${mix(.62,.3,speed)})`;for(let i=-3;i<9;i++){const u=i*9+(s%9)-2;for(const k of [0,.5,1]){const e=blur*k;wall3(g,u-e,u+3.9+e)}}
+  // The posts of the rail behind the car.
+  for(let u=-6+(s%2);u<42;u+=2){const[x,y]=at(u,7.6),[x1,y1]=at(u+.12+blur*.6,7.6,.5);g.fillStyle=night>.5?`rgba(16,26,44,${mix(.95,.45,speed)})`:`rgba(58,32,44,${mix(.95,.45,speed)})`;g.fillRect(x,y1,Math.max(4,x1-x+4),y-y1)}
+  if(speed>.02&&!calm){g.lineCap='round';for(const q of STREAKS){const u=((q.u+s)%40)-8,a=at(u,q.v),b=at(u+.6+v*.13,q.v);g.strokeStyle=`rgba(${night>.5?'170,195,255':'255,205,165'},${q.a*speed})`;g.lineWidth=2.5;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
+    // Lights of the traffic behind.
+    g.globalCompositeOperation='lighter';for(const[w,up,c]of[[5.4,.66,'255,60,40'],[5.6,.8,'255,90,60'],[6.4,.62,'255,220,170']])for(const[t,a]of[[.1,.08],[.014,.8]])wall(g,-6,50,w,up-t,up+t,`rgba(${c},${a*night*speed})`);g.globalCompositeOperation='source-over'}
+}
+const wall3=(g,a,b)=>poly(g,[[a,2.59],[b,2.59],[b,2.71],[a,2.71]],g.fillStyle)
+/** The station, `o` metres from where it stands when the car has arrived. */
+function station(g,o,lit){
+  if(o<-15||o>30)return
+  const u=x=>x+o;g.save()
+  // a light pool on the ground
+  g.globalCompositeOperation='lighter';{const[x,y]=at(u(1.5),2);g.save();g.translate(x,y);g.scale(1,.2);glow(g,0,0,1000,'150,195,255',.62);g.restore()}
+  g.globalCompositeOperation='source-over'
+  // the shop
+  wall(g,u(-3),u(17),13,0,3.5,'#141c2b');wall(g,u(-1.5),u(15.5),12.95,.7,2.75,'#ffd9a0');for(let i=0;i<9;i++)wall(g,u(-1.5+i*2),u(-1.4+i*2),12.9,.7,2.75,'#3b3226');for(let i=0;i<8;i++)wall(g,u(-1+i*2),u(.1+i*2),12.9,.7,1.2+(i*7%5)*.13,'#a9763f')
+  // pillars and canopy, with its lights
+  for(const x of[-.6,7]){wall(g,u(x),u(x+.35),8.6,0,3.7,'#c9d6e8');wall(g,u(x+.22),u(x+.35),8.55,0,3.7,'#7f8da3')}
+  poly(g,[[u(-7),6,3.7],[u(14),6,3.7],[u(14),11,3.7],[u(-7),11,3.7]],'#33435f')
+  for(let i=-3;i<7;i++)for(const w of[7,9.4]){const q=[[u(i*2),w,3.69],[u(i*2+1),w,3.69],[u(i*2+1),w+.8,3.69],[u(i*2),w+.8,3.69]];poly(g,q,'#a9c6ee')}
+  wall(g,u(-7),u(14),6,3.7,4.25,'#0d63d8');wall(g,u(-7),u(14),5.98,3.7,3.77,'#dff0ff');wall(g,u(-7),u(14),5.98,4.19,4.25,'#7cc0ff')
+  // pumps on their island
+  poly(g,[[u(-1),3,.12],[u(16),3,.12],[u(16),4.2,.12],[u(-1),4.2,.12]],'#8c9ab0');wall(g,u(-1),u(16),3,0,.12,'#5a6679')
+  for(const x of[1.05,6.4]){wall(g,u(x),u(x+.95),3.35,.12,2.15,'#e9f0fa');poly(g,[[u(x),3.35,.12],[u(x),3.95,.12],[u(x),3.95,2.15],[u(x),3.35,2.15]],'#aebcd0');wall(g,u(x),u(x+.95),3.34,1.85,2.15,'#0d63d8');wall(g,u(x+.14),u(x+.81),3.33,1.32,1.74,'#071425')
+    if(x<2){const[a,b]=at(u(x+.2),3.32,1.44),[a1]=at(u(x+.75),3.32,1.44);g.fillStyle='#7fd0ff';g.font=`700 ${(a1-a)*.42}px system-ui`;g.fillText(((f-.25)*car().cap).toFixed(1).replace('.',','),a,b)}}
+  // the hose hangs from the pump and goes behind the car
+  {const a=at(u(1.95),3.3,1.5),b=at(u(3.6),2,1.05);g.strokeStyle='#0a0f18';g.lineWidth=13;g.lineCap='round';g.beginPath();g.moveTo(...a);g.bezierCurveTo(a[0]+40,a[1]+190,b[0]-120,b[1]+130,...b);g.stroke();if(down&&step===2){g.globalCompositeOperation='lighter';g.strokeStyle='#3fa4ff';g.lineWidth=5;g.setLineDash([26,34]);g.lineDashOffset=-time*260;g.stroke();g.setLineDash([])}}
+  g.globalCompositeOperation='lighter';for(let i=-2;i<6;i++){const[x,y]=at(u(i*2+.5),7.4,3.65);glow(g,x,y,150,'190,220,255',.2)}{const[x,y]=at(u(1.5),3.3,1.5);glow(g,x,y,240,'90,170,255',.16+.2*(down&&step===2))}
+  g.restore()
+}
+
+/* ---- liquid of the tank bar ---- */
+const slosh={x:0,v:0}
+function tankBar(){const c=$('.tank canvas');if(!c)return;const w=c.clientWidth,h=c.clientHeight;if(!w)return;if(c.width!==w*2){c.width=w*2;c.height=h*2}const g=c.getContext('2d'),low=km()<100,fill=low?'#f5ab3d':'#3fa4ff',on=low?'#2b1900':'#03172c';g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h)
+  const label=(f>=1?'%':'~%')+Math.round(f*100),marks=col=>{g.fillStyle=col;for(const q of[.25,.5,.75])g.fillRect(w*q-1,h-(q===.5?18:11),2,20);g.save();g.translate(f<.3?w*f+18:20,h/2+h*.17);g.scale(1.2,1);g.font=`650 ${h*.52}px -apple-system,system-ui,sans-serif`;g.fillText(label,0,0);g.restore()}
+  marks('#f1f5fa');const path=k=>{g.beginPath();g.moveTo(0,0);for(let y=0;y<=h;y+=4)g.lineTo(f>=1?w:f*w+k*6+(calm?0:Math.sin(time*1.8+y*.06+k)*2.6+Math.sin(time*1.1-y*.09)*1.5)+slosh.x*Math.cos(y/h*Math.PI),y);g.lineTo(0,h);g.closePath()}
+  g.globalAlpha=.4;g.fillStyle=fill;path(1);g.fill();g.globalAlpha=1;g.save();path(0);g.clip();g.fillStyle=fill;g.fillRect(0,0,w,h);marks(on);g.restore()}
+
+/* ---- one frame ---- */
+function size(){W=phone.clientWidth;H=phone.clientHeight;const short=H<640;phone.classList.toggle('short',short);const d=short?186:innerWidth<840?220:236;bottom=H-d+10
+  const room=bottom-(innerWidth<840?6:54)-100;K=Math.min(W/PW*1.0,room/(PH*.47)/1.0);for(const c of[$('#back'),$('#front')]){c.width=W*2;c.height=H*2}
+  const b=box(),q=photos[who],roof=bottom-(PH-60-(b.y+q.roof*804))*K,size=Math.min(W*.275,(roof-(innerWidth<840?6:54)-100)*.95);const e=$('.km');e.style.fontSize=size+'px';e.style.top=roof-size*.86+'px';left=null}
+function world(g){g.setTransform(2*K,0,0,2*K,(W-PW*K),(bottom-(PH-60)*K)*2)}
+function draw(){
+  const P=p(),night=variant==='A'?sm(.12,.72,P):1,o=s-TRIP,lit=sm(-26,-3,o),bob=calm?0:(Math.sin(time*31)*1.6+Math.sin(time*19)*1.2)*clamp(v/20)
+  back.setTransform(1,0,0,1,0,0);front.setTransform(1,0,0,1,0,0);front.clearRect(0,0,W*2,H*2)
+  if(variant==='A'){
+    back.fillStyle=hex([32,28,66],[4,6,15],night);back.fillRect(0,0,W*2,H*2);world(back)
+    // The backdrop is far away, so it only drifts.
+    const drift=calm?0:P*46;for(const[k,a]of[['sunset',1],['night',night]]){if(a<=0)continue;back.globalAlpha=a;back.drawImage(sky[k],0,0,PW,HZ+60,-60+drift,-(HZ)*.05,PW*1.1,(HZ+60)*1.05-3);back.drawImage(sky[k],0,HZ+25,PW,PH-HZ-25,0,HZ+25,PW,PH-HZ-25)}back.globalAlpha=1
+    // The sky runs on above the picture.
+    {const c=hex([32,28,66],[4,6,15],night),L=back.createLinearGradient(0,-50,0,300);L.addColorStop(0,c);L.addColorStop(1,c.replace('rgb(','rgba(').replace(')',',0)'));back.fillStyle=L;back.fillRect(-900,-50,3200,350)}
+    road(back,night);station(back,o,lit)
+    // The road runs out into the dark under the controls.
+    const y=PH-60,L=back.createLinearGradient(0,y-190,0,y);L.addColorStop(0,'rgba(8,11,18,0)');L.addColorStop(1,'#080b12');back.fillStyle=L;back.fillRect(-900,y-190,3200,190);back.fillStyle='#080b12';back.fillRect(-900,y-1,3200,2000)
+    // Shade behind the words, for when the canopy comes in.
+    back.setTransform(2,0,0,2,0,0);const e=(innerWidth<840?6:54)+135,D=back.createLinearGradient(0,0,0,e);D.addColorStop(0,`rgba(4,6,15,${.9*lit})`);D.addColorStop(.65,`rgba(4,6,15,${.82*lit})`);D.addColorStop(1,'rgba(4,6,15,0)');back.fillStyle=D;back.fillRect(0,0,W,e)
+  }else{
+    back.fillStyle='#000';back.fillRect(0,0,W*2,H*2);world(back);back.save();const[x,y]=at(1.2,.8);back.translate(x,y);back.scale(1,.24);glow(back,0,0,900,'63,150,255',.16+f*.3+flash*.4);back.restore()
+    const sp=clamp(v/20);if(sp>.01&&!calm){back.globalCompositeOperation='lighter';for(const q of BEAMS){const u=((q.u+s*1.6)%70)-10,l=2+v*.42;for(const[t,a]of[[.05,.1],[.011,.8]])wall(back,u,u+l,q.v,q.up-t,q.up+t,`rgba(${q.c},${q.a*a*sp})`)}back.globalCompositeOperation='source-over'}
+  }
+  world(front);drawCar(front,night,lit,bob)
+}
+function tick(dt){
+  time+=dt;slosh.v+=(-55*slosh.x-3*slosh.v)*dt;slosh.x=clamp(slosh.x+slosh.v*dt,-12,12);flash=Math.max(0,flash-dt*1.6)
+  if(step===1){const rest=TRIP-s,home=rest<11&&s>0,top=Math.min(19,Math.sqrt(Math.max(.05,2*5.2*rest))+.25),want=down||home?top:variant==='B'?0:0
+    if(variant==='A'||home)v+=(want-v)*Math.min(1,dt*(want>v?1.5:want<v&&rest<40?9:1.6));else v*=Math.exp(-dt*1.5);v=Math.min(v,top);const was=done();s=Math.min(TRIP,s+v*dt);if(TRIP-s<.03)s=TRIP;f=.5-.25*p();slosh.v+=(down?-1:.3)*dt*22*(v>1);if(done()&&!was){v=0;slosh.v+=90;buzz(20);deck()}}
+  else v=0
+  if(step===2&&variant==='A'&&down&&f<1)pour(f+dt*.3)
+  draw();if(step<3){tankBar();const n=String(km()),e=$('.km b');if(e.textContent!=='~'+n){e.textContent='~'+n;$('.km').classList.toggle('low',km()<100)}const r=$('.deck .row');if(r){r.children[0].textContent=(f*car().cap).toFixed(1).replace('.',',')+' L kaldı';const z=r.children[1],full=step===2&&f>=1;z.textContent=full?'Seviye kesin':'Seviye tahmini';z.className=full?'sure':''}
+    const i=$('.btn i');if(i)i.style.transform=`scaleX(${step===1?p():(f-.25)/.75})`}
+}
+function pour(to){if(f>=1)return;f=Math.min(1,Math.max(f,to));slosh.v+=(Math.random()-.45)*16;if(f>=1){down=false;flash=1;buzz([18,60,34]);deck()}}
+
+/* ---- words and controls ---- */
+const WORDS={1:['Sen sadece sür.','Yol aldıkça menzilin azalır.'],2:['Benzin alınca gir.','Depoyu doldurunca tahmin kesinleşir.'],3:['Çıkmadan önce bak.',"Menzilin ana ekranındaki widget'ta."]}
+function words(){$('.top').innerHTML=`<div class="steps" role="img" aria-label="Adım ${Math.min(3,step)} / 3">${[1,2,3].map(i=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div><span class="mark">Örnek</span><button class="skip" data-do="end">Geç</button>`;const w=WORDS[step];$('.words').innerHTML=w?`<div><h1>${w[0]}</h1><p>${w[1]}</p></div>`:''}
+function deck(){
+  const ready=done(),hint=variant==='A'?(step===1?'Sürmek için basılı tut':'Doldurmak için basılı tut'):(step===1?'←  Sola kaydırarak sür':'↑  Yukarı kaydırarak doldur')
+  const b=ready?`<button class="btn go" data-do="next"><span>${step===3?'Devam':'Sonraki'}</span></button>`:`<button class="btn ${variant==='B'?'ghost':''}" data-hold><i></i><span>${hint}</span></button>`
+  const d=$('.deck');if(!d.firstChild)d.innerHTML='<div class="tank"><canvas></canvas></div><div class="row"><span></span><span></span></div>';d.querySelector('.btn')?.remove();d.insertAdjacentHTML('beforeend',b)
+  const h=$('[data-hold]');if(h&&variant==='A'){const set=x=>{down=x&&!done();h.classList.toggle('down',down)};h.onpointerdown=e=>{h.setPointerCapture(e.pointerId);set(true)};h.onpointerup=h.onpointercancel=h.onlostpointercapture=h.onblur=()=>set(false);h.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();set(true)}};h.onkeyup=()=>set(false);h.oncontextmenu=e=>e.preventDefault()}
+}
+/* B: swipes push the car, and pull the level up. */
+let drag=null
+phone.addEventListener('pointerdown',e=>{if(variant==='B'&&step<3&&!done()&&!e.target.closest('[data-do]'))drag={x:e.clientX,y:e.clientY}})
+addEventListener('pointermove',e=>{if(!drag)return;if(step===1){const d=drag.x-e.clientX;if(d>0)v=Math.min(20,v+d*.16)}else{const d=drag.y-e.clientY;if(d>0)pour(f+d/330)}drag={x:e.clientX,y:e.clientY};if(done())drag=null})
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>drag=null)
+
+/* ---- step 3: the screen becomes the home screen, and the car its widget ---- */
+function widget(){
+  const short=phone.classList.contains('short'),safe=innerWidth<840?6:54,t=safe+(short?112:132),h=$('.home')
+  h.innerHTML=`<div class="widget" style="top:${t}px"><div class="n">${car().n}</div><div class="u"><b>%100</b>Güncelleme 09:41</div></div><div class="apps" style="top:${t+188}px"><i class="us"><svg viewBox="300 290 660 670" width="36"><path d="M605 394L652 506 929 318 748 612 843 668 687 712 643 860 592 767 384 932 506 690 384 637 531 574Z" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/></svg></i>${'<i></i>'.repeat(7)}</div>`
+  $('.how').innerHTML="Eklemek için ana ekranında boş bir yere basılı tut, <b>Düzenle</b>'ye ve <b>Araç Takımı Ekle</b>'ye dokun."
+  const q=photos[who],b=box(),ox=(W-PW*K)/2,oy=bottom-(PH-60)*K,cw=(q.x1-q.x0)*PW*K,gw=(W-44)*.46,k=gw/cw,cx=ox+(b.x+q.x0*PW)*K,cy=oy+(b.y+q.roof*804)*K,tx=W-22-16-gw,ty=t+40
+  const ease='cubic-bezier(.55,0,.15,1)',time=calm?1:1100,fr=$('#front');fr.animate([{transform:'none'},{transform:`translate(${tx-cx*k}px,${ty-cy*k}px) scale(${k})`}],{duration:time,easing:ease,fill:'forwards'})
+  tintImg.src=q.blue.toDataURL();const iw=PW*K*k;tintImg.style.cssText=`width:${iw}px;left:${tx-q.x0*iw}px;top:${ty-q.roof*iw*2/3}px`;tintImg.animate([{opacity:0},{opacity:1}],{duration:calm?1:450,delay:calm?0:950,fill:'forwards'});fr.animate([{opacity:1},{opacity:0}],{duration:calm?1:350,delay:calm?0:1200,fill:'forwards'})
+  const e=$('.km'),r=e.getBoundingClientRect(),pr=phone.getBoundingClientRect(),fs=parseFloat(getComputedStyle(e).fontSize),kk=40/fs,inner=[...e.childNodes].reduce((a,n)=>a+n.getBoundingClientRect().width,0)+fs*.1;e.style.zIndex=5;e.animate([{transform:'none'},{transform:`translate(${18+22+inner*kk/2-W/2}px,${t+98-(r.top-pr.top+r.height/2)}px) scale(${kk})`}],{duration:time,easing:ease,fill:'forwards'})
+}
+function go(){words();deck();phone.classList.toggle('s3',step===3);if(step===3)widget()}
+function restart(){step=1;s=0;v=0;f=.5;down=false;flash=0;drag=null;phone.classList.remove('s3');for(const e of[$('#front'),$('.km'),tintImg])e.getAnimations().forEach(a=>a.cancel());tintImg.style.opacity=0;$('.km').style.zIndex=2;$('.home').innerHTML='';$('.deck').innerHTML='';size();go();panel()}
+function panel(){$('.switch span').textContent=variant+' · '+NAMES[variant];$('aside').innerHTML=`<div><h2>Garajdaki araç</h2><div class="chips">${Object.entries(CARS).map(([k,c])=>`<button data-do="car" data-v="${k}" aria-pressed="${k===who}">${c.n}</button>`).join('')}</div></div><div><h2>Hareketi Azalt</h2><div class="chips"><button data-do="calm" aria-pressed="${calm}">${calm?'Açık':'Kapalı'}</button></div></div><div class="chips"><button data-do="again">Baştan oyna</button></div>`}
+const DO={turn(){variant=variant==='A'?'B':'A';try{history.replaceState(null,'','#'+(variant==='A'?'yolculuk':'isik'))}catch{}restart()},async car(k){await photo(k);who=k;restart()},calm(){calm=!calm;restart()},again(){$('aside').classList.remove('open');restart()},options(){$('aside').classList.toggle('open')},next(){if(!done())return;if(step===3)return restart();step++;go()},end:()=>restart()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)DO[b.dataset.do](b.dataset.v)})
+addEventListener('keydown',e=>{if(/^Arrow(Left|Right)$/.test(e.key)&&!e.target.closest?.('[data-hold]'))DO.turn()});let iw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==iw){iw=innerWidth;restart()}})
+Promise.all([photo('demio'),...['sunset','night'].map(async k=>sky[k]=await load(`tutorial-2/${k}.jpg`))]).then(()=>{restart();let last=0;requestAnimationFrame(function loop(t){tick(Math.min(.05,(t-(last||t))/1000));last=t;requestAnimationFrame(loop)})},e=>{$('.words').textContent='Görseller yüklenemedi. Sayfayı yenile.';console.error(e)})
+}
+</script></body></html>

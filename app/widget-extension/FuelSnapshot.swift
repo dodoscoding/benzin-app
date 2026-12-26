@@ -13,7 +13,7 @@ struct DriveAttributes: ActivityAttributes {
     init(vehicle: String, fields: [String:String], revision: Date) {
       self.vehicle = vehicle
       // The card doesn't show these, and iOS allows it 4 KB in all.
-      self.fields = fields.filter { !["label","later"].contains($0.key) }
+      self.fields = fields.filter { !["label","later","line"].contains($0.key) }
       self.revision = revision
     }
   }
@@ -53,6 +53,8 @@ struct Vehicle: AppEntity, Codable {
     guard let data = FuelSnapshot.read("cars") else { return [] }
     return (try? JSONDecoder().decode([Vehicle].self, from:data)) ?? []
   }
+  /// Not when the list can't be read, such as before the first unlock after a restart.
+  static var garageIsEmpty: Bool { FuelSnapshot.read("cars") == Data("[]".utf8) }
 }
 @available(iOS 17.0, *)
 struct Vehicles: EntityQuery {

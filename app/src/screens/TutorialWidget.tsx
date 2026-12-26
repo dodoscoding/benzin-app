@@ -1,8 +1,8 @@
 import { type ComponentRef, type Ref, useEffect, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import type { BodyType } from '../db/rules';
 import type { WidgetContent } from '../widget/widgetContent';
-import { useColors, useScenery } from './colors';
+import { useColors, useDark } from './colors';
 import { Star } from './Star';
 import { DRAWINGS } from './TutorialRoad';
 import { flightFrom, type Place } from './widgetExample';
@@ -28,10 +28,13 @@ const pictures = {
 
 /** The car in the widget: the garage photo as it is, or the body type's full picture. */
 function useWidgetPicture(bodyType: BodyType, low: boolean, photo?: { uri: string }) {
-  const theme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const theme = useDark() ? 'dark' : 'light';
   return photo
     ? { source: { uri: photo.uri }, aspect: 2 / 3 }
-    : { source: pictures[bodyType][low ? 'low' : theme], aspect: DRAWINGS[bodyType].aspect };
+    : {
+        source: pictures[bodyType][low ? 'low' : theme],
+        aspect: DRAWINGS[bodyType].aspect,
+      };
 }
 
 function WidgetRange({ content }: { content: WidgetContent }) {
@@ -81,16 +84,11 @@ export function TutorialWidget({
   onPhotoError: () => void;
 }) {
   const c = useColors();
-  const scenery = useScenery();
   const { source, aspect } = useWidgetPicture(bodyType, content.low, photo);
   const [width, setWidth] = useState(0);
   // Narrower on a small iPhone, so that the range doesn't reach under the car.
   const car = { width: Math.min(158, Math.round(width * 0.44)), height: 0 };
   car.height = car.width * aspect;
-  const [shown] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(shown, { toValue: 1, duration: 450, useNativeDriver: true }).start();
-  }, [shown]);
   useEffect(() => {
     if (width) onLaidOut();
     // Once, when the width is known.
@@ -100,9 +98,6 @@ export function TutorialWidget({
   return (
     <View style={s.play}>
       <View style={s.stage}>
-        <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: scenery.wallpaper, opacity: shown }]}
-        />
         <View
           accessible
           accessibilityLabel={'Örnek widget: ' + content.label}
@@ -169,7 +164,6 @@ export function TutorialFlight({
   content,
   bodyType,
   photo,
-  turns,
   onDone,
 }: {
   car: Leg;
@@ -177,8 +171,6 @@ export function TutorialFlight({
   content: WidgetContent;
   bodyType: BodyType;
   photo?: { uri: string };
-  /** The car looked right on the road, and turns back on the way. */
-  turns: boolean;
   onDone: () => void;
 }) {
   const { source } = useWidgetPicture(bodyType, content.low, photo);
@@ -219,28 +211,14 @@ export function TutorialFlight({
   return (
     <View pointerEvents="none" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
       <Animated.View style={moving(car)}>
-        <Animated.View
-          style={{
-            transform: [
-              { perspective: 700 },
-              {
-                rotateY: flown.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [turns ? '180deg' : '0deg', '0deg'],
-                }),
-              },
-            ],
-          }}
-        >
-          <Image source={source} style={size} />
-          {/* The drawing takes on the widget's colours on the way. */}
-          {!photo && (
-            <Animated.Image
-              source={DRAWINGS[bodyType].source}
-              style={[s.over, size, { opacity: between(1, 0) }]}
-            />
-          )}
-        </Animated.View>
+        <Image source={source} style={size} />
+        {/* The drawing takes on the widget's colours on the way. */}
+        {!photo && (
+          <Animated.Image
+            source={DRAWINGS[bodyType].source}
+            style={[s.over, size, { opacity: between(1, 0) }]}
+          />
+        )}
       </Animated.View>
       <Animated.View style={moving(range)}>
         <WidgetRange content={content} />
@@ -251,8 +229,13 @@ export function TutorialFlight({
 
 const s = StyleSheet.create({
   play: { flexGrow: 1, justifyContent: 'center', gap: 12, paddingVertical: 12 },
-  stage: { borderRadius: 38, overflow: 'hidden', padding: 18 },
-  widget: { minHeight: 158, borderRadius: 26, padding: 16, justifyContent: 'space-between' },
+  stage: { paddingVertical: 8 },
+  widget: {
+    minHeight: 158,
+    borderRadius: 26,
+    padding: 16,
+    justifyContent: 'space-between',
+  },
   gauge: { position: 'absolute', top: 40, right: 14 },
   over: { position: 'absolute', left: 0, top: 0 },
   name: { fontSize: 15, fontWeight: '600' },
