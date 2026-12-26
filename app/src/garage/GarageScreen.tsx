@@ -63,6 +63,45 @@ const colors = [
   ['Yeşil', '#145646'],
   ['Mor', '#7927da'],
 ];
+/**
+ * The saved car's photo in its finish, for a place that shows something else until it is there:
+ * nothing while it loads, and nothing when it can't be loaded.
+ */
+export function useSavedPhoto(finish?: Finish) {
+  const { id, color } = finish ?? {};
+  const [photo, setPhoto] = useState<{ uri: string; stance: Stance }>();
+  useEffect(() => {
+    if (!id || !color) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let painting: ReturnType<typeof setTimeout> | undefined;
+    loadPhoto(id, { savedColor: color, root: root(), signal: controller.signal, retry: false })
+      .then((loaded) => {
+        if (controller.signal.aborted) return;
+        if ('uri' in loaded) return setPhoto(loaded);
+        // Painting takes the JS thread, so the screen is drawn first.
+        painting = setTimeout(() => {
+          try {
+            const painted = mainPhoto({ id, color }, loaded.png, { opening: false });
+            if (!painted) return;
+            recent.set(id + ':' + color, painted.uri);
+            setPhoto(painted);
+          } catch (e) {
+            console.error('Car photo not painted', e);
+          }
+        }, 60);
+      })
+      .catch((e) => console.error('Car photo not loaded', e))
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      controller.abort();
+      clearTimeout(timeout);
+      clearTimeout(painting);
+    };
+  }, [id, color]);
+  return photo;
+}
+
 // The opening measures the tank below this slot before the photo is ready.
 const plainPhoto = { width: '100%', aspectRatio: 1.5, maxHeight: 230 } as const;
 
