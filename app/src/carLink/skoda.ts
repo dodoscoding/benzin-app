@@ -1,8 +1,8 @@
-import { t } from '../i18n';
 /**
  * Škoda, with the personal API key that an owner creates in the MyŠkoda app. Documented at
  * public.api.connect.skoda-auto.cz/docs. It gives the fuel level and no tyre pressures.
  */
+import { t } from '../i18n';
 import { json, LinkError, type CarData } from './http';
 
 const API = 'https://public.api.connect.skoda-auto.cz/api/v1/vehicles/';

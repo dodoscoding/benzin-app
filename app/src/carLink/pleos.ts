@@ -1,8 +1,8 @@
-import { t } from '../i18n';
 /**
  * Hyundai and Kia in Europe, with the client ID and secret that an owner creates for their own car
  * in Pleos Playground, "My Vehicle Data API". Documented at document.pleos.ai.
  */
+import { t } from '../i18n';
 import type { Wheel } from '../weather/advice';
 import { json, LinkError, type CarData, type CarFuel, type CarTyres } from './http';
 

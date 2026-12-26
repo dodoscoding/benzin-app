@@ -245,9 +245,11 @@ export function TyresPage({ carId }: { carId: number }) {
         <Text style={[s.title, { color: advice.alert ? c.amber : c.text }]}>{advice.title}</Text>
         {measured && (
           <Text style={[s.small, { color: c.muted }]}>
-            {t(measured.fromCar ? 'Araçtan alındı: {day}' : 'Son ölçüm: {day}', {
-              day: date(measured.time),
-            })}
+            {measured.fromCar
+              ? t('Araçtan alındı: {day}', { day: date(measured.time) })
+              : measured.fromSensors
+                ? t('Sensörlerden alındı: {day}', { day: date(measured.time) })
+                : t('Son ölçüm: {day}', { day: date(measured.time) })}
           </Text>
         )}
         <View style={s.car}>

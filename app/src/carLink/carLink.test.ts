@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bmw from './bmw';
 import { levelFrom } from './reading';
 import { pleosCars, pleosData } from './pleos';
-import { smartcarCars, smartcarData } from './smartcar';
 import { skodaData } from './skoda';
 import { finishVolvoLogin, volvoCars, volvoCode, volvoData, volvoLoginUrl } from './volvo';
 
@@ -214,63 +213,5 @@ describe('Škoda', () => {
   it('says so when the car reports no fuel', async () => {
     answer({ primaryEngineRange: { engineType: 'ELECTRIC' } });
     await expect(skodaData('key', 'V')).rejects.toThrow(/bildirmiyor/);
-  });
-});
-
-describe('Smartcar', () => {
-  const keys = { clientId: 'c', secret: 's' };
-  const car = { vehicle: 'v', user: 'u' };
-  const signal = (body: object) => ({ data: { attributes: { body }, meta: { oemUpdatedAt: AT } } });
-  const wheels = (unit: string, pressure: number) => ({
-    unit,
-    values: [0, 1].flatMap((row) =>
-      [0, 1].map((column) => ({ row, column, tirePressure: pressure + row })),
-    ),
-  });
-  const answers = (signals: Record<string, object>) => {
-    const send = vi.fn(async (url: string, _config?: RequestInit) => {
-      if (url.includes('iam.')) return Response.json({ access_token: 'a' });
-      const found = signals[url.split('/').pop()!];
-      return found ? Response.json(found) : new Response('{}', { status: 404 });
-    });
-    vi.stubGlobal('fetch', send);
-    return send;
-  };
-
-  it('lists the linked cars', async () => {
-    answers({
-      connections: {
-        data: [
-          {
-            attributes: { vehicle: { make: 'FORD', model: 'Focus', year: 2019 } },
-            relationships: { vehicle: { data: { id: 'v' } }, user: { data: { id: 'u' } } },
-          },
-        ],
-      },
-    });
-    expect(await smartcarCars(keys)).toEqual([{ ...car, name: 'FORD Focus 2019' }]);
-  });
-
-  it('reads fuel and tyres for the car’s own user', async () => {
-    const send = answers({
-      'internalcombustionengine-fuellevel': signal({ value: 65, unit: 'percent' }),
-      'wheel-tires': signal(wheels('kPa', 230)),
-    });
-    const time = Date.parse(AT);
-    expect(await smartcarData(keys, car)).toEqual({
-      fuel: { level: 0.65, time },
-      tyres: {
-        time,
-        pressures: { frontLeft: 2.3, frontRight: 2.3, rearLeft: 2.31, rearRight: 2.31 },
-      },
-    });
-    expect(send.mock.lastCall![1]!.headers).toMatchObject({ 'sc-user-id': 'u' });
-  });
-
-  it('takes one without the other, and says so when both are missing', async () => {
-    answers({ 'internalcombustionengine-amountremaining': signal({ value: 30, unit: 'liters' }) });
-    expect(await smartcarData(keys, car)).toMatchObject({ fuel: { litres: 30 }, tyres: null });
-    answers({ 'wheel-tires': signal(wheels('kPa', 32)) });
-    await expect(smartcarData(keys, car)).rejects.toThrow(/vermedi/);
   });
 });

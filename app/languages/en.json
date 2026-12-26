@@ -1,7 +1,7 @@
 {
   "NSLocationWhenInUseUsageDescription": "FueLLog uses your location to measure the distance of your trips.",
   "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog uses your location to notice trips while the app is closed too. Your location records stay on your phone.",
-  "NSBluetoothAlwaysUsageDescription": "FueLLog connects to your OBD adapter over Bluetooth to read the fuel level.",
+  "NSBluetoothAlwaysUsageDescription": "FueLLog uses Bluetooth to read the fuel level from an OBD adapter and the tyre pressure from valve sensors.",
   "NSMotionUsageDescription": "FueLLog uses motion data to tell when a trip has started and ended.",
   "ios": {
     "Localizable.strings": {

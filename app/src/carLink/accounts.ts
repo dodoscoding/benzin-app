@@ -1,19 +1,21 @@
-import { t } from '../i18n';
-/** Makers' accounts other than BMW's: one for each car, in the Keychain. */
+/** Makers' accounts: one for each car, in the Keychain. */
 import * as SecureStore from 'expo-secure-store';
 import storage from 'expo-sqlite/kv-store';
 import { fleet } from '../db/fleet';
+import { t } from '../i18n';
+import * as bmw from './bmw';
 import { LinkError, type CarData } from './http';
 import { pleosData, type PleosKeys } from './pleos';
 import { skodaData } from './skoda';
-import { smartcarData, type SmartcarKeys } from './smartcar';
 import { refreshVolvo, volvoData, type VolvoKeys } from './volvo';
 
-export type Account =
+/** `maker` is the brand it was linked as, since brands may share a service. */
+export type Account = { maker?: string } & (
+  | { api: 'bmw'; vin: string; clientId: string; refresh: string; containerId: string }
   | ({ api: 'pleos'; vin: string } & PleosKeys)
   | { api: 'skoda'; vin: string; apiKey: string }
-  | ({ api: 'smartcar'; vehicle: string; user: string; name: string } & SmartcarKeys)
-  | ({ api: 'volvo'; vin: string; refresh: string } & VolvoKeys);
+  | ({ api: 'volvo'; vin: string; refresh: string } & VolvoKeys)
+);
 
 const key = (carId: number) => 'carLink.car.' + carId;
 /** Which cars have one: the Keychain can't be listed, and it outlives the app. */
@@ -21,12 +23,23 @@ const CARS = 'carLink.cars';
 const linked = (): number[] => JSON.parse(storage.getItemSync(CARS) ?? '[]');
 const setLinked = (cars: number[]) => storage.setItemSync(CARS, JSON.stringify(cars));
 
+export const hasAccount = (carId: number) => linked().includes(carId);
+
+/** Where a BMW used to have its account, before every car got one here. */
+const OLD_BMW = 'carLink.bmw';
+
 let era = 0;
 
 export async function readAccount(carId: number): Promise<Account | null> {
   if (!linked().includes(carId)) return null;
   const text = await SecureStore.getItemAsync(key(carId));
-  return text ? (JSON.parse(text) as Account) : null;
+  const account = text ? JSON.parse(text) : null;
+  // Smartcar was tried in test builds only.
+  if (account?.api === 'smartcar') {
+    await forgetAccount(carId);
+    return null;
+  }
+  return account as Account | null;
 }
 
 export async function saveAccount(carId: number, account: Account): Promise<void> {
@@ -45,6 +58,7 @@ export async function forgetAccount(carId: number): Promise<void> {
 
 export async function forgetAccounts(): Promise<void> {
   for (const carId of linked()) await forgetAccount(carId);
+  await SecureStore.deleteItemAsync(OLD_BMW);
 }
 
 async function ask(carId: number): Promise<CarData> {
@@ -56,9 +70,13 @@ async function ask(carId: number): Promise<CarData> {
   if (!account) throw new LinkError(t('Bu araca bağlı hesap yok.'));
   let data: CarData;
   if (account.api === 'pleos') data = await pleosData(account, account.vin);
-  else if (account.api === 'smartcar') data = await smartcarData(account, account);
   else if (account.api === 'skoda') data = await skodaData(account.apiKey, account.vin);
-  else {
+  else if (account.api === 'bmw') {
+    const tokens = await bmw.refresh(account.clientId, account.refresh);
+    stillLinked();
+    await saveAccount(carId, { ...account, refresh: tokens.refresh });
+    data = await bmw.carData(tokens.access, account.vin, account.containerId);
+  } else {
     const tokens = await refreshVolvo(account, account.refresh);
     stillLinked();
     await saveAccount(carId, { ...account, refresh: tokens.refresh });

@@ -1,8 +1,8 @@
-import { t } from '../i18n';
 /**
  * Volvo's Connected Vehicle API, with the application that an owner creates on
  * developer.volvocars.com. It gives the fuel in litres. For the tyres it only has warnings.
  */
+import { t } from '../i18n';
 import { carFuel, json, LinkError, type CarData } from './http';
 import type { Proof } from './proof';
 

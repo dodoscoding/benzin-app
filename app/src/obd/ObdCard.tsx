@@ -1,4 +1,3 @@
-import { locale, percentText, translated, t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { obdBluetooth, type Adapter } from '../../modules/obd-bluetooth';
@@ -9,6 +8,7 @@ import { useColors } from '../screens/colors';
 import { number } from '../screens/trips';
 import { ObdError } from './elm';
 import { inTurn, readAdapter } from './session';
+import { locale, percentText, t, translated } from '../i18n';
 
 const PROBLEMS = {
   noCar: 'Araçtan yanıt gelmedi. Kontağı açıp tekrar dene.',

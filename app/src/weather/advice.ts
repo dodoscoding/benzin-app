@@ -25,6 +25,8 @@ export type Measurement = Record<Wheel, number> & {
   temperature: number | null;
   /** Reported by the car itself, not typed. */
   fromCar?: boolean;
+  /** Reported by the sensors on the valves. */
+  fromSensors?: boolean;
 };
 /** `label` is what the car's maker asks for, copied by the driver from the car, or the car's own target. */
 export type Tyres = { label?: Axles & { unit: Unit; fromCar?: boolean }; measured?: Measurement };

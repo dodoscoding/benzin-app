@@ -20,6 +20,9 @@ const refreshVolvo = vi.fn();
 const volvoData = vi.fn();
 vi.mock('./volvo', () => ({ refreshVolvo, volvoData }));
 
+const bmw = { refresh: vi.fn(), carData: vi.fn() };
+vi.mock('./bmw', () => bmw);
+
 const { forgetAccount, forgetAccounts, readAccount, readAccountData, saveAccount } =
   await import('./accounts');
 const volvo = {
@@ -67,4 +70,16 @@ it('deletes every car’s keys', async () => {
   await saveAccount(7, volvo);
   await forgetAccounts();
   expect(chain.size).toBe(0);
+});
+
+it('keeps a MINI and a BMW apart, each with its own account', async () => {
+  const own = { api: 'bmw', clientId: 'c', containerId: 'k' } as const;
+  await saveAccount(1, { ...own, maker: 'MINI', vin: 'M', refresh: 'm1' });
+  await saveAccount(2, { ...own, maker: 'BMW', vin: 'B', refresh: 'b1' });
+  bmw.refresh.mockResolvedValue({ access: 'a', refresh: 'm2' });
+  bmw.carData.mockResolvedValue(data);
+  expect(await readAccountData(1)).toEqual(data);
+  expect(bmw.carData).toHaveBeenCalledWith('a', 'M', 'k');
+  expect(await readAccount(1)).toMatchObject({ maker: 'MINI', refresh: 'm2' });
+  expect(await readAccount(2)).toMatchObject({ maker: 'BMW', refresh: 'b1' });
 });

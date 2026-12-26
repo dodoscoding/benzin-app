@@ -1,6 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
 import { forgetAccounts } from './carLink/accounts';
-import { forgetLink } from './carLink/stored';
 import { forgetLiveFuel } from './liveFuel/store';
 import { removeLocationTraces } from '../modules/location-traces';
 import { changed } from './db/changes';
@@ -12,6 +11,7 @@ import { deleteGarage } from './garage/garageStore';
 import { removeAllNotifications } from './stations/notifications';
 import { setPaused } from './tracking/pause';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
+import { forgetSensors } from './tyreSensors/store';
 import { forgetTyreChecks } from './weather/tyreStore';
 import { clearWidget } from './widget/updateWidget';
 
@@ -67,9 +67,9 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('what the library left behind', removeLocationTraces);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
-  await attempt('car account', forgetLink);
-  await attempt('other car accounts', forgetAccounts);
+  await attempt('car accounts', forgetAccounts);
   await attempt('automatic reading', forgetLiveFuel);
+  await attempt('tyre sensors', forgetSensors);
   await attempt('tyre checks', forgetTyreChecks);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
   if (emptied) await attempt('widget', clearWidget);

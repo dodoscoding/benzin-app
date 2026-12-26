@@ -28,6 +28,7 @@ export function Group({ title, note, children }: { title: string; note?: string;
 
 export function Row({
   label,
+  detail,
   onPress,
   first,
   color,
@@ -35,6 +36,8 @@ export function Row({
   opens = true,
 }: {
   label: string;
+  /** A second line under the label. */
+  detail?: string;
   onPress: () => void;
   first?: boolean;
   color?: string;
@@ -54,7 +57,10 @@ export function Row({
         { opacity: pressed ? 0.55 : 1 },
       ]}
     >
-      <Text style={[s.label, { color: color ?? c.text }]}>{label}</Text>
+      <View style={{ flexShrink: 1 }}>
+        <Text style={[s.label, { flexShrink: 0, color: color ?? c.text }]}>{label}</Text>
+        {!!detail && <Text style={[s.state, { color: c.muted }]}>{detail}</Text>}
+      </View>
       <View style={s.end}>
         {!!value && <Text style={[s.label, { color: c.muted }]}>{value}</Text>}
         {opens && <Text style={[s.label, { color: c.muted }]}>›</Text>}

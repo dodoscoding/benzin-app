@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import app from '../../app.json';
-import { CAR_ACCOUNTS, CarLinkCard } from '../carLink/CarLinkCard';
+import { CarAccounts } from '../carLink/CarAccounts';
+import { CAR_ACCOUNTS } from '../carLink/reading';
 import { ObdCard } from '../obd/ObdCard';
 import { fleet } from '../db/fleet';
 import { TyresPage } from '../weather/TyresPage';
@@ -89,8 +90,11 @@ function ActiveCarTyres() {
 const extras = {
   weather: { label: 'Lastik basıncı ve hava', page: <ActiveCarTyres /> },
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
-  account: { label: 'Araç hesapları (API)', page: <CarLinkCard /> },
-  developer: { label: 'Geliştirici: tüm markalar', page: <CarLinkCard all /> },
+} as const;
+/** These have pages of their own inside. */
+const accounts = {
+  account: 'Yakıt ve lastik verisi',
+  developer: 'Geliştirici: tüm markalar',
 } as const;
 
 /** All choices in view, the chosen one filled. 'auto' has the longest name, so it is wider. */
@@ -162,7 +166,9 @@ export function SettingsScreen({
   onDelete: () => void;
 }) {
   const c = useColors();
-  const [extra, open] = useState<keyof typeof extras>();
+  const [extra, open] = useState<keyof typeof extras | keyof typeof accounts>();
+  if (extra === 'account' || extra === 'developer')
+    return <CarAccounts all={extra === 'developer'} back={() => open(undefined)} />;
   if (extra)
     return (
       <ScrollView
@@ -254,10 +260,8 @@ export function SettingsScreen({
       </Group>
       <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
         <Row first label={t(extras.obd.label)} onPress={() => open('obd')} />
-        {CAR_ACCOUNTS && <Row label={t(extras.account.label)} onPress={() => open('account')} />}
-        {CAR_ACCOUNTS && (
-          <Row label={t(extras.developer.label)} onPress={() => open('developer')} />
-        )}
+        {CAR_ACCOUNTS && <Row label={t(accounts.account)} onPress={() => open('account')} />}
+        {CAR_ACCOUNTS && <Row label={t(accounts.developer)} onPress={() => open('developer')} />}
       </Group>
       <Group title={t('Verilerim')} note={t('Kayıtların telefonunda durur.')}>
         <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />

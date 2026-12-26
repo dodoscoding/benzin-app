@@ -17,11 +17,7 @@ vi.mock('../db/history', () => ({
 }));
 const readAdapter = vi.fn(async () => 0.5);
 vi.mock('../obd/session', () => ({ readAdapter }));
-let link: { carId: number } | null = null;
-vi.mock('../carLink/stored', () => ({ readLink: async () => link }));
-const readBmwCar = vi.fn(async () => ({ fuel: null, tyres: null }));
-vi.mock('../carLink/read', () => ({ readBmwCar, saveCarData: () => 'ok' }));
-
+vi.mock('../carLink/read', () => ({ saveCarData: () => 'ok' }));
 let account: object | null = null;
 const readAccountData = vi.fn(async () => ({ fuel: null, tyres: null }));
 vi.mock('../carLink/accounts', () => ({ readAccount: async () => account, readAccountData }));
@@ -34,14 +30,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ now: 1_000_000_000 });
   active = 1;
-  link = null;
   account = null;
 });
 
 it('reads nothing that the driver has not set up', async () => {
   await autoRead();
   expect(readAdapter).not.toHaveBeenCalled();
-  expect(readBmwCar).not.toHaveBeenCalled();
+  expect(readAccountData).not.toHaveBeenCalled();
 });
 
 it('saves what the accepted adapter says, and not again right after', async () => {
@@ -74,19 +69,19 @@ it('saves nothing for another car, or once switched off', async () => {
   expect(add).not.toHaveBeenCalled();
 });
 
-it('asks BMW at most every half hour, also after a failure', async () => {
-  link = { carId: 1 };
-  readBmwCar.mockRejectedValueOnce(new Error('offline'));
+it('asks the maker at most every half hour, also after a failure', async () => {
+  account = { api: 'bmw' };
+  readAccountData.mockRejectedValueOnce(new Error('offline'));
   await autoRead();
   await autoRead();
-  expect(readBmwCar).toHaveBeenCalledOnce();
+  expect(readAccountData).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(ACCOUNT_EVERY);
   await autoRead();
-  expect(readBmwCar).toHaveBeenCalledTimes(2);
-  expect(lastRead('bmw')).toMatchObject({ ok: true, text: 'ok' });
+  expect(readAccountData).toHaveBeenCalledTimes(2);
+  expect(lastRead('account')).toMatchObject({ ok: true, text: 'ok' });
 });
 
-it('reads another maker’s account for the active car, on its own clock', async () => {
+it('reads the account of the active car, each on its own clock', async () => {
   account = { api: 'pleos' };
   await autoRead();
   await autoRead();
