@@ -27,6 +27,7 @@ import { StandingCar, STANDING_HEIGHT } from './StandingCar';
 import { sideStance } from './stance';
 import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
 import type { Fuel } from 'fuel-engine';
+import { selected } from '../haptics';
 import { TankBar } from './TankBar';
 import { useReducedMotion } from './useReducedMotion';
 import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
@@ -95,6 +96,8 @@ function CarSlides({
     otherDot = road ? '#ffffff80' : c.line;
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
+  // The view last chosen. `page` already changes under the finger, so a tick can't be judged by it.
+  const settled = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const source = Image.resolveAssetSource(image);
   const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
@@ -105,6 +108,11 @@ function CarSlides({
   // The largest size that still shows the roof and the wheels.
   const close = (height - ground) / ratio;
   const whole = Math.min(width * 0.97, close);
+  const settle = (view: number) => {
+    // A road has one view fewer, so the last one may be gone.
+    if (view !== Math.min(settled.current, views.length - 1)) selected();
+    settled.current = view;
+  };
 
   return (
     <>
@@ -127,6 +135,12 @@ function CarSlides({
               setPage(Math.max(0, Math.min(2, Math.round(e.nativeEvent.contentOffset.x / width))));
           }}
           scrollEventThrottle={32}
+          // On release iOS already knows the page it will come to rest on.
+          onScrollEndDrag={(e) => {
+            const x = e.nativeEvent.targetContentOffset?.x;
+            if (width && x !== undefined)
+              settle(Math.max(0, Math.min(views.length - 1, Math.round(x / width))));
+          }}
         >
           {width > 0 &&
             views.map((label, i) => {
@@ -176,6 +190,7 @@ function CarSlides({
             accessibilityState={{ selected: page === i }}
             style={s.dotButton}
             onPress={() => {
+              settle(i);
               setPage(i);
               scroll.current?.scrollTo({ x: i * width, animated: !reduced });
             }}
@@ -301,6 +316,7 @@ export function MainScreen({
     ? { ...onScene, accent: onScene.text }
     : { text: c.text, muted: c.muted, pill: c.panel, accent: c.accent };
   const chooseScene = (next: Scene) => {
+    if (next !== scene) selected();
     setScene(next);
     try {
       storage.setItemSync(SCENE_KEY, next);
@@ -330,6 +346,11 @@ export function MainScreen({
     };
   }, [activeId, progress, reduced]);
   const switchable = !!onSwitch && !!vehicles && vehicles.length > 1;
+  // The driver's own change of car. onSwitch also runs for the open car, as it clears other state.
+  const changeCar = (id: number) => {
+    if (id !== activeId) selected();
+    onSwitch?.(id);
+  };
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
@@ -396,7 +417,7 @@ export function MainScreen({
               accessibilityLabel="Sonraki araç"
               accessibilityRole="button"
               onPress={() =>
-                onSwitch(
+                changeCar(
                   vehicles[(vehicles.findIndex((v) => v.id === activeId) + 1) % vehicles.length].id,
                 )
               }
@@ -449,7 +470,7 @@ export function MainScreen({
                 accessibilityState={{ selected: v.id === activeId }}
                 onPress={() => {
                   expand(false);
-                  onSwitch(v.id);
+                  changeCar(v.id);
                 }}
                 style={s.all}
               >

@@ -36,3 +36,10 @@ export const tripSaved = () => impact(Haptics.ImpactFeedbackStyle.Light);
 
 /** Tutorial page 3: the widget opens. */
 export const widgetOpened = () => impact(Haptics.ImpactFeedbackStyle.Light);
+
+/** The driver's choice changed something: one light tick. */
+export function selected() {
+  try {
+    Haptics.selectionAsync().catch(() => {});
+  } catch {}
+}

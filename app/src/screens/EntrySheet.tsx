@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from './colors';
+import { selected } from '../haptics';
 import { Icon } from './MainScreen';
 import {
   dateFields,
@@ -147,6 +148,7 @@ function EntryForm({
                     accessibilityRole="radio"
                     accessibilityState={{ checked: chosen }}
                     onPress={() => {
+                      if (!chosen) selected();
                       setFull(choice);
                       setError('');
                     }}
