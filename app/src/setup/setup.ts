@@ -133,6 +133,27 @@ export function setupReducer(state: Setup, action: Action): Setup {
   }
 }
 
+/** Whether the action changes a choice of the driver, which is what a haptic tick stands for. */
+export function changesChoice(state: Setup, action: Action): boolean {
+  switch (action.type) {
+    case 'model':
+      return action.model !== state.model;
+    case 'year':
+      return action.year !== state.year;
+    case 'engine':
+      return !sameEngine(state.engine, action.engine);
+    case 'colour':
+      return action.color.toLowerCase() !== state.color.toLowerCase();
+    case 'body':
+      return action.bodyType !== answers(state).bodyType;
+    case 'older':
+      return action.use !== state.older;
+    // Moving on and typing are silent, and the level gauge ticks by itself.
+    default:
+      return false;
+  }
+}
+
 /** What would be saved, as typed. */
 export function answers(state: Setup): CarFields {
   const { manual, model = '', engine } = state;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { enginesOf } from './carFinder';
 import {
   answers,
+  changesChoice,
   emptySetup,
   rangeKm,
   readyToSave,
@@ -140,6 +141,53 @@ describe('rows that share a label', () => {
     const chosen = after(almera, { type: 'year', year: 2001 }, { type: 'engine', engine: first });
     const other = then(chosen, back, { type: 'engine', engine: second });
     expect(answers(other).tank).toBe(String(second.tank));
+  });
+});
+
+describe('a changed choice', () => {
+  const done = after(vitz, in2018, engine(0));
+
+  it('is another model, year or engine than the one chosen', () => {
+    expect(changesChoice(emptySetup, vitz)).toBe(true);
+    expect(changesChoice(done, vitz)).toBe(false);
+    expect(changesChoice(done, { type: 'model', model: 'Honda Fit' })).toBe(true);
+    expect(changesChoice(done, in2018)).toBe(false);
+    expect(changesChoice(done, { type: 'year', year: 2017 })).toBe(true);
+    expect(changesChoice(done, engine(0))).toBe(false);
+    expect(changesChoice(done, engine(1))).toBe(true);
+    expect(changesChoice(done, unknown)).toBe(true);
+    expect(changesChoice(then(done, unknown), unknown)).toBe(false);
+  });
+
+  it('is another colour, however it is written', () => {
+    expect(changesChoice(done, { type: 'colour', color: '#123456' })).toBe(true);
+    const blue = then(done, { type: 'colour', color: '#abcdef' });
+    expect(changesChoice(blue, { type: 'colour', color: '#ABCDEF' })).toBe(false);
+  });
+
+  it('is another body type than the one shown, also when that one is guessed', () => {
+    expect(changesChoice(done, { type: 'body', bodyType: 'hatchback' })).toBe(false);
+    expect(changesChoice(done, { type: 'body', bodyType: 'suv' })).toBe(true);
+    const manual = after({ type: 'manual' });
+    expect(changesChoice(manual, { type: 'body', bodyType: 'sedan' })).toBe(false);
+  });
+
+  it('is taking the older photo, or leaving it', () => {
+    expect(changesChoice(done, { type: 'older', use: true })).toBe(true);
+    expect(changesChoice(done, { type: 'older', use: false })).toBe(false);
+  });
+
+  it('is never made by moving on, typing or the level, which ticks by itself', () => {
+    const silent: Action[] = [
+      { type: 'manual' },
+      { type: 'next' },
+      back,
+      { type: 'name', text: 'Egea' },
+      { type: 'tank', text: '50' },
+      { type: 'average', text: '7' },
+      { type: 'level', level: 0.5 },
+    ];
+    for (const action of silent) expect(changesChoice(done, action)).toBe(false);
   });
 });
 
