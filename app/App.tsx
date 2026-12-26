@@ -25,7 +25,7 @@ import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
 import { Intro } from './src/screens/Intro';
 import { LocationIntro } from './src/screens/LocationIntro';
-import { openingPage, pageAfterTutorial, pageAfterWidgetTap, type Page } from './src/screens/pages';
+import { afterWidgetTap, openingPage, pageAfterTutorial, type Page } from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import {
@@ -75,9 +75,12 @@ function Dashboard() {
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
   const [tap, setTap] = useState<Tap>();
   const [connected, setConnected] = useState<number>();
+  /** The tapped widget's car. Apart from `connected`, so that a disconnect doesn't cancel the tap. */
+  const [tappedCar, setTappedCar] = useState<number>();
   const switchTo = useCallback((id: number) => {
     setTap(undefined);
     setConnected(undefined);
+    setTappedCar(undefined);
     if (fleet().active !== id) selectCar(id);
   }, []);
   const handleConnection = useEffectEvent((id?: number) => {
@@ -130,15 +133,31 @@ function Dashboard() {
     [openCar, onTapped, switchTo],
   );
 
-  // The widget opens the app by its URL. The URL is not read, so one from elsewhere can only show
-  // the main screen too. A launch by it needs nothing more: the app opens there anyway.
+  // The widget opens the app by its URL, which names its car. A URL from elsewhere can do no more
+  // than show the main screen or switch between the saved cars.
+  const followWidget = useEffectEvent((url: string) => {
+    const next = afterWidgetTap(page, openingPage(garage), typed.current, url);
+    // Not switched to here, so that an open entry form keeps its car until it is closed.
+    if (next.car && !deleting) setTappedCar(next.car);
+    return next.page;
+  });
   useEffect(() => {
-    const tapped = Linking.addEventListener('url', () => {
+    let mounted = true;
+    const tapped = Linking.addEventListener('url', ({ url }) => {
       setPreview(undefined);
       setTap({});
-      setPage((current) => pageAfterWidgetTap(current, openingPage(garage), typed.current));
+      setPage(followWidget(url));
     });
-    return () => tapped.remove();
+    // A launch by the widget needs only its car: the app opens on the right page anyway.
+    Linking.getInitialURL()
+      .then((url) => {
+        if (mounted && url) followWidget(url);
+      })
+      .catch((e) => console.error('Launch URL not read', e));
+    return () => {
+      mounted = false;
+      tapped.remove();
+    };
   }, []);
 
   const readStatus = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
@@ -218,7 +237,7 @@ function Dashboard() {
         onBusy={onBusy}
         activeId={fleet().active}
         onSwitch={switchTo}
-        connected={connected}
+        connected={tappedCar ?? connected}
         onFleet={() => {
           setTap(undefined);
           setMove(undefined);

@@ -51,7 +51,7 @@ export function CarForm({
   onExit?: () => void;
   /** Offers to remove the car, and is called once it is gone. */
   onRemoved?: () => void;
-  /** Says whether the form holds something typed, which a tap on the widget must not lose. */
+  /** Says whether the form holds something typed or chosen, which a tap on the widget must not lose. */
   onTyped?: (typed: boolean) => void;
 }) {
   const c = useColors();
@@ -65,6 +65,7 @@ export function CarForm({
   const [chosen, setChosen] = useState(finish);
   const [fields, setFields] = useState(() => carFields(adding ? undefined : readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
+  const [owner] = useState(() => fleet().active);
   const [error, setError] = useState('');
   useEffect(() => () => onTyped?.(false), [onTyped]);
   const change = (changed: Partial<CarFields>) => {
@@ -73,10 +74,14 @@ export function CarForm({
     setError('');
   };
   function choosePhoto(photo: typeof finish) {
+    onTyped?.(true);
     select(photo);
     setChosen(photo);
   }
   function save(confirmed: boolean) {
+    // The question about unusual values outlives the form, and a widget may have opened another car.
+    if (!adding && fleet().active !== owner)
+      return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
     try {
       const problem = (adding ? addCar : saveCarAndLevel)(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
@@ -286,6 +291,7 @@ export function CarForm({
           <LevelGauge
             level={level}
             onChange={(chosen) => {
+              onTyped?.(true);
               setLevel(chosen);
               setError('');
             }}

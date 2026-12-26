@@ -55,6 +55,8 @@ struct Entry: TimelineEntry {
   /// The whole widget for VoiceOver, as one sentence.
   var label = ""
   var later: [LaterTexts] = []
+  /// The id of the car shown, which a tap opens. Without one the app keeps the car it has.
+  var vehicle: String?
 
   /// This entry, and one for every later time at which its texts change.
   var timeline: Timeline<Entry> {
@@ -104,7 +106,7 @@ struct Provider: AppIntentTimelineProvider {
   func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
-      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç") }
+      else { return Entry(name:name ?? "Benzin",range:"Uygulamayı aç",vehicle:id) }
     var car: UIImage?
     if let key = d["artKey"], !key.isEmpty {
       let prefix = Data((key+"\n").utf8)
@@ -119,7 +121,7 @@ struct Provider: AppIntentTimelineProvider {
     return Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "", remaining:d["remaining"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
                  low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
-                 label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [])
+                 label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
   }
 }
 
@@ -296,10 +298,10 @@ struct WidgetContent: View {
   @Environment(\.widgetFamily) var family
   @Environment(\.colorScheme) var scheme
   let entry: Entry
-  /// Opens the app's main screen. The extension's identifier is the app's with ".fuel" behind it.
+  /// Opens the app on the widget's car. The extension's identifier is the app's with ".fuel" behind it.
   private var home: URL? {
     guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(".fuel") else { return nil }
-    return URL(string:String(id.dropLast(5)) + "://")
+    return URL(string:String(id.dropLast(5)) + "://" + (entry.vehicle.map { "car/" + $0 } ?? ""))
   }
   @ViewBuilder private var texts: some View {
     if family == .accessoryCircular || family == .accessoryRectangular { LockFuelView(entry:entry) }

@@ -48,6 +48,22 @@ export function pageAfterWidgetTap(current: Page, opening: Page, typed: boolean)
 }
 
 /**
+ * Where a tap on the widget leads, and the car to open there. The URL names it as `://car/<id>`. A
+ * page that is kept takes no car either, or its typed values could be saved to another one.
+ */
+export function afterWidgetTap(
+  current: Page,
+  opening: Page,
+  typed: boolean,
+  url: string,
+): { page: Page; car?: number } {
+  const page = pageAfterWidgetTap(current, opening, typed);
+  // The scheme is the bundle id, which differs between builds.
+  const car = Number(/^[^:/]+:\/\/car\/(\d+)$/.exec(url)?.[1]);
+  return page === 'car' && Number.isSafeInteger(car) && car > 0 ? { page, car } : { page };
+}
+
+/**
  * The words on the tutorial's buttons, and the page the bottom one goes to. Without one it leaves the
  * tutorial.
  */

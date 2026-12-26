@@ -1,5 +1,8 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  afterWidgetTap,
   openingAfter,
   openingNow,
   openingPage,
@@ -153,6 +156,63 @@ describe('where a tap on the widget leads', () => {
       expect(pageAfterWidgetTap(page, 'car', true)).toBe(page);
     }
     expect(pageAfterWidgetTap('debug', 'car', true)).toBe('car');
+  });
+
+  const MERCEDES = 'com.altanesmer.benzin://car/2';
+
+  it('opens the car of the tapped widget, not the one last open', () => {
+    expect(afterWidgetTap('car', 'car', false, MERCEDES)).toEqual({ page: 'car', car: 2 });
+  });
+
+  // Nothing here can compile the widgets, so this only sees that they still name their car.
+  it('is given the car by the widgets', () => {
+    const swift = readFileSync(
+      new URL('../../widget-extension/FuelWidgets.swift', import.meta.url),
+      'utf8',
+    );
+    expect(swift).toContain('"://" + (entry.vehicle.map { "car/" + $0 } ?? "")');
+    expect(swift.match(/vehicle:id\)/g)).toHaveLength(2); // with and without saved content
+  });
+
+  it('opens a different car for each of two widgets', () => {
+    const car = (id: number) =>
+      afterWidgetTap('settings', 'car', false, `com.altanesmer.benzin://car/${id}`).car;
+    expect([car(1), car(2)]).toEqual([1, 2]);
+  });
+
+  it('reads the car whatever the bundle id of the build', () => {
+    expect(afterWidgetTap('car', 'car', false, 'org.example.fuel-test://car/12').car).toBe(12);
+  });
+
+  it('takes no car from a widget without one, or from a malformed URL', () => {
+    for (const path of [
+      '',
+      'car',
+      'car/',
+      'car/0',
+      'car/-1',
+      'car/abc',
+      'car/2abc',
+      'car/2/',
+      'car/2?x=1',
+      'car/1.5',
+      'car/9007199254740993',
+      'other/2',
+    ]) {
+      const url = 'com.altanesmer.benzin://' + path;
+      expect(afterWidgetTap('car', 'car', false, url)).toEqual({ page: 'car' });
+    }
+  });
+
+  it('takes no car over a form with typed values or the tutorial', () => {
+    for (const page of ['setup', 'addCar', 'editForm', 'settingsEdit'] as const) {
+      expect(afterWidgetTap(page, 'car', true, MERCEDES)).toEqual({ page });
+    }
+    expect(afterWidgetTap('tutorial', 'car', false, MERCEDES)).toEqual({ page: 'tutorial' });
+  });
+
+  it('takes no car when the app opens on another page than the main screen', () => {
+    expect(afterWidgetTap('car', 'failed', false, MERCEDES)).toEqual({ page: 'failed' });
   });
 });
 
