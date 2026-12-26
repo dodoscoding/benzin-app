@@ -13,7 +13,7 @@ from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
-from PIL import Image
+from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[2] / "src/screens/scenes"
 W, H, HORIZON, LENS = 1206, 1500, 949, 3708
@@ -239,3 +239,12 @@ for suffix, view in VIEWS.items():
             scene.render.filepath = folder + "/layer.png"
             bpy.ops.render.render(write_still=True)
             Image.open(scene.render.filepath).save(OUT / f"station-{name}{suffix}.webp", quality=82, method=6)
+
+# The home screen of the last step: the station, far out of focus.
+if not ONLY:
+    picture = Image.open(OUT / "night-bare.jpg").convert("RGBA")
+    for name in ("shop", "canopy", "pumps"):
+        picture.alpha_composite(Image.open(OUT / f"station-{name}.webp").convert("RGBA"))
+    picture = picture.convert("RGB").resize((402, 500), Image.LANCZOS)
+    picture = picture.filter(ImageFilter.GaussianBlur(20)).point(lambda value: int(value * 0.75))
+    picture.save(OUT / "home.jpg", quality=88)
