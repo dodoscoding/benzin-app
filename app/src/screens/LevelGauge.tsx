@@ -1,6 +1,7 @@
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LEVEL_NAMES, levelName, stepLevel } from './level';
 import { useColors } from './colors';
+import { selected } from '../haptics';
 
 const LABEL = 'Yakıt seviyesi';
 
@@ -16,9 +17,14 @@ export function LevelGauge({
   onChange: (level: number | null) => void;
 }) {
   const c = useColors();
+  // A step past either end changes nothing, so it isn't felt.
+  const choose = (next: number | null) => {
+    if (next !== level) selected();
+    onChange(next);
+  };
   // The buttons don't hold the value, so VoiceOver has to be told what they did.
   const press = (next: number | null) => {
-    onChange(next);
+    choose(next);
     AccessibilityInfo.announceForAccessibilityWithOptions(levelName(next), {
       queue: true,
     });
@@ -48,7 +54,7 @@ export function LevelGauge({
           accessibilityValue={{ text: levelName(level) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) =>
-            onChange(stepLevel(level, e.nativeEvent.actionName === 'increment' ? 1 : -1))
+            choose(stepLevel(level, e.nativeEvent.actionName === 'increment' ? 1 : -1))
           }
           style={{ flex: 1 }}
         >

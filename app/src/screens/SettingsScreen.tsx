@@ -6,6 +6,7 @@ import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
+import { askingToDelete } from '../haptics';
 import { MESSAGES } from './entries';
 
 function share(withLocations: boolean) {
@@ -40,6 +41,7 @@ function chooseWhatToShare() {
 }
 
 function confirmDeletion(onDelete: () => void) {
+  askingToDelete();
   Alert.alert(
     'Tüm veriler silinsin mi?',
     'Araçların, yolculukların, konum kayıtların, yakıt ve km girişlerin, istasyon soruları ve bildirimleri silinir. Takip durur. Bu işlem geri alınamaz.',

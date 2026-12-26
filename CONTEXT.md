@@ -84,6 +84,14 @@ _Avoid_: Placeholder, generic photo
 The road behind the car on the main screen, chosen by the driver: sunset, rain, snow, night or none ("Sade"). It doesn't follow the real weather.
 _Avoid_: Wallpaper, skin, dark mode (that follows the phone)
 
+**Changing the car** (Araç değiştirme):
+The driver opens another of their cars on the main screen, by swiping the car image, with the arrow or from the list. The app may also do it by itself, as when the phone connects to a car.
+_Avoid_: Changing the view (that shows the same car), car selection
+
+**View** (Görünüm):
+How a drawn car is shown: from the left, from the right or as the close-up.
+_Avoid_: Page, slide, angle
+
 **Close-up** (Yakından görünüm):
 The enlarged car image on the main screen. The rear runs off the screen, but the roof and wheels are never cut.
 _Avoid_: Zoom, crop

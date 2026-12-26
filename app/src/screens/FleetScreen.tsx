@@ -20,6 +20,7 @@ import {
 import { DueDates } from '../due/DueDates';
 import { clock, date, number } from './trips';
 import { useColors } from './colors';
+import { askingToDelete, selected } from '../haptics';
 import { askToRemoveCar } from './removeCarDialog';
 
 export function FleetScreen({
@@ -152,6 +153,7 @@ export function FleetScreen({
               ) : (
                 <>
                   {button(active === v.id ? '✓ Açık araç · Ana ekrana dön' : 'Aracı aç  ›', () => {
+                    if (v.id !== active) selected();
                     selectCar(v.id);
                     back();
                   })}
@@ -169,7 +171,10 @@ export function FleetScreen({
                   <DueDates carId={v.id} />
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => askToRemoveCar(v.id, v.name, (anyLeft) => anyLeft || back())}
+                    onPress={() => {
+                      askingToDelete();
+                      askToRemoveCar(v.id, v.name, (anyLeft) => anyLeft || back());
+                    }}
                     style={{ minHeight: 44, justifyContent: 'center' }}
                   >
                     <Text style={{ color: '#dc4747', fontWeight: '600' }}>Aracı kaldır</Text>

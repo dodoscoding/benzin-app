@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { refused, saved, selected } from '../haptics';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
 import {
@@ -79,12 +80,21 @@ function EntryForm({
         : { kind: 'reading', raw, history, fields, start: time },
       Date.now(),
     );
-    if ('error' in result) return setError(result.error);
+    if ('error' in result) {
+      refused();
+      return setError(result.error);
+    }
     try {
       const problem = save(result.entry);
-      if (problem) setError(MESSAGES[problem]);
-      else close();
+      if (problem) {
+        refused();
+        setError(MESSAGES[problem]);
+      } else {
+        saved();
+        close();
+      }
     } catch (e) {
+      refused();
       console.error('Entry not saved', e);
       setError('Kaydedilemedi. Tekrar dene.');
     }
@@ -147,6 +157,7 @@ function EntryForm({
                     accessibilityRole="radio"
                     accessibilityState={{ checked: chosen }}
                     onPress={() => {
+                      if (!chosen) selected();
                       setFull(choice);
                       setError('');
                     }}

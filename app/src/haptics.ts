@@ -8,6 +8,18 @@ function impact(style: Haptics.ImpactFeedbackStyle) {
   } catch {}
 }
 
+function tick() {
+  try {
+    Haptics.selectionAsync().catch(() => {});
+  } catch {}
+}
+
+function notify(type: Haptics.NotificationFeedbackType) {
+  try {
+    Haptics.notificationAsync(type).catch(() => {});
+  } catch {}
+}
+
 /** "Başla": one firm tap. */
 export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
 
@@ -15,11 +27,7 @@ export const startPressed = () => impact(Haptics.ImpactFeedbackStyle.Medium);
 export const liquidRested = () => impact(Haptics.ImpactFeedbackStyle.Soft);
 
 /** Tutorial, driving: the range dropped, a light tick. */
-export function rangeDropped() {
-  try {
-    Haptics.selectionAsync().catch(() => {});
-  } catch {}
-}
+export const rangeDropped = () => tick();
 
 /** Tutorial: the car reached the petrol station, one soft tap. */
 export const arrived = () => impact(Haptics.ImpactFeedbackStyle.Soft);
@@ -29,7 +37,24 @@ export function pumped(tick: 'light' | 'medium' | 'strong' | 'full') {
   if (tick === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
   if (tick === 'medium') return impact(Haptics.ImpactFeedbackStyle.Medium);
   if (tick === 'strong') return impact(Haptics.ImpactFeedbackStyle.Heavy);
-  try {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  } catch {}
+  notify(Haptics.NotificationFeedbackType.Success);
+}
+
+/** The driver's choice changed something: one light tick. */
+export const selected = () => tick();
+
+/** What the driver entered is saved. */
+export const saved = () => notify(Haptics.NotificationFeedbackType.Success);
+
+/** It was refused or couldn't be saved; a message says why. */
+export const refused = () => notify(Haptics.NotificationFeedbackType.Error);
+
+/** A question before deleting opens. */
+export const askingToDelete = () => notify(Haptics.NotificationFeedbackType.Warning);
+
+/** The liquid in the tank bar is dragged: a tick, stronger the faster it goes. */
+export function liquidMoved(strength: 'soft' | 'light' | 'medium') {
+  if (strength === 'soft') return impact(Haptics.ImpactFeedbackStyle.Soft);
+  if (strength === 'light') return impact(Haptics.ImpactFeedbackStyle.Light);
+  impact(Haptics.ImpactFeedbackStyle.Medium);
 }

@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
+import { selected } from '../haptics';
 import { useColors } from './colors';
 import { fuelDate } from './fuelPage';
 import { clock, date } from './trips';
@@ -42,8 +43,20 @@ export function StationCards({
       {due.map((question) => {
         const when = stopTime(question.stoppedAt, now);
         const answers = [
-          ['Depo doldu', () => onFill(question, true)],
-          ['Kısmi alım', () => onFill(question, false)],
+          [
+            'Depo doldu',
+            () => {
+              selected();
+              onFill(question, true);
+            },
+          ],
+          [
+            'Kısmi alım',
+            () => {
+              selected();
+              onFill(question, false);
+            },
+          ],
           ['Almadım', () => questions.decline(question.id)],
         ] as const;
         return (

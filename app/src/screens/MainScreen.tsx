@@ -1,11 +1,4 @@
-import {
-  type ComponentRef,
-  type ReactNode,
-  type Ref,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -27,7 +20,9 @@ import { StandingCar, STANDING_HEIGHT } from './StandingCar';
 import { sideStance } from './stance';
 import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
 import type { Fuel } from 'fuel-engine';
+import { selected } from '../haptics';
 import { TankBar } from './TankBar';
+import { useCarSwipe } from './useCarSwipe';
 import { useReducedMotion } from './useReducedMotion';
 import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
 import { useLocalDay } from './useLocalDay';
@@ -85,16 +80,24 @@ function CarSlides({
   image,
   reduced,
   road,
+  swipeChangesView,
+  swipe,
 }: {
   image: ImageSourcePropType;
   reduced?: boolean;
   road?: Road;
+  /** Whether a swipe changes the view. Otherwise it changes the car, and only the dots do. */
+  swipeChangesView: boolean;
+  /** Moves the car, not the dots, under a swipe to another car. */
+  swipe: Pick<ReturnType<typeof useCarSwipe>, 'panHandlers' | 'swipeStyle'>;
 }) {
   const c = useColors();
   const dot = road ? onScene.text : c.text,
     otherDot = road ? '#ffffff80' : c.line;
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
+  // The view last chosen. `page` already changes under the finger, so a tick can't be judged by it.
+  const settled = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const source = Image.resolveAssetSource(image);
   const ratio = source?.width && source.height ? source.height / source.width : 826 / 1903;
@@ -105,28 +108,43 @@ function CarSlides({
   // The largest size that still shows the roof and the wheels.
   const close = (height - ground) / ratio;
   const whole = Math.min(width * 0.97, close);
+  // A road has one view fewer, so the last one may be gone.
+  useEffect(() => {
+    settled.current = Math.min(settled.current, views.length - 1);
+  }, [views.length]);
+  const settle = (view: number) => {
+    if (view !== settled.current) selected();
+    settled.current = view;
+  };
+  const viewAt = (x: number) => Math.max(0, Math.min(views.length - 1, Math.round(x / width)));
 
   return (
     <>
-      <View
+      <Animated.View
+        {...swipe.panHandlers}
         onLayout={(e) => {
           const w = e.nativeEvent.layout.width;
           setWidth(w);
           scroll.current?.scrollTo({ x: page * w, animated: false });
         }}
-        style={{ height, marginHorizontal: -22, marginTop: 10 }}
+        style={[{ height, marginHorizontal: -22, marginTop: 10 }, swipe.swipeStyle]}
       >
         <ScrollView
           horizontal
           ref={scroll}
+          scrollEnabled={swipeChangesView}
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           directionalLockEnabled
           onScroll={(e) => {
-            if (width)
-              setPage(Math.max(0, Math.min(2, Math.round(e.nativeEvent.contentOffset.x / width))));
+            if (width) setPage(viewAt(e.nativeEvent.contentOffset.x));
           }}
           scrollEventThrottle={32}
+          // On release iOS already knows the view it will come to rest on.
+          onScrollEndDrag={(e) => {
+            const x = e.nativeEvent.targetContentOffset?.x;
+            if (width && x !== undefined) settle(viewAt(x));
+          }}
         >
           {width > 0 &&
             views.map((label, i) => {
@@ -166,7 +184,7 @@ function CarSlides({
               );
             })}
         </ScrollView>
-      </View>
+      </Animated.View>
       <View style={s.dots}>
         {views.map((label, i) => (
           <Pressable
@@ -176,6 +194,7 @@ function CarSlides({
             accessibilityState={{ selected: page === i }}
             style={s.dotButton}
             onPress={() => {
+              settle(i);
               setPage(i);
               scroll.current?.scrollTo({ x: i * width, animated: !reduced });
             }}
@@ -308,6 +327,7 @@ export function MainScreen({
     ? { ...onScene, accent: onScene.text }
     : { text: c.text, muted: c.muted, pill: c.panel, accent: c.accent };
   const chooseScene = (next: Scene) => {
+    if (next !== scene) selected();
     setScene(next);
     try {
       storage.setItemSync(SCENE_KEY, next);
@@ -317,27 +337,23 @@ export function MainScreen({
   };
   const reduced = useReducedMotion();
   const [expanded, expand] = useState(false);
-  const [progress] = useState(() => new Animated.Value(1));
-  const previous = useRef(activeId);
-  useLayoutEffect(() => {
-    if (previous.current === activeId) return;
-    previous.current = activeId;
-    expand(false);
-    setNoPhoto(false);
-    if (reduced !== false) return;
-    progress.setValue(0);
-    const transition = Animated.timing(progress, {
-      toValue: 1,
-      duration: 270,
-      useNativeDriver: true,
-    });
-    transition.start();
-    return () => {
-      transition.stop();
-      progress.setValue(1);
-    };
-  }, [activeId, progress, reduced]);
   const switchable = !!onSwitch && !!vehicles && vehicles.length > 1;
+  // The driver's own change of car. onSwitch also runs for the open car, as it clears other state.
+  const changeCar = (id: number) => {
+    if (id !== activeId) selected();
+    onSwitch?.(id);
+  };
+  const carSwipe = useCarSwipe({
+    activeId,
+    cars: switchable ? vehicles.map((v) => v.id) : [],
+    width,
+    reduced,
+    changeCar,
+    onCarChanged: () => {
+      expand(false);
+      setNoPhoto(false);
+    },
+  });
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
@@ -359,7 +375,7 @@ export function MainScreen({
       // The sky goes on behind the status bar.
       style={{ backgroundColor: c.bg, overflow: road ? 'visible' : 'scroll' }}
       showsVerticalScrollIndicator={false}
-      scrollEnabled={!slosh}
+      scrollEnabled={!slosh && !carSwipe.swiping}
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
@@ -404,7 +420,7 @@ export function MainScreen({
               accessibilityLabel="Sonraki araç"
               accessibilityRole="button"
               onPress={() =>
-                onSwitch(
+                changeCar(
                   vehicles[(vehicles.findIndex((v) => v.id === activeId) + 1) % vehicles.length].id,
                 )
               }
@@ -457,7 +473,7 @@ export function MainScreen({
                 accessibilityState={{ selected: v.id === activeId }}
                 onPress={() => {
                   expand(false);
-                  onSwitch(v.id);
+                  changeCar(v.id);
                 }}
                 style={s.all}
               >
@@ -488,16 +504,20 @@ export function MainScreen({
         )}
         <View>
           <Animated.View
-            style={{
-              marginHorizontal: road && photo ? -22 : 0,
-              opacity: progress,
-              transform: [
-                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
-              ],
-            }}
+            style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}
           >
-            {photo?.(road, setMirrored, () => setNoPhoto(true)) ?? (
-              <CarSlides image={image} reduced={reduced} road={road} />
+            {photo ? (
+              <Animated.View {...carSwipe.panHandlers} style={carSwipe.swipeStyle}>
+                {photo(road, setMirrored, () => setNoPhoto(true))}
+              </Animated.View>
+            ) : (
+              <CarSlides
+                image={image}
+                reduced={reduced}
+                road={road}
+                swipeChangesView={!switchable}
+                swipe={carSwipe}
+              />
             )}
           </Animated.View>
         </View>
@@ -538,6 +558,7 @@ export function MainScreen({
           capacity={capacity}
           low={low}
           reduced={reduced}
+          haptics
           onSideways={setSlosh}
         />
         <View style={s.amounts}>
