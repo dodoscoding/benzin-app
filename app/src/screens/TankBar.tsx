@@ -100,6 +100,7 @@ export function TankBar({
       // When the idle waves began, and whether they grow again from a surface at rest.
       since = 0,
       grow = false,
+      drawn = false,
       raf = 0,
       // Not yet 'active' at launch, or for a whole drive when iOS starts the app in the background.
       active = AppState.currentState === 'active';
@@ -111,7 +112,8 @@ export function TankBar({
       const steps = Math.min(6, Math.floor((ms - last) * 0.06));
       // Drawing is what costs battery. At rest the surface moves less than half a point in 4 steps.
       const resting = liquid.fraction === target && settled(liquid);
-      if (steps >= (resting ? 4 : 1)) {
+      if (steps >= (resting && drawn ? 4 : 1)) {
+        drawn = true;
         last = steps === 6 ? ms : last + steps / 0.06;
         const t = ms / 1000;
         if (reduced) liquid.fraction = target;

@@ -19,6 +19,7 @@ import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
 import { PapersCard } from '../due/PapersCard';
 import { PapersScreen } from '../due/PapersScreen';
+import { TabBar, type Tab } from './TabBar';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
@@ -50,6 +51,7 @@ export function CarScreens({
   onOpened,
   onBusy,
   onFillUpTyped,
+  startPage = 'main',
   onSettings,
   onRecords,
   tracking,
@@ -65,7 +67,6 @@ export function CarScreens({
   onRename,
   onEditCar,
   onAllowLocation,
-  onHelp,
   onExit,
 }: {
   source: HistorySource;
@@ -80,6 +81,8 @@ export function CarScreens({
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
+  /** The page it opens on. */
+  startPage?: 'main' | 'trips';
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -97,15 +100,13 @@ export function CarScreens({
   onExit?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
-  /** Opens the tutorial. Without it, as in the previews, there is no question mark. */
-  onHelp?: () => void;
 }) {
   const c = useColors();
   const finish = useMemo(
     () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
     [activeId, previewFinish],
   );
-  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>('main');
+  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>(startPage);
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
@@ -124,6 +125,12 @@ export function CarScreens({
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
   const back = () => setPage('main');
+  const tabs: Partial<Record<Tab, () => void>> = {
+    main: back,
+    trips: () => setPage('trips'),
+    ...(onFleet && { fleet: onFleet }),
+    ...(onSettings && { settings: onSettings }),
+  };
   const buttons = {
     onFill: () => setEntry({ kind: 'fill' }),
     onReading: () => setEntry({ kind: 'reading' }),
@@ -153,7 +160,7 @@ export function CarScreens({
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           trips={trips}
           readRoute={source.readRoute}
-          back={back}
+          onReading={buttons.onReading}
           onSetExcluded={source.setNotMyCar}
         />
       ) : page === 'papers' && activeId !== undefined ? (
@@ -174,7 +181,7 @@ export function CarScreens({
           name={name}
           garageImage={
             finish &&
-            ((road, onMirrored) => (
+            ((road, onMirrored, onFailed) => (
               <GarageImage
                 key={activeId}
                 finish={finish}
@@ -182,12 +189,12 @@ export function CarScreens({
                 opening={!!opening && !!onOpened}
                 road={road}
                 onMirrored={onMirrored}
+                fallback={null}
+                onFailed={onFailed}
               />
             ))
           }
-          onSettings={onSettings}
           onRecords={onRecords}
-          tracking={tracking}
           onFleet={onFleet}
           fleetNotice={
             waiting
@@ -210,8 +217,14 @@ export function CarScreens({
           onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
-          onHelp={onHelp}
           {...buttons}
+        />
+      )}
+      {(page === 'main' || page === 'trips') && (
+        <TabBar
+          current={page}
+          available={Object.keys(tabs) as Tab[]}
+          onChange={(tab) => tabs[tab]?.()}
         />
       )}
       {entry && (

@@ -1,5 +1,6 @@
 import { db } from './database';
 import { changed } from './changes';
+import type { BodyType } from './rules';
 
 export function fleet() {
   return (
@@ -13,6 +14,10 @@ export function cars() {
     'SELECT id,name FROM car WHERE archived=0 ORDER BY id',
   );
 }
+/** Which drawing stands for a car without a photo. */
+export const bodyTypeOf = (id: number) =>
+  db.getFirstSync<{ bodyType: BodyType }>('SELECT bodyType FROM car WHERE id=?', [id])?.bodyType ??
+  'sedan';
 export function selectCar(id: number) {
   db.runSync(
     'UPDATE fleet SET active=? WHERE EXISTS(SELECT 1 FROM car WHERE id=? AND archived=0)',

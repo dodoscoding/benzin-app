@@ -4,6 +4,7 @@ import App from './App';
 import { finishDeletion } from './src/deleteAllData';
 import { prepareDriveTest } from './src/driveTest';
 import { startDueReminders } from './src/due/reminders';
+import { applyAppearance } from './src/screens/appearance';
 import { deleteLeftoverExports } from './src/export/exportFile';
 import { prepareNotifications } from './src/stations/notifications';
 import { startTrackingIfAllowed } from './src/tracking/tracker';
@@ -21,6 +22,9 @@ const startIfAllowed = () =>
 startIfAllowed();
 // The driver may have allowed "Always" in iOS Settings meanwhile.
 AppState.addEventListener('change', (state) => state === 'active' && startIfAllowed());
+// Before the first page is drawn, so that it doesn't flash in the phone's own appearance.
+applyAppearance();
+AppState.addEventListener('change', (state) => state === 'active' && applyAppearance());
 prepareNotifications();
 startDueReminders();
 

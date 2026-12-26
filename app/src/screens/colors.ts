@@ -12,6 +12,7 @@ const light = {
   onAccent: '#f4f9ff',
   amber: '#a85a00',
   onAmber: '#fff8ee',
+  red: '#c8102e',
 };
 /** Also for the screens that are black in both themes. */
 export const dark = {
@@ -24,8 +25,33 @@ export const dark = {
   onAccent: '#03172c',
   amber: '#f5ab3d',
   onAmber: '#2b1900',
+  red: '#ff6961',
 };
 
 export function useColors() {
   return useColorScheme() === 'dark' ? dark : light;
+}
+
+// The road and the home screen of the tutorial.
+const scenery = {
+  light: {
+    sky: '#cfe0f0',
+    far: '#b3c6d6',
+    near: '#93aa9f',
+    road: '#55606d',
+    dash: '#dfe6ee',
+    wallpaper: '#cfd8e2',
+  },
+  dark: {
+    sky: '#1a2740',
+    far: '#22324b',
+    near: '#1b2a33',
+    road: '#2b333f',
+    dash: '#8b98a8',
+    wallpaper: '#080b10',
+  },
+};
+
+export function useScenery() {
+  return useColorScheme() === 'dark' ? scenery.dark : scenery.light;
 }

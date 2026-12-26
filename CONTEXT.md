@@ -40,13 +40,17 @@ _Avoid_: Front page, welcome screen (that is shown while no car is saved), loadi
 The first screen while no car is saved: at every start until one is, and again after all data was deleted.
 _Avoid_: Front page, home, landing page, main screen
 
+**Setup** (Kurulum):
+The questions, one at a time, that lead to a saved car: the first one and every car added later. Changing a saved car is not setup.
+_Avoid_: Wizard, car form, onboarding (that is the whole way from the welcome screen to the main screen)
+
 **Tutorial** (Nasıl çalışır?):
-The few pages that explain how the estimate works. They follow "Başla" on the welcome screen and can be opened again at any time. They always use the example car.
+The one short story that shows why the range changes: the driver drives the car, fills it up and sees the range on the widget. It follows the first saved car, and can be opened again at any time.
 _Avoid_: Help, guide, onboarding (that is the whole way from the welcome screen to the main screen)
 
-**Example car** (Örnek):
-The made-up car in the tutorial. It is always marked as an example and never shows or changes the driver's own numbers.
-_Avoid_: Demo car, sample car, preview
+**Example fuel** (Örnek):
+The made-up fuel level in the tutorial, always half a tank at the start. The car is the driver's own, but the fuel and range are marked as an example and never change the driver's own numbers.
+_Avoid_: Example car, demo data, sample car
 
 **Tank bar**:
 The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level.
@@ -65,15 +69,23 @@ The lowest and highest fuel level the estimate allows. It covers doubt about the
 _Avoid_: Span (that is in km and also covers consumption), error, tolerance
 
 **Car image**:
-The picture that stands for the user's car. Version one uses a side view for each body type. The longer-term goal is a picture of the exact model.
+The picture that stands for the user's car: a photo of its model where there is one, and else the drawing of its body type.
 _Avoid_: Avatar, vehicle photo
+
+**Photo**:
+A car image of the driver's model, in the driver's colour. It may be of another year, and by itself only of a near one.
+_Avoid_: Garage image, render
+
+**Drawing** (Çizim):
+The general side view of a body type, which stands where there is no photo.
+_Avoid_: Placeholder, generic photo
 
 **Scene** (Tema):
 The road behind the car on the main screen, chosen by the driver: sunset, rain, snow, night or none ("Sade"). It doesn't follow the real weather.
-_Avoid_: Wallpaper, skin, dark mode (that follows the phone)
+_Avoid_: Wallpaper, skin, dark mode (that is "Görünüm" in Ayarlar)
 
 **Changing the car** (Araç değiştirme):
-The driver opens another of their cars on the main screen, by swiping the car image, with the arrow or from the list. The app may also do it by itself, as when the phone connects to a car.
+The driver opens another of their cars on the main screen, by swiping the car image or from the list under the car's name. The app may also do it by itself, as when the phone connects to a car.
 _Avoid_: Changing the view (that shows the same car), car selection
 
 **View** (Görünüm):
@@ -85,7 +97,7 @@ The enlarged car image on the main screen. The rear runs off the screen, but the
 _Avoid_: Zoom, crop
 
 **Body type**:
-The car's general shape. The user chooses it during setup. It determines the car image on the main screen and widgets.
+The car's general shape. It is guessed from the model, and the driver is asked where the car is drawn or not in the list. It determines the drawing on the main screen and widgets.
 _Avoid_: Category, segment, class
 
 **Tracking**:
@@ -121,6 +133,10 @@ _Avoid_: Visit, station visit
 **Station question** (Yakıt aldın mı?):
 The open question about one station stop: did the driver buy fuel? It waits as a card and is deleted when it closes.
 _Avoid_: Reminder, prompt, notification (that is only one way to ask it)
+
+**Typical values** (Tipik değerler):
+The middle tank size and consumption of a model's engines in one year, for a driver who doesn't know the engine.
+_Avoid_: Average (that is the entered average), default values
 
 **Level reading**:
 The fuel level the user reads from the car's own gauge and enters.

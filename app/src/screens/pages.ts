@@ -7,6 +7,7 @@ export type Page =
   | 'locationIntro'
   | 'fleet'
   | 'addCar'
+  | 'fleetEdit'
   | 'editForm'
   | 'settings'
   | 'settingsEdit'
@@ -30,13 +31,28 @@ export function openingPage({ readCar, countRemoved }: Garage): Page {
   }
 }
 
-/** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
-export function pageAfterTutorial(garage: Garage): Page {
-  const page = openingPage(garage);
-  return page === 'welcome' ? 'setup' : page;
+/**
+ * After the first car is saved. A driver who brings a car back, or has removed cars, knows the app.
+ * 'locationStep' is the location page when access isn't "Always", and else the main screen.
+ */
+export function pageAfterFirstCar(
+  { countRemoved }: Garage,
+  restored: boolean,
+): 'tutorial' | 'locationStep' {
+  try {
+    return !restored && countRemoved() === 0 ? 'tutorial' : 'locationStep';
+  } catch {
+    return 'locationStep';
+  }
 }
 
-const FORMS: Page[] = ['setup', 'addCar', 'editForm', 'settingsEdit'];
+/** Where "Geç" and the tutorial's last button lead, also as "Kapat" and "Tamam". */
+export function pageAfterTutorial(garage: Garage, reopened: boolean): Page | 'locationStep' {
+  const page = openingPage(garage);
+  return page === 'car' && !reopened ? 'locationStep' : page;
+}
+
+const FORMS: Page[] = ['setup', 'addCar', 'editForm', 'settingsEdit', 'fleetEdit'];
 
 /**
  * A tap on the widget leads where the app opens, except away from the tutorial or a form with typed
@@ -63,18 +79,12 @@ export function afterWidgetTap(
   return page === 'car' && Number.isSafeInteger(car) && car > 0 ? { page, car } : { page };
 }
 
-/**
- * The words on the tutorial's buttons, and the page the bottom one goes to. Without one it leaves the
- * tutorial.
- */
-export function tutorialButtons(
-  index: number,
-  count: number,
-  reopened: boolean,
-): { skip: string; button: string; next?: number } {
-  const skip = reopened ? 'Kapat' : 'Geç';
-  if (index < count - 1) return { skip, button: 'Sonraki', next: index + 1 };
-  return { skip, button: reopened ? 'Tamam' : 'Aracını ekle' };
+/** The words on the tutorial's two buttons in its step 0, 1 or 2. */
+export function tutorialButtons(step: number, reopened: boolean) {
+  return {
+    skip: reopened ? 'Kapat' : 'Geç',
+    button: step < 2 ? 'Sonraki' : reopened ? 'Tamam' : 'Devam',
+  };
 }
 
 /**
