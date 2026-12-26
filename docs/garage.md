@@ -6,7 +6,7 @@ Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve 
 
 ## Kurulumda araç görseli
 
-İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, yılı aracın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
+İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, aracın yılı fotoğraftaki kasanın satıldığı yıllar içindeyse (`catalog.json` içindeki `from` ve `to`) ya da fotoğrafın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
 
 İlk adımdaki altı küçük görsel uygulamayla gelir. Telefonda altı fotoğraf boyamak yavaş olduğu için `npm run setup-tiles -w app` bunları kaynak görsellerden uygulamanın boyama koduyla üretir.
 

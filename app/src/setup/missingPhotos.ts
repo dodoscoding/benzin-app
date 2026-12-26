@@ -8,6 +8,28 @@ const FIRST_YEAR = 2005;
 /** Most cars on the road in Cyprus are from around this year, so photos near it come first. */
 const COMMON_YEAR = 2014;
 
+/** The cars on setup's first step. */
+const SUGGESTED = [
+  'Toyota Vitz',
+  'Mazda Demio',
+  'Honda Fit',
+  'Toyota Aqua',
+  'Honda Vezel',
+  'Nissan March',
+];
+/** The first year of cars that the fuel list doesn't know. */
+const SOLD_SINCE: Record<string, number> = {
+  'Toyota Aqua': 2012,
+  'Toyota Corolla Axio': 2007,
+  'Toyota Raize': 2020,
+};
+/** The last year of cars that the fuel list goes on with under the name sold elsewhere. */
+const SOLD_UNTIL: Record<string, number> = {
+  'Toyota Vitz': 2020,
+  'Mazda Demio': 2019,
+  'Nissan March': 2022,
+};
+
 export type MissingPhoto = { name: string; year: number; kktc: boolean };
 
 /** The fewest years whose photos would cover all of these, each used for NEAR_YEARS around it. */
@@ -32,11 +54,16 @@ export function missingPhotos(now = new Date().getFullYear()): MissingPhoto[] {
   const missing: (MissingPhoto & { group: number })[] = [];
   for (const { name, common } of allModels()) {
     const years: number[] = [];
-    for (let year = FIRST_YEAR; year <= now; year++)
-      if (!pictureFor(name, year).use && enginesOf(name, year).length) years.push(year);
+    for (let year = FIRST_YEAR; year <= Math.min(now, SOLD_UNTIL[name] ?? now); year++)
+      if (
+        !pictureFor(name, year).use &&
+        (enginesOf(name, year).length || year >= SOLD_SINCE[name])
+      )
+        years.push(year);
     const kktc = local.has(name);
-    const group = localOrder.includes(name) ? 0 : kktc ? 1 : common ? 2 : 3;
-    for (const year of yearsToAsk(years)) missing.push({ name, year, kktc, group });
+    const group = [SUGGESTED.includes(name), localOrder.includes(name), kktc, common, true];
+    for (const year of yearsToAsk(years)) 
+      missing.push({ name, year, kktc, group: group.indexOf(true) });
   }
   return missing
     .sort(

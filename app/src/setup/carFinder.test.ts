@@ -264,8 +264,14 @@ describe('picture', () => {
     const e90 = enginesOf('BMW 3 Series', 2008)[0].label;
     expect(pictureFor('BMW 3 Series', 2011, e90)).toEqual({ use: 'bmw-3-series-e90-2008' });
     const yaris = enginesOf('Toyota Vitz', 2014)[0].label;
-    expect(pictureFor('Toyota Vitz', 2014, yaris)).toEqual({
-      older: { id: 'toyota-vitz-2018', year: 2018 },
+    expect(pictureFor('Toyota Vitz', 2014, yaris)).toEqual({ use: 'toyota-vitz-2018' });
+  });
+
+  it('is used for all the years its generation was sold', () => {
+    expect(pictureFor('Nissan March', 2011)).toEqual({ use: 'nissan-march-2019' });
+    expect(pictureFor('Honda Fit', 2014)).toEqual({ use: 'honda-fit-2019' });
+    expect(pictureFor('Nissan March', 2010)).toEqual({
+      older: { id: 'nissan-march-2019', year: 2019 },
     });
   });
 

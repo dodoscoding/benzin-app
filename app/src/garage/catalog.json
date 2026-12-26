@@ -4,14 +4,18 @@
     "name": "Volkswagen Golf",
     "year": 2017,
     "png": "https://api.carimageryapi.com/img/a0/a06709d7477afb37f2a533cca1c5107dfef4f8fb.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2013,
+    "to": 2019
   },
   {
     "id": "toyota-corolla-2025",
     "name": "Toyota Corolla",
     "year": 2025,
     "png": "https://api.carimageryapi.com/img/ea/eaa62b847bc09acd057b10a4611d22aa3dcc9d89.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2019,
+    "to": 2026
   },
   {
     "id": "honda-civic-si-2025",
@@ -134,7 +138,9 @@
     "name": "Toyota Yaris",
     "year": 2014,
     "png": "https://api.carimageryapi.com/img/79/795e94d973549d8dfc74790d4358ca260d413b80.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2019
   },
   {
     "id": "renault-clio-rs-2013",
@@ -153,7 +159,9 @@
     "name": "Honda Jazz / Fit",
     "year": 2013,
     "png": "https://api.carimageryapi.com/img/57/5714f2da309e8e3763905293079167ee841c007f.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2008,
+    "to": 2013
   },
   {
     "id": "ford-transit-2018",
@@ -172,7 +180,9 @@
     "name": "Toyota Prius",
     "year": 2020,
     "png": "https://api.carimageryapi.com/img/2f/2fdbdfb54c0de0578ceac03cd2c9833ae6e0ca67.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2016,
+    "to": 2022
   },
   {
     "id": "toyota-land-cruiser-2026",
@@ -193,7 +203,9 @@
     "name": "Nissan Note",
     "year": 2013,
     "png": "https://api.carimageryapi.com/img/b8/b87d76ff5f161fa42b597b1dd3e6b793588e6ef4.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2013,
+    "to": 2020
   },
   {
     "id": "nissan-micra-2021",
@@ -228,7 +240,9 @@
     "name": "Mazda 2",
     "year": 2025,
     "png": "https://api.carimageryapi.com/img/bd/bd5ce2c735b89abd8b306e697eb5c9f82a982301.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2015,
+    "to": 2026
   },
   {
     "id": "mazda-cx-3-2020",
@@ -249,7 +263,9 @@
     "name": "Suzuki Swift",
     "year": 2023,
     "png": "https://api.carimageryapi.com/img/18/1873117cad0f267b3faa4b386fff96b0c4a0a108.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2017,
+    "to": 2023
   },
   {
     "id": "suzuki-alto-2012",
@@ -823,7 +839,9 @@
     "year": 2018,
     "png": "bundle:toyota-vitz-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2019
   },
   {
     "id": "honda-fit-2019",
@@ -831,7 +849,9 @@
     "year": 2019,
     "png": "bundle:honda-fit-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2014,
+    "to": 2019
   },
   {
     "id": "mazda-demio-2017",
@@ -839,7 +859,9 @@
     "year": 2017,
     "png": "bundle:mazda-demio-2017",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2015,
+    "to": 2019
   },
   {
     "id": "toyota-aqua-2018",
@@ -847,7 +869,9 @@
     "year": 2018,
     "png": "bundle:toyota-aqua-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2020
   },
   {
     "id": "honda-vezel-2019",
@@ -855,7 +879,9 @@
     "year": 2019,
     "png": "bundle:honda-vezel-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2014,
+    "to": 2020
   },
   {
     "id": "nissan-march-2019",
@@ -863,7 +889,9 @@
     "year": 2019,
     "png": "bundle:nissan-march-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2022
   },
   {
     "id": "toyota-corolla-axio-2018",
@@ -871,7 +899,9 @@
     "year": 2018,
     "png": "bundle:toyota-corolla-axio-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2025
   },
   {
     "id": "toyota-corolla-fielder-2018",
@@ -879,7 +909,9 @@
     "year": 2018,
     "png": "bundle:toyota-corolla-fielder-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2025
   },
   {
     "id": "toyota-raize-2022",
@@ -887,7 +919,9 @@
     "year": 2022,
     "png": "bundle:toyota-raize-2022",
     "provider": "Meter",
-    "kktc": true
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
   },
   {
     "id": "toyota-yaris-cross-2022",
@@ -895,7 +929,9 @@
     "year": 2022,
     "png": "bundle:toyota-yaris-cross-2022",
     "provider": "Meter",
-    "kktc": true
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
   },
   {
     "id": "toyota-passo-2018",
