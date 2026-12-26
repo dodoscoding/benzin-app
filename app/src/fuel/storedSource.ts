@@ -1,4 +1,4 @@
-import { fillUps, odometerReadings, readHistory, setNotMyCar, subscribe } from '../db/history';
+import { fillUps, levelReadings, odometerReadings, readHistory, setNotMyCar, subscribe } from '../db/history';
 import { readRoute } from '../tracking/store';
 import type { HistorySource } from './historySource';
 
@@ -11,6 +11,7 @@ export const storedSource: HistorySource = {
   },
   subscribe,
   addFillUp: fillUps.add,
+  addLevelReading: levelReadings.add,
   addOdometerReading: odometerReadings.add,
   setNotMyCar,
   readRoute,

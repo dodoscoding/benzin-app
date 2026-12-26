@@ -11,7 +11,7 @@ After the tutorial the driver understands why the range changes: driving lowers 
 - Welcome screen → car form → **tutorial** → location explanation → main screen. Today the tutorial comes before the car form.
 - It opens by itself once, after the first car is saved. It doesn't open for a second car, for a removed car that is brought back, or for drivers who already have a car.
 - The location explanation still appears only when access isn't "Always".
-- The question mark on the main screen opens it again, with the car that is open then.
+- **Nasıl çalışır?** in Ayarlar opens it again, with the car that is open then.
 - If the app is closed halfway, the tutorial doesn't open by itself again.
 
 ## The story

@@ -89,6 +89,8 @@ export function SetupScreen({
   const [state, dispatch] = useReducer(setupReducer, emptySetup);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  /** A finger is setting the fuel level, so the page must not scroll. */
+  const [dragging, setDragging] = useState(false);
   const [owner] = useState(() => fleet().active);
   const { step, manual, model, year, engine, older, color, level } = state;
   const fields = answers(state);
@@ -287,6 +289,7 @@ export function SetupScreen({
             km={rangeKm(state)}
             onText={(field, text) => act({ type: field, text })}
             onBody={(bodyType) => act({ type: 'body', bodyType })}
+            onHold={setDragging}
             onLevel={(chosen) => act({ type: 'level', level: chosen })}
           />
         )}
@@ -342,6 +345,7 @@ export function SetupScreen({
       </View>
       <FlatList
         ref={page}
+        scrollEnabled={!dragging}
         data={shown}
         keyExtractor={(item) => JSON.stringify(item)}
         ListHeaderComponent={header}

@@ -1,118 +1,96 @@
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LEVEL_NAMES, levelName, stepLevel } from './level';
-import { useColors } from './colors';
 import { selected } from '../haptics';
+import { useColors } from './colors';
+import { LEVEL_STEPS, levelName, stepLevel } from './level';
+import { PullTank } from './PullTank';
+import { number } from './trips';
 
-const LABEL = 'Yakıt seviyesi';
-
-/** The level as read from the car's own gauge. Null while nothing is chosen. */
+/** The level as read from the car's own gauge, pulled on a tank as in the fuel form. Null while nothing is chosen. */
 export function LevelGauge({
   level,
   onChange,
-  ground,
+  tankLitres,
+  onHold,
+  clearable = true,
+  title = 'Göstergedeki yakıt (isteğe bağlı)',
 }: {
-  /** The buttons' colour, where the gauge stands on a panel. */
-  ground?: string;
   level: number | null;
   onChange: (level: number | null) => void;
+  /** Says how many litres the level is about. */
+  tankLitres?: number;
+  /** Tells the page to stop scrolling while a finger pulls the fuel. */
+  onHold: (active: boolean) => void;
+  /** Whether the choice can be taken back. */
+  clearable?: boolean;
+  title?: string;
 }) {
   const c = useColors();
-  // A step past either end changes nothing, so it isn't felt.
-  const choose = (next: number | null) => {
-    if (next !== level) selected();
+  const chosen = level !== null;
+  // A pull inside the same step changes nothing, so it isn't felt.
+  const choose = (next: number) => {
+    if (next === level) return;
+    selected();
     onChange(next);
   };
-  // The buttons don't hold the value, so VoiceOver has to be told what they did.
-  const press = (next: number | null) => {
-    choose(next);
-    AccessibilityInfo.announceForAccessibilityWithOptions(levelName(next), {
-      queue: true,
-    });
-  };
-  const button = (step: -1 | 1, sign: string, label: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => press(stepLevel(level, step))}
-      style={({ pressed }) => [
-        s.button,
-        { backgroundColor: ground ?? c.panel, opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <Text style={[s.sign, { color: c.text }]}>{sign}</Text>
-    </Pressable>
-  );
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ color: c.text }}>Göstergedeki yakıt seviyesi (isteğe bağlı)</Text>
-      <View style={s.row}>
-        {button(-1, '−', 'Seviyeyi azalt')}
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={LABEL}
-          accessibilityValue={{ text: levelName(level) }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) =>
-            choose(stepLevel(level, e.nativeEvent.actionName === 'increment' ? 1 : -1))
-          }
-          style={{ flex: 1 }}
-        >
-          <View style={s.ticks}>
-            {LEVEL_NAMES.map((name) => {
-              const chosen = name === levelName(level);
-              return (
-                <View
-                  key={name}
-                  style={{
-                    width: chosen ? 6 : 2,
-                    height: chosen ? 30 : 14,
-                    borderRadius: 3,
-                    backgroundColor: chosen ? c.accent : c.muted,
-                  }}
-                />
-              );
-            })}
-          </View>
-          <View style={s.ends}>
-            <Text style={{ color: c.muted }}>Boş</Text>
-            <Text style={[s.value, { color: c.text }]}>{levelName(level)}</Text>
-            <Text style={{ color: c.muted }}>Dolu</Text>
-          </View>
-        </View>
-        {button(1, '+', 'Seviyeyi artır')}
+    <View style={{ gap: 10 }}>
+      <View style={s.head}>
+        <Text style={{ color: c.text, flexShrink: 1 }}>{title}</Text>
+        {chosen && clearable && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Seviye seçimini temizle"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            onPress={() => {
+              onChange(null);
+              // The button is gone now, so VoiceOver has to be told what it did.
+              AccessibilityInfo.announceForAccessibilityWithOptions(levelName(null), {
+                queue: true,
+              });
+            }}
+          >
+            <Text style={[s.strong, { color: c.accent }]}>Temizle</Text>
+          </Pressable>
+        )}
       </View>
-      {level !== null && (
-        <Pressable accessibilityRole="button" onPress={() => press(null)} style={s.clear}>
-          <Text style={{ color: c.accent }}>Seçimi temizle</Text>
-        </Pressable>
-      )}
+      <PullTank
+        quarters
+        level={level ?? 0}
+        amount={
+          chosen ? (
+            <Text allowFontScaling={false} style={s.value}>
+              {levelName(level)}
+            </Text>
+          ) : (
+            <Text maxFontSizeMultiplier={1.2} style={s.hint}>
+              Göstergendeki yere kadar çek
+            </Text>
+          )
+        }
+        amountWidth={chosen ? 24 * levelName(level).length + 12 : 230}
+        onPull={(to) => choose(Math.round(to * LEVEL_STEPS) / LEVEL_STEPS)}
+        onHold={onHold}
+        label="Yakıt seviyesi"
+        value={levelName(level)}
+        onStep={(step) => choose(stepLevel(level, step))}
+      />
+      <Text style={[s.litres, { color: c.muted }]}>
+        {chosen && tankLitres ? `yaklaşık ${number(level * tankLitres)} litre` : ' '}
+      </Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sign: { fontSize: 24 },
-  ticks: {
+  head: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    height: 30,
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 24,
   },
-  ends: { flexDirection: 'row', justifyContent: 'space-between' },
-  value: { fontWeight: '600' },
-  clear: {
-    minHeight: 44,
-    alignSelf: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
+  strong: { fontSize: 15, fontWeight: '600' },
+  value: { color: '#fff', fontSize: 42, fontWeight: '600', letterSpacing: -1 },
+  hint: { color: '#c3cedb', fontSize: 16 },
+  litres: { fontSize: 15, lineHeight: 20 },
 });

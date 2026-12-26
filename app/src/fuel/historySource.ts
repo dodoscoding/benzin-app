@@ -1,6 +1,6 @@
-import type { FillUp, FuelHistory, OdometerReading, Trip } from 'fuel-engine';
+import type { FillUp, FuelHistory, LevelReading, OdometerReading, Trip } from 'fuel-engine';
 import type { Position } from '../tracking/trip';
-import type { FillUpProblem, OdometerProblem, SavedCar } from '../db/rules';
+import type { FillUpProblem, LevelProblem, OdometerProblem, SavedCar } from '../db/rules';
 
 /** The trip in progress has no id until it finishes. */
 export type RecordedTrip = Trip & { id: number | null };
@@ -26,6 +26,7 @@ export interface HistorySource {
   subscribe: (listener: () => void) => () => void;
   addFillUp: (fillUp: FillUp) => EntryProblem | null;
   addOdometerReading: (reading: OdometerReading) => EntryProblem | null;
+  addLevelReading: (reading: LevelReading) => LevelProblem | 'noCar' | null;
   setNotMyCar: (tripId: number, notMyCar: boolean) => void;
   /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
   readRoute?: ReadRoute;
@@ -58,6 +59,10 @@ export function memorySource(initial: CarHistory, readRoute?: ReadRoute): Histor
     },
     addOdometerReading(reading) {
       change({ odometerReadings: [...history.odometerReadings, reading] });
+      return null;
+    },
+    addLevelReading(reading) {
+      change({ levelReadings: [...history.levelReadings, reading] });
       return null;
     },
     setNotMyCar: (tripId, notMyCar) =>

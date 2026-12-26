@@ -1,20 +1,25 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { refused, saved, selected } from '../haptics';
+import { pumped, refused, saved, selected } from '../haptics';
 import { useColors } from './colors';
+import { LEVEL_STEPS } from './level';
+import { LevelGauge } from './LevelGauge';
 import { Icon } from './MainScreen';
+import { rangeDisplay } from './main';
+import { PullTank } from './PullTank';
+import { fillTicks } from './tutorialExample';
 import {
   dateFields,
+  decimal,
   mask,
   MESSAGES,
   parseEntry,
@@ -24,11 +29,24 @@ import {
 } from './entries';
 import { number, date, clock } from './trips';
 
+/** As wide as its digits, so that the unit stands right after the number. */
+const digits = (text: string, size: number) =>
+  [...text].reduce((width, sign) => width + size * (/\d/.test(sign) ? 0.65 : 0.3), 8);
+const TANK_SIZE = 44;
+const ENTRY_SIZE = 52;
+/** A tank pulled to its end still counts as full when the typed litres fill it this far. */
+const NEARLY_FULL = 0.85;
+const currentTime = () => Date.now();
+/** Nothing entered is an empty field, not a zero. */
+const litreText = (litres: number) => (litres ? String(litres).replace('.', ',') : '');
+
 type Props = {
   kind: 'fill' | 'reading';
   initialValue?: number;
   history: readonly Reading[];
   capacity: number;
+  /** The fuel in the tank now, for a new fill-up. The tank in the form starts there. */
+  fuelNow?: { litres: number; rangeKm: number } | null;
   /** The time to start with, instead of the moment of saving. */
   time?: number;
   /** Null shows a choice between full and partial, with nothing chosen. */
@@ -36,6 +54,10 @@ type Props = {
   close: () => void;
   /** Returns why the entry was refused, or null when it was saved. */
   save: (entry: Entry) => keyof typeof MESSAGES | null;
+  /** Saves the level on the car's gauge. With it the fuel form also offers to correct the level. */
+  saveLevel?: (level: number) => boolean;
+  /** Opens on the level instead of a fill-up. */
+  levelFirst?: boolean;
 };
 
 /** The form for one entry. Another `time` or `full` starts it again. */
@@ -52,11 +74,14 @@ function EntryForm({
   kind,
   history,
   capacity,
+  fuelNow,
   time,
   initialValue,
   full: startFull = false,
   close,
   save,
+  saveLevel,
+  levelFirst = false,
 }: Props) {
   const last = history.reduce<Reading | undefined>(
     (latest, r) => (!latest || r.time > latest.time ? r : latest),
@@ -70,15 +95,79 @@ function EntryForm({
   const [raw, setRaw] = useState(
     initialValue === undefined ? '' : String(initialValue).replace('.', ','),
   );
-  const [full, setFull] = useState(startFull);
+  const [chosenFull, setFull] = useState(startFull);
+  /** The end of the tank said that it is full, not the driver. */
+  const [pulledFull, setPulledFull] = useState(false);
   const [error, setError] = useState('');
+  const [levelling, setLevelling] = useState(levelFirst && !!saveLevel);
+  /** The level the form opens with, on the gauge's steps. */
+  const startLevel = fuelNow
+    ? Math.round(Math.min(1, fuelNow.litres / capacity) * LEVEL_STEPS) / LEVEL_STEPS
+    : null;
+  const [level, setLevel] = useState(startLevel);
   const label = fuel ? 'Alınan yakıt (L)' : 'Kilometre sayacı';
+  /** A finger pulls the fuel, so the form must not scroll. */
+  const [pulling, setPulling] = useState(false);
+  const litresNow = Math.min(fuelNow?.litres ?? 0, capacity);
+  // While a decimal is typed, "12," is still 12.
+  const entered = raw.trim().replace(/[.,]$/, '');
+  const litres = decimal(entered) || 0;
+  const filled = (litresNow + litres) / capacity;
+  const full = chosenFull && pulledFull ? filled >= NEARLY_FULL : chosenFull;
+  /** How full the tank is with what went in. */
+  const share = full ? 1 : Math.min(1, filled);
+  const range =
+    fuelNow && fuelNow.litres > 0
+      ? rangeDisplay((share * capacity * fuelNow.rangeKm) / fuelNow.litres).km
+      : null;
+  /** Where the last tick was felt. */
+  const felt = useRef(share);
+  function pull(to: number) {
+    const before = felt.current;
+    for (const tick of fillTicks(before, to)) pumped(tick);
+    // Back down it ticks as often, but light.
+    if (Math.ceil(to * 20) < Math.ceil(before * 20)) selected();
+    felt.current = to;
+    const added = Math.max(0, to * capacity - litresNow);
+    // At full to a tenth, else half litres, which a finger can stop at.
+    setRaw(litreText(to >= 1 ? Math.floor(added * 10) / 10 : Math.round(added * 2) / 2));
+    setPulledFull(to >= 1);
+    // A question about full or partial stays open until it is answered.
+    if (to >= 1 || full) setFull(to >= 1);
+    setError('');
+  }
+  function chooseFull(choice: boolean) {
+    // The estimate says how much was missing. The driver can still type what the pump showed.
+    if (choice && fuelNow && litres === 0) pull(1);
+    setPulledFull(false);
+    setFull(choice);
+    setError('');
+  }
+  function submitLevel() {
+    // The estimate was right already, so there is nothing to correct.
+    if (level !== null && level === startLevel) return close();
+    if (level === null) {
+      refused();
+      return setError('Önce yakıtı göstergedeki yere kadar çek.');
+    }
+    try {
+      if (saveLevel!(level)) {
+        saved();
+        return close();
+      }
+    } catch (e) {
+      console.error('Level not saved', e);
+    }
+    refused();
+    setError('Kaydedilemedi. Tekrar dene.');
+  }
   function submit() {
+    if (levelling) return submitLevel();
     const result = parseEntry(
       fuel
-        ? { kind: 'fill', raw, full, fields, start: time, capacity }
+        ? { kind: 'fill', raw: entered, full, fields, start: time, capacity }
         : { kind: 'reading', raw, history, fields, start: time },
-      Date.now(),
+      currentTime(),
     );
     if ('error' in result) {
       refused();
@@ -99,6 +188,43 @@ function EntryForm({
       setError('Kaydedilemedi. Tekrar dene.');
     }
   }
+  /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
+  const total = fuelNow ? String(Math.round(share * capacity * 10) / 10).replace('.', ',') : '';
+  const hint = fuel ? 'Kaç litre aldın?' : 'Kilometreyi yaz';
+  /** Nothing is entered yet: a question stands there instead of a zero. */
+  const empty = raw === '';
+  const amount = (
+    <View style={[s.row, s.entry]}>
+      {fuel && !empty && initialValue === undefined && (
+        <Text allowFontScaling={false} style={[s.input, s.entered, { color: c.accent }]}>
+          +
+        </Text>
+      )}
+      <TextInput
+        accessibilityLabel={label}
+        value={raw}
+        onChangeText={(v) => {
+          setRaw(v);
+          setError('');
+        }}
+        placeholder={hint}
+        placeholderTextColor={c.muted}
+        selectTextOnFocus
+        allowFontScaling={false}
+        keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
+        style={[
+          s.input,
+          { color: c.text },
+          empty ? s.question : [s.entered, { width: digits(raw, ENTRY_SIZE) }],
+        ]}
+      />
+      {!empty && (
+        <Text allowFontScaling={false} style={[s.entryUnit, { color: c.muted }]}>
+          {fuel ? 'L' : 'km'}
+        </Text>
+      )}
+    </View>
+  );
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -108,12 +234,18 @@ function EntryForm({
       <View
         accessibilityViewIsModal
         onAccessibilityEscape={close}
-        style={[s.sheet, { backgroundColor: c.panel }]}
+        style={[s.sheet, { backgroundColor: c.bg, borderColor: c.line }]}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView scrollEnabled={!pulling} keyboardShouldPersistTaps="handled">
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={[s.title, { color: c.text }]}>
-              {initialValue !== undefined ? 'Kaydı düzenle' : fuel ? 'Yakıt ekle' : 'Km gir'}
+              {initialValue !== undefined
+                ? 'Kaydı düzenle'
+                : levelling
+                  ? 'Depodaki seviye'
+                  : fuel
+                    ? 'Yakıt ekle'
+                    : 'Km gir'}
             </Text>
             <Pressable
               accessibilityLabel="Kapat"
@@ -136,97 +268,149 @@ function EntryForm({
                 : 'Henüz kilometre kaydı yok.'}
             </Text>
           )}
-          <Text style={{ color: c.text, marginTop: 12 }}>{label}</Text>
-          <TextInput
-            accessibilityLabel={label}
-            value={raw}
-            onChangeText={(v) => {
-              setRaw(v);
-              setError('');
-            }}
-            keyboardType={fuel ? 'decimal-pad' : 'number-pad'}
-            style={[s.input, { backgroundColor: c.bg, color: c.text, borderColor: c.muted }]}
-          />
-          {fuel && startFull === null && (
-            <View accessibilityRole="radiogroup" style={[s.row, { gap: 8, marginTop: 12 }]}>
-              {([true, false] as const).map((choice) => {
-                const chosen = full === choice;
-                return (
-                  <Pressable
-                    key={String(choice)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: chosen }}
-                    onPress={() => {
-                      if (!chosen) selected();
-                      setFull(choice);
-                      setError('');
-                    }}
-                    style={[s.choice, { backgroundColor: chosen ? c.accent : c.bg }]}
-                  >
-                    <Text style={{ fontWeight: '600', color: chosen ? c.onAccent : c.text }}>
-                      {choice ? 'Depo doldu' : 'Kısmi alım'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-          {fuel && startFull !== null && (
-            <View style={[s.row, { gap: 8, marginTop: 12 }]}>
-              <Switch
-                accessibilityLabel="Depoyu doldurdum"
-                value={full ?? false}
-                onValueChange={setFull}
+          {levelling ? (
+            <View style={{ marginTop: 16 }}>
+              <LevelGauge
+                title="Arabanın göstergesi neyi gösteriyor?"
+                clearable={false}
+                level={level}
+                tankLitres={capacity}
+                onHold={setPulling}
+                onChange={(chosen) => {
+                  setLevel(chosen);
+                  setError('');
+                }}
               />
-              <Text style={{ color: c.text }}>Depoyu doldurdum</Text>
             </View>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: !!fields }}
-            onPress={() => {
-              setFields(fields ? null : dateFields(new Date(time ?? Date.now())));
-              setError('');
-            }}
-            style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}
-          >
-            <Text style={{ color: c.text }}>Tarih ve saat</Text>
-            <Text style={{ color: c.accent }}>{fields ? 'Şimdiye dön' : 'Şimdi · Değiştir'}</Text>
-          </Pressable>
-          {fields && (
-            <View style={[s.row, { gap: 12 }]}>
-              {(['day', 'hour'] as const).map((key) => {
-                const day = key === 'day';
-                const label = day ? 'Tarih' : 'Saat';
-                return (
-                  <View key={key} style={{ flex: day ? 1.6 : 1 }}>
-                    <Text style={{ color: c.muted }}>{label}</Text>
-                    <TextInput
-                      accessibilityLabel={label}
-                      placeholder={day ? 'GG.AA.YYYY' : 'SS:DD'}
-                      placeholderTextColor={c.muted}
-                      keyboardType="number-pad"
-                      value={fields[key]}
-                      selectTextOnFocus
-                      onChangeText={(text) => {
-                        setFields({ ...fields, [key]: mask(text, day ? '.' : ':') });
-                        setError('');
+          ) : (
+            <>
+              {amount}
+              {fuel && (
+                <>
+                  <View style={{ marginTop: 4 }}>
+                    <PullTank
+                      amount={
+                        total !== '' && (
+                          <Text allowFontScaling={false} style={[s.input, s.total]}>
+                            {total}
+                            <Text style={s.unit}> L</Text>
+                          </Text>
+                        )
+                      }
+                      amountWidth={total === '' ? 0 : digits(total, TANK_SIZE) + 26}
+                      level={share}
+                      before={litresNow / capacity}
+                      onPull={pull}
+                      onHold={(down) => {
+                        if (down) felt.current = share;
+                        setPulling(down);
                       }}
-                      style={[
-                        s.input,
-                        {
-                          fontSize: 17,
-                          paddingHorizontal: 10,
-                          backgroundColor: c.bg,
-                          color: c.text,
-                          borderColor: c.muted,
-                        },
-                      ]}
+                      label="Alınan yakıt"
+                      value={`${litreText(litres) || 0} litre eklendi, depoda ${total || 'bilinmiyor'}`}
+                      onStep={(step) =>
+                        pull(
+                          Math.max(litresNow, Math.min(capacity, share * capacity + step * 0.5)) /
+                            capacity,
+                        )
+                      }
                     />
                   </View>
-                );
-              })}
-            </View>
+                  <View style={[s.row, s.status]}>
+                    {litres === 0 ? (
+                      <Text style={{ color: c.muted }}>Yakıtı sağa çek ya da litreyi yaz</Text>
+                    ) : (
+                      fuelNow && (
+                        <>
+                          <Text style={{ color: c.muted, fontSize: 15 }}>
+                            %{Math.round((litresNow / capacity) * 100)} →{' '}
+                            <Text style={[s.strong, { color: c.text }]}>
+                              %{Math.round(share * 100)}
+                            </Text>
+                          </Text>
+                          {range && (
+                            <Text style={{ color: c.muted, fontSize: 15 }}>
+                              <Text style={[s.strong, { color: c.text }]}>~{number(range)} km</Text>{' '}
+                              menzil
+                            </Text>
+                          )}
+                        </>
+                      )
+                    )}
+                  </View>
+                  <View style={[s.row, { minHeight: 48, justifyContent: 'space-between' }]}>
+                    <Text style={{ color: c.text }}>Depo doldu mu?</Text>
+                    <Segments
+                      choices={[
+                        [true, 'Evet'],
+                        [false, 'Hayır'],
+                      ]}
+                      chosen={full}
+                      choose={chooseFull}
+                    />
+                  </View>
+                </>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !!fields }}
+                onPress={() => {
+                  setFields(fields ? null : dateFields(new Date(time ?? Date.now())));
+                  setError('');
+                }}
+                style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}
+              >
+                <Text style={{ color: c.text }}>Tarih ve saat</Text>
+                <Text style={{ color: c.accent }}>
+                  {fields ? 'Şimdiye dön' : 'Şimdi · Değiştir'}
+                </Text>
+              </Pressable>
+              {fields && (
+                <View style={[s.row, { gap: 12 }]}>
+                  {(['day', 'hour'] as const).map((key) => {
+                    const day = key === 'day';
+                    const label = day ? 'Tarih' : 'Saat';
+                    return (
+                      <View key={key} style={{ flex: day ? 1.6 : 1 }}>
+                        <Text style={{ color: c.muted }}>{label}</Text>
+                        <TextInput
+                          accessibilityLabel={label}
+                          placeholder={day ? 'GG.AA.YYYY' : 'SS:DD'}
+                          placeholderTextColor={c.muted}
+                          keyboardType="number-pad"
+                          value={fields[key]}
+                          selectTextOnFocus
+                          onChangeText={(text) => {
+                            setFields({ ...fields, [key]: mask(text, day ? '.' : ':') });
+                            setError('');
+                          }}
+                          style={[
+                            s.field,
+                            {
+                              backgroundColor: c.panel,
+                              color: c.text,
+                              borderColor: c.muted,
+                            },
+                          ]}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+              {fuel && saveLevel && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setLevelling(true);
+                    setError('');
+                  }}
+                  style={[s.row, { minHeight: 44, justifyContent: 'space-between' }]}
+                >
+                  <Text style={{ color: c.text }}>Depodaki seviye yanlış mı?</Text>
+                  <Text style={{ color: c.accent }}>Düzelt</Text>
+                </Pressable>
+              )}
+            </>
           )}
           {!!error && (
             <Text accessibilityRole="alert" style={{ color: c.amber, marginTop: 8 }}>
@@ -236,13 +420,52 @@ function EntryForm({
           <Pressable
             accessibilityRole="button"
             onPress={submit}
-            style={[s.save, { backgroundColor: c.accent }]}
+            style={[s.save, { backgroundColor: c.text }]}
           >
-            <Text style={{ fontWeight: '600', color: c.onAccent }}>Kaydet</Text>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: c.bg }}>
+              {fuel && !levelling && initialValue === undefined && litres > 0
+                ? `${litreText(litres)} L ekle`
+                : 'Kaydet'}
+            </Text>
           </Pressable>
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Two choices side by side, the chosen one filled. */
+function Segments({
+  choices,
+  chosen,
+  choose,
+}: {
+  choices: [boolean, string][];
+  chosen: boolean | null;
+  choose: (choice: boolean) => void;
+}) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="radiogroup" style={[s.segments, { backgroundColor: c.panel }]}>
+      {choices.map(([choice, name]) => {
+        const checked = chosen === choice;
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="radio"
+            accessibilityState={{ checked }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => {
+              if (!checked) selected();
+              choose(choice);
+            }}
+            style={[s.choice, checked && { backgroundColor: c.accent }]}
+          >
+            <Text style={{ fontWeight: '600', color: checked ? c.onAccent : c.text }}>{name}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -255,25 +478,42 @@ const s = StyleSheet.create({
     paddingTop: 16,
     paddingHorizontal: 22,
     paddingBottom: 40,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
   },
+  entry: { justifyContent: 'center', height: 64, marginVertical: 8 },
+  entered: { fontSize: ENTRY_SIZE },
+  question: { fontSize: 24, letterSpacing: 0, textAlign: 'center', flex: 1, height: 64 },
+  entryUnit: { fontSize: 22, fontWeight: '600', marginTop: 16 },
+  total: { color: '#fff', fontSize: TANK_SIZE },
+  unit: { color: '#c3d6f0', fontSize: 18, letterSpacing: 0 },
+  strong: { fontWeight: '600' },
+  status: { minHeight: 44, justifyContent: 'space-between', gap: 12 },
   input: {
-    fontSize: 26,
+    fontWeight: '600',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  field: {
+    fontSize: 17,
     fontWeight: '600',
     paddingVertical: 11,
-    paddingHorizontal: 15,
+    paddingHorizontal: 10,
     borderRadius: 14,
     borderWidth: 1,
     marginTop: 6,
   },
+  segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
   choice: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 22,
+    minHeight: 38,
+    minWidth: 64,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
   },
   save: {
     marginTop: 18,

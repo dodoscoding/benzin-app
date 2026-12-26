@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Alert, SafeAreaView, type View } from 'react-native';
+import { SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
@@ -19,6 +19,7 @@ import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
 import { PapersCard } from '../due/PapersCard';
 import { PapersScreen } from '../due/PapersScreen';
+import { TabBar, type Tab } from './TabBar';
 import { StationCards } from './StationCards';
 import { TrackingCard } from './TrackingCard';
 import { fuelDisplay, latestTrip } from './main';
@@ -33,6 +34,7 @@ const images = {
 
 type OpenEntry =
   | { kind: 'reading' }
+  | { kind: 'level' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
 /**
@@ -50,6 +52,7 @@ export function CarScreens({
   onOpened,
   onBusy,
   onFillUpTyped,
+  startPage = 'main',
   onSettings,
   onRecords,
   tracking,
@@ -65,7 +68,6 @@ export function CarScreens({
   onRename,
   onEditCar,
   onAllowLocation,
-  onHelp,
   onExit,
 }: {
   source: HistorySource;
@@ -79,7 +81,8 @@ export function CarScreens({
   onBusy?: (busy: boolean) => void;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
-  /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
+  /** The page it opens on. */
+  startPage?: 'main' | 'trips';
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -97,15 +100,13 @@ export function CarScreens({
   onExit?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
-  /** Opens the tutorial. Without it, as in the previews, there is no question mark. */
-  onHelp?: () => void;
 }) {
   const c = useColors();
   const finish = useMemo(
     () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
     [activeId, previewFinish],
   );
-  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>('main');
+  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>(startPage);
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
@@ -124,6 +125,12 @@ export function CarScreens({
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
   const back = () => setPage('main');
+  const tabs: Partial<Record<Tab, () => void>> = {
+    main: back,
+    trips: () => setPage('trips'),
+    ...(onFleet && { fleet: onFleet }),
+    ...(onSettings && { settings: onSettings }),
+  };
   const buttons = {
     onFill: () => setEntry({ kind: 'fill' }),
     onReading: () => setEntry({ kind: 'reading' }),
@@ -153,7 +160,7 @@ export function CarScreens({
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           trips={trips}
           readRoute={source.readRoute}
-          back={back}
+          onReading={buttons.onReading}
           onSetExcluded={source.setNotMyCar}
         />
       ) : page === 'papers' && activeId !== undefined ? (
@@ -187,9 +194,7 @@ export function CarScreens({
               />
             ))
           }
-          onSettings={onSettings}
           onRecords={onRecords}
-          tracking={tracking}
           onFleet={onFleet}
           fleetNotice={
             waiting
@@ -209,18 +214,30 @@ export function CarScreens({
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
-          onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
+          onEnterLevel={() => setEntry({ kind: 'level' })}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
-          onHelp={onHelp}
           {...buttons}
+        />
+      )}
+      {(page === 'main' || page === 'trips') && (
+        <TabBar
+          current={page}
+          available={Object.keys(tabs) as Tab[]}
+          onChange={(tab) => tabs[tab]?.()}
         />
       )}
       {entry && (
         <EntrySheet
-          kind={entry.kind}
+          kind={entry.kind === 'level' ? 'fill' : entry.kind}
+          levelFirst={entry.kind === 'level'}
+          // A question at a station is about a fill-up only.
+          saveLevel={
+            answers ? undefined : (level) => !source.addLevelReading({ time: Date.now(), level })
+          }
           history={history.odometerReadings}
           capacity={tankLitres}
+          fuelNow={fuel}
           time={answers?.question.stoppedAt}
           full={answers?.full}
           close={() => setEntry(undefined)}

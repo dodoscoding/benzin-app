@@ -1,14 +1,16 @@
 import { expect, it } from 'vitest';
-import { levelName, stepLevel } from './level';
+import { LEVEL_STEPS, levelName, stepLevel } from './level';
 
-it('steps the level gauge through nine positions, from "Boş" to "Dolu"', () => {
+it('steps the level from "Boş" to "Dolu" by 5%', () => {
   const names = [levelName(0)];
   for (let level = 0; level < 1;) names.push(levelName((level = stepLevel(level, 1))));
-  expect(names).toEqual(['Boş', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', 'Dolu']);
-  expect(stepLevel(1, -1)).toBe(0.875);
+  expect(names).toHaveLength(LEVEL_STEPS + 1);
+  expect(names.slice(0, 3)).toEqual(['Boş', '%5', '%10']);
+  expect(names.at(-1)).toBe('Dolu');
+  expect(stepLevel(1, -1)).toBe(0.95);
 });
 
-it('stays at both ends of the level gauge', () => {
+it('stays at both ends', () => {
   expect(stepLevel(0, -1)).toBe(0);
   expect(stepLevel(1, 1)).toBe(1);
 });

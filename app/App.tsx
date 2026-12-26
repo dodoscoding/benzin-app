@@ -1,5 +1,12 @@
 import { useOpening } from './src/screens/useOpening';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   Settings,
   Alert,
@@ -7,6 +14,7 @@ import {
   Button,
   FlatList,
   Linking,
+  SafeAreaView,
   StyleSheet,
   Text,
   View,
@@ -22,6 +30,7 @@ import { onQuestionTapped, questionTapWaiting } from './src/stations/notificatio
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
+import { useColors } from './src/screens/colors';
 import { SetupScreen } from './src/setup/SetupScreen';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
@@ -35,6 +44,7 @@ import {
   type Page,
 } from './src/screens/pages';
 import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import { Tutorial } from './src/screens/Tutorial';
 import {
@@ -47,7 +57,7 @@ import {
   trackingStatus,
 } from './src/tracking/tracker';
 
-import { FleetScreen } from './src/screens/FleetScreen';
+import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
 import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
 const STATUS_TEXT = {
@@ -70,9 +80,12 @@ export default function App() {
 }
 
 function Dashboard() {
+  const c = useColors();
   const [page, setPage] = useState<Page>(() => openingPage(garage));
   // The tutorial as opened from the main screen, not after the first car.
   const [reopened, setReopened] = useState(false);
+  /** What the car's screens open on, when they are reached from another tab. */
+  const [startPage, setStartPage] = useState<'main' | 'trips'>('main');
   const [deleting, setDeleting] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {
@@ -80,6 +93,8 @@ function Dashboard() {
   }, []);
   const { opening, onOpened, onBusy, onTapped } = useOpening(page, questionTapWaiting);
   const [move, setMove] = useState<number>();
+  /** The car whose page is open in the garage. */
+  const [garageCar, setGarageCar] = useState<OpenCar>();
   const [, redraw] = useState(0);
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
   const [tap, setTap] = useState<Tap>();
@@ -244,9 +259,16 @@ function Dashboard() {
       />
     );
   }
+  /** Away from the car's screens. A tap that opened a form there must not open it again. */
+  const leaveCar = (next: Page) => {
+    setTap(undefined);
+    setStartPage('main');
+    setPage(next);
+  };
   if (page === 'car') {
     return (
       <CarScreens
+        startPage={startPage}
         source={storedSource}
         opening={opening}
         onOpened={onOpened}
@@ -255,17 +277,16 @@ function Dashboard() {
         onSwitch={switchTo}
         connected={tappedCar ?? connected}
         onFleet={() => {
-          setTap(undefined);
           setMove(undefined);
-          setPage('fleet');
+          setGarageCar(undefined);
+          leaveCar('fleet');
         }}
         waiting={pending().length}
         riding={fleet().riding}
         vehicles={cars()}
         onMove={(trip) => {
-          setTap(undefined);
           setMove(trip);
-          setPage('fleet');
+          leaveCar('fleet');
         }}
         questions={stationQuestions}
         tap={tap}
@@ -306,34 +327,48 @@ function Dashboard() {
             current.name,
           );
         }}
-        onEditCar={() => {
-          setTap(undefined); // else it opens its form again on the way back
-          setPage('editForm');
-        }}
-        onSettings={() => {
-          setTap(undefined);
-          setPage('settings');
-        }}
-        onRecords={() => {
-          setTap(undefined);
-          setPage('records');
-        }}
+        onEditCar={() => leaveCar('editForm')}
+        onSettings={() => leaveCar('settings')}
+        onRecords={() => leaveCar('records')}
         tracking={status}
-        onAllowLocation={() => {
-          setTap(undefined); // as above
-          setPage('locationIntro');
-        }}
-        onHelp={() => {
-          setTap(undefined); // as above
-          setReopened(true);
-          setPage('tutorial');
-        }}
+        onAllowLocation={() => leaveCar('locationIntro')}
       />
     );
   }
   const home = () => setPage('car');
-  if (page === 'fleet')
-    return <FleetScreen back={openCar} add={() => setPage('addCar')} move={move} />;
+  /** A page of its own in the tab bar. */
+  const tabbed = (current: Tab, screen: ReactNode) => (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <StatusBar style="auto" />
+      <View style={{ flex: 1 }}>{screen}</View>
+      <TabBar
+        current={current}
+        onChange={(tab) => {
+          setMove(undefined);
+          setGarageCar(undefined);
+          if (tab === 'fleet' || tab === 'settings') return setPage(tab);
+          setStartPage(tab);
+          openCar();
+        }}
+      />
+    </SafeAreaView>
+  );
+  if (page === 'fleet') {
+    const screen = (
+      <FleetScreen
+        back={openCar}
+        add={() => setPage('addCar')}
+        edit={(id) => {
+          switchTo(id);
+          setPage('fleetEdit');
+        }}
+        move={move}
+        car={garageCar}
+        onCar={setGarageCar}
+      />
+    );
+    return move ? screen : tabbed('fleet', screen);
+  }
   if (page === 'addCar')
     return <SetupScreen adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;
   if (page === 'failed')
@@ -343,19 +378,26 @@ function Dashboard() {
         <Button title="Tekrar dene" onPress={openCar} />
       </View>
     );
-  if (page === 'editForm' || page === 'settingsEdit')
+  if (page === 'editForm' || page === 'settingsEdit' || page === 'fleetEdit')
     return (
       <CarForm
         key={page}
         onTyped={onTyped}
         onRemoved={openCar}
-        onSaved={home}
-        onExit={page === 'settingsEdit' ? () => setPage('settings') : home}
+        onSaved={page === 'fleetEdit' ? () => setPage('fleet') : home}
+        onExit={
+          page === 'settingsEdit'
+            ? () => setPage('settings')
+            : page === 'fleetEdit'
+              ? () => setPage('fleet')
+              : home
+        }
       />
     );
   if (page === 'records') return <RecordsScreen back={home} />;
   if (page === 'settings')
-    return (
+    return tabbed(
+      'settings',
       <SettingsScreen
         back={openCar}
         onDelete={deleteData}
@@ -364,6 +406,10 @@ function Dashboard() {
         error={error}
         busy={busy}
         diagnostics={leave}
+        onHelp={() => {
+          setReopened(true);
+          setPage('tutorial');
+        }}
         toggle={() => {
           if (!status || busy) return;
           setBusy(true);
@@ -378,7 +424,7 @@ function Dashboard() {
             )
             .finally(() => setBusy(false));
         }}
-      />
+      />,
     );
 
   if (__DEV__ && preview && preview !== 'trips') {

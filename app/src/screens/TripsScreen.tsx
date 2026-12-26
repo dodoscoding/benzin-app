@@ -332,15 +332,119 @@ function Summary({
   );
 }
 
-function NoTrips() {
+/** A made-up road, only to show what a trip will look like. */
+const EXAMPLE = 'M26 118C70 126 74 84 112 82S150 112 186 96 206 40 252 42 296 62 326 30';
+
+const steps = [
+  ['Yola çık', 'Kayıt sürüşle birlikte kendiliğinden başlar, uygulamayı açman gerekmez.'],
+  ['Park et', 'Yolculuk, durduktan birkaç dakika sonra bu sayfaya eklenir.'],
+  ['Özetini gör', 'Mesafe, süre, tahmini yakıt ve gittiğin yolun çizimi hazır olur.'],
+];
+
+/** What this page will show, how a trip gets here, and what is still missing for that. */
+function NoTrips({
+  tracking,
+  onSettings,
+  onReading,
+}: {
+  tracking?: 'on' | 'limited' | 'off';
+  onSettings?: () => void;
+  onReading?: () => void;
+}) {
   const c = useColors();
+  const blocked = tracking === 'off' || tracking === 'limited';
   return (
-    <View style={[styles.panel, { backgroundColor: c.panel }]}>
-      <Txt kind="heading" color={c.text}>
-        Henüz yolculuk yok
-      </Txt>
-      <Txt color={c.muted}>
-        Takip açıkken yaptığın ilk sürüş, park ettikten birkaç dakika sonra burada görünür.
+    <View style={styles.none}>
+      <View style={[styles.example, { backgroundColor: c.panel }]}>
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <Svg width="100%" height={148} viewBox="0 0 352 148">
+            <Path
+              d={EXAMPLE}
+              fill="none"
+              stroke={c.accent}
+              strokeOpacity={0.16}
+              strokeWidth={14}
+              strokeLinecap="round"
+            />
+            <Path
+              d={EXAMPLE}
+              fill="none"
+              stroke={c.accent}
+              strokeWidth={4}
+              strokeLinecap="round"
+              strokeDasharray="1 9"
+            />
+            <Circle cx={26} cy={118} r={7} fill={c.panel} stroke={c.accent} strokeWidth={4} />
+            <Circle cx={326} cy={30} r={9} fill={c.accent} stroke={c.panel} strokeWidth={3} />
+          </Svg>
+        </View>
+        <Txt kind="heading" color={c.text}>
+          İlk yolculuğun burada görünecek
+        </Txt>
+        {tracking && (
+          <View style={[styles.row, styles.status]}>
+            <View style={[styles.light, { backgroundColor: blocked ? c.amber : c.accent }]} />
+            <Txt kind="small" color={blocked ? c.amber : c.muted} style={styles.flex}>
+              {tracking === 'on'
+                ? 'Takip açık, ilk sürüşünü bekliyor.'
+                : tracking === 'off'
+                  ? 'Takip kapalı, sürüşlerin kaydedilmiyor.'
+                  : 'Konum izni sınırlı, sürüşlerin kaydedilmeyebilir.'}
+            </Txt>
+          </View>
+        )}
+        {blocked && onSettings && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSettings}
+            style={(p) => [styles.action, { backgroundColor: c.accent }, pressed(p)]}
+          >
+            <Txt kind="button" color={c.onAccent} style={{ textAlign: 'center' }}>
+              {tracking === 'off' ? 'Takibi ayarlardan aç' : 'Konum iznini düzelt'}
+            </Txt>
+          </Pressable>
+        )}
+      </View>
+      <View style={styles.steps}>
+        {steps.map(([title, text], i) => (
+          <View key={title} accessible style={[styles.row, styles.step]}>
+            <View style={[styles.number, { backgroundColor: c.panel }]}>
+              <Txt kind="button" color={c.accent}>
+                {i + 1}
+              </Txt>
+            </View>
+            <View style={styles.flex}>
+              <Txt kind="button" color={c.text}>
+                {title}
+              </Txt>
+              <Txt kind="small" color={c.muted}>
+                {text}
+              </Txt>
+            </View>
+          </View>
+        ))}
+      </View>
+      {onReading && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onReading}
+          style={(p) => [styles.row, styles.manual, { backgroundColor: c.panel }, pressed(p)]}
+        >
+          <View style={styles.flex}>
+            <Txt kind="button" color={c.text}>
+              Kilometreyi elle gir
+            </Txt>
+            <Txt kind="small" color={c.muted}>
+              Kaydedilmeyen yol da yakıt tahminine katılır.
+            </Txt>
+          </View>
+          <Txt kind="button" color={c.muted}>
+            ›
+          </Txt>
+        </Pressable>
+      )}
+      <Txt kind="small" color={c.muted} style={{ textAlign: 'center' }}>
+        Gittiğin yollar telefonunda kalır.
       </Txt>
     </View>
   );
@@ -354,6 +458,7 @@ export function TripsScreen({
   trips,
   onSetExcluded,
   back,
+  onReading,
 }: {
   onSettings?: () => void;
   tracking?: 'on' | 'limited' | 'off';
@@ -361,7 +466,9 @@ export function TripsScreen({
   readRoute?: ReadRoute;
   trips: readonly Drive[];
   onSetExcluded: (id: number, excluded: boolean) => void;
-  back: () => void;
+  /** Without it there is no arrow, as on a page of the tab bar. */
+  back?: () => void;
+  onReading?: () => void;
 }) {
   const c = useColors();
   const [selectedId, setSelectedId] = useState<number | null>();
@@ -386,16 +493,18 @@ export function TripsScreen({
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <>
-            <View style={[styles.row, styles.header]}>
-              <Pressable
-                accessibilityLabel="Geri"
-                accessibilityRole="button"
-                onPress={back}
-                style={(p) => [styles.circle, pressed(p)]}
-              >
-                <Icon name="back" color={c.text} size={24} />
-              </Pressable>
-              <Txt accessibilityRole="header" color={c.text} kind="heading">
+            <View style={[styles.row, back && styles.header]}>
+              {back && (
+                <Pressable
+                  accessibilityLabel="Geri"
+                  accessibilityRole="button"
+                  onPress={back}
+                  style={(p) => [styles.circle, pressed(p)]}
+                >
+                  <Icon name="back" color={c.text} size={24} />
+                </Pressable>
+              )}
+              <Txt accessibilityRole="header" color={c.text} style={styles.title}>
                 Yolculuklar
               </Txt>
             </View>
@@ -415,30 +524,13 @@ export function TripsScreen({
           </>
         }
         ListEmptyComponent={
-          <View style={{ marginTop: 22 }}>
-            {trips.length > 0 ? (
-              <Txt color={c.muted} style={{ textAlign: 'center' }}>
-                Bu dönemde yolculuk yok.
-              </Txt>
-            ) : (
-              <NoTrips />
-            )}
-            {onSettings && trips.length === 0 && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={onSettings}
-                style={{ paddingVertical: 18, alignItems: 'center' }}
-              >
-                <Txt kind="button" color={c.accent}>
-                  {tracking === 'off'
-                    ? 'Takip kapalı · Ayarlardan aç  ›'
-                    : tracking === 'limited'
-                      ? 'Konum iznini kontrol et  ›'
-                      : 'Takip ayarları  ›'}
-                </Txt>
-              </Pressable>
-            )}
-          </View>
+          trips.length > 0 ? (
+            <Txt color={c.muted} style={{ textAlign: 'center', marginTop: 22 }}>
+              Bu dönemde yolculuk yok.
+            </Txt>
+          ) : (
+            <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
+          )
         }
         renderSectionHeader={({ section }) => (
           <View style={[styles.between, styles.section]}>
@@ -615,6 +707,7 @@ export function TripDetailsScreen({
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 38 },
   header: { marginLeft: -10, gap: 6 },
+  title: { fontSize: 26, lineHeight: 44, fontWeight: '700' },
   section: { marginTop: 22, marginBottom: 8 },
   distance: { maxWidth: '45%', alignItems: 'flex-end' },
   km: { fontSize: 18, textAlign: 'right' },
@@ -651,6 +744,20 @@ const styles = StyleSheet.create({
   legend: { fontSize: 12, textAlign: 'center', paddingBottom: 10 },
   map: { borderRadius: 22, overflow: 'hidden' },
   item: { padding: 10, paddingRight: 14, gap: 12, borderRadius: 20, marginBottom: 8 },
+  none: { gap: 20, marginTop: 12 },
+  example: { borderRadius: 22, padding: 18, gap: 10 },
+  status: { gap: 9 },
+  light: { width: 8, height: 8, borderRadius: 4 },
+  steps: { gap: 16, paddingHorizontal: 4 },
+  step: { alignItems: 'flex-start', gap: 14 },
+  number: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manual: { borderRadius: 20, paddingVertical: 12, paddingHorizontal: 18, gap: 12 },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
   sheet: {
     maxHeight: '90%',
