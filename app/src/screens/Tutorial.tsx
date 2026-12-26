@@ -1,7 +1,9 @@
 import { type ComponentRef, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   AppState,
+  Image,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -13,25 +15,36 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { readHistory } from '../db/history';
 import { savedFinish, useSavedPhoto } from '../garage/GarageScreen';
+import { movingParts } from '../garage/movingParts';
 import { arrived, pumped, rangeDropped } from '../haptics';
-import { useColors } from './colors';
+import { dark, DarkOnly } from './colors';
+import { HoldButton } from './HoldButton';
 import { tankDisplay } from './main';
 import { tutorialButtons } from './pages';
+import { type Drive, driveOn, stationLight, TRIP } from './roadTrip';
+import { standingBox, WHEELS_UP } from './StandingCar';
+import { isMirrored, sideStance } from './stance';
 import { TankBar } from './TankBar';
 import { number } from './trips';
 import {
   driveShare,
   driveTicks,
-  driveTo,
+  drivenByVoice,
   exampleFuel,
   fillTicks,
+  filledShare,
   pumpedByVoice,
   STATION,
   stepDone,
-  turnedOnRoad,
 } from './tutorialExample';
-import { TutorialPump } from './TutorialPump';
-import { TutorialRoad, type RoadHandle } from './TutorialRoad';
+import {
+  DRAWINGS,
+  ROAD_BELOW_WHEELS,
+  RoadCar,
+  type RoadHandle,
+  RoadScene,
+  TitleShade,
+} from './TutorialRoad';
 import { TutorialFlight, TutorialWidget, type Leg } from './TutorialWidget';
 import { useHapticQueue } from './useHapticQueue';
 import { useReducedMotion } from './useReducedMotion';
@@ -68,7 +81,11 @@ export function Tutorial({
   useEffect(() => {
     if (!own) leave();
   }, [own]);
-  return own ? <Story {...own} reopened={reopened} onLeave={onLeave} /> : null;
+  return own ? (
+    <DarkOnly value>
+      <Story {...own} reopened={reopened} onLeave={onLeave} />
+    </DarkOnly>
+  ) : null;
 }
 
 function Story({
@@ -76,22 +93,28 @@ function Story({
   finish,
   reopened,
   onLeave,
-}: NonNullable<ReturnType<typeof readCar>> & { reopened: boolean; onLeave: () => void }) {
-  const c = useColors();
-  const compact = useWindowDimensions().height < 700;
+}: NonNullable<ReturnType<typeof readCar>> & {
+  reopened: boolean;
+  onLeave: () => void;
+}) {
+  const { width, height } = useWindowDimensions();
+  const compact = height < 700;
   const reduced = useReducedMotion();
   const saved = useSavedPhoto(finish);
   const [broken, setBroken] = useState(false);
   const photo = broken ? undefined : saved;
   const feel = useHapticQueue();
 
+  const parts = photo ? movingParts(finish?.id) : undefined;
+
   const [step, setStep] = useState(0);
-  const [at, setAt] = useState(0);
-  const atNow = useRef(0); // also between two renders
+  const [drive, setDrive] = useState<Drive>({ s: 0, v: 0 });
+  const driveNow = useRef(drive); // also between two renders
   const [poured, setPoured] = useState(STATION);
   const pouredNow = useRef(STATION);
   const [pumping, setPumping] = useState(false);
   const [held, setHeld] = useState(false);
+  const at = drive.s / TRIP;
   const share = step === 0 ? driveShare(at) : poured;
   const fuel = exampleFuel(car, share);
   const done = stepDone(step, at, poured);
@@ -99,31 +122,12 @@ function Story({
   // Taken once, so that the widget's time stands still.
   const [content] = useState(() => exampleWidget(car, Date.now()));
 
-  const drive = (to: number) => {
-    const before = atNow.current;
-    const next = driveTo(before, to);
-    if (next === before) return;
-    atNow.current = next;
-    setAt(next);
-    feel(driveTicks(before, next), rangeDropped);
-    if (next < 1) return;
-    feel(1, arrived);
-    // After the road's new value, which VoiceOver reads by itself.
-    AccessibilityInfo.announceForAccessibilityWithOptions('İstasyona vardın', { queue: true });
-  };
-  const pour = (to: number) => {
-    const before = pouredNow.current;
-    if (to <= before) return;
-    pouredNow.current = to;
-    setPoured(to);
-    for (const tick of fillTicks(before, to)) feel(1, () => pumped(tick));
-  };
-  const pourByVoice = () => {
-    if (pouredNow.current >= 1) return;
-    const to = pumpedByVoice(pouredNow.current);
-    pour(to);
-    const next = exampleFuel(car, to);
-    AccessibilityInfo.announceForAccessibilityWithOptions(
+  const announce = (text: string) =>
+    AccessibilityInfo.announceForAccessibilityWithOptions(text, {
+      queue: true,
+    });
+  const announceFuel = (next: ReturnType<typeof exampleFuel>) =>
+    announce(
       [
         next.full ? 'Depo doldu' : null,
         tankDisplay(next.litres, car.tankLitres, !next.full).label,
@@ -132,9 +136,103 @@ function Story({
       ]
         .filter(Boolean)
         .join(', '),
-      { queue: true },
     );
+
+  const move = (next: Drive) => {
+    const before = driveNow.current.s / TRIP;
+    const after = next.s / TRIP;
+    driveNow.current = next;
+    setDrive(next);
+    feel(driveTicks(before, after), rangeDropped);
+    if (after < 1 || before >= 1) return;
+    feel(1, arrived);
+    announce('İstasyona vardın');
   };
+  // One loop drives while the car is on the move.
+  const driving = useRef(false); // the button is held
+  const frame = useRef(0);
+  const stopDriving = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  };
+  const startDriving = () => {
+    if (frame.current) return;
+    let last: number | undefined;
+    const tick = (ms: number) => {
+      const dt = last === undefined ? 1 / 60 : Math.min(0.1, (ms - last) / 1000);
+      last = ms;
+      const next = driveOn(driveNow.current, driving.current, dt);
+      move(next);
+      const moving = next.v > 0 || (driving.current && next.s < TRIP);
+      frame.current = moving ? requestAnimationFrame(tick) : 0;
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+  const holdDrive = (down: boolean) => {
+    driving.current = down;
+    setHeld(down);
+    if (down) startDriving();
+  };
+  const driveByVoice = () => {
+    const before = driveNow.current.s / TRIP;
+    if (before >= 1) return;
+    const to = drivenByVoice(before);
+    stopDriving();
+    announceFuel(exampleFuel(car, driveShare(to)));
+    move({ s: to * TRIP, v: 0 });
+  };
+
+  const pour = (to: number) => {
+    const before = pouredNow.current;
+    if (to <= before) return;
+    pouredNow.current = to;
+    setPoured(to);
+    for (const tick of fillTicks(before, to)) feel(1, () => pumped(tick));
+  };
+  // The level and the time when the button was pressed.
+  const pumpRun = useRef<{
+    from: number;
+    since: number;
+    timer?: ReturnType<typeof setInterval>;
+  }>(null);
+  const holdPump = (down: boolean) => {
+    setHeld(down);
+    setPumping(down);
+    const run = pumpRun.current;
+    if (run) {
+      clearInterval(run.timer);
+      pumpRun.current = null;
+      pour(filledShare(run.from, Date.now() - run.since));
+    }
+    if (!down) return;
+    const next: NonNullable<typeof pumpRun.current> = {
+      from: pouredNow.current,
+      since: Date.now(),
+    };
+    // The clock says how much went in, so a late timer loses no fuel.
+    next.timer = setInterval(() => pour(filledShare(next.from, Date.now() - next.since)), 50);
+    pumpRun.current = next;
+  };
+  const pourByVoice = () => {
+    if (pouredNow.current >= 1) return;
+    const to = pumpedByVoice(pouredNow.current);
+    pour(to);
+    announceFuel(exampleFuel(car, to));
+  };
+  useEffect(() => {
+    // Nothing drives on in the background.
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') return;
+      stopDriving();
+      driveNow.current = { ...driveNow.current, v: 0 };
+      setDrive(driveNow.current);
+    });
+    return () => {
+      appState.remove();
+      stopDriving();
+      clearInterval(pumpRun.current?.timer);
+    };
+  }, []);
 
   // The flight into the widget: waiting until both ends are measured, gone once it is over.
   const [flight, setFlight] = useState<'waiting' | { car: Leg; range: Leg }>();
@@ -151,12 +249,20 @@ function Story({
   const unanswered = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(unanswered.current), []);
   const advance = () => {
+    stopDriving();
     setHeld(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
     setStep(step + 1);
   };
   const steppedAt = useRef(0);
+  // When "Sonraki" took the held button's place.
+  const readyAt = useRef(0);
+  useEffect(() => {
+    if (done) readyAt.current = Date.now();
+  }, [done, step]);
   const next = () => {
+    // A tap that was meant for the held button doesn't count.
+    if (step < 2 && Date.now() - readyAt.current < 500) return;
     // The button stays in place, so the second tap of a quick two would skip the next step too.
     if (Date.now() - steppedAt.current < 600) return;
     if (step === 2) return onLeave();
@@ -187,7 +293,11 @@ function Story({
           measure(rangeTarget.current, (rangeTo) => {
             const leg = (start: Place | undefined, end: Place): Leg | undefined => {
               if (!start || !flightFrom(start, end)) return undefined;
-              const inRoot = (p: Place) => ({ ...p, x: p.x - origin.x, y: p.y - origin.y });
+              const inRoot = (p: Place) => ({
+                ...p,
+                x: p.x - origin.x,
+                y: p.y - origin.y,
+              });
               return { from: inRoot(start), to: inRoot(end) };
             };
             const legs = {
@@ -226,27 +336,66 @@ function Story({
     return () => clearTimeout(timer);
   }, [step]);
 
+  // Where the car and the range stand, above the deck.
+  const side = !photo;
+  const box = standingBox(
+    photo?.stance ?? sideStance,
+    width,
+    photo ? 2 / 3 : DRAWINGS[car.bodyType].aspect,
+    side,
+  );
+  const km = '~' + number(fuel.km);
+  const digits =
+    width * (compact ? 0.2 : 0.275) * (km.length >= 5 ? Math.min(1, 4.5 / km.length) : 1);
+  const roof = box.top + (side ? 0 : parts ? parts.roof / 400 : 0.16) * box.height;
+  // The digits' baseline is a little behind the roof.
+  const headroom = Math.max(0, 0.76 * digits - roof);
+  // Below the car: the rest of the road's picture, or less where room is short.
+  const below = compact ? 24 : ROAD_BELOW_WHEELS * Math.max(1, width / 402) - WHEELS_UP;
+  const lit = stationLight(drive.s);
+
+  // In step 3 the road gives way to a home screen.
+  const [home] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (step !== 2) return;
+    Animated.timing(home, {
+      toValue: 1,
+      duration: 800,
+      useNativeDriver: true,
+    }).start();
+  }, [step, home]);
+  const [deck, setDeck] = useState(0);
+  const [roadDeck, setRoadDeck] = useState(0);
+
   return (
-    <View ref={root} collapsable={false} style={[s.fill, { backgroundColor: c.bg }]}>
+    <View ref={root} collapsable={false} style={[s.fill, { backgroundColor: dark.bg }]}>
+      {step === 2 && (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: home }]}>
+          <Image
+            accessible={false}
+            source={require('./scenes/night-bare.jpg')}
+            blurRadius={18}
+            style={s.wallpaper}
+          />
+          <View style={[StyleSheet.absoluteFill, s.veil]} />
+        </Animated.View>
+      )}
       <SafeAreaView style={s.fill}>
-        <StatusBar style="auto" />
+        <StatusBar style="light" />
         <View style={s.top}>
           <View accessible accessibilityLabel={'Adım ' + (step + 1) + ' / 3'} style={s.marks}>
             {STEPS.map((_, i) => (
               <View
                 key={i}
-                style={[s.stepMark, { backgroundColor: i <= step ? c.text : c.line }]}
+                style={[s.stepMark, { backgroundColor: i <= step ? dark.text : '#ffffff44' }]}
               />
             ))}
           </View>
-          <Text
-            maxFontSizeMultiplier={1.7}
-            style={[s.mark, { color: c.muted, borderColor: c.line }]}
-          >
+          <Text maxFontSizeMultiplier={1.7} style={s.mark}>
             Örnek
           </Text>
           <Pressable accessibilityRole="button" onPress={onLeave} style={s.skip}>
-            <Text maxFontSizeMultiplier={1.7} style={[s.strong, { color: c.muted }]}>
+            <Text maxFontSizeMultiplier={1.7} style={[s.strong, s.faint]}>
               {skip}
             </Text>
           </Pressable>
@@ -254,74 +403,142 @@ function Story({
         <ScrollView
           ref={scroll}
           alwaysBounceVertical={false}
-          scrollEnabled={!held && !pumping && !flight}
+          scrollEnabled={!held && !flight}
+          // The sky goes on behind the top row.
+          style={s.scroll}
           contentContainerStyle={s.content}
         >
-          <Text
-            ref={title}
-            accessibilityRole="header"
-            maxFontSizeMultiplier={1.7}
-            style={[s.title, compact && s.titleCompact, { color: c.text }]}
+          {/* Stays through step 3, where it fades into the wallpaper. */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                opacity: home.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, 0],
+                }),
+                // The deck is lower in step 3, and the road stays where it was.
+                transform: [{ translateY: step === 2 ? deck - roadDeck : 0 }],
+              },
+            ]}
           >
-            {STEPS[step].title}
-          </Text>
-          {/* Larger than this, the longest words break on a narrow iPhone. */}
-          <Text maxFontSizeMultiplier={2.3} style={[s.text, { color: c.muted }]}>
-            {STEPS[step].text}
-          </Text>
-          {step === 2 ? (
-            <TutorialWidget
-              content={content}
-              bodyType={car.bodyType}
-              photo={photo}
-              arriving={!!flight}
-              carRef={carTarget}
-              rangeRef={rangeTarget}
-              onLaidOut={takeOff}
-              onPhotoError={() => setBroken(true)}
+            <RoadScene
+              width={width}
+              wheels={below + WHEELS_UP}
+              side={side}
+              mirrored={!!photo && isMirrored(photo.stance)}
+              s={drive.s}
+              v={drive.v}
+              still={reduced !== false}
+              hose={
+                step === 0
+                  ? undefined
+                  : {
+                      pouring: pumping && !fuel.full,
+                      poured,
+                    }
+              }
+              lamps={side || !!parts}
             />
+          </Animated.View>
+          <View style={s.words}>
+            <View pointerEvents="none" style={[s.shade, { opacity: step === 2 ? 0 : lit }]}>
+              <TitleShade height={SHADE} />
+            </View>
+            <Text
+              ref={title}
+              accessibilityRole="header"
+              maxFontSizeMultiplier={1.7}
+              style={[s.title, compact && s.titleCompact]}
+            >
+              {STEPS[step].title}
+            </Text>
+            {/* Larger than this, the longest words break on a narrow iPhone. */}
+            <Text maxFontSizeMultiplier={2.3} style={s.text}>
+              {STEPS[step].text}
+            </Text>
+          </View>
+          {step === 2 ? (
+            <View style={s.widget}>
+              <TutorialWidget
+                content={content}
+                bodyType={car.bodyType}
+                photo={photo}
+                arriving={!!flight}
+                carRef={carTarget}
+                rangeRef={rangeTarget}
+                onLaidOut={takeOff}
+                onPhotoError={() => setBroken(true)}
+              />
+            </View>
           ) : (
-            <>
-              <View style={s.range}>
-                <View
-                  accessible
-                  accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
-                >
-                  <Text style={[s.small, { color: c.muted }]}>Tahmini menzil</Text>
-                  <View ref={range} collapsable={false}>
-                    <Text
-                      maxFontSizeMultiplier={1.5}
-                      style={[
-                        s.number,
-                        compact && s.numberCompact,
-                        { color: fuel.low ? c.amber : c.text },
-                      ]}
-                    >
-                      ~{number(fuel.km)}
-                      <Text style={s.unit}> km</Text>
-                    </Text>
-                  </View>
+            <View style={[s.stage, { paddingTop: headroom, paddingBottom: below }]}>
+              <View
+                accessible
+                accessibilityLabel={'Tahmini menzil yaklaşık ' + number(fuel.km) + ' km'}
+                style={[s.digits, { top: headroom + roof - 0.76 * digits }]}
+              >
+                <View ref={range} collapsable={false} style={s.baseline}>
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      s.number,
+                      {
+                        fontSize: digits,
+                        lineHeight: digits,
+                        letterSpacing: -0.05 * digits,
+                        // Stretched like the main screen's digits, which takes no room by itself.
+                        marginHorizontal: km.length * digits * 0.035,
+                        color: fuel.low ? dark.amber : dark.text,
+                      },
+                    ]}
+                  >
+                    {km}
+                  </Text>
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      s.unit,
+                      {
+                        fontSize: 0.24 * digits,
+                        marginLeft: 0.04 * digits,
+                        // Raised, so that the roof doesn't cover it.
+                        transform: [{ translateY: -0.12 * digits }],
+                        color: fuel.low ? dark.amber : dark.text,
+                      },
+                    ]}
+                  >
+                    km
+                  </Text>
                 </View>
-                <Text
-                  maxFontSizeMultiplier={1.5}
-                  style={[s.level, { color: fuel.full ? c.accent : c.muted }]}
-                >
-                  {fuel.level}
-                </Text>
               </View>
-              <TutorialRoad
+              <RoadCar
                 ref={road}
+                width={width}
                 bodyType={car.bodyType}
                 name={car.name}
                 photo={photo}
-                at={at}
-                km={fuel.km}
+                parts={parts}
+                s={drive.s}
+                v={drive.v}
                 still={reduced !== false}
-                pouring={step === 1 && (pumping || (poured > STATION && !fuel.full))}
-                onDrive={step === 0 ? drive : undefined}
-                onSideways={setHeld}
+                full={fuel.full}
                 onPhotoError={() => setBroken(true)}
               />
+            </View>
+          )}
+        </ScrollView>
+        <View
+          onLayout={(e) => {
+            const tall = e.nativeEvent.layout.height;
+            if (step < 2) setRoadDeck(tall);
+            setDeck(tall);
+          }}
+          style={[s.deck, step < 2 && { backgroundColor: dark.bg }]}
+        >
+          {step < 2 && (
+            <>
               <TankBar
                 litres={fuel.litres}
                 capacity={car.tankLitres}
@@ -331,39 +548,36 @@ function Story({
                 reduced={reduced}
                 onSideways={setHeld}
               />
-              <View style={s.act}>
-                {step === 0 ? (
-                  <Text style={[s.hint, { color: done ? c.accent : c.muted }]}>
-                    {done ? 'İstasyona vardın' : 'Arabayı istasyona sürükle'}
-                  </Text>
-                ) : (
-                  <TutorialPump
-                    full={fuel.full}
-                    level={() => pouredNow.current}
-                    onPour={pour}
-                    onHold={setPumping}
-                    onVoice={pourByVoice}
-                  />
-                )}
+              <View style={s.amounts}>
+                <Text style={s.amount}>{number(fuel.litres, 1) + ' L kaldı'}</Text>
+                <Text style={[s.amount, { color: fuel.full ? dark.accent : dark.muted }]}>
+                  {fuel.level}
+                </Text>
               </View>
             </>
           )}
-        </ScrollView>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !done }}
-          disabled={!done}
-          onPress={next}
-          style={({ pressed }) => [
-            s.button,
-            {
-              backgroundColor: done ? c.accent : c.panel,
-              opacity: pressed || !done ? 0.65 : 1,
-            },
-          ]}
-        >
-          <Text style={[s.strong, { color: done ? c.onAccent : c.muted }]}>{button}</Text>
-        </Pressable>
+          {step < 2 && !done ? (
+            <HoldButton
+              key={step}
+              label={step === 0 ? 'Sürmek için basılı tut' : 'Doldurmak için basılı tut'}
+              progress={step === 0 ? at : (poured - STATION) / (1 - STATION)}
+              onHold={step === 0 ? holdDrive : holdPump}
+              onVoice={step === 0 ? driveByVoice : pourByVoice}
+              accessibilityLabel={step === 0 ? 'Arabayı sür' : 'Depoyu doldur'}
+              accessibilityHint={
+                step === 0 ? 'Yolun dörtte birini sürer' : 'Deponun dörtte birini ekler'
+              }
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={next}
+              style={({ pressed }) => [s.button, { opacity: pressed ? 0.65 : 1 }]}
+            >
+              <Text style={[s.strong, { color: dark.onAccent }]}>{button}</Text>
+            </Pressable>
+          )}
+        </View>
       </SafeAreaView>
       {typeof flight === 'object' && (
         <TutorialFlight
@@ -371,7 +585,6 @@ function Story({
           content={content}
           bodyType={car.bodyType}
           photo={photo}
-          turns={turnedOnRoad(photo?.stance)}
           onDone={() => setFlight(undefined)}
         />
       )}
@@ -379,49 +592,78 @@ function Story({
   );
 }
 
+/** The shade behind the title reaches up over the top row. */
+const SHADE = 240;
+
 const s = StyleSheet.create({
   fill: { flex: 1 },
+  wallpaper: { width: '100%', height: '100%' },
+  veil: { backgroundColor: '#0004' },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 22,
+    zIndex: 1,
   },
   marks: { flexDirection: 'row', gap: 5, minWidth: 88 },
   stepMark: { width: 26, height: 5, borderRadius: 3 },
   mark: {
     borderWidth: 1,
+    borderColor: '#ffffff55',
     borderRadius: 20,
     paddingHorizontal: 11,
     paddingVertical: 3,
     fontSize: 13,
+    color: '#ffffffcc',
   },
-  skip: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'flex-end' },
-  content: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8 },
-  title: { fontSize: 31, fontWeight: '700', letterSpacing: -1 },
+  skip: {
+    minHeight: 44,
+    minWidth: 88,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  faint: { color: '#ffffffcc' },
+  scroll: { overflow: 'visible' },
+  content: { flexGrow: 1 },
+  words: { paddingHorizontal: 22, paddingTop: 4, zIndex: 1 },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: -24 },
+  title: {
+    fontSize: 31,
+    fontWeight: '700',
+    letterSpacing: -1,
+    color: dark.text,
+  },
   titleCompact: { fontSize: 26 },
-  text: { fontSize: 16, lineHeight: 22, marginTop: 6 },
-  // The bar needs the whole width for its percentage, so the certainty stands beside the range.
-  range: {
+  text: { fontSize: 16, lineHeight: 22, marginTop: 6, color: '#ffffffd0' },
+  widget: { flexGrow: 1, paddingHorizontal: 22 },
+  stage: { marginTop: 'auto' },
+  digits: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  baseline: { flexDirection: 'row', alignItems: 'baseline' },
+  number: {
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    transform: [{ scaleX: 1.13 }],
+  },
+  unit: { fontWeight: '600', opacity: 0.85 },
+  deck: { paddingHorizontal: 22, paddingVertical: 8, gap: 8 },
+  amounts: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: 8,
+    paddingHorizontal: 4,
   },
-  small: { fontSize: 13, lineHeight: 18 },
-  number: { fontSize: 60, fontWeight: '600', letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  numberCompact: { fontSize: 44 },
-  unit: { fontSize: 20, fontWeight: '500', letterSpacing: 0 },
-  level: { fontSize: 15, lineHeight: 21, fontWeight: '600', marginBottom: 8 },
-  act: { minHeight: 60, justifyContent: 'center', marginVertical: 8 },
-  hint: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
-  strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
+  amount: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: dark.text },
+  strong: {
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   button: {
     minHeight: 52,
     borderRadius: 26,
-    marginHorizontal: 22,
-    marginVertical: 10,
+    backgroundColor: dark.accent,
     paddingVertical: 12,
     paddingHorizontal: 16,
     alignItems: 'center',
