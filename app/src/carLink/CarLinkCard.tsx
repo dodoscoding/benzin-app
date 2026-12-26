@@ -57,7 +57,7 @@ export function CarLinkCard() {
   const c = useColors();
   const [link, setLink] = useState<BmwLink | null>(null);
   const [login, setLogin] = useState<Login>();
-  const [choice, setChoice] = useState<{ vins: string[]; tokens: bmw.Tokens }>();
+  const [choice, setChoice] = useState<{ vins: string[]; tokens: bmw.Tokens; carId: number }>();
   const [clientId, setClientId] = useState('');
   const [volvoKey, setVolvoKey] = useState('');
   const [volvoToken, setVolvoToken] = useState('');
@@ -88,14 +88,16 @@ export function CarLinkCard() {
       setStatus('');
     });
 
-  const keep = async (id: string, vin: string, tokens: bmw.Tokens) => {
+  const keep = async (id: string, vin: string, tokens: bmw.Tokens, carId: number) => {
     const next = {
       clientId: id,
       refresh: tokens.refresh,
       vin,
       containerId: await bmw.createContainer(tokens.access),
-      carId: fleet().active,
+      carId,
     };
+    // The driver may have switched cars while BMW answered.
+    if (fleet().active !== carId) throw new LinkError('Aktif araç değişti.');
     await saveLink(next);
     setLink(next);
     setLogin(undefined);
@@ -105,13 +107,14 @@ export function CarLinkCard() {
 
   const approved = () =>
     run(async () => {
+      const carId = fleet().active;
       const { clientId: id, deviceCode, proof } = login!;
       const tokens = login!.tokens ?? (await bmw.finishLogin(id, deviceCode, proof));
       setLogin({ ...login!, tokens });
       const vins = await bmw.ownCars(tokens.access);
       if (vins.length === 0) throw new LinkError('Bu hesapta ana kullanıcısı olduğun araç yok.');
-      if (vins.length === 1) return keep(id, vins[0]!, tokens);
-      setChoice({ vins, tokens });
+      if (vins.length === 1) return keep(id, vins[0]!, tokens, carId);
+      setChoice({ vins, tokens, carId });
       setStatus('Hangi araç?');
     });
 
@@ -189,7 +192,7 @@ export function CarLinkCard() {
       ) : choice ? (
         choice.vins.map((vin) =>
           action(vin, 'Şasi …' + vin.slice(-6), () =>
-            run(() => keep(login!.clientId, vin, choice.tokens)),
+            run(() => keep(login!.clientId, vin, choice.tokens, choice.carId)),
           ),
         )
       ) : login ? (

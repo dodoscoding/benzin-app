@@ -42,7 +42,7 @@ const FuelWidget = (props: FuelWidgetProps, environment: WidgetEnvironment) => {
   const blue = dark ? '#3fa4ff' : '#0a63d6';
   const background = containerBackground(dark ? '#12171f' : '#e8edf3', 'widget');
 
-  // A tap opens the app, which reads nothing from the URL: it can only show the main screen.
+  // A tap opens the app on the main screen. The URL names no car, so the app keeps the one it has.
   const tap = widgetURL('com.altanesmer.benzin://');
 
   // No car, nothing was sent yet, or what is stored is from an older version of the app.
