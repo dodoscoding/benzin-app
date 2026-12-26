@@ -18,11 +18,12 @@ import { pressureNumber, showPressure, WHEELS } from '../weather/advice';
 import { TyresPage } from '../weather/TyresPage';
 import { readTyres } from '../weather/tyreStore';
 import { hasAccount } from './accounts';
-import { AccountSection } from './AccountSection';
-import type { Brand } from './brands';
+import { AccountSection, GIVES } from './AccountSection';
+import { linkable, type Brand } from './brands';
 
-type Part = 'gauge' | 'obd' | 'tyres' | 'sensors';
+type Part = 'account' | 'gauge' | 'obd' | 'tyres' | 'sensors';
 const TITLES: Record<Part, Words> = {
+  account: 'Canlı takip',
   gauge: 'Gösterge değeri',
   obd: 'OBD-II adaptörü',
   tyres: 'Lastik basıncı',
@@ -86,8 +87,7 @@ function Gauge({
 
 /**
  * One car's fuel and tyres, the same for every maker: the estimate and typing, which need nothing,
- * and optional devices. No maker lets an app's users in with one tap, and drivers must not have to
- * fetch keys from another site, so an account only shows here once linked on the developer's page.
+ * and what is optional: the maker's account, where owners can link one, and devices.
  */
 export function CarPage({
   carId,
@@ -128,6 +128,12 @@ export function CarPage({
     </ScrollView>
   );
 
+  if (part === 'account' && brand && brand.api !== 'none')
+    return page(
+      <AccountSection api={brand.api} maker={brand.name} carId={carId} any={false} />,
+      t(TITLES.account),
+      title,
+    );
   if (part && history)
     return page(
       part === 'gauge' ? (
@@ -166,12 +172,21 @@ export function CarPage({
   const last = lastRead('obd');
   const { measured } = readTyres(carId);
   const sensors = readSensors(carId);
+  const offered =
+    brand && brand.api !== 'none' && linkable(brand) && !hasAccount(carId) && brand.api;
 
   return page(
     <>
       {brand && <Text style={detail}>{carName}</Text>}
       {brand && brand.api !== 'none' && hasAccount(carId) && (
         <AccountSection api={brand.api} maker={brand.name} carId={carId} any />
+      )}
+      {offered && (
+        <View style={card}>
+          <Text style={heading}>{t('Canlı takip')}</Text>
+          <Text style={[detail, { marginTop: 4, marginBottom: 12 }]}>{t(GIVES[offered])}</Text>
+          {action(t('{maker} hesabını bağla', { maker: title }), () => open('account'))}
+        </View>
       )}
 
       <View style={card}>
@@ -254,7 +269,9 @@ export function CarPage({
       </View>
 
       <Text style={[s.note, { color: c.muted }]}>
-        {t('Üye olman veya ödeme yapman gerekmez. Adaptör ve sensör isteğe bağlıdır.')}
+        {offered
+          ? t('Hesap, adaptör ve sensör isteğe bağlıdır. Hiçbiri olmadan da elle girebilirsin.')
+          : t('Üye olman veya ödeme yapman gerekmez. Adaptör ve sensör isteğe bağlıdır.')}
       </Text>
     </>,
     title,

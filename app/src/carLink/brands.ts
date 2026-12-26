@@ -54,6 +54,12 @@ export const BRANDS: readonly Brand[] = [
 ];
 
 /**
+ * Whether owners can link this maker's account on their car's page. Not Volvo yet: its developer
+ * site turned new accounts away, and the login ends on a page whose address has to be copied.
+ */
+export const linkable = ({ api }: Brand) => api !== 'none' && api !== 'volvo';
+
+/**
  * The brand in the first of these names that has one: the garage picture's before the car's own,
  * which may be a nickname.
  */

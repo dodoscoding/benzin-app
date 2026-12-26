@@ -60,7 +60,7 @@ const HELP: Record<AccountApi, (maker: string) => { page?: string; text: string 
 
 const BOTH = 'Yakıt ve dört lastiğin basıncı, uygulamayı açtığında kendiliğinden gelir.';
 const FUEL = 'Yakıt, uygulamayı açtığında kendiliğinden gelir. Lastik basıncını bu marka vermiyor.';
-const GIVES: Record<AccountApi, Words> = {
+export const GIVES: Record<AccountApi, Words> = {
   bmw: BOTH,
   hyundai: BOTH,
   kia: BOTH,

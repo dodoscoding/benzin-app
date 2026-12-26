@@ -3,9 +3,10 @@
 Ayarlar › Yakıt ve lastik verisi. Garajdaki her aracın kendi satırı ve sayfası vardır. Tahmin ve elle
 giriş için üyelik veya ödeme gerekmez, OBD-II adaptörü ve sibop sensörü isteğe bağlıdır.
 
-Üretici hesapları yalnızca Ayarlar › Geliştirici: tüm markalar altındadır, çünkü her sürücünün başka
-bir siteden kendi anahtarını alması gerekir (liste: `app/src/carLink/brands.ts`). Bağlı bir hesap
-aracın kendi sayfasında da görünür. Okunan değer, aracın onu bildirdiği zamanla bir seviye girişi
+BMW, MINI, Hyundai, Kia ve Škoda'da aracın sayfasında isteğe bağlı bir "Canlı takip" bölümü vardır
+(liste: `app/src/carLink/brands.ts`). Volvo şimdilik yalnızca Ayarlar › Geliştirici: tüm markalar
+altındadır, çünkü geliştirici sitesi yeni hesap açarken hata verdi. Bağlı bir hesap her markada aracın
+kendi sayfasında görünür. Okunan değer, aracın onu bildirdiği zamanla bir seviye girişi
 olarak kaydedilir ve tahmin buna göre düzelir. Gerçek bir araçla henüz denenmedi.
 
 ## BMW ve MINI

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import popular from '../garage/popular.json';
-import { brandOf } from './brands';
+import { BRANDS, brandOf, linkable } from './brands';
 
 it('knows the maker of every listed model', () => {
   for (const { make, model } of popular) expect(brandOf(`${make} ${model}`)).toBeDefined();
@@ -15,4 +15,9 @@ it('goes by the picture first, then the name, and says when neither tells', () =
   expect(brandOf('Ford Focus')?.api).toBe('none');
   expect(brandOf('Toyota Vitz', 'BMW')?.name).toBe('Toyota');
   expect(brandOf('', 'Annemin arabası')).toBeUndefined();
+});
+
+it('offers an account on the car’s page only for makers that owners can link', () => {
+  const names = BRANDS.filter(linkable).map(({ name }) => name);
+  expect(names).toEqual(['MINI', 'BMW', 'Hyundai', 'Kia', 'Škoda']);
 });

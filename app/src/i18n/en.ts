@@ -142,6 +142,9 @@ export const en = {
   'Yakıt ve lastik verisi': 'Fuel and tyre data',
   'Yakıtını ve lastik basıncını görmek için aracını seç.':
     'Choose your car to see its fuel and tyre pressures.',
+  'Canlı takip': 'Live tracking',
+  'Hesap, adaptör ve sensör isteğe bağlıdır. Hiçbiri olmadan da elle girebilirsin.':
+    'The account, adapter and sensors are optional. You can also type the values without them.',
   'Üye olman veya ödeme yapman gerekmez. Adaptör ve sensör isteğe bağlıdır.':
     'You don’t need to sign up or pay. The adapter and the sensors are optional.',
   'Bağlantı başlatılamadı. Client ID’yi ve CarData API iznini kontrol et.':
