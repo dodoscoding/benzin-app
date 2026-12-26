@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Alert, SafeAreaView, type View } from 'react-native';
+import { SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
@@ -34,6 +34,7 @@ const images = {
 
 type OpenEntry =
   | { kind: 'reading' }
+  | { kind: 'level' }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
 /**
@@ -80,7 +81,6 @@ export function CarScreens({
   onBusy?: (busy: boolean) => void;
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
-  /** Without it, as in the previews, "Seviyeyi gir" only says that nothing can be saved. */
   /** The page it opens on. */
   startPage?: 'main' | 'trips';
   onSettings?: () => void;
@@ -214,7 +214,7 @@ export function CarScreens({
           cards={cards}
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
-          onEnterLevel={onEditCar ?? (() => Alert.alert('Örnek verilerde seviye girilemez.'))}
+          onEnterLevel={() => setEntry({ kind: 'level' })}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
           {...buttons}
@@ -229,7 +229,12 @@ export function CarScreens({
       )}
       {entry && (
         <EntrySheet
-          kind={entry.kind}
+          kind={entry.kind === 'level' ? 'fill' : entry.kind}
+          levelFirst={entry.kind === 'level'}
+          // A question at a station is about a fill-up only.
+          saveLevel={
+            answers ? undefined : (level) => !source.addLevelReading({ time: Date.now(), level })
+          }
           history={history.odometerReadings}
           capacity={tankLitres}
           time={answers?.question.stoppedAt}

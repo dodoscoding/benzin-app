@@ -53,6 +53,7 @@ const BAR: Record<Unit, number> = { bar: 1, psi: 0.0689476, kPa: 0.01 };
 const BAR_PER_DEGREE = BAR.psi / 5.6;
 /** A smaller difference is within what a gauge can tell. */
 const TOLERANCE = 0.1;
+const ESTIMATE_TOLERANCE = 0.2;
 
 /**
  * A typed pressure. Cars show bar, psi or kPa, and these can't be confused: no tyre of a car takes
@@ -94,12 +95,19 @@ export const showPressure = (bar: number, unit: Unit) => `${pressureNumber(bar, 
 
 export type WheelState = 'ok' | 'low' | 'high';
 
-/** How each measured wheel compares with the label, or null while one of the two is missing. */
-export function wheelStates({ label, measured }: Tyres): Record<Wheel, WheelState> | null {
-  if (!label || !measured) return null;
+/** What the wheels are compared with. An estimate is only for a difference no version explains. */
+type Target = Axles & { estimated: boolean };
+
+/** How each measured wheel compares with the target, or null while one of the two is missing. */
+export function wheelStates(
+  measured: Measurement | undefined,
+  target: Target | null,
+): Record<Wheel, WheelState> | null {
+  if (!target || !measured) return null;
+  const tolerance = target.estimated ? ESTIMATE_TOLERANCE : TOLERANCE;
   const state = (wheel: Wheel): WheelState => {
-    const off = measured[wheel] - label[axleOf(wheel)];
-    return Math.abs(off) <= TOLERANCE + 1e-9 ? 'ok' : off < 0 ? 'low' : 'high';
+    const off = measured[wheel] - target[axleOf(wheel)];
+    return Math.abs(off) <= tolerance + 1e-9 ? 'ok' : off < 0 ? 'low' : 'high';
   };
   return {
     frontLeft: state('frontLeft'),
@@ -117,34 +125,35 @@ function named(wheels: Wheel[]) {
 }
 
 /**
- * What to do with the tyres today. The label's value holds for cold tyres in any weather, so the
- * temperature never changes the target, only what the tyres are likely to have lost since.
+ * What to do with the tyres today, compared with the recommended pressures.
  */
 export function tyreAdvice(
-  tyres: Tyres,
+  measured: Measurement | undefined,
+  target: Target | null,
   temperature: number | null,
   now: number,
 ): { title: string; alert: boolean; notes: string[] } {
-  const { label, measured } = tyres;
   if (!measured)
     return {
       title: 'Henüz ölçüm yok',
       alert: false,
       notes: ['Lastikler soğukken ölç, dört tekerin değerini gir.'],
     };
-  const states = wheelStates(tyres);
+  const states = wheelStates(measured, target);
+  const seems = target?.estimated ? ' görünüyor' : '';
   const notes: string[] = [];
   let title = 'Ölçümün kayıtlı';
   let alert = false;
-  if (!states) notes.push('Uygun olup olmadığını görmek için önerilen basıncı gir.');
+  if (!states) notes.push('Uygun olup olmadığını görmek için etiketteki basıncı gir.');
   else {
     const low = WHEELS.filter((wheel) => states[wheel] === 'low');
     const high = WHEELS.filter((wheel) => states[wheel] === 'high');
     alert = low.length + high.length > 0;
-    if (low.length) title = `${named(low)} havası eksik`;
-    else if (high.length) title = `${named(high)} havası fazla`;
-    else title = 'Lastik basınçların uygun';
-    if (low.length) notes.push('Önerilen basınca kadar hava bas.');
+    if (low.length) title = `${named(low)} havası eksik${seems}`;
+    else if (high.length) title = `${named(high)} havası fazla${seems}`;
+    else title = `Lastik basınçların uygun${seems}`;
+    if (alert && target?.estimated) notes.push('Hava basmadan veya indirmeden önce etikete bak.');
+    else if (low.length) notes.push('Önerilen basınca kadar hava bas.');
     if (low.length && high.length) notes.push(`${named(high)} havası fazla.`);
     if (high.length) notes.push('Fazla havayı lastik soğukken indir.');
   }
@@ -152,9 +161,8 @@ export function tyreAdvice(
     measured.temperature !== null && temperature !== null ? temperature - measured.temperature : 0;
   const change = cooled * BAR_PER_DEGREE;
   if (Math.abs(change) >= TOLERANCE) {
-    const unit = label?.unit ?? measured.unit;
     notes.push(
-      `Ölçümden beri hava ${Math.round(Math.abs(cooled))}° ${change < 0 ? 'soğudu' : 'ısındı'}, basınç yaklaşık ${showPressure(Math.abs(change), unit)} ${change < 0 ? 'düşmüş' : 'artmış'} olabilir. Yeniden ölç.`,
+      `Ölçümden beri hava ${Math.round(Math.abs(cooled))}° ${change < 0 ? 'soğudu' : 'ısındı'}, basınç yaklaşık ${showPressure(Math.abs(change), measured.unit)} ${change < 0 ? 'düşmüş' : 'artmış'} olabilir. Yeniden ölç.`,
     );
   }
   const days = Math.floor((now - measured.time) / 86_400_000);

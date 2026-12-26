@@ -64,8 +64,6 @@ export function CarForm({
   const [chosen, setChosen] = useState(finish);
   const [fields, setFields] = useState(() => carFields(readHistory()?.car));
   const [level, setLevel] = useState<number | null>(null);
-  /** A finger is setting the fuel level, so the page must not scroll. */
-  const [dragging, setDragging] = useState(false);
   const [owner] = useState(() => fleet().active);
   const [error, setError] = useState('');
   useEffect(() => () => onTyped?.(false), [onTyped]);
@@ -183,7 +181,6 @@ export function CarForm({
       <StatusBar style="auto" />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
-          scrollEnabled={!dragging}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.page}
         >
@@ -282,7 +279,8 @@ export function CarForm({
           </Text>
           <LevelGauge
             level={level}
-            onSideways={setDragging}
+            tankLitres={typedCar(fields).tankLitres || undefined}
+            ground={c.bg}
             onChange={(chosen) => {
               onTyped?.(true);
               setLevel(chosen);

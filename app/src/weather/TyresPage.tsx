@@ -17,6 +17,7 @@ import { Group } from '../screens/rows';
 import { date } from '../screens/trips';
 import { currentPlace } from '../tracking/tracker';
 import {
+  axleOf,
   pressureNumber,
   readPressures,
   showPressure,
@@ -29,8 +30,10 @@ import {
   type Wheel,
 } from './advice';
 import { forecast, type Forecast } from './forecast';
+import { recommend } from './recommend';
 import { TopCar } from './TopCar';
 import { readTyres, saveTyres } from './tyreStore';
+import { usualFor } from './usualFor';
 
 /** For when the phone's position can't be read now: the last point of any trip. */
 const lastPlace = () =>
@@ -73,6 +76,7 @@ export function TyresPage({ carId }: { carId: number }) {
     color: savedFinish(carId)?.color ?? NO_COLOUR,
     bodyType: bodyTypeOf(carId),
   }));
+  const [usual] = useState(() => usualFor(carId));
 
   const show = useCallback(
     () =>
@@ -143,8 +147,9 @@ export function TyresPage({ carId }: { carId: number }) {
     setEditing(what);
   };
 
-  const states = wheelStates(tyres);
-  const advice = tyreAdvice(tyres, weather?.temperature ?? null, now);
+  const recommended = recommend(tyres, usual, weather, now);
+  const states = wheelStates(measured, recommended);
+  const advice = tyreAdvice(measured, recommended, weather?.temperature ?? null, now);
   const tips = weather ? weatherAdvice(weather.days) : [];
   const measuring = editing === 'measured';
 
@@ -173,6 +178,11 @@ export function TyresPage({ carId }: { carId: number }) {
   const wheel = (key: Wheel, i: number): ReactNode => {
     const right = key.endsWith('Right');
     const state = states?.[key];
+    const target = recommended && (
+      <Text style={[s.small, { color: c.muted }]}>
+        Öneri {pressureNumber(recommended[axleOf(key)], recommended.unit)}
+      </Text>
+    );
     if (measuring)
       return (
         <View key={key} style={s.wheel}>
@@ -190,7 +200,7 @@ export function TyresPage({ carId }: { carId: number }) {
             maxFontSizeMultiplier={1.3}
             style={[s.wheelInput, input]}
           />
-          <Text style={[s.small, { color: c.muted, textAlign: 'center' }]}>{WHEEL_NAMES[key]}</Text>
+          <View style={{ alignItems: 'center' }}>{target}</View>
         </View>
       );
     return (
@@ -200,7 +210,7 @@ export function TyresPage({ carId }: { carId: number }) {
         accessibilityHint="Ölçtüğün basınçları girersin"
         disabled={busy}
         onPress={() => open('measured')}
-        accessibilityLabel={`${WHEEL_NAMES[key]}: ${measured ? showPressure(measured[key], measured.unit) : 'ölçülmedi'}${state === 'low' ? ', eksik' : state === 'high' ? ', fazla' : ''}`}
+        accessibilityLabel={`${WHEEL_NAMES[key]}: ${measured ? showPressure(measured[key], measured.unit) : 'ölçülmedi'}${state === 'low' ? ', eksik' : state === 'high' ? ', fazla' : ''}${recommended ? `, öneri ${showPressure(recommended[axleOf(key)], recommended.unit)}` : ''}`}
         style={[s.wheel, { alignItems: right ? 'flex-start' : 'flex-end' }]}
       >
         <Text
@@ -218,6 +228,7 @@ export function TyresPage({ carId }: { carId: number }) {
             {state === 'ok' ? 'Uygun' : state === 'low' ? 'Eksik' : 'Fazla'}
           </Text>
         )}
+        {target}
       </Pressable>
     );
   };
@@ -261,8 +272,14 @@ export function TyresPage({ carId }: { carId: number }) {
       </View>
 
       <Group
-        title="Önerilen basınç"
-        note="Sürücü kapısının içindeki veya depo kapağındaki etikette yazar. Her model ve lastik ölçüsünde farklıdır."
+        title={recommended?.estimated ? 'Önerilen basınç · tahmini' : 'Önerilen basınç'}
+        note={
+          !recommended
+            ? 'Bu araç için güvenli bir tahmin yok. Doğrusu sürücü kapısının içindeki veya depo kapağındaki etikette yazar.'
+            : recommended.estimated
+              ? 'Bu tür araçlarda yaygın olan değerdir, senin aracınınki farklı olabilir. Kapının içindeki veya depo kapağındaki etiket farklıysa etikete uy ve buraya gir.'
+              : 'Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.'
+        }
       >
         {editing === 'label' ? (
           <View style={s.form}>
@@ -298,22 +315,29 @@ export function TyresPage({ carId }: { carId: number }) {
             onPress={() => open('label')}
             style={({ pressed }) => [s.label, { opacity: pressed ? 0.55 : 1 }]}
           >
-            {label ? (
-              (['front', 'rear'] as const).map((axle) => (
-                <View key={axle} style={{ flex: 1 }}>
-                  <Text style={[s.small, { color: c.muted }]}>{axle === 'front' ? 'Ön' : 'Arka'}</Text>
-                  <Text style={[s.value, { color: c.text }]}>
-                    {pressureNumber(label[axle], label.unit)}
-                    <Text style={s.unit}> {label.unit}</Text>
-                  </Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              {recommended && (
+                <View style={s.two}>
+                  {(['front', 'rear'] as const).map((axle) => (
+                    <View key={axle} style={{ flex: 1 }}>
+                      <Text style={[s.small, { color: c.muted }]}>
+                        {axle === 'front' ? 'Ön' : 'Arka'}
+                      </Text>
+                      <Text style={[s.value, { color: c.text }]}>
+                        {pressureNumber(recommended[axle], recommended.unit)}
+                        <Text style={s.unit}> {recommended.unit}</Text>
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))
-            ) : (
-              <Text style={[s.text, { color: c.text, flex: 1 }]}>Etiketteki değerleri gir</Text>
-            )}
-            <Text style={[s.text, { color: c.accent, fontWeight: '600' }]}>
-              {label ? 'Değiştir' : 'Gir'}
-            </Text>
+              )}
+              {recommended?.because && (
+                <Text style={[s.small, { color: c.muted }]}>{recommended.because}</Text>
+              )}
+              <Text style={[s.text, { color: c.accent, fontWeight: '600' }]}>
+                {label ? 'Etiket değerini değiştir' : 'Etiketteki değeri gir'}
+              </Text>
+            </View>
           </Pressable>
         )}
       </Group>

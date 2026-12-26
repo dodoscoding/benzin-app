@@ -29,14 +29,17 @@ import {
 import { DueDates } from '../due/DueDates';
 import { askingToDelete, selected } from '../haptics';
 import { bridge, onRouteChanged } from '../tracking/routeSource';
-import { pressureNumber, wheelStates } from '../weather/advice';
+import { wheelStates } from '../weather/advice';
+import { recommend } from '../weather/recommend';
 import { TyresPage } from '../weather/TyresPage';
 import { readTyres } from '../weather/tyreStore';
+import { usualFor } from '../weather/usualFor';
 import { CarPhoto } from './CarPhoto';
 import { useColors } from './colors';
 import { askToRemoveCar } from './removeCarDialog';
 import { Back, Group, Row, s } from './rows';
 import { clock, date, number } from './trips';
+import { useLocalDay } from './useLocalDay';
 
 /** The page of one car, or of its tyres. */
 export type OpenCar = { id: number; tyres?: boolean };
@@ -60,6 +63,7 @@ export function FleetScreen({
   onCar: (car?: OpenCar) => void;
 }) {
   const c = useColors();
+  const now = useLocalDay();
   const [, refresh] = useReducer((v: number) => v + 1, 0);
   const [recognition, showRecognition] = useState(false);
   useEffect(() => {
@@ -197,15 +201,13 @@ export function FleetScreen({
     const { id, name } = opened;
     const paired = routes.filter((r) => r.carId === id);
     const tyres = readTyres(id);
-    const states = wheelStates(tyres);
+    const states = wheelStates(tyres.measured, recommend(tyres, usualFor(id), undefined, now));
     const state = stateOf(id);
     const tyreText = states
       ? Object.values(states).every((v) => v === 'ok')
         ? 'Uygun'
         : 'Kontrol et'
-      : tyres.label
-        ? `${pressureNumber(tyres.label.front, tyres.label.unit)} / ${pressureNumber(tyres.label.rear, tyres.label.unit)}`
-        : undefined;
+      : undefined;
     const pairable = route && !paired.some((r) => r.uid === route.uid);
     return page(
       'car' + id,

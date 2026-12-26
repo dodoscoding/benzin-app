@@ -18,6 +18,7 @@ const MILD: Day = { min: 10, max: 20, rain: 0, snow: 0, gusts: 20 };
 
 describe('tyres', () => {
   const label = { front: 2.3, rear: 2.1, unit: 'bar' as const };
+  const target = { ...label, estimated: false };
   const measured: Measurement = {
     frontLeft: 2.3,
     frontRight: 2.4,
@@ -47,42 +48,50 @@ describe('tyres', () => {
   });
 
   it('asks for the car’s own value before judging', () => {
-    expect(wheelStates({ measured })).toBeNull();
-    const advice = tyreAdvice({ measured }, 20, NOW);
+    expect(wheelStates(measured, null)).toBeNull();
+    const advice = tyreAdvice(measured, null, 20, NOW);
     expect(advice.alert).toBe(false);
-    expect(advice.notes[0]).toMatch(/önerilen basıncı gir/);
+    expect(advice.notes[0]).toMatch(/etiketteki basıncı gir/);
   });
 
   it('compares each wheel with its axle’s label', () => {
-    expect(wheelStates({ label, measured })).toEqual({
+    expect(wheelStates(measured, target)).toEqual({
       frontLeft: 'ok',
       frontRight: 'ok',
       rearLeft: 'low',
       rearRight: 'ok',
     });
-    expect(tyreAdvice({ label, measured }, 22, NOW)).toMatchObject({
+    expect(tyreAdvice(measured, target, 22, NOW)).toMatchObject({
       title: 'Sol arka lastiğin havası eksik',
       alert: true,
     });
   });
 
+  it('is less strict with an estimate, and sends to the label first', () => {
+    const estimate = { front: 2.3, rear: 2.0, estimated: true };
+    expect(tyreAdvice(measured, estimate, 22, NOW)).toMatchObject({ alert: false });
+    const flat = tyreAdvice({ ...measured, rearLeft: 1.7 }, estimate, 22, NOW);
+    expect(flat.title).toBe('Sol arka lastiğin havası eksik görünüyor');
+    expect(flat.notes[0]).toMatch(/etikete bak/);
+  });
+
   it('names several wheels, also when some have too much', () => {
     const uneven = { ...measured, frontLeft: 1.9, frontRight: 2.9 };
-    const { title, notes } = tyreAdvice({ label, measured: uneven }, 22, NOW);
+    const { title, notes } = tyreAdvice(uneven, target, 22, NOW);
     expect(title).toBe('Sol ön ve sol arka lastiğin havası eksik');
     expect(notes).toContain('Sağ ön lastiğin havası fazla.');
   });
 
   it('keeps the target and estimates the loss when it has cooled', () => {
     const fine = { ...measured, rearLeft: 2.1 };
-    const { title, notes } = tyreAdvice({ label, measured: fine }, 8, NOW);
+    const { title, notes } = tyreAdvice(fine, target, 8, NOW);
     expect(title).toMatch(/uygun/);
     expect(notes.at(-1)).toMatch(/14° soğudu, basınç yaklaşık 0,2 bar düşmüş/);
   });
 
   it('asks again after a month', () => {
     const old = { ...measured, temperature: null, time: NOW - 31 * DAY };
-    expect(tyreAdvice({ label, measured: old }, 5, NOW).notes.at(-1)).toMatch(/31 gün/);
+    expect(tyreAdvice(old, target, 5, NOW).notes.at(-1)).toMatch(/31 gün/);
   });
 
   it('gives both wheels the value of a measurement saved per axle', () => {
