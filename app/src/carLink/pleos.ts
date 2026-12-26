@@ -1,5 +1,5 @@
 /**
- * Hyundai and Kia in Europe, with the client ID and secret that an owner creates for their own car
+ * Hyundai, Kia and Genesis in Europe, with the client ID and secret that an owner creates for their own car
  * in Pleos Playground, "My Vehicle Data API". Documented at document.pleos.ai.
  */
 import { t } from '../i18n';
@@ -9,7 +9,7 @@ import { json, LinkError, type CarData, type CarFuel, type CarTyres } from './ht
 const API = 'https://api.pleos.ai/v1/';
 const REFUSED = 'Client ID ve Client Secret kabul edilmedi. Süresi dolduysa Pleos’ta yenile.';
 
-export type PleosBrand = 'hyundai' | 'kia';
+export type PleosBrand = 'hyundai' | 'kia' | 'genesis';
 export type PleosKeys = { brand: PleosBrand; clientId: string; secret: string };
 export type PleosCar = { vin: string; name: string };
 

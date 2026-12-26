@@ -163,8 +163,25 @@ export const en = {
     'The VIN must be 17 characters long. You can find it on the registration certificate.',
   'Anahtarlar telefondan silindi. Üreticinin sitesinden de kaldırabilirsin.':
     'Keys removed from this phone. You can also revoke them on the manufacturer’s website.',
-  'Volvo sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.':
-    'Complete sign-in on the Volvo page. The last page will fail to load. This is expected. Copy the full address from the address bar and paste it here.',
+  '{maker} sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.':
+    'Complete sign-in on the {maker} page. The last page will fail to load. This is expected. Copy the full address from the address bar and paste it here.',
+  'Ford bunu AB’de oturanlara veriyor. Ücretsiz bir geliştirici hesabı aç, FordConnect Query için kişisel kullanımı ve bütün veri türlerini seç, Redirect URL olarak {address} yaz. Anahtarlar yaklaşık iki saat sonra çalışır.':
+    'Ford gives this to residents of the EU. Open a free developer account, choose personal use and all data categories for FordConnect Query, and enter {address} as the Redirect URL. The keys work after about two hours.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Genesis’i seç, Genesis hesabınla gir ve verilen anahtarları buraya yaz.':
+    'Join Pleos Playground, choose Genesis under Workspace › My Vehicle Data API, sign in with your Genesis account and enter the keys here.',
+  '{maker} hesabınla gir ve “device-based” türünde bir erişim oluştur. Aracını ve bütün veri türlerini seç, sertifikayı yapıştır, verilen Client ID’yi buraya yaz.':
+    'Sign in with your {maker} account and create a “device-based” credential. Select your car and all data categories, paste the certificate, and enter the Client ID here.',
+  'Sertifikayı kopyala': 'Copy the certificate',
+  'Sertifikanın süresi doldu. Hesabı yeniden bağla.':
+    'The certificate has expired. Connect the account again.',
+  'Bağlantı başlatılamadı. Client ID’yi ve yapıştırdığın sertifikayı kontrol et.':
+    'Could not start connecting. Check the Client ID and the certificate that you pasted.',
+  'Araç bilgisi alınamadı. data.jlr.com’da aracı ve bütün veri türlerini seç.':
+    'Could not get the car’s data. Select the car and all data categories at data.jlr.com.',
+  'Ford girişi tamamlanamadı. Anahtarlar yeniyse iki saat bekleyip yeniden dene.':
+    'The Ford sign-in did not finish. If the keys are new, wait two hours and try again.',
+  'Ford bağlantısı geçersiz. Ford yılda bir yeniden giriş ister. Hesabı yeniden bağla.':
+    'The Ford connection is no longer valid. Ford asks for a new sign-in once a year. Connect the account again.',
   'Adres (https://localhost/…)': 'Address (https://localhost/…)',
   Bağla: 'Link',
   'API anahtarı': 'API key',

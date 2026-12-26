@@ -1,7 +1,8 @@
 import { type Text } from '../i18n';
 
 /** Which makers offer a car's data, to show only the account fields that the garage can use. */
-export type Api = 'bmw' | 'hyundai' | 'kia' | 'skoda' | 'volvo' | 'none';
+export type Api =
+  'bmw' | 'ford' | 'genesis' | 'hyundai' | 'jlr' | 'kia' | 'skoda' | 'volvo' | 'none';
 export type Brand = { name: string; words: RegExp; api: Api; note?: Text };
 
 const NONE = 'Bu marka için uygulamada henüz API yok. OBD-II adaptörünü deneyebilirsin.';
@@ -17,8 +18,12 @@ export const BRANDS: readonly Brand[] = [
   // Before BMW, because MINIs are listed as "MINI BMW" too.
   { name: 'MINI', words: /^(bmw )?mini\b(?!\s*van)|\bmini (cooper|countryman|one)\b/i, api: 'bmw' },
   { name: 'BMW', words: /\bbmw\b/i, api: 'bmw' },
+  { name: 'Ford', words: /\bford\b/i, api: 'ford' },
+  { name: 'Genesis', words: /\bgenesis\b/i, api: 'genesis' },
   { name: 'Hyundai', words: /\bhyundai\b/i, api: 'hyundai' },
+  { name: 'Jaguar', words: /\bjaguar\b/i, api: 'jlr' },
   { name: 'Kia', words: /\bkia\b/i, api: 'kia' },
+  { name: 'Land Rover', words: /\b(land rover|range rover)\b/i, api: 'jlr' },
   { name: 'Škoda', words: /(^|\s)[sš]koda\b/i, api: 'skoda' },
   { name: 'Volvo', words: /\bvolvo\b/i, api: 'volvo' },
   without(
@@ -32,10 +37,8 @@ export const BRANDS: readonly Brand[] = [
   without('Citroën', /\bcitro[eë]n\b/i),
   without('Daihatsu', /\bdaihatsu\b/i),
   without('Fiat', /\bfiat\b/i),
-  without('Ford', /\bford\b/i),
   without('Honda', /\bhonda\b/i),
   without('Jeep', /\bjeep\b/i),
-  without('Land Rover', /\b(land rover|range rover)\b/i),
   without('Lexus', /\blexus\b/i),
   without('Mazda', /\bmazda\b/i),
   without('Mitsubishi', /\bmitsubishi\b/i),

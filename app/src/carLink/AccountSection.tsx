@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fleet } from '../db/fleet';
 import { locale, t, type Text as Words } from '../i18n';
 import { lastRead } from '../liveFuel/store';
@@ -7,8 +7,11 @@ import { useColors } from '../screens/colors';
 import { forgetAccount, readAccount, readAccountData, saveAccount, type Account } from './accounts';
 import * as bmw from './bmw';
 import type { Api } from './brands';
-import { LinkError } from './http';
-import { pleosCars } from './pleos';
+import { finishFordLogin, FORD_REDIRECT, fordCar, fordLoginUrl, type FordTokens } from './ford';
+import { LinkError, loginCode } from './http';
+import { finishJlr, startJlr, type JlrTokens } from './jlr';
+import { jlrKey } from './jlrKey';
+import { pleosCars, type PleosBrand } from './pleos';
 import { newProof, randomText, type Proof } from './proof';
 import { saveCarData } from './read';
 import { skodaData } from './skoda';
@@ -16,7 +19,6 @@ import {
   finishVolvoLogin,
   VOLVO_REDIRECT,
   volvoCars,
-  volvoCode,
   volvoLoginUrl,
   type VolvoTokens,
 } from './volvo';
@@ -31,10 +33,30 @@ const HELP: Record<AccountApi, (maker: string) => { page?: string; text: string 
       { maker },
     ),
   }),
+  ford: () => ({
+    page: 'https://developer.ford.com',
+    text: t(
+      'Ford bunu AB’de oturanlara veriyor. Ücretsiz bir geliştirici hesabı aç, FordConnect Query için kişisel kullanımı ve bütün veri türlerini seç, Redirect URL olarak {address} yaz. Anahtarlar yaklaşık iki saat sonra çalışır.',
+      { address: FORD_REDIRECT },
+    ),
+  }),
+  genesis: () => ({
+    page: 'https://pleos.ai',
+    text: t(
+      'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Genesis’i seç, Genesis hesabınla gir ve verilen anahtarları buraya yaz.',
+    ),
+  }),
   hyundai: () => ({
     page: 'https://pleos.ai',
     text: t(
       'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Hyundai’yi seç, Bluelink hesabınla gir ve verilen anahtarları buraya yaz.',
+    ),
+  }),
+  jlr: (maker) => ({
+    page: 'https://data.jlr.com',
+    text: t(
+      '{maker} hesabınla gir ve “device-based” türünde bir erişim oluştur. Aracını ve bütün veri türlerini seç, sertifikayı yapıştır, verilen Client ID’yi buraya yaz.',
+      { maker },
     ),
   }),
   kia: () => ({
@@ -62,15 +84,19 @@ const BOTH = 'Yakıt ve dört lastiğin basıncı, uygulamayı açtığında ken
 const FUEL = 'Yakıt, uygulamayı açtığında kendiliğinden gelir. Lastik basıncını bu marka vermiyor.';
 export const GIVES: Record<AccountApi, Words> = {
   bmw: BOTH,
+  ford: BOTH,
+  genesis: BOTH,
   hyundai: BOTH,
+  jlr: BOTH,
   kia: BOTH,
   skoda: FUEL,
   volvo: FUEL,
 };
 
 /** The makers take a code only once, so once there are tokens a later step goes on from them. */
-type Login = { proof: Proof; state: string; tokens?: VolvoTokens };
-type BmwLogin = { clientId: string; proof: Proof; tokens?: bmw.Tokens } & Awaited<
+type Login = { proof: Proof; state: string; tokens?: VolvoTokens | FordTokens };
+/** A code that the owner approves on the maker's page. */
+type CodeLogin = { clientId: string; proof: Proof; tokens?: bmw.Tokens | JlrTokens } & Awaited<
   ReturnType<typeof bmw.startLogin>
 >;
 type Found = { id: string; name: string; account: Account };
@@ -102,7 +128,7 @@ export function AccountSection({
   const [address, setAddress] = useState('');
   const [login, setLogin] = useState<Login>();
   const [found, setFound] = useState<Found[]>();
-  const [bmwLogin, setBmwLogin] = useState<BmwLogin>();
+  const [codeLogin, setCodeLogin] = useState<CodeLogin>();
   const [help, showHelp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, say] = useState('');
@@ -125,7 +151,7 @@ export function AccountSection({
 
   const keys = { apiKey: apiKey.trim(), clientId: clientId.trim(), secret: secret.trim() };
   const checkKeys = () => {
-    if (!keys.clientId || !keys.secret || (api === 'volvo' && !keys.apiKey))
+    if (!keys.clientId || (api !== 'jlr' && !keys.secret) || (api === 'volvo' && !keys.apiKey))
       throw new LinkError(t('Bütün alanları doldur.'));
   };
 
@@ -135,7 +161,7 @@ export function AccountSection({
     setAccount(linked);
     setFound(undefined);
     setLogin(undefined);
-    setBmwLogin(undefined);
+    setCodeLogin(undefined);
     for (const clear of [setApiKey, setClientId, setSecret, setVin, setAddress]) clear('');
     say(t('Hesap bağlandı.'));
     if (fleet().active === carId) say(saveCarData(await readAccountData(carId), carId));
@@ -151,7 +177,7 @@ export function AccountSection({
   const startBmw = async () => {
     if (!bmw.isClientId(keys.clientId)) throw new LinkError(t('Client ID biçimini kontrol et.'));
     const proof = await newProof();
-    setBmwLogin({
+    setCodeLogin({
       clientId: keys.clientId,
       proof,
       ...(await bmw.startLogin(keys.clientId, proof)),
@@ -160,9 +186,9 @@ export function AccountSection({
   };
 
   const finishBmw = async () => {
-    const { clientId: id, deviceCode, proof } = bmwLogin!;
-    const tokens = bmwLogin!.tokens ?? (await bmw.finishLogin(id, deviceCode, proof));
-    setBmwLogin({ ...bmwLogin!, tokens });
+    const { clientId: id, deviceCode, proof } = codeLogin!;
+    const tokens = codeLogin!.tokens ?? (await bmw.finishLogin(id, deviceCode, proof));
+    setCodeLogin({ ...codeLogin!, tokens });
     const vins = await bmw.ownCars(tokens.access);
     if (vins.length === 0) throw new LinkError(t('Bu hesapta ana kullanıcısı olduğun araç yok.'));
     const containerId = await bmw.createContainer(tokens.access);
@@ -175,7 +201,38 @@ export function AccountSection({
     );
   };
 
-  const linkPleos = (brand: 'hyundai' | 'kia') => async () => {
+  const shareCertificate = async () => {
+    const { certificate } = await jlrKey();
+    say('');
+    await Share.share({ message: certificate });
+  };
+
+  const beginJlr = async () => {
+    checkKeys();
+    const proof = await newProof();
+    setCodeLogin({
+      clientId: keys.clientId,
+      proof,
+      ...(await startJlr(keys.clientId, proof)),
+    });
+    say('');
+  };
+
+  const endJlr = async () => {
+    const { clientId: id, deviceCode, proof } = codeLogin!;
+    const tokens =
+      (codeLogin!.tokens as JlrTokens | undefined) ?? (await finishJlr(id, deviceCode, proof));
+    setCodeLogin({ ...codeLogin!, tokens });
+    await choose(
+      tokens.vins.map((number) => ({
+        id: number,
+        name: chassis(number),
+        account: { api: 'jlr', clientId: id, refresh: tokens.refresh, vin: number },
+      })),
+    );
+  };
+
+  const linkPleos = (brand: PleosBrand) => async () => {
     checkKeys();
     const mine = { brand, clientId: keys.clientId, secret: keys.secret };
     const cars = await pleosCars(mine);
@@ -210,7 +267,7 @@ export function AccountSection({
     // Volvo takes the code only once, so a later step that failed goes on from the tokens.
     const tokens =
       login!.tokens ??
-      (await finishVolvoLogin(keys, volvoCode(address, login!.state), login!.proof));
+      (await finishVolvoLogin(keys, loginCode(address, login!.state), login!.proof));
     setLogin({ ...login!, tokens });
     const vins = await volvoCars(keys.apiKey, tokens.access);
     await choose(
@@ -222,8 +279,33 @@ export function AccountSection({
     );
   };
 
+  const startFord = async () => {
+    checkKeys();
+    const next = { proof: await newProof(), state: randomText().slice(0, 16) };
+    setLogin(next);
+    await Linking.openURL(fordLoginUrl(keys.clientId, next.state));
+    say('');
+  };
+
+  const finishFord = async () => {
+    const tokens = login!.tokens ?? (await finishFordLogin(keys, loginCode(address, login!.state)));
+    setLogin({ ...login!, tokens });
+    const cars = await fordCar(tokens.access);
+    const { clientId: id, secret: own } = keys;
+    await choose(
+      cars.map(({ vin, name }) => ({
+        id: vin,
+        name: `${name} ${chassis(vin)}`.trim(),
+        account: { api: 'ford', clientId: id, secret: own, refresh: tokens.refresh, vin },
+      })),
+    );
+  };
+
   const link = {
     bmw: startBmw,
+    ford: startFord,
+    genesis: linkPleos('genesis'),
+    jlr: beginJlr,
     hyundai: linkPleos('hyundai'),
     kia: linkPleos('kia'),
     skoda: linkSkoda,
@@ -307,15 +389,15 @@ export function AccountSection({
     );
   else if (found)
     content = found.map((car) => action(car.id, car.name, () => run(() => keep(car.account))));
-  else if (bmwLogin)
+  else if (codeLogin)
     content = (
       <>
         <Text style={text}>
-          {t('Açılan sayfada bu kodu onayla: {code}', { code: bmwLogin.code })}
+          {t('Açılan sayfada bu kodu onayla: {code}', { code: codeLogin.code })}
         </Text>
-        {action('open', t('Onay sayfasını aç'), () => void Linking.openURL(bmwLogin.url))}
-        {action('approved', t('Onayladım'), () => run(finishBmw))}
-        {action('cancel', t('Vazgeç'), () => setBmwLogin(undefined))}
+        {action('open', t('Onay sayfasını aç'), () => void Linking.openURL(codeLogin.url))}
+        {action('approved', t('Onayladım'), () => run(api === 'jlr' ? endJlr : finishBmw))}
+        {action('cancel', t('Vazgeç'), () => setCodeLogin(undefined))}
       </>
     );
   else if (login)
@@ -323,11 +405,12 @@ export function AccountSection({
       <>
         <Text style={text}>
           {t(
-            'Volvo sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.',
+            '{maker} sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.',
+            { maker },
           )}
         </Text>
         {field(t('Adres (https://localhost/…)'), address, setAddress)}
-        {action('finish', t('Bağla'), () => run(finishVolvo))}
+        {action('finish', t('Bağla'), () => run(api === 'ford' ? finishFord : finishVolvo))}
         {action('cancel', t('Vazgeç'), () => setLogin(undefined))}
       </>
     );
@@ -335,11 +418,16 @@ export function AccountSection({
     content = (
       <>
         <Text style={[text, { marginBottom: 6 }]}>{t(GIVES[api])}</Text>
+        {api === 'jlr' &&
+          action('certificate', t('Sertifikayı kopyala'), () => run(shareCertificate))}
         {(api === 'volvo' || api === 'skoda') &&
           field(api === 'volvo' ? t('VCC API anahtarı') : t('API anahtarı'), apiKey, setApiKey)}
         {api === 'skoda' && field(t('Şasi numarası (VIN)'), vin, setVin)}
         {api !== 'skoda' && field(`${maker} Client ID`, clientId, setClientId)}
-        {api !== 'skoda' && api !== 'bmw' && field(`${maker} Client Secret`, secret, setSecret)}
+        {api !== 'skoda' &&
+          api !== 'bmw' &&
+          api !== 'jlr' &&
+          field(`${maker} Client Secret`, secret, setSecret)}
         {action('link', t('{maker} hesabını bağla', { maker }), () => run(link))}
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
           {action('help', t('Bu bilgiler nasıl alınır?'), () => showHelp(!help))}

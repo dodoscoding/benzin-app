@@ -14,7 +14,10 @@ import { garageBrands } from './garageBrands';
 
 const NEEDS: Record<Api, Words> = {
   bmw: 'Client ID',
+  ford: 'Client ID',
+  genesis: 'Client ID',
   hyundai: 'Client ID',
+  jlr: 'Client ID',
   kia: 'Client ID',
   skoda: 'API anahtarı',
   volvo: 'API anahtarı',

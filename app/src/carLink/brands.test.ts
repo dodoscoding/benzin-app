@@ -12,12 +12,23 @@ it('goes by the picture first, then the name, and says when neither tells', () =
   expect(brandOf('', 'Kırmızı Mini Cooper')?.name).toBe('MINI');
   expect(brandOf('Kia Sportage')?.api).toBe('kia');
   expect(brandOf('', 'Volvo XC60')?.api).toBe('volvo');
-  expect(brandOf('Ford Focus')?.api).toBe('none');
+  expect(brandOf('Mazda Demio')?.api).toBe('none');
+  expect(brandOf('Range Rover Evoque')?.api).toBe('jlr');
   expect(brandOf('Toyota Vitz', 'BMW')?.name).toBe('Toyota');
   expect(brandOf('', 'Annemin arabası')).toBeUndefined();
 });
 
 it('offers an account on the car’s page only for makers that owners can link', () => {
   const names = BRANDS.filter(linkable).map(({ name }) => name);
-  expect(names).toEqual(['MINI', 'BMW', 'Hyundai', 'Kia', 'Škoda']);
+  expect(names).toEqual([
+    'MINI',
+    'BMW',
+    'Ford',
+    'Genesis',
+    'Hyundai',
+    'Jaguar',
+    'Kia',
+    'Land Rover',
+    'Škoda',
+  ]);
 });

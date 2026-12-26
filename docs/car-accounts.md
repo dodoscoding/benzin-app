@@ -3,8 +3,8 @@
 Ayarlar › Yakıt ve lastik verisi. Garajdaki her aracın kendi satırı ve sayfası vardır. Tahmin ve elle
 giriş için üyelik veya ödeme gerekmez, OBD-II adaptörü ve sibop sensörü isteğe bağlıdır.
 
-BMW, MINI, Hyundai, Kia ve Škoda'da aracın sayfasında isteğe bağlı bir "Canlı takip" bölümü vardır
-(liste: `app/src/carLink/brands.ts`). Volvo şimdilik yalnızca Ayarlar › Geliştirici: tüm markalar
+BMW, MINI, Ford, Land Rover, Jaguar, Hyundai, Kia, Genesis ve Škoda'da aracın sayfasında isteğe bağlı
+bir "Canlı takip" bölümü vardır (liste: `app/src/carLink/brands.ts`). Volvo şimdilik yalnızca Ayarlar › Geliştirici: tüm markalar
 altındadır, çünkü geliştirici sitesi yeni hesap açarken hata verdi. Bağlı bir hesap her markada aracın
 kendi sayfasında görünür. Okunan değer, aracın onu bildirdiği zamanla bir seviye girişi
 olarak kaydedilir ve tahmin buna göre düzelir. Gerçek bir araçla henüz denenmedi.
@@ -19,10 +19,34 @@ olarak kaydedilir ve tahmin buna göre düzelir. Gerçek bir araçla henüz dene
 
 Client ID ve yenileme anahtarı yalnızca iOS Anahtar Zinciri'nde durur. "Tüm verileri sil" bunları da siler.
 
-## Hyundai ve Kia (yalnızca Avrupa)
+## Ford
+
+Ford'un AB sözleşmesi geliştiricinin AB'de oturmasını istiyor (developer.ford.com).
+
+1. developer.ford.com'da hesap aç, FordConnect Query için uygulama oluştur. Kişisel kullanımı ve bütün
+   veri türlerini seç, Redirect URL olarak `https://localhost/fuellog` yaz.
+2. Yaklaşık iki saat sonra Client ID ve Client Secret'ı uygulamaya yaz, Ford sayfasında gir. Sonunda
+   açılmayan sayfanın adresini uygulamaya yapıştır.
+
+Yakıt yüzdesi ve dört tekerin basıncı gelir. Ford yılda bir yeniden giriş ister. Giriş adımları Ford'un
+belgesinde yok, github.com/marq24/ha-fordconnect-query projesinden alındı.
+
+## Land Rover ve Jaguar
+
+1. Uygulamada "Sertifikayı kopyala"ya dokun. Özel anahtar telefondan çıkmaz.
+2. data.jlr.com'da InControl hesabınla gir, "device-based" türünde bir erişim oluştur, aracı ve bütün
+   veri türlerini seç, sertifikayı yapıştır.
+3. Verilen Client ID'yi uygulamaya yaz, açılan sayfada kodu onayla, "Onayladım"a dokun.
+
+Yakıt yüzdesi ve dört tekerin basıncı gelir. Sertifika bir yıl geçerlidir, sonra hesap yeniden bağlanır.
+JLR hesap başına bir erişime izin verir. Belgesi: developer.jlr.com. Belgede olmayan ayrıntılar
+github.com/willbeeching/ha-jlr-incontrol projesindeki ölçümlerden alındı. Bu proje AB dışında, Kanada ve
+Avustralya'da da çalıştığını yazıyor.
+
+## Hyundai, Kia ve Genesis (yalnızca Avrupa)
 
 1. Pleos Playground'a (pleos.ai) üye ol, Workspace › My Vehicle Data API altında markanı seç.
-2. Bluelink veya Kia Connect hesabınla gir. Aracın ana kullanıcısı olman gerekir.
+2. Bluelink, Kia Connect veya Genesis hesabınla gir. Aracın ana kullanıcısı olman gerekir.
 3. Verilen Client ID ve Client Secret'ı uygulamaya yaz. Yakıt yüzdesi ve dört tekerin basıncı gelir.
 
 ## Škoda

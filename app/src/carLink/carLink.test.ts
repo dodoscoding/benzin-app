@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bmw from './bmw';
+import { fordCar, fordData, fordLoginUrl, finishFordLogin } from './ford';
+import { loginCode } from './http';
 import { levelFrom } from './reading';
 import { pleosCars, pleosData } from './pleos';
 import { skodaData } from './skoda';
-import { finishVolvoLogin, volvoCars, volvoCode, volvoData, volvoLoginUrl } from './volvo';
+import { finishVolvoLogin, volvoCars, volvoData, volvoLoginUrl } from './volvo';
 
 const AT = '2026-12-20T10:00:00Z';
 const proof = { verifier: 'verifier', challenge: 'challenge' };
@@ -110,9 +112,9 @@ describe('Volvo', () => {
     const url = volvoLoginUrl('id', 'mine', proof);
     expect(url).toContain('state=mine');
     expect(url).not.toContain('verifier');
-    expect(volvoCode(' https://localhost/fuellog?state=mine&code=a%2Fb ', 'mine')).toBe('a/b');
-    expect(() => volvoCode('https://localhost/fuellog?state=other&code=a', 'mine')).toThrow();
-    expect(() => volvoCode('https://localhost/fuellog', 'mine')).toThrow();
+    expect(loginCode(' https://localhost/fuellog?state=mine&code=a%2Fb ', 'mine')).toBe('a/b');
+    expect(() => loginCode('https://localhost/fuellog?state=other&code=a', 'mine')).toThrow();
+    expect(() => loginCode('https://localhost/fuellog', 'mine')).toThrow();
   });
 
   it('signs in and reads the litres of a car', async () => {
@@ -128,6 +130,53 @@ describe('Volvo', () => {
       fuel: { litres: 40, time: Date.parse(AT) },
       tyres: null,
     });
+  });
+});
+
+describe('Ford', () => {
+  const tyre = (vehicleWheel: string, value: number, updateTime?: string) => ({
+    vehicleWheel,
+    value,
+    updateTime,
+  });
+  const four = [
+    tyre('FRONT_LEFT', 253, AT),
+    tyre('FRONT_RIGHT', 255, '2026-12-20T09:00:00Z'),
+    tyre('REAR_LEFT', 250, AT),
+    tyre('REAR_RIGHT', 248, AT),
+  ];
+
+  it('signs in and lists the car', async () => {
+    expect(fordLoginUrl('id', 'mine')).toContain('state=mine');
+    const send = server({ access_token: 'a', refresh_token: 'r' }, { vin: 'F', modelName: 'Puma' });
+    const keys = { clientId: 'id', secret: 's' };
+    expect(await finishFordLogin(keys, 'c')).toEqual({ access: 'a', refresh: 'r' });
+    expect(send.mock.calls[0]![1]!.body).toContain('client_secret=s');
+    expect(await fordCar('a')).toEqual([{ vin: 'F', name: 'Puma' }]);
+  });
+
+  it('reads the level and the tyres, each with its own time', async () => {
+    server({ metrics: { fuelLevel: { value: 62, updateTime: AT }, tirePressure: four } });
+    expect(await fordData('a')).toEqual({
+      fuel: { level: 0.62, time: Date.parse(AT) },
+      tyres: {
+        time: Date.parse('2026-12-20T09:00:00Z'),
+        pressures: { frontLeft: 2.53, frontRight: 2.55, rearLeft: 2.5, rearRight: 2.48 },
+      },
+    });
+  });
+
+  it('shows no tyres without all four or without a time, and says when nothing is there', async () => {
+    const fuelLevel = { value: 62, updateTime: AT };
+    for (const tirePressure of [
+      four.slice(1),
+      four.map((t) => ({ ...t, updateTime: undefined })),
+    ]) {
+      server({ metrics: { fuelLevel, tirePressure } });
+      expect((await fordData('a')).tyres).toBeNull();
+    }
+    server({ metrics: {} });
+    await expect(fordData('a')).rejects.toThrow(/bildirmiyor/);
   });
 });
 

@@ -23,6 +23,12 @@ vi.mock('./volvo', () => ({ refreshVolvo, volvoData }));
 const bmw = { refresh: vi.fn(), carData: vi.fn() };
 vi.mock('./bmw', () => bmw);
 
+vi.mock('expo-crypto', () => ({}));
+vi.mock('../../modules/car-keys', () => ({}));
+const jlr = { refreshJlr: vi.fn(), jlrData: vi.fn() };
+vi.mock('./jlr', () => jlr);
+const JLR_KEY = 'carLink.jlrKey';
+
 const { forgetAccount, forgetAccounts, readAccount, readAccountData, saveAccount } =
   await import('./accounts');
 const volvo = {
@@ -82,4 +88,15 @@ it('keeps a MINI and a BMW apart, each with its own account', async () => {
   expect(bmw.carData).toHaveBeenCalledWith('a', 'M', 'k');
   expect(await readAccount(1)).toMatchObject({ maker: 'MINI', refresh: 'm2' });
   expect(await readAccount(2)).toMatchObject({ maker: 'BMW', refresh: 'b1' });
+});
+
+it('keeps the key of Jaguar Land Rover until the last of its cars goes', async () => {
+  const own = { api: 'jlr', clientId: 'c', refresh: 'r' } as const;
+  chain.set(JLR_KEY, 'key');
+  await saveAccount(1, { ...own, maker: 'Jaguar', vin: 'J' });
+  await saveAccount(2, { ...own, maker: 'Land Rover', vin: 'L' });
+  await forgetAccount(1);
+  expect(chain.has(JLR_KEY)).toBe(true);
+  await forgetAccount(2);
+  expect(chain.size).toBe(0);
 });

@@ -4,7 +4,10 @@ import storage from 'expo-sqlite/kv-store';
 import { fleet } from '../db/fleet';
 import { t } from '../i18n';
 import * as bmw from './bmw';
+import { fordData, refreshFord, type FordKeys } from './ford';
 import { LinkError, type CarData } from './http';
+import { jlrData, refreshJlr } from './jlr';
+import { forgetJlrKey } from './jlrKey';
 import { pleosData, type PleosKeys } from './pleos';
 import { skodaData } from './skoda';
 import { refreshVolvo, volvoData, type VolvoKeys } from './volvo';
@@ -13,6 +16,8 @@ import { refreshVolvo, volvoData, type VolvoKeys } from './volvo';
 export type Account = { maker?: string } & (
   | { api: 'bmw'; vin: string; clientId: string; refresh: string; containerId: string }
   | ({ api: 'pleos'; vin: string } & PleosKeys)
+  | ({ api: 'ford'; vin: string; refresh: string } & FordKeys)
+  | { api: 'jlr'; vin: string; clientId: string; refresh: string }
   | { api: 'skoda'; vin: string; apiKey: string }
   | ({ api: 'volvo'; vin: string; refresh: string } & VolvoKeys)
 );
@@ -54,10 +59,15 @@ export async function forgetAccount(carId: number): Promise<void> {
   era++;
   await SecureStore.deleteItemAsync(key(carId));
   setLinked(linked().filter((id) => id !== carId));
+  // Two cars may share it.
+  const others = await Promise.all(linked().map(readAccount));
+  if (!others.some((account) => account?.api === 'jlr')) await forgetJlrKey();
 }
 
 export async function forgetAccounts(): Promise<void> {
   for (const carId of linked()) await forgetAccount(carId);
+  // Also when it was made but no account came of it.
+  await forgetJlrKey();
   await SecureStore.deleteItemAsync(OLD_BMW);
 }
 
@@ -76,6 +86,16 @@ async function ask(carId: number): Promise<CarData> {
     stillLinked();
     await saveAccount(carId, { ...account, refresh: tokens.refresh });
     data = await bmw.carData(tokens.access, account.vin, account.containerId);
+  } else if (account.api === 'ford') {
+    const tokens = await refreshFord(account, account.refresh);
+    stillLinked();
+    await saveAccount(carId, { ...account, refresh: tokens.refresh });
+    data = await fordData(tokens.access);
+  } else if (account.api === 'jlr') {
+    const tokens = await refreshJlr(account.clientId, account.refresh);
+    stillLinked();
+    await saveAccount(carId, { ...account, refresh: tokens.refresh });
+    data = await jlrData(tokens.access, account.vin);
   } else {
     const tokens = await refreshVolvo(account, account.refresh);
     stillLinked();

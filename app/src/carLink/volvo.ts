@@ -3,7 +3,7 @@
  * developer.volvocars.com. It gives the fuel in litres. For the tyres it only has warnings.
  */
 import { t } from '../i18n';
-import { carFuel, json, LinkError, type CarData } from './http';
+import { carFuel, form, json, LinkError, type CarData } from './http';
 import type { Proof } from './proof';
 
 const OAUTH = 'https://auth.volvocars.com/realms/volvocars/protocol/openid-connect/';
@@ -14,11 +14,6 @@ export const VOLVO_REDIRECT = 'https://localhost/fuellog';
 
 export type VolvoKeys = { apiKey: string; clientId: string; secret: string };
 export type VolvoTokens = { access: string; refresh: string };
-
-const form = (fields: Record<string, string>) =>
-  Object.entries(fields)
-    .map(([key, value]) => key + '=' + encodeURIComponent(value))
-    .join('&');
 
 export const volvoLoginUrl = (clientId: string, state: string, proof: Proof) =>
   OAUTH +
@@ -32,20 +27,6 @@ export const volvoLoginUrl = (clientId: string, state: string, proof: Proof) =>
     code_challenge: proof.challenge,
     code_challenge_method: 'S256',
   });
-
-/** The code in the address that the sign-in ended on, only if it belongs to this sign-in. */
-export function volvoCode(address: string, state: string): string {
-  const value = (name: string) => {
-    const found = new RegExp('[?&]' + name + '=([^&#]+)').exec(address.trim());
-    return found ? decodeURIComponent(found[1]!) : undefined;
-  };
-  const code = value('code');
-  if (!code || value('state') !== state)
-    throw new LinkError(
-      t('Adres eksik veya bu girişe ait değil. Adres çubuğunun tamamını yapıştır.'),
-    );
-  return code;
-}
 
 async function token(
   { clientId, secret }: VolvoKeys,
