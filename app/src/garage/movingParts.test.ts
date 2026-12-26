@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { movingParts, partsOfWheels } from './movingParts';
 
 const bundled = readdirSync(new URL('./references', import.meta.url)).map((file) =>
-  file.replace('.json', ''),
+  file.replace('.png', ''),
 );
 
 describe('the moving parts of the bundled photos', () => {

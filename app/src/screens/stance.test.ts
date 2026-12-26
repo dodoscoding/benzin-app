@@ -6,8 +6,10 @@ import { isMirrored, stanceFrom, usualStance } from './stance';
 
 describe('Stance', () => {
   const photos = catalog.filter((car) => car.png === 'bundle:' + car.id);
-  it('finds the wheels in the bundled photos, near the usual place', () => {
-    const found = photos.map((car) => [car.id, readStance(bundledPhoto(car.id))] as const);
+  it('finds the wheels in the bundled photos, near the usual place', async () => {
+    const found = await Promise.all(
+      photos.map(async (car) => [car.id, readStance(await bundledPhoto(car.id))] as const),
+    );
     const missed = found.filter(([, stance]) => !stance).map(([id]) => id);
     expect(missed.length).toBeLessThanOrEqual(2);
     for (const [, stance] of found) {

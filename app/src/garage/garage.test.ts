@@ -2,7 +2,8 @@ import { searchModels } from './models';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fromByteArray, toByteArray } from 'base64-js';
 import { encode, decode } from 'fast-png';
-import { catalog, red, readFinish, loadBase, paint, search } from './garage';
+import { catalog, red, readFinish, paint, search } from './garage';
+import { loadBase } from './loadBase';
 
 afterEach(() => {
   vi.unstubAllGlobals();

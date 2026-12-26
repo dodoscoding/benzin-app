@@ -3,9 +3,11 @@ import { decode, encode } from 'fast-png';
 import { beforeEach, expect, it, vi } from 'vitest';
 import storage from 'expo-sqlite/kv-store';
 import { usualStance } from '../screens/stance';
-import { loadBase, paint, readStance } from './garage';
+import { paint, readStance } from './garage';
+import { loadBase } from './loadBase';
 import { cacheKey, deleteGarage, renderedPhotoKey } from './garageStore';
 import * as detection from './findWheels';
+import * as painting from './paintPhoto';
 import { addWheels, loadPhoto, mainPhoto, preparePhoto, preparingPhoto } from './mainPhoto';
 
 const stored = new Map<string, string>();
@@ -25,9 +27,9 @@ beforeEach(() => {
   stored.clear();
 });
 
-it('leaves a missing photo until the opening ends, then shows the chosen paint and wheels', () => {
-  expect(mainPhoto(silver, 'unreadable', { opening: true })).toBeUndefined();
-  expect(mainPhoto(silver, source, { opening: false })).toEqual({
+it('leaves a missing photo until the opening ends, then shows the chosen paint and wheels', async () => {
+  expect(await mainPhoto(silver, 'unreadable', { opening: true })).toBeUndefined();
+  expect(await mainPhoto(silver, source, { opening: false })).toEqual({
     uri: 'data:image/png;base64,' + paint(source, silver.color),
     stance: readStance(source),
   });
@@ -42,7 +44,7 @@ const options = {
 
 it('restores the rendered car and wheels offline even if the source was never saved', async () => {
   const remote = { id: 'bmw-3-series-e90-2008', color: silver.color };
-  const ready = mainPhoto(remote, source, { opening: false });
+  const ready = await mainPhoto(remote, source, { opening: false });
   vi.resetModules();
   const nextLaunch = await import('./mainPhoto');
   const fetcher = vi.fn().mockRejectedValue(Error('Offline'));
@@ -56,7 +58,7 @@ it('restores the rendered car and wheels offline even if the source was never sa
 });
 
 it('falls back to the source if a damaged wheel position would break the road scene', async () => {
-  mainPhoto(silver, source, { opening: false });
+  await mainPhoto(silver, source, { opening: false });
   for (const [key, value] of stored) {
     stored.set(key, JSON.stringify({ ...JSON.parse(value), stance: {} }));
   }
@@ -64,7 +66,7 @@ it('falls back to the source if a damaged wheel position would break the road sc
 });
 
 it('never substitutes the previous car or colour, including on retry and after deletion', async () => {
-  mainPhoto(silver, source, { opening: false });
+  await mainPhoto(silver, source, { opening: false });
   expect(await loadPhoto(silver.id, { ...options, savedColor: '#225297' })).toHaveProperty('png');
   expect(await loadPhoto('honda-fit-2019', options)).toHaveProperty('png');
   expect(await loadPhoto(silver.id, { ...options, retry: true })).toHaveProperty('png');
@@ -85,6 +87,20 @@ it('paints a photo once for everyone who asks for it at the same time', async ()
   expect(preparingPhoto(silver)).toBeUndefined();
 });
 
+it('is still shared while it is being painted', async () => {
+  let finish!: (painted: Awaited<ReturnType<typeof painting.paintPhoto>>) => void;
+  const paintPhoto = vi
+    .spyOn(painting, 'paintPhoto')
+    .mockReturnValue(new Promise((done) => (finish = done)));
+  const first = preparePhoto(silver, '');
+  await vi.waitFor(() => expect(paintPhoto).toHaveBeenCalled());
+  expect(preparingPhoto(silver)).toBe(first);
+  finish({ png: 'painted', stance: usualStance });
+  expect(await first).toMatchObject({ uri: 'data:image/png;base64,painted' });
+  expect(preparingPhoto(silver)).toBeUndefined();
+  paintPhoto.mockRestore();
+});
+
 /** A car that moving.json doesn't have, shown with the vitz's picture. */
 const unknown = { id: 'bmw-3-series-e90-2008', color: silver.color };
 
@@ -94,36 +110,36 @@ const turning = { opening: false, wheels: true };
 it('saves the wheels it finds in a photo that moving.json does not have', async () => {
   const wheels = detection.findWheels(decode(toByteArray(source)), readStance(source)!);
   expect(wheels).toBeDefined();
-  expect(mainPhoto(unknown, source, turning)).toHaveProperty('wheels', wheels);
+  expect(await mainPhoto(unknown, source, turning)).toHaveProperty('wheels', wheels);
   expect(await loadPhoto(unknown.id, options)).toHaveProperty('wheels', wheels);
-  expect(mainPhoto(silver, source, turning)).not.toHaveProperty('wheels');
+  expect(await mainPhoto(silver, source, turning)).not.toHaveProperty('wheels');
 });
 
-it('does not look for wheels unless they are asked for', () => {
+it('does not look for wheels unless they are asked for', async () => {
   const find = vi.spyOn(detection, 'findWheels');
-  expect(mainPhoto(unknown, source, { opening: false })).not.toHaveProperty('wheels');
+  expect(await mainPhoto(unknown, source, { opening: false })).not.toHaveProperty('wheels');
   expect(find).not.toHaveBeenCalled();
   find.mockRestore();
 });
 
-it('saves that there are none when they cannot be found', () => {
+it('saves that there are none when they cannot be found', async () => {
   const empty = fromByteArray(
     encode({ data: new Uint8Array(600 * 400 * 4), width: 600, height: 400 }),
   );
-  expect(mainPhoto(unknown, empty, turning)).toHaveProperty('wheels', null);
+  expect(await mainPhoto(unknown, empty, turning)).toHaveProperty('wheels', null);
 });
 
-it('still shows the photo when looking for its wheels fails', () => {
+it('still shows the photo when looking for its wheels fails', async () => {
   const find = vi.spyOn(detection, 'findWheels').mockImplementation(() => {
     throw Error('Broken');
   });
-  expect(mainPhoto(unknown, source, turning)).toMatchObject({ wheels: null });
+  expect(await mainPhoto(unknown, source, turning)).toMatchObject({ wheels: null });
   find.mockRestore();
 });
 
-it('takes a picture that is already painted instead of painting it again', () => {
+it('takes a picture that is already painted instead of painting it again', async () => {
   const uri = 'data:image/png;base64,iVBORw0KGgoREADY';
-  expect(mainPhoto(unknown, source, { ...turning, uri })).toMatchObject({
+  expect(await mainPhoto(unknown, source, { ...turning, uri })).toMatchObject({
     uri,
     stance: readStance(source),
     wheels: expect.any(Array),
@@ -221,7 +237,7 @@ it('does not tell of work for a complete saved photo or a failed load', async ()
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Error('Offline')));
   await expect(preparePhoto(unknown, '', { onWork })).rejects.toThrow('Offline');
   vi.unstubAllGlobals();
-  mainPhoto(silver, source, { opening: false });
+  await mainPhoto(silver, source, { opening: false });
   await preparePhoto(silver, '', { onWork });
   expect(onWork).not.toHaveBeenCalled();
 });

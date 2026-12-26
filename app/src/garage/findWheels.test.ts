@@ -9,15 +9,15 @@ import { movingParts } from './movingParts';
 import { bundledPhoto } from './references';
 
 const bundled = readdirSync(new URL('./references', import.meta.url)).map((file) =>
-  file.replace('.json', ''),
+  file.replace('.png', ''),
 );
 
 describe('the wheels found in a photo', () => {
-  it('are those measured for the bundled photos, or none', () => {
+  it('are those measured for the bundled photos, or none', async () => {
     let close = 0;
     const off: string[] = [];
     for (const id of bundled) {
-      const source = bundledPhoto(id);
+      const source = await bundledPhoto(id);
       const pixels = decode(toByteArray(source));
       const stance = readStance(source) ?? usualStance;
       const found = findWheels(pixels, stance);
