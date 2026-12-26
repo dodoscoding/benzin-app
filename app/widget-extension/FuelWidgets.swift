@@ -294,6 +294,8 @@ struct LockFuelView: View {
   private func arc(_ length: Double) -> some Shape {
     Circle().trim(from:0,to:length).rotation(.degrees(135))
   }
+  /// The range, or what to do when there is none.
+  private var range: String { entry.noCar ? "Aracını ekle" : entry.range }
   @ViewBuilder private var circular: some View {
     if let level = entry.fraction {
       let line = StrokeStyle(lineWidth:6,lineCap:.round)
@@ -332,7 +334,7 @@ struct LockFuelView: View {
         }.lineLimit(1).minimumScaleFactor(0.75)
         if !entry.showsName { ProgressView(value:level).progressViewStyle(.linear).widgetAccentable() }
       } else {
-        Text(entry.noCar ? "Aracını ekle" : entry.range).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+        Text(range).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
       }
       if !entry.line.isEmpty { Text(entry.line).font(.caption).lineLimit(1).minimumScaleFactor(0.8) }
     }.frame(maxWidth:.infinity,alignment:.leading)
@@ -340,7 +342,10 @@ struct LockFuelView: View {
   var body: some View {
     Group {
       if family == .accessoryCircular { circular }
-      else { rectangular }
+      else if family == .accessoryInline {
+        // iOS sets the font and colour of this line.
+        Label(entry.fraction == nil ? range : entry.percent + " · " + entry.range,systemImage:symbol)
+      } else { rectangular }
     }.privacySensitive()
   }
 }
@@ -353,12 +358,14 @@ struct WidgetContent: View {
     guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(".fuel") else { return nil }
     return URL(string:String(id.dropLast(5)) + "://" + (entry.vehicle.map { "car/" + $0 } ?? ""))
   }
+  private var accessory: Bool {
+    family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
+  }
   @ViewBuilder private var texts: some View {
-    if family == .accessoryCircular || family == .accessoryRectangular { LockFuelView(entry:entry) }
+    if accessory { LockFuelView(entry:entry) }
     else { FuelView(entry:entry,small:family == .systemSmall,dark:scheme == .dark) }
   }
   var body: some View {
-    let accessory = family == .accessoryCircular || family == .accessoryRectangular
     let dark = scheme == .dark
     Group {
       if entry.label.isEmpty { texts }
@@ -375,7 +382,7 @@ struct CarWidget: Widget {
     AppIntentConfiguration(kind:"FuelWidget", intent:PickVehicle.self, provider:Provider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 
@@ -384,7 +391,7 @@ struct SecondWidget: Widget {
     AppIntentConfiguration(kind:"SecondFuelWidget",intent:PickVehicle.self,provider:Provider(fallbackIndex:1)) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("İkinci aracım").description("İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 struct ActiveProvider: TimelineProvider {
@@ -404,7 +411,7 @@ struct ActiveWidget: Widget {
     StaticConfiguration(kind:"ActiveFuelWidget",provider:ActiveProvider()) { entry in
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aktif araç").description("Uygulamada açık olan aracı takip eder.")
-      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+      .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
   }
 }
 struct DriveActivity: Widget {
