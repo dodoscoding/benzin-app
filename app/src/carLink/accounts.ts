@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /** Makers' accounts other than BMW's: one for each car, in the Keychain. */
 import * as SecureStore from 'expo-secure-store';
 import storage from 'expo-sqlite/kv-store';
@@ -49,10 +50,10 @@ export async function forgetAccounts(): Promise<void> {
 async function ask(carId: number): Promise<CarData> {
   const started = era;
   const stillLinked = () => {
-    if (started !== era) throw new LinkError('Bağlantı kaldırıldı.');
+    if (started !== era) throw new LinkError(t('Bağlantı kaldırıldı.'));
   };
   const account = await readAccount(carId);
-  if (!account) throw new LinkError('Bu araca bağlı hesap yok.');
+  if (!account) throw new LinkError(t('Bu araca bağlı hesap yok.'));
   let data: CarData;
   if (account.api === 'pleos') data = await pleosData(account, account.vin);
   else if (account.api === 'smartcar') data = await smartcarData(account, account);
@@ -65,7 +66,7 @@ async function ask(carId: number): Promise<CarData> {
   }
   stillLinked();
   // The driver may have switched cars while the maker answered.
-  if (fleet().active !== carId) throw new LinkError('Aktif araç değişti.');
+  if (fleet().active !== carId) throw new LinkError(t('Aktif araç değişti.'));
   return data;
 }
 

@@ -1,3 +1,4 @@
+import { percentText, t } from '../i18n';
 /** Reads the car's fuel when the app opens, from what the driver has already set up. */
 import { readBmwCar, saveCarData } from '../carLink/read';
 import { readAccount, readAccountData } from '../carLink/accounts';
@@ -29,10 +30,10 @@ async function fromAdapter() {
     const level = await readAdapter(adapter.id);
     // Switched off, or the car changed, while the adapter answered.
     if (rememberedAdapter()?.id !== adapter.id || fleet().active !== adapter.carId) return;
-    if (levelReadings.add({ time: Date.now(), level })) done(false, 'Kaydedilemedi.');
-    else done(true, `%${Math.round(level * 100)} kaydedildi.`);
+    if (levelReadings.add({ time: Date.now(), level })) done(false, t('Kaydedilemedi.'));
+    else done(true, t('{percent} kaydedildi.', { percent: percentText(Math.round(level * 100)) }));
   } catch {
-    if (rememberedAdapter()?.id === adapter.id) done(false, 'Adaptöre veya araca ulaşılamadı.');
+    if (rememberedAdapter()?.id === adapter.id) done(false, t('Adaptöre veya araca ulaşılamadı.'));
   }
 }
 
@@ -41,12 +42,12 @@ async function fromMaker(source: 'bmw' | 'account', carId: number, read: () => P
   const done = (ok: boolean, text: string) =>
     saveLastRead(source, { time: Date.now(), carId, ok, text });
   // Noted before asking, so that a failing link doesn't use up the day's requests.
-  done(false, 'Okunuyor…');
+  done(false, t('Okunuyor…'));
   try {
     const data = await read();
     if (fleet().active === carId) done(true, saveCarData(data, carId));
   } catch (error) {
-    done(false, error instanceof LinkError ? error.message : 'Bağlantı kurulamadı.');
+    done(false, error instanceof LinkError ? error.message : t('Bağlantı kurulamadı.'));
   }
 }
 

@@ -1,0 +1,23 @@
+{
+  "NSLocationWhenInUseUsageDescription": "FueLLog, yolculuk mesafesini ölçmek için konumunuzu kullanır.",
+  "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog, yolculukları uygulama kapalıyken de algılamak için konumunuzu kullanır. Konum kayıtlarınız telefonunuzda kalır.",
+  "NSBluetoothAlwaysUsageDescription": "FueLLog, depo seviyesini okumak için OBD adaptörüne Bluetooth ile bağlanır.",
+  "NSMotionUsageDescription": "FueLLog, yolculuğun başladığını ve bittiğini anlamak için hareket verisini kullanır.",
+  "ios": {
+    "Localizable.strings": {
+      "Araç": "Araç",
+      "Araç #%@": "Araç #%@",
+      "Araç seç": "Araç seç",
+      "Benzin araç kartını göster": "Benzin araç kartını göster",
+      "Benzin araç kartını kapat": "Benzin araç kartını kapat",
+      "Yalnızca USB ses veya CarPlay bağlıysa": "Yalnızca USB ses veya CarPlay bağlıysa",
+      "Garajdan kayıtlı bir araç seç.": "Garajdan kayıtlı bir araç seç.",
+      "Aracım": "Aracım",
+      "Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.": "Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.",
+      "İkinci aracım": "İkinci aracım",
+      "İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.": "İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.",
+      "Aktif araç": "Aktif araç",
+      "Uygulamada açık olan aracı takip eder.": "Uygulamada açık olan aracı takip eder."
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Volvo's Connected Vehicle API, with the application that an owner creates on
  * developer.volvocars.com. It gives the fuel in litres. For the tyres it only has warnings.
@@ -40,7 +41,9 @@ export function volvoCode(address: string, state: string): string {
   };
   const code = value('code');
   if (!code || value('state') !== state)
-    throw new LinkError('Adres eksik veya bu girişe ait değil. Adres çubuğunun tamamını yapıştır.');
+    throw new LinkError(
+      t('Adres eksik veya bu girişe ait değil. Adres çubuğunun tamamını yapıştır.'),
+    );
   return code;
 }
 
@@ -73,7 +76,7 @@ export const finishVolvoLogin = (keys: VolvoKeys, code: string, proof: Proof) =>
       redirect_uri: VOLVO_REDIRECT,
       code_verifier: proof.verifier,
     },
-    'Volvo girişi tamamlanamadı. Client ID ve Client Secret’ı kontrol edip yeniden dene.',
+    t('Volvo girişi tamamlanamadı. Client ID ve Client Secret’ı kontrol edip yeniden dene.'),
   );
 
 /** Volvo gives a new refresh token every time, so the one returned has to be saved. */
@@ -81,7 +84,7 @@ export const refreshVolvo = (keys: VolvoKeys, refresh: string) =>
   token(
     keys,
     { grant_type: 'refresh_token', refresh_token: refresh },
-    'Volvo bağlantısı geçersiz. Hesabı yeniden bağla.',
+    t('Volvo bağlantısı geçersiz. Hesabı yeniden bağla.'),
   );
 
 const get = async (path: string, apiKey: string, access: string) => {
@@ -92,7 +95,7 @@ const get = async (path: string, apiKey: string, access: string) => {
       Accept: 'application/json',
     },
   });
-  return (await json(response, 'Volvo yanıt vermedi. VCC API anahtarını kontrol et.')).data;
+  return (await json(response, t('Volvo yanıt vermedi. VCC API anahtarını kontrol et.'))).data;
 };
 
 export async function volvoCars(apiKey: string, access: string): Promise<string[]> {

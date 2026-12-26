@@ -6,7 +6,8 @@ import { bridge } from '../tracking/routeSource';
 import FuelWidget from './FuelWidget';
 import { copyCarImages, deleteCarImages, type CarImages } from './pictures';
 import { currentWarning, keepWarning } from './warning';
-import { NO_CAR, widgetTimeline } from './widgetContent';
+import { currentLanguage, onLanguageChanged, t } from '../i18n';
+import { widgetTimeline } from './widgetContent';
 
 const copied = new Map<BodyType, CarImages>();
 
@@ -25,7 +26,7 @@ const report = (error: unknown) => console.error('Widget not updated', error);
  */
 function askForCar(): void {
   last = undefined;
-  FuelWidget.updateTimeline([{ date: new Date(), props: NO_CAR }]);
+  FuelWidget.updateTimeline([{ date: new Date(), props: { label: t('Aracını eklemek için aç') } }]);
   askedForCar = true;
   keepWarning(undefined);
 }
@@ -64,6 +65,7 @@ function update(): void | Promise<void> {
       ...history,
       trips: history.trips.filter((trip) => trip.id !== null),
       warning,
+      language: currentLanguage(),
     });
     // A clock that was moved back doesn't count as too soon.
     const soon = last && now >= last.at && now - last.at < TRIP_UPDATE_MS;
@@ -104,5 +106,9 @@ export function startWidgetUpdates() {
   if (bridge) return; // widget-extension has the widgets, see driveTest.ts
   subscribe(update);
   onLocationProblemChanged(update);
+  onLanguageChanged(() => {
+    askedForCar = false; // asks again, in the new language
+    void update();
+  });
   return update();
 }

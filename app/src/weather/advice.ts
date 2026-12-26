@@ -1,4 +1,8 @@
-/** Car tips from the coming days' weather. Temperatures in °C, rain in mm, snow in cm, wind in km/h. */
+import {
+  decimalSign,
+  t,
+  type Text,
+} from '../i18n'; /** Car tips from the coming days' weather. Temperatures in °C, rain in mm, snow in cm, wind in km/h. */
 export type Day = { min: number; max: number; rain: number; snow: number; gusts: number };
 
 export type Unit = 'bar' | 'psi' | 'kPa';
@@ -6,7 +10,7 @@ export type Unit = 'bar' | 'psi' | 'kPa';
 export type Axles = { front: number; rear: number };
 export const WHEELS = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const;
 export type Wheel = (typeof WHEELS)[number];
-export const WHEEL_NAMES: Record<Wheel, string> = {
+export const WHEEL_NAMES: Record<Wheel, Text> = {
   frontLeft: 'sol ön',
   frontRight: 'sağ ön',
   rearLeft: 'sol arka',
@@ -91,7 +95,7 @@ export function readPressures<Key extends string>(
 
 /** The number alone, as it is typed. */
 export const pressureNumber = (bar: number, unit: Unit) =>
-  unit === 'bar' ? bar.toFixed(1).replace('.', ',') : String(Math.round(bar / BAR[unit]));
+  unit === 'bar' ? decimalSign(bar.toFixed(1)) : String(Math.round(bar / BAR[unit]));
 
 export const showPressure = (bar: number, unit: Unit) => `${pressureNumber(bar, unit)} ${unit}`;
 
@@ -120,10 +124,15 @@ export function wheelStates(
 }
 
 function named(wheels: Wheel[]) {
-  if (wheels.length === WHEELS.length) return 'Dört lastiğin';
-  const names = wheels.map((wheel) => WHEEL_NAMES[wheel]);
-  const text = names.length > 1 ? `${names.slice(0, -1).join(', ')} ve ${names.at(-1)}` : names[0]!;
-  return `${text[0]!.toUpperCase()}${text.slice(1)} lastiğin`;
+  if (wheels.length === WHEELS.length) return t('Dört lastiğin');
+  const names = wheels.map((wheel) => t(WHEEL_NAMES[wheel]));
+  const text =
+    names.length > 1
+      ? t('{list} ve {last}', { list: names.slice(0, -1).join(', '), last: names.at(-1)! })
+      : names[0]!;
+  return t(names.length > 1 ? '{wheels} lastiğin|çoğul' : '{wheels} lastiğin', {
+    wheels: text[0]!.toUpperCase() + text.slice(1),
+  });
 }
 
 /**
@@ -137,51 +146,67 @@ export function tyreAdvice(
 ): { title: string; alert: boolean; notes: string[] } {
   if (!measured)
     return {
-      title: 'Henüz ölçüm yok',
+      title: t('Henüz ölçüm yok'),
       alert: false,
-      notes: ['Lastikler soğukken ölç, dört tekerin değerini gir.'],
+      notes: [t('Lastikler soğukken ölç, dört tekerin değerini gir.')],
     };
   const states = wheelStates(measured, target);
-  const seems = target?.estimated ? ' görünüyor' : '';
+  const seems = target?.estimated;
   const notes: string[] = [];
-  let title = 'Ölçümün kayıtlı';
+  let title = t('Ölçümün kayıtlı');
   let alert = false;
-  if (!states) notes.push('Uygun olup olmadığını görmek için etiketteki basıncı gir.');
+  if (!states) notes.push(t('Uygun olup olmadığını görmek için etiketteki basıncı gir.'));
   else {
     const low = WHEELS.filter((wheel) => states[wheel] === 'low');
     const high = WHEELS.filter((wheel) => states[wheel] === 'high');
     alert = low.length + high.length > 0;
-    if (low.length) title = `${named(low)} havası eksik${seems}`;
-    else if (high.length) title = `${named(high)} havası fazla${seems}`;
-    else title = `Lastik basınçların uygun${seems}`;
-    if (alert && target?.estimated) notes.push('Hava basmadan veya indirmeden önce etikete bak.');
-    else if (low.length) notes.push('Önerilen basınca kadar hava bas.');
-    if (low.length && high.length) notes.push(`${named(high)} havası fazla.`);
-    if (high.length) notes.push('Fazla havayı lastik soğukken indir.');
+    if (low.length)
+      title = t(seems ? '{tyres} havası eksik görünüyor' : '{tyres} havası eksik', {
+        tyres: named(low),
+      });
+    else if (high.length)
+      title = t(seems ? '{tyres} havası fazla görünüyor' : '{tyres} havası fazla', {
+        tyres: named(high),
+      });
+    else title = t(seems ? 'Lastik basınçların uygun görünüyor' : 'Lastik basınçların uygun');
+    if (alert && target?.estimated)
+      notes.push(t('Hava basmadan veya indirmeden önce etikete bak.'));
+    else if (low.length) notes.push(t('Önerilen basınca kadar hava bas.'));
+    if (low.length && high.length) notes.push(t('{tyres} havası fazla.', { tyres: named(high) }));
+    if (high.length) notes.push(t('Fazla havayı lastik soğukken indir.'));
   }
   const cooled =
     measured.temperature !== null && temperature !== null ? temperature - measured.temperature : 0;
   const change = cooled * BAR_PER_DEGREE;
   if (Math.abs(change) >= TOLERANCE) {
     notes.push(
-      `Ölçümden beri hava ${Math.round(Math.abs(cooled))}° ${change < 0 ? 'soğudu' : 'ısındı'}, basınç yaklaşık ${showPressure(Math.abs(change), measured.unit)} ${change < 0 ? 'düşmüş' : 'artmış'} olabilir. Yeniden ölç.`,
+      t(
+        change < 0
+          ? 'Ölçümden beri hava {degrees}° soğudu, basınç yaklaşık {pressure} düşmüş olabilir. Yeniden ölç.'
+          : 'Ölçümden beri hava {degrees}° ısındı, basınç yaklaşık {pressure} artmış olabilir. Yeniden ölç.',
+        {
+          degrees: Math.round(Math.abs(cooled)),
+          pressure: showPressure(Math.abs(change), measured.unit),
+        },
+      ),
     );
   }
   const days = Math.floor((now - measured.time) / 86_400_000);
-  if (days >= TYRE_CHECK_DAYS) notes.push(`Son ölçümün üzerinden ${days} gün geçti. Yeniden ölç.`);
+  if (days >= TYRE_CHECK_DAYS)
+    notes.push(t('Son ölçümün üzerinden {n} gün geçti. Yeniden ölç.', { n: days }));
   return { title, alert, notes };
 }
 
 export function weatherAdvice(days: readonly Day[]): string[] {
   const tips: string[] = [];
   const any = (test: (day: Day) => boolean) => days.some(test);
-  if (any((d) => d.snow > 0)) tips.push('Kar bekleniyor. Kış lastiği veya zincir hazır olsun.');
+  if (any((d) => d.snow > 0)) tips.push(t('Kar bekleniyor. Kış lastiği veya zincir hazır olsun.'));
   if (any((d) => d.min <= 3))
-    tips.push('Don olabilir. Cam suyu ve soğutma sıvısının donmaya dayanıklı olduğuna bak.');
+    tips.push(t('Don olabilir. Cam suyu ve soğutma sıvısının donmaya dayanıklı olduğuna bak.'));
   if (any((d) => d.rain >= 5))
-    tips.push('Yağış bekleniyor. Lastik diş derinliğine, sileceklere ve farlara bak.');
+    tips.push(t('Yağış bekleniyor. Lastik diş derinliğine, sileceklere ve farlara bak.'));
   if (any((d) => d.max >= 32))
-    tips.push('Sıcak hava geliyor. Soğutma sıvısına bak, sıcak lastiğin havasını indirme.');
-  if (any((d) => d.gusts >= 60)) tips.push('Kuvvetli rüzgâr bekleniyor. Hızını düşür.');
+    tips.push(t('Sıcak hava geliyor. Soğutma sıvısına bak, sıcak lastiğin havasını indirme.'));
+  if (any((d) => d.gusts >= 60)) tips.push(t('Kuvvetli rüzgâr bekleniyor. Hızını düşür.'));
   return tips;
 }

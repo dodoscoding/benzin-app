@@ -1,3 +1,4 @@
+import { locale, translated, t } from '../i18n';
 import { Fragment, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { fleet } from '../db/fleet';
@@ -54,15 +55,17 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
   const auto = lastRead('bmw');
 
   useEffect(() => {
-    readLink().then(setLink, () => setStatus('Kayıtlı bağlantı okunamadı.'));
+    readLink().then(setLink, () => setStatus(t('Kayıtlı bağlantı okunamadı.')));
   }, []);
 
   const run = (work: () => Promise<void>) => {
     setBusy(true);
-    setStatus('Bekle…');
+    setStatus(t('Bekle…'));
     work()
       .catch((error) =>
-        setStatus(error instanceof LinkError ? error.message : 'Bağlantı kurulamadı. Tekrar dene.'),
+        setStatus(
+          error instanceof LinkError ? error.message : t('Bağlantı kurulamadı. Tekrar dene.'),
+        ),
       )
       .finally(() => setBusy(false));
   };
@@ -70,7 +73,7 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
   const start = () =>
     run(async () => {
       const id = clientId.trim();
-      if (!bmw.isClientId(id)) throw new LinkError('Client ID biçimini kontrol et.');
+      if (!bmw.isClientId(id)) throw new LinkError(t('Client ID biçimini kontrol et.'));
       const proof = await newProof();
       setLogin({ clientId: id, proof, ...(await bmw.startLogin(id, proof)) });
       setStatus('');
@@ -86,12 +89,12 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
       carId,
     };
     // The driver may have switched cars while BMW answered.
-    if (fleet().active !== carId) throw new LinkError('Aktif araç değişti.');
+    if (fleet().active !== carId) throw new LinkError(t('Aktif araç değişti.'));
     await saveLink(next);
     setLink(next);
     setLogin(undefined);
     setChoice(undefined);
-    setStatus('Hesap bağlandı.');
+    setStatus(t('Hesap bağlandı.'));
   };
 
   const approved = () =>
@@ -101,10 +104,10 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
       const tokens = login!.tokens ?? (await bmw.finishLogin(id, deviceCode, proof));
       setLogin({ ...login!, tokens });
       const vins = await bmw.ownCars(tokens.access);
-      if (vins.length === 0) throw new LinkError('Bu hesapta ana kullanıcısı olduğun araç yok.');
+      if (vins.length === 0) throw new LinkError(t('Bu hesapta ana kullanıcısı olduğun araç yok.'));
       if (vins.length === 1) return keep(id, vins[0]!, tokens, carId);
       setChoice({ vins, tokens, carId });
-      setStatus('Hangi araç?');
+      setStatus(t('Hangi araç?'));
     });
 
   const readBmw = () =>
@@ -117,7 +120,7 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
     run(async () => {
       await forgetLink();
       setLink(null);
-      setStatus('Bağlantı telefondan silindi. BMW sitesinden de iznini kaldırabilirsin.');
+      setStatus(t('Bağlantı telefondan silindi. BMW sitesinden de iznini kaldırabilirsin.'));
     });
 
   const action = (key: string, label: string, onPress: () => void) => (
@@ -184,16 +187,20 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
           title: other.name,
           note:
             other.brand?.note ??
-            'Markası anlaşılamadı. Araç bilgilerinde adına markasını yaz (ör. BMW 320i).',
+            t('Markası anlaşılamadı. Araç bilgilerinde adına markasını yaz (ör. BMW 320i).'),
         }));
 
   return (
     <View style={card}>
-      <Text style={title}>{all ? 'Tüm markalar (geliştirici)' : 'Araç hesabı (isteğe bağlı)'}</Text>
+      <Text style={title}>
+        {all ? t('Tüm markalar (geliştirici)') : t('Araç hesabı (isteğe bağlı)')}
+      </Text>
       <Text style={detail}>
         {all
-          ? `Değerler aktif araca (${car.name}) kaydedilir.`
-          : 'Yalnızca garajındaki araçların markaları görünür. Bilgiler telefonundan doğrudan üreticiye gider.'}
+          ? t('Değerler aktif araca ({car}) kaydedilir.', { car: car.name })
+          : t(
+              'Yalnızca garajındaki araçların markaları görünür. Bilgiler telefonundan doğrudan üreticiye gider.',
+            )}
       </Text>
 
       {(has('bmw') || link) && (
@@ -204,41 +211,46 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
               {link.carId === fleet().active ? (
                 <>
                   <Text style={detail}>
-                    Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok
-                    yarım saatte bir.
+                    {t(
+                      'Uygulama açıldığında yakıt ve lastik basınçları kendiliğinden alınır, en çok yarım saatte bir.',
+                    )}
                   </Text>
                   {auto?.carId === link.carId && (
                     <Text style={detail}>
-                      Son otomatik okuma ({new Date(auto.time).toLocaleString('tr-TR')}):{' '}
-                      {auto.text}
+                      {t('Son otomatik okuma ({when}): {result}', {
+                        when: new Date(auto.time).toLocaleString(locale()),
+                        result: auto.text,
+                      })}
                     </Text>
                   )}
-                  {action('read', 'Şimdi al', readBmw)}
+                  {action('read', t('Şimdi al'), readBmw)}
                 </>
               ) : (
-                <Text style={detail}>BMW hesabı garajdaki başka bir araca bağlı.</Text>
+                <Text style={detail}>{t('BMW hesabı garajdaki başka bir araca bağlı.')}</Text>
               )}
-              {action('unlink', 'Bağlantıyı kaldır', unlink)}
+              {action('unlink', t('Bağlantıyı kaldır'), unlink)}
             </>
           ) : !usable('bmw') ? (
-            <Text style={detail}>Bağlamak için önce BMW aracını aktif araç yap.</Text>
+            <Text style={detail}>{t('Bağlamak için önce BMW aracını aktif araç yap.')}</Text>
           ) : choice ? (
             choice.vins.map((vin) =>
-              action(vin, 'Şasi …' + vin.slice(-6), () =>
+              action(vin, t('Şasi …{vin}', { vin: vin.slice(-6) }), () =>
                 run(() => keep(login!.clientId, vin, choice.tokens, choice.carId)),
               ),
             )
           ) : login ? (
             <>
-              <Text style={detail}>BMW sayfasında bu kodu onayla: {login.code}</Text>
-              {action('open', 'BMW sayfasını aç', () => void Linking.openURL(login.url))}
-              {action('approved', 'Onayladım', approved)}
-              {action('cancel', 'Vazgeç', () => setLogin(undefined))}
+              <Text style={detail}>
+                {t('BMW sayfasında bu kodu onayla: {code}', { code: login.code })}
+              </Text>
+              {action('open', t('BMW sayfasını aç'), () => void Linking.openURL(login.url))}
+              {action('approved', t('Onayladım'), approved)}
+              {action('cancel', t('Vazgeç'), () => setLogin(undefined))}
             </>
           ) : (
             <>
               {field('BMW CarData Client ID', clientId, setClientId)}
-              {action('start', 'BMW hesabını bağla', start)}
+              {action('start', t('BMW hesabını bağla'), start)}
             </>
           )}
         </>
@@ -263,7 +275,7 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
               say={setStatus}
             />
           ) : (
-            <Text style={detail}>Bağlamak için önce bağlayacağın aracı aktif araç yap.</Text>
+            <Text style={detail}>{t('Bağlamak için önce bağlayacağın aracı aktif araç yap.')}</Text>
           )}
         </Fragment>
       ))}
@@ -271,7 +283,7 @@ export function CarLinkCard({ all = false }: { all?: boolean }) {
       {others.map((other) => (
         <View key={other.key} style={{ gap: 2 }}>
           <Text style={heading}>{other.title}</Text>
-          <Text style={detail}>{other.note}</Text>
+          <Text style={detail}>{other.note && translated(other.note)}</Text>
         </View>
       ))}
       {!!status && (

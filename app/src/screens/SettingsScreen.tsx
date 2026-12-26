@@ -19,54 +19,53 @@ import { useColors } from './colors';
 import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { askingToDelete, selected } from '../haptics';
-import {
-  APPEARANCE_NAMES,
-  APPEARANCES,
-  chooseAppearance,
-  savedAppearance,
-} from './appearance';
+import { APPEARANCE_NAMES, APPEARANCES, chooseAppearance, savedAppearance } from './appearance';
 import { MESSAGES } from './entries';
+import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
 import { Back, Group, Row, s } from './rows';
+import { t } from '../i18n';
 
 function share(withLocations: boolean) {
   shareExport(withLocations)
     .then((result) => {
-      if (result === 'noCar') Alert.alert('Paylaşılacak veri yok', MESSAGES.noCar);
+      if (result === 'noCar') Alert.alert(t('Paylaşılacak veri yok'), t(MESSAGES.noCar));
     })
     .catch((e) => {
       console.error('History not shared', e);
-      Alert.alert('Veriler paylaşılamadı', 'Tekrar dene.');
+      Alert.alert(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
     });
 }
 
 function warnAboutLocations() {
   Alert.alert(
-    'Dosyada konumların var',
-    'Bu dosya, evin ve iş yerin dahil nerelere gittiğini gösterir.',
+    t('Dosyada konumların var'),
+    t('Bu dosya, evin ve iş yerin dahil nerelere gittiğini gösterir.'),
     [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Paylaş', onPress: () => share(true) },
+      { text: t('Vazgeç'), style: 'cancel' },
+      { text: t('Paylaş'), onPress: () => share(true) },
     ],
   );
 }
 
 /** Asked every time, so that locations never leave the phone because of an earlier choice. */
 function chooseWhatToShare() {
-  Alert.alert('Verileri paylaş', 'Gittiğin yerler de dosyaya eklensin mi?', [
-    { text: 'Konumsuz paylaş', onPress: () => share(false) },
-    { text: 'Konumlarla paylaş', onPress: warnAboutLocations },
-    { text: 'Vazgeç', style: 'cancel' },
+  Alert.alert(t('Verileri paylaş'), t('Gittiğin yerler de dosyaya eklensin mi?'), [
+    { text: t('Konumsuz paylaş'), onPress: () => share(false) },
+    { text: t('Konumlarla paylaş'), onPress: warnAboutLocations },
+    { text: t('Vazgeç'), style: 'cancel' },
   ]);
 }
 
 function confirmDeletion(onDelete: () => void) {
   askingToDelete();
   Alert.alert(
-    'Tüm veriler silinsin mi?',
-    'Araçların, yolculukların, konum kayıtların, yakıt ve km girişlerin, istasyon soruları ve bildirimleri silinir. Takip durur. Bu işlem geri alınamaz.',
+    t('Tüm veriler silinsin mi?'),
+    t(
+      'Araçların, yolculukların, konum kayıtların, yakıt ve km girişlerin, istasyon soruları ve bildirimleri silinir. Takip durur. Bu işlem geri alınamaz.',
+    ),
     [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Sil', style: 'destructive', onPress: onDelete },
+      { text: t('Vazgeç'), style: 'cancel' },
+      { text: t('Sil'), style: 'destructive', onPress: onDelete },
     ],
   );
 }
@@ -74,9 +73,9 @@ function confirmDeletion(onDelete: () => void) {
 /** Says that deleting didn't finish. */
 export function reportDeletion(result: Exclude<DeletionResult, 'deleted'>) {
   if (result === 'incomplete') {
-    Alert.alert('Silme tamamlanmadı', 'Bazı veriler telefonda kalmış olabilir. Tekrar dene.');
+    Alert.alert(t('Silme tamamlanmadı'), t('Bazı veriler telefonda kalmış olabilir. Tekrar dene.'));
   } else {
-    Alert.alert('Hiçbir şey silinmedi', 'Takip durdurulamadı. Tekrar dene.');
+    Alert.alert(t('Hiçbir şey silinmedi'), t('Takip durdurulamadı. Tekrar dene.'));
   }
 }
 
@@ -92,15 +91,25 @@ const extras = {
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
   account: { label: 'Araç hesapları (API)', page: <CarLinkCard /> },
   developer: { label: 'Geliştirici: tüm markalar', page: <CarLinkCard all /> },
-};
+} as const;
 
-/** Light, dark or as the phone: all three in view, the chosen one filled. */
-function AppearanceChoices() {
+/** All choices in view, the chosen one filled. 'auto' has the longest name, so it is wider. */
+function Choices<Choice extends string>({
+  choices,
+  names,
+  saved,
+  onChoose,
+}: {
+  choices: readonly Choice[];
+  names: Record<Choice, string>;
+  saved: () => Choice;
+  onChoose: (choice: Choice) => void;
+}) {
   const c = useColors();
-  const [chosen, choose] = useState(savedAppearance);
+  const [chosen, choose] = useState(saved);
   return (
     <View style={own.choices}>
-      {APPEARANCES.map((choice) => {
+      {choices.map((choice) => {
         const checked = choice === chosen;
         return (
           <Pressable
@@ -111,7 +120,7 @@ function AppearanceChoices() {
               if (checked) return;
               selected();
               choose(choice);
-              chooseAppearance(choice);
+              onChoose(choice);
             }}
             style={[
               own.choice,
@@ -120,7 +129,7 @@ function AppearanceChoices() {
             ]}
           >
             <Text style={[own.choiceText, { color: checked ? c.onAccent : c.text }]}>
-              {APPEARANCE_NAMES[choice]}
+              {names[choice]}
             </Text>
           </Pressable>
         );
@@ -163,19 +172,19 @@ export function SettingsScreen({
         automaticallyAdjustKeyboardInsets
         onAccessibilityEscape={() => open(undefined)}
       >
-        <Back label="Ayarlar" onPress={() => open(undefined)} />
+        <Back label={t('Ayarlar')} onPress={() => open(undefined)} />
         {extras[extra].page}
       </ScrollView>
     );
   const state = busy
-    ? 'Güncelleniyor…'
+    ? t('Güncelleniyor…')
     : tracking === 'off'
-      ? 'Kapalı, sürüşlerin kaydedilmiyor'
+      ? t('Kapalı, sürüşlerin kaydedilmiyor')
       : tracking === 'limited'
-        ? 'Konum izni sınırlı'
+        ? t('Konum izni sınırlı')
         : tracking === 'on'
-          ? 'Açık'
-          : 'Durum kontrol ediliyor…';
+          ? t('Açık')
+          : t('Durum kontrol ediliyor…');
   return (
     <ScrollView
       style={{ backgroundColor: c.bg }}
@@ -183,28 +192,48 @@ export function SettingsScreen({
       onAccessibilityEscape={back}
     >
       <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-        Ayarlar
+        {t('Ayarlar')}
       </Text>
-      <Group title="Araç">
-        <Row first label="Araç bilgileri ve fotoğrafı" onPress={edit} />
-        <Row label={extras.weather.label} onPress={() => open('weather')} />
+      <Group title={t('Araç')}>
+        <Row first label={t('Araç bilgileri ve fotoğrafı')} onPress={edit} />
+        <Row label={t(extras.weather.label)} onPress={() => open('weather')} />
       </Group>
-      <Group title="Görünüm">
-        <AppearanceChoices />
+      <Group title={t('Görünüm')}>
+        <Choices
+          choices={APPEARANCES}
+          names={{
+            auto: t(APPEARANCE_NAMES.auto),
+            light: t(APPEARANCE_NAMES.light),
+            dark: t(APPEARANCE_NAMES.dark),
+          }}
+          saved={savedAppearance}
+          onChoose={chooseAppearance}
+        />
+      </Group>
+      <Group title={t('Dil')}>
+        <Choices
+          choices={LANGUAGES}
+          // Each language in its own words, so that it is found whatever the app's language is.
+          names={{ auto: t('Telefonla aynı'), tr: 'Türkçe', en: 'English' }}
+          saved={savedLanguage}
+          onChoose={chooseLanguage}
+        />
       </Group>
       <Group
-        title="Yolculuk takibi"
-        note="Sürüşlerini kaydetmek için arka planda konum kullanılır. Kesintisiz takip için konum iznini “Her Zaman” yap."
+        title={t('Yolculuk takibi')}
+        note={t(
+          'Sürüşlerini kaydetmek için arka planda konum kullanılır. Kesintisiz takip için konum iznini “Her Zaman” yap.',
+        )}
       >
         <View style={s.row}>
           <View style={{ flex: 1 }}>
-            <Text style={[s.label, { color: c.text }]}>Otomatik takip</Text>
+            <Text style={[s.label, { color: c.text }]}>{t('Otomatik takip')}</Text>
             <Text style={[s.state, { color: tracking === 'limited' ? c.amber : c.muted }]}>
               {state}
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Otomatik takip"
+            accessibilityLabel={t('Otomatik takip')}
             value={tracking === 'on' || tracking === 'limited'}
             disabled={busy || !tracking}
             onValueChange={toggle}
@@ -217,36 +246,38 @@ export function SettingsScreen({
           </Text>
         )}
         <Row
-          label="iPhone izinleri"
+          label={t('iPhone izinleri')}
           onPress={() =>
-            void Linking.openSettings().catch(() => Alert.alert('Ayarlar açılamadı'))
+            void Linking.openSettings().catch(() => Alert.alert(t('Ayarlar açılamadı')))
           }
         />
       </Group>
-      <Group title="Yakıtı araçtan oku" note="İsteğe bağlı. Her araç bu bilgiyi vermez.">
-        <Row first label={extras.obd.label} onPress={() => open('obd')} />
-        {CAR_ACCOUNTS && <Row label={extras.account.label} onPress={() => open('account')} />}
-        {CAR_ACCOUNTS && <Row label={extras.developer.label} onPress={() => open('developer')} />}
+      <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
+        <Row first label={t(extras.obd.label)} onPress={() => open('obd')} />
+        {CAR_ACCOUNTS && <Row label={t(extras.account.label)} onPress={() => open('account')} />}
+        {CAR_ACCOUNTS && (
+          <Row label={t(extras.developer.label)} onPress={() => open('developer')} />
+        )}
       </Group>
-      <Group title="Verilerim" note="Kayıtların telefonunda durur.">
-        <Row first label="Verileri paylaş" onPress={chooseWhatToShare} opens={false} />
+      <Group title={t('Verilerim')} note={t('Kayıtların telefonunda durur.')}>
+        <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />
         <Row
-          label="Tüm verileri sil"
+          label={t('Tüm verileri sil')}
           onPress={() => confirmDeletion(onDelete)}
           color={c.red}
           opens={false}
         />
       </Group>
-      <Group title="Yardım">
-        <Row first label="Nasıl çalışır?" onPress={onHelp} />
-        {__DEV__ && <Row label="Geliştirici araçları" onPress={diagnostics} />}
+      <Group title={t('Yardım')}>
+        <Row first label={t('Nasıl çalışır?')} onPress={onHelp} />
+        {__DEV__ && <Row label={t('Geliştirici araçları')} onPress={diagnostics} />}
       </Group>
       <View style={own.legal}>
         <Text style={[own.small, { color: c.muted }]}>
           {app.expo.name} {app.expo.version}
         </Text>
         <Text style={[own.small, { color: c.muted }]}>
-          © 2026 {app.expo.name}. Tüm hakları saklıdır.
+          © 2026 {app.expo.name}. {t('Tüm hakları saklıdır.')}
         </Text>
         <MapCredit />
       </View>

@@ -40,6 +40,7 @@ import { askToRemoveCar } from './removeCarDialog';
 import { Back, Group, Row, s } from './rows';
 import { clock, date, number } from './trips';
 import { useLocalDay } from './useLocalDay';
+import { t } from '../i18n';
 
 /** The page of one car, or of its tyres. */
 export type OpenCar = { id: number; tyres?: boolean };
@@ -82,26 +83,30 @@ export function FleetScreen({
     route = audioRoute(),
     waiting = pending(),
     removed = removedCars();
-  const label = (id: number) => all.find((v) => v.id === id)?.name ?? 'Araç seçilmedi';
+  const label = (id: number) => all.find((v) => v.id === id)?.name ?? t('Araç seçilmedi');
   function link(id: number) {
     const device = audioRoute();
     if (!device || device.uid !== route?.uid) {
       refresh();
-      Alert.alert('Bağlantı değişti', 'Araç ses sistemine bağlanıp tekrar dene.');
+      Alert.alert(t('Bağlantı değişti'), t('Araç ses sistemine bağlanıp tekrar dene.'));
       return;
     }
     const prior = routes.find((r) => r.uid === device.uid);
     Alert.alert(
-      'Ses sistemini eşleştir',
-      device.name +
-        ' bağlandığında yeni sürüşler ' +
-        label(id) +
-        ' aracına kaydedilecek.' +
-        (prior ? ' Önceki eşleştirme kaldırılacak.' : '') +
-        ' Kulaklık veya birden fazla araçta kullandığın bir cihazı seçme.',
+      t('Ses sistemini eşleştir'),
       [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Eşleştir', onPress: () => pairRoute(id, device) },
+        t('{device} bağlandığında yeni sürüşler {car} aracına kaydedilecek.', {
+          device: device.name,
+          car: label(id),
+        }),
+        prior && t('Önceki eşleştirme kaldırılacak.'),
+        t('Kulaklık veya birden fazla araçta kullandığın bir cihazı seçme.'),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      [
+        { text: t('Vazgeç'), style: 'cancel' },
+        { text: t('Eşleştir'), onPress: () => pairRoute(id, device) },
       ],
     );
   }
@@ -125,11 +130,11 @@ export function FleetScreen({
   );
   const stateOf = (id: number) =>
     riding === id
-      ? 'Sürüş sürüyor'
+      ? t('Sürüş sürüyor')
       : riding === null && nextCar === id
-        ? 'Sıradaki sürüş için seçili'
+        ? t('Sıradaki sürüş için seçili')
         : active === id
-          ? 'Ana ekranda'
+          ? t('Ana ekranda')
           : undefined;
   /** A car in the list: its photo, its name and what it is doing. */
   const carRow = (id: number, name: string, onPress: () => void, state = stateOf(id)) => (
@@ -161,10 +166,10 @@ export function FleetScreen({
           'move',
           back,
           <>
-            <Back label="Ana ekran" onPress={back} />
-            {title('Yolculuğu taşı')}
+            <Back label={t('Ana ekran')} onPress={back} />
+            {title(t('Yolculuğu taşı'))}
             <Text style={[own.text, { color: c.muted }]}>
-              Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.
+              {t('Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.')}
             </Text>
             <View style={own.cars}>
               {all
@@ -178,7 +183,7 @@ export function FleetScreen({
                       selectCar(v.id);
                       back();
                     },
-                    'Bu araca taşı',
+                    t('Bu araca taşı'),
                   ),
                 )}
             </View>
@@ -205,15 +210,15 @@ export function FleetScreen({
     const state = stateOf(id);
     const tyreText = states
       ? Object.values(states).every((v) => v === 'ok')
-        ? 'Uygun'
-        : 'Kontrol et'
+        ? t('Uygun')
+        : t('Kontrol et')
       : undefined;
     const pairable = route && !paired.some((r) => r.uid === route.uid);
     return page(
       'car' + id,
       () => onCar(undefined),
       <>
-        <Back label="Araçlarım" onPress={() => onCar(undefined)} />
+        <Back label={t('Araçlarım')} onPress={() => onCar(undefined)} />
         <View style={{ alignItems: 'center' }}>
           <CarPhoto carId={id} style={own.photo} />
           <Text accessibilityRole="header" style={[own.big, { color: c.text }]}>
@@ -234,36 +239,40 @@ export function FleetScreen({
           ]}
         >
           <Text style={[own.openText, { color: c.onAccent }]}>
-            {id === active ? 'Ana ekrana dön' : 'Ana ekranda göster'}
+            {id === active ? t('Ana ekrana dön') : t('Ana ekranda göster')}
           </Text>
         </Pressable>
-        <Group title="Araç">
-          <Row first label="Bilgileri ve fotoğrafı" onPress={() => edit(id)} />
+        <Group title={t('Araç')}>
+          <Row first label={t('Bilgileri ve fotoğrafı')} onPress={() => edit(id)} />
           <Row
-            label="Lastik basıncı"
+            label={t('Lastik basıncı')}
             value={tyreText}
             onPress={() => onCar({ id, tyres: true })}
           />
         </Group>
-        <Group title="Seyrüsefer ve sigorta">
+        <Group title={t('Seyrüsefer ve sigorta')}>
           <View style={own.dates}>
             <DueDates carId={id} />
           </View>
         </Group>
         {all.length > 1 && (riding === null || paired.length > 0 || pairable) && (
           <Group
-            title="Sürüşler"
+            title={t('Sürüşler')}
             note={
               paired.length
-                ? 'Eşleştirdiğin ses sistemi bağlanınca yeni sürüşler bu araca kaydedilir.'
-                : 'Arabanın ses sistemine bağlanınca burada eşleştirebilirsin. Sonra sürüşler kendiliğinden bu araca kaydedilir.'
+                ? t('Eşleştirdiğin ses sistemi bağlanınca yeni sürüşler bu araca kaydedilir.')
+                : t(
+                    'Arabanın ses sistemine bağlanınca burada eşleştirebilirsin. Sonra sürüşler kendiliğinden bu araca kaydedilir.',
+                  )
             }
           >
             {riding === null && (
               <View style={s.row}>
-                <Text style={[s.label, { color: c.text, flex: 1 }]}>Sıradaki sürüş bu araçla</Text>
+                <Text style={[s.label, { color: c.text, flex: 1 }]}>
+                  {t('Sıradaki sürüş bu araçla')}
+                </Text>
                 <Switch
-                  accessibilityLabel="Sıradaki sürüş bu araçla"
+                  accessibilityLabel={t('Sıradaki sürüş bu araçla')}
                   value={nextCar === id}
                   onValueChange={(on) => chooseNext(on ? id : null)}
                   trackColor={{ true: c.accent }}
@@ -275,7 +284,7 @@ export function FleetScreen({
                 key={r.uid}
                 first={riding !== null && i === 0}
                 label={r.name}
-                value="Kaldır"
+                value={t('Kaldır')}
                 opens={false}
                 onPress={() => unpair(r.uid)}
               />
@@ -283,7 +292,7 @@ export function FleetScreen({
             {pairable && (
               <Row
                 first={riding !== null && !paired.length}
-                label={route.name + ' ile eşleştir'}
+                label={t('{device} ile eşleştir', { device: route.name })}
                 opens={false}
                 color={c.accent}
                 onPress={() => link(id)}
@@ -294,7 +303,7 @@ export function FleetScreen({
         <View style={[s.group, { backgroundColor: c.panel }]}>
           <Row
             first
-            label="Aracı kaldır"
+            label={t('Aracı kaldır')}
             color={c.red}
             opens={false}
             onPress={() => {
@@ -317,37 +326,42 @@ export function FleetScreen({
       'recognition',
       leave,
       <>
-        <Back label="Araçlarım" onPress={leave} />
-        {title('Aracı otomatik tanı')}
+        <Back label={t('Araçlarım')} onPress={leave} />
+        {title(t('Aracı otomatik tanı'))}
         <Group
-          title="Şimdi bağlı olan"
-          note="Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz."
+          title={t('Şimdi bağlı olan')}
+          note={t(
+            'Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz.',
+          )}
         >
           <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.label, { color: c.text }]}>{route?.name ?? 'Bağlı cihaz yok'}</Text>
+              <Text style={[s.label, { color: c.text }]}>
+                {route?.name ?? t('Bağlı cihaz yok')}
+              </Text>
               <Text style={[s.state, { color: c.muted }]}>
                 {!route
-                  ? 'Araç ses sistemini iPhone’da ses çıkışı olarak seç'
+                  ? t('Araç ses sistemini iPhone’da ses çıkışı olarak seç')
                   : owner
-                    ? label(owner.carId) + ' ile eşleşti'
-                    : 'Bir araçla eşleşmedi'}
+                    ? t('{car} ile eşleşti', { car: label(owner.carId) })
+                    : t('Bir araçla eşleşmedi')}
               </Text>
             </View>
           </View>
-          <Row label="Bağlantıyı yenile" opens={false} color={c.accent} onPress={refresh} />
+          <Row label={t('Bağlantıyı yenile')} opens={false} color={c.accent} onPress={refresh} />
         </Group>
         <Group
-          title="Nasıl çalışır?"
+          title={t('Nasıl çalışır?')}
           note={
-            'Bluetooth, USB veya CarPlay ile ses çıkışı olan araç, sürüş algılandığında seçilir. Arka planda da çalışması için takibi ve “Her Zaman” konum iznini aç. Yalnızca şarj eden kablo tanınmaz.' +
-            (bridge ? ' Kilit ekranına “Aktif araç” widget’ını ekleyebilirsin.' : '')
+            t(
+              'Bluetooth, USB veya CarPlay ile ses çıkışı olan araç, sürüş algılandığında seçilir. Arka planda da çalışması için takibi ve “Her Zaman” konum iznini aç. Yalnızca şarj eden kablo tanınmaz.',
+            ) + (bridge ? ' ' + t('Kilit ekranına “Aktif araç” widget’ını ekleyebilirsin.') : '')
           }
         >
           {bridge ? (
             <Row
               first
-              label="Kilit ekranı bildirimlerini kontrol et"
+              label={t('Kilit ekranı bildirimlerini kontrol et')}
               opens={false}
               onPress={() => void checkNotifications()}
             />
@@ -361,16 +375,16 @@ export function FleetScreen({
     'list',
     back,
     <>
-      {title('Araçlarım')}
+      {title(t('Araçlarım'))}
       {waiting.length > 0 && (
         <Text style={[own.text, { color: c.text }]}>
-          Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.
+          {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
         </Text>
       )}
-      {waiting.map((t) => (
+      {waiting.map((trip) => (
         <Group
-          key={t.id}
-          title={`${date(t.startedAt)}, ${clock(t.startedAt)} · ${number(t.distanceKm, 1)} km`}
+          key={trip.id}
+          title={`${date(trip.startedAt)}, ${clock(trip.startedAt)} · ${number(trip.distanceKm, 1)} km`}
         >
           {all.map((v, i) => (
             <Row
@@ -378,18 +392,20 @@ export function FleetScreen({
               first={i === 0}
               label={v.name}
               opens={false}
-              onPress={() => assignTrip(t.id, v.id)}
+              onPress={() => assignTrip(trip.id, v.id)}
             />
           ))}
           <Row
-            label="Başka araç, hesaba katma"
+            label={t('Başka araç, hesaba katma')}
             opens={false}
-            onPress={() => assignTrip(t.id, active, true)}
+            onPress={() => assignTrip(trip.id, active, true)}
           />
         </Group>
       ))}
       {riding === 0 && (
-        <Text style={[own.text, { color: c.text }]}>Sürüş sürüyor. Park edince araç seç.</Text>
+        <Text style={[own.text, { color: c.text }]}>
+          {t('Sürüş sürüyor. Park edince araç seç.')}
+        </Text>
       )}
       <View style={own.cars}>
         {all.map((v) => carRow(v.id, v.name, () => onCar({ id: v.id })))}
@@ -398,22 +414,22 @@ export function FleetScreen({
           onPress={add}
           style={({ pressed }) => [own.add, { borderColor: c.line, opacity: pressed ? 0.55 : 1 }]}
         >
-          <Text style={[s.label, { color: c.accent, fontWeight: '600' }]}>+ Araç ekle</Text>
+          <Text style={[s.label, { color: c.accent, fontWeight: '600' }]}>{t('+ Araç ekle')}</Text>
         </Pressable>
       </View>
       {(all.length > 1 || routes.length > 0) && (
         <View style={[s.group, { backgroundColor: c.panel }]}>
-          <Row first label="Aracı otomatik tanı" onPress={() => showRecognition(true)} />
+          <Row first label={t('Aracı otomatik tanı')} onPress={() => showRecognition(true)} />
         </View>
       )}
       {removed.length > 0 && (
-        <Group title="Kaldırılan araçlar">
+        <Group title={t('Kaldırılan araçlar')}>
           {removed.map((v, i) => (
             <Row
               key={v.id}
               first={i === 0}
               label={v.name}
-              value="Geri getir"
+              value={t('Geri getir')}
               opens={false}
               onPress={() => {
                 restoreCar(v.id);
@@ -432,10 +448,10 @@ async function checkNotifications() {
   const status =
     current.granted || !current.canAskAgain ? current : await requestPermissionsAsync();
   Alert.alert(
-    status.granted ? 'Bildirim izni açık' : 'Bildirim izni kapalı',
+    status.granted ? t('Bildirim izni açık') : t('Bildirim izni kapalı'),
     status.granted
-      ? 'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.'
-      : 'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.',
+      ? t('Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.')
+      : t('iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.'),
   );
 }
 

@@ -1,5 +1,6 @@
 import type { SavedCar } from '../db/rules';
 import { rangeDisplay } from './main';
+import { t } from '../i18n';
 
 /** The fuel in the tutorial is made up, as a share of the driver's own tank. Nothing is saved. */
 const START = 0.5;
@@ -14,7 +15,7 @@ export function exampleFuel(
     full,
     litres,
     ...rangeDisplay((litres / averageConsumption) * 100),
-    level: full ? 'Seviye kesin' : 'Seviye tahmini',
+    level: full ? t('Seviye kesin') : t('Seviye tahmini'),
   };
 }
 

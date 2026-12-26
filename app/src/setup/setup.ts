@@ -4,6 +4,7 @@ import { red } from '../garage/garage';
 import { typedCar, type CarFields } from '../screens/carFields';
 import { rangeDisplay } from '../screens/main';
 import { bodyGuess, enginesOf, typicalValues, type Engine } from './carFinder';
+import { decimalSign } from '../i18n';
 
 export type Step = 1 | 2 | 3 | 4 | 5;
 
@@ -54,8 +55,6 @@ export type Action =
   | { type: 'name' | 'tank' | 'average'; text: string }
   | { type: 'level'; level: number | null };
 
-const comma = (n: number) => String(n).replace('.', ',');
-
 /** Some rows share a label but not the tank size or the consumption. */
 const sameEngine = (a: Setup['engine'], b: Setup['engine']) =>
   typeof a === 'object' && typeof b === 'object'
@@ -67,7 +66,9 @@ function withEngine(state: Setup, engine: Engine | 'unknown'): Setup {
   if (sameEngine(state.engine, engine)) return { ...state, step: 4 };
   const values =
     engine === 'unknown' ? typicalValues(enginesOf(state.model!, state.year!)) : engine;
-  const fuel = values ? { tank: comma(values.tank), average: comma(values.average) } : noFuel;
+  const fuel = values
+    ? { tank: decimalSign(values.tank), average: decimalSign(values.average) }
+    : noFuel;
   return { ...state, step: 4, engine, fuel };
 }
 

@@ -1,5 +1,6 @@
 import type { BodyType } from '../db/rules';
 import { showPressure, type Axles, type Day, type Tyres, type Unit } from './advice';
+import { t } from '../i18n';
 
 /** What the app recommends today, in bar. */
 export type Recommended = Axles & {
@@ -60,13 +61,18 @@ export function recommend(
   if (!base) return null;
   const unit = measured?.unit ?? label?.unit ?? 'bar';
   let because: string | undefined;
-  const plus = `${showPressure(EXTRA, unit)} eklendi`;
+  const pressure = showPressure(EXTRA, unit);
   if (weather) {
     const coldest = Math.min(...weather.days.map((day) => day.min));
     if (coldest <= COLD_NIGHT && weather.temperature - coldest >= DROP)
-      because = `Önümüzdeki günlerde hava ${Math.round(coldest)}°’ye düşecek, bu yüzden ${plus}.`;
+      because = t('Önümüzdeki günlerde hava {degrees}°’ye düşecek, bu yüzden {pressure} eklendi.', {
+        degrees: Math.round(coldest),
+        pressure,
+      });
   } else if ([11, 0, 1].includes(new Date(now).getMonth()))
-    because = `Kış ayında soğuk hava basıncı düşürür, bu yüzden ${plus}.`;
+    because = t('Kış ayında soğuk hava basıncı düşürür, bu yüzden {pressure} eklendi.', {
+      pressure,
+    });
   const extra = because ? EXTRA : 0;
   return {
     front: base.front + extra,

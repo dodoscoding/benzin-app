@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Škoda, with the personal API key that an owner creates in the MyŠkoda app. Documented at
  * public.api.connect.skoda-auto.cz/docs. It gives the fuel level and no tyre pressures.
@@ -21,7 +22,7 @@ export async function skodaData(apiKey: string, vin: string): Promise<CarData> {
     headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
   });
   const status = find(
-    await json(response, 'Škoda yanıt vermedi. API anahtarını ve şasi numarasını kontrol et.'),
+    await json(response, t('Škoda yanıt vermedi. API anahtarını ve şasi numarasını kontrol et.')),
     'fuelStatus',
   );
   // A plug-in hybrid has two engines, of which one burns fuel.
@@ -31,6 +32,6 @@ export async function skodaData(apiKey: string, vin: string): Promise<CarData> {
   const percent = Number(engine?.currentFuelLevelInPercent ?? NaN);
   const time = Date.parse(status?.carCapturedTimestamp);
   if (!(percent > 0 && percent <= 100) || !time)
-    throw new LinkError('Araç yakıt miktarını bildirmiyor.');
+    throw new LinkError(t('Araç yakıt miktarını bildirmiyor.'));
   return { fuel: { level: percent / 100, time }, tyres: null };
 }

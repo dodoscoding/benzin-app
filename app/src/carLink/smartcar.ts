@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Smartcar, which reaches many makers with one account. The owner opens it on
  * dashboard.smartcar.com, links the car there and enters the application's client ID and secret
@@ -23,7 +24,7 @@ async function signIn({ clientId, secret }: SmartcarKeys) {
       '&client_secret=' +
       encodeURIComponent(secret),
   });
-  const refused = 'Client ID ve Client Secret kabul edilmedi.';
+  const refused = t('Client ID ve Client Secret kabul edilmedi.');
   const token = (await json(response, refused)).access_token;
   if (!token) throw new LinkError(refused);
   return async (path: string, user?: string) => {
@@ -34,7 +35,7 @@ async function signIn({ clientId, secret }: SmartcarKeys) {
         ...(user && { 'sc-user-id': user }),
       },
     });
-    return (await json(answer, 'Smartcar araç bilgisini vermedi.')).data;
+    return (await json(answer, t('Smartcar araç bilgisini vermedi.'))).data;
   };
 }
 
@@ -105,7 +106,9 @@ export async function smartcarData(
   const data = { fuel: fuelOf(level!, amount!), tyres: tyresOf(wheels!) };
   if (!data.fuel && !data.tyres)
     throw new LinkError(
-      'Smartcar bu araç için yakıt veya lastik basıncı vermedi. Planında veya araçta olmayabilir.',
+      t(
+        'Smartcar bu araç için yakıt veya lastik basıncı vermedi. Planında veya araçta olmayabilir.',
+      ),
     );
   return data;
 }

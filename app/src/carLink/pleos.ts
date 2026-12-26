@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Hyundai and Kia in Europe, with the client ID and secret that an owner creates for their own car
  * in Pleos Playground, "My Vehicle Data API". Documented at document.pleos.ai.
@@ -18,13 +19,13 @@ async function signIn({ brand, clientId, secret }: PleosKeys) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Brand: brand },
     body: JSON.stringify({ clientId, clientSecret: secret }),
   });
-  const token = (await json(response, REFUSED)).data?.accessToken;
-  if (!token) throw new LinkError(REFUSED);
+  const token = (await json(response, t(REFUSED))).data?.accessToken;
+  if (!token) throw new LinkError(t(REFUSED));
   return async (path: string) => {
     const answer = await fetch(API + 'vehicles/' + path, {
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', Brand: brand },
     });
-    return (await json(answer, 'Araç bilgisi alınamadı.')).data;
+    return (await json(answer, t('Araç bilgisi alınamadı.'))).data;
   };
 }
 
@@ -82,6 +83,6 @@ export async function pleosData(keys: PleosKeys, vin: string): Promise<CarData> 
   if (engine.status === 'rejected' && status.status === 'rejected') throw engine.reason;
   const fuel = engine.status === 'fulfilled' ? fuelOf(engine.value) : null;
   const tyres = status.status === 'fulfilled' ? tyresOf(status.value) : null;
-  if (!fuel && !tyres) throw new LinkError('Araç yakıt veya lastik basıncı bildirmiyor.');
+  if (!fuel && !tyres) throw new LinkError(t('Araç yakıt veya lastik basıncı bildirmiyor.'));
   return { fuel, tyres };
 }

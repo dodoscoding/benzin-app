@@ -6,11 +6,12 @@ import { useColors } from './colors';
 import { fuelDate } from './fuelPage';
 import { clock, date } from './trips';
 import { useLocalDay } from './useLocalDay';
+import { t } from '../i18n';
 
 /** "Saat 14:20", or "22 Aralık, saat 14:20" for an earlier day. */
 function stopTime(time: number, now: number) {
-  if (date(time) === date(now)) return 'Saat ' + clock(time);
-  return fuelDate(time, now) + ', saat ' + clock(time);
+  if (date(time) === date(now)) return t('Saat {time}', { time: clock(time) });
+  return t('{day}, saat {time}', { day: fuelDate(time, now), time: clock(time) });
 }
 
 /** One card for each station question that is due. Nothing without any. */
@@ -44,25 +45,25 @@ export function StationCards({
         const when = stopTime(question.stoppedAt, now);
         const answers = [
           [
-            'Depo doldu',
+            t('Depo doldu'),
             () => {
               selected();
               onFill(question, true);
             },
           ],
           [
-            'Kısmi alım',
+            t('Kısmi alım'),
             () => {
               selected();
               onFill(question, false);
             },
           ],
-          ['Almadım', () => questions.decline(question.id)],
+          [t('Almadım'), () => questions.decline(question.id)],
         ] as const;
         return (
           <View key={question.id} style={[s.card, { backgroundColor: c.panel }]}>
             <Text style={[s.text, { color: c.text }]}>
-              {when}: istasyonda durdun. Yakıt aldın mı?
+              {t('{when}: istasyonda durdun. Yakıt aldın mı?', { when })}
             </Text>
             <View style={s.answers}>
               {answers.map(([label, onPress]) => (

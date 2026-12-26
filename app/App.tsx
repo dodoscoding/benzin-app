@@ -54,11 +54,12 @@ import {
 import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
 import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
+import { onLanguageChanged, t } from './src/i18n';
 const STATUS_TEXT = {
   off: 'Takip kapalı',
   limited: 'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı',
   on: 'Takip açık',
-};
+} as const;
 
 const garage = {
   readCar: readHistory,
@@ -94,6 +95,7 @@ function Dashboard() {
   const [garageCar, setGarageCar] = useState<OpenCar>();
   const [, redraw] = useState(0);
   useEffect(() => subscribe(() => redraw((n) => n + 1)), []);
+  useEffect(() => onLanguageChanged(() => redraw((n) => n + 1)), []);
   const [tap, setTap] = useState<Tap>();
   const [connected, setConnected] = useState<number>();
   /** The tapped widget's car. Apart from `connected`, so that a disconnect doesn't cancel the tap. */
@@ -138,7 +140,7 @@ function Dashboard() {
   };
 
   useEffect(() => {
-    const update = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
+    const update = () => void refresh().catch(() => setError(t('Takip durumu okunamadı.')));
     update();
     const stopTrips = onTripsChanged(update);
     const appState = AppState.addEventListener('change', (s) => s === 'active' && update());
@@ -188,7 +190,7 @@ function Dashboard() {
     };
   }, []);
 
-  const readStatus = () => void refresh().catch(() => setError('Takip durumu okunamadı.'));
+  const readStatus = () => void refresh().catch(() => setError(t('Takip durumu okunamadı.')));
   const startIfAllowed = () =>
     startTrackingIfAllowed()
       .then(readStatus)
@@ -240,7 +242,7 @@ function Dashboard() {
     return (
       <View style={styles.screen}>
         <StatusBar style="dark" />
-        <Text accessibilityRole="alert">Siliniyor…</Text>
+        <Text accessibilityRole="alert">{t('Siliniyor…')}</Text>
       </View>
     );
   }
@@ -300,29 +302,29 @@ function Dashboard() {
           const current = readHistory()?.car;
           if (!current) return;
           Alert.prompt(
-            'Araca isim ver',
-            'Bu isim ana ekranda ve widget’ta görünür.',
+            t('Araca isim ver'),
+            t('Bu isim ana ekranda ve widget’ta görünür.'),
             [
-              { text: 'Vazgeç', style: 'cancel' },
+              { text: t('Vazgeç'), style: 'cancel' },
               {
-                text: 'Kaydet',
+                text: t('Kaydet'),
                 onPress: (value?: string) => {
                   if (id !== fleet().active) {
                     refused();
-                    return Alert.alert('Aktif araç değişti. Lütfen tekrar dene.');
+                    return Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
                   }
                   if (!value?.trim()) {
                     refused();
-                    return Alert.alert('Araç adı boş olamaz.');
+                    return Alert.alert(t('Araç adı boş olamaz.'));
                   }
                   try {
                     if (saveCar({ ...current, name: value.trim() }, true)) {
                       refused();
-                      Alert.alert('İsim kaydedilemedi.');
+                      Alert.alert(t('İsim kaydedilemedi.'));
                     } else saved();
                   } catch {
                     refused();
-                    Alert.alert('İsim kaydedilemedi.');
+                    Alert.alert(t('İsim kaydedilemedi.'));
                   }
                 },
               },
@@ -378,8 +380,8 @@ function Dashboard() {
   if (page === 'failed')
     return (
       <View style={styles.screen}>
-        <Text>Araç kayıtları okunamadı.</Text>
-        <Button title="Tekrar dene" onPress={openCar} />
+        <Text>{t('Araç kayıtları okunamadı.')}</Text>
+        <Button title={t('Tekrar dene')} onPress={openCar} />
       </View>
     );
   if (page === 'editForm' || page === 'settingsEdit' || page === 'fleetEdit')
@@ -424,7 +426,7 @@ function Dashboard() {
           void (status === 'off' ? start() : pauseTracking())
             .then(refresh)
             .catch(() =>
-              setError('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.'),
+              setError(t('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.')),
             )
             .finally(() => setBusy(false));
         }}
@@ -448,14 +450,14 @@ function Dashboard() {
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
-      <Button title="Ana ekrana dön" onPress={openCar} />
-      <Text style={styles.title}>Sürüş testi</Text>
-      <Text>{status && STATUS_TEXT[status]}</Text>
+      <Button title={t('Ana ekrana dön')} onPress={openCar} />
+      <Text style={styles.title}>{t('Sürüş testi')}</Text>
+      <Text>{status && t(STATUS_TEXT[status])}</Text>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
-      <Button title="Takibi başlat" onPress={run(startTracking)} />
-      <Button title="Aracım" onPress={openCar} />
-      <Button title="Araç bilgileri" onPress={() => setPage('editForm')} />
-      <Button title="Ayarlar" onPress={() => setPage('settings')} />
+      <Button title={t('Takibi başlat')} onPress={run(startTracking)} />
+      <Button title={t('Aracım')} onPress={openCar} />
+      <Button title={t('Araç bilgileri')} onPress={() => setPage('editForm')} />
+      <Button title={t('Ayarlar')} onPress={() => setPage('settings')} />
       {__DEV__ && (
         <>
           <Button
@@ -464,9 +466,9 @@ function Dashboard() {
               Alert.alert('Örnek veriler', 'Çıkmak için araç adına basılı tut.', [
                 { text: 'Normal', onPress: () => setPreview('normal') },
                 { text: 'Az yakıt', onPress: () => setPreview('low') },
-                { text: 'Dolu depo', onPress: () => setPreview('full') },
+                { text: t('Dolu depo'), onPress: () => setPreview('full') },
                 { text: 'Yeni araç', onPress: () => setPreview('new') },
-                { text: 'Vazgeç', style: 'cancel' },
+                { text: t('Vazgeç'), style: 'cancel' },
               ])
             }
           />
@@ -478,12 +480,12 @@ function Dashboard() {
       <FlatList
         data={trips}
         keyExtractor={(trip) => String(trip.id)}
-        ListEmptyComponent={<Text>Henüz yolculuk yok</Text>}
+        ListEmptyComponent={<Text>{t('Henüz yolculuk yok')}</Text>}
         renderItem={({ item }) => (
           <Text style={styles.trip}>
             {clock(item.startedAt)}–{clock(item.endedAt)} · {item.distanceKm.toFixed(1)} km ·{' '}
-            {Math.round(item.averageMovingKmh)} km/sa · widget{' '}
-            {item.widgetSentAt ? clock(item.widgetSentAt) : 'gönderilmedi'}
+            {Math.round(item.averageMovingKmh)} {t('km/sa')} · widget{' '}
+            {item.widgetSentAt ? clock(item.widgetSentAt) : t('gönderilmedi')}
           </Text>
         )}
       />

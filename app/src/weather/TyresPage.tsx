@@ -34,6 +34,7 @@ import { recommend } from './recommend';
 import { TopCar } from './TopCar';
 import { readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
+import { t } from '../i18n';
 
 /** For when the phone's position can't be read now: the last point of any trip. */
 const lastPlace = () =>
@@ -64,7 +65,7 @@ export function TyresPage({ carId }: { carId: number }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const [weather, setWeather] = useState<Forecast>();
-  const [weatherStatus, setWeatherStatus] = useState('Bugünün havası alınıyor…');
+  const [weatherStatus, setWeatherStatus] = useState(t('Bugünün havası alınıyor…'));
   const [tyres, setTyres] = useState<Tyres>(() => readTyres(carId));
   const [editing, setEditing] = useState<'label' | 'measured'>();
   const [wheels, setWheels] = useState(NO_WHEELS);
@@ -84,11 +85,11 @@ export function TyresPage({ carId }: { carId: number }) {
         (result) => {
           if (result) setWeather(result);
           setNow(currentTime());
-          setWeatherStatus(result ? '' : 'Hava için konum izni gerekiyor.');
+          setWeatherStatus(result ? '' : t('Hava için konum izni gerekiyor.'));
           return result;
         },
         () => {
-          setWeatherStatus('Hava durumu alınamadı. İnternetini kontrol et.');
+          setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
           return null;
         },
       ),
@@ -105,7 +106,7 @@ export function TyresPage({ carId }: { carId: number }) {
     } catch (e) {
       console.error('Tyres not saved', e);
       refused();
-      return setError('Kaydedilemedi. Tekrar dene.');
+      return setError(t('Kaydedilemedi. Tekrar dene.'));
     }
     saved();
     setTyres(next);
@@ -115,8 +116,8 @@ export function TyresPage({ carId }: { carId: number }) {
   };
   const mistyped = () => {
     refused();
-    setError(MISTYPED);
-    AccessibilityInfo.announceForAccessibility(MISTYPED);
+    setError(t(MISTYPED));
+    AccessibilityInfo.announceForAccessibility(t(MISTYPED));
   };
   const saveLabel = () => {
     const read = readPressures(axles);
@@ -180,14 +181,16 @@ export function TyresPage({ carId }: { carId: number }) {
     const state = states?.[key];
     const target = recommended && (
       <Text style={[s.small, { color: c.muted }]}>
-        Öneri {pressureNumber(recommended[axleOf(key)], recommended.unit)}
+        {t('Öneri {pressure}', {
+          pressure: pressureNumber(recommended[axleOf(key)], recommended.unit),
+        })}
       </Text>
     );
     if (measuring)
       return (
         <View key={key} style={s.wheel}>
           <TextInput
-            accessibilityLabel={`${WHEEL_NAMES[key]} lastik basıncı`}
+            accessibilityLabel={t('{wheel} lastik basıncı', { wheel: t(WHEEL_NAMES[key]) })}
             autoFocus={i === 0}
             value={wheels[key]}
             onChangeText={(text) => {
@@ -207,10 +210,10 @@ export function TyresPage({ carId }: { carId: number }) {
       <Pressable
         key={key}
         accessibilityRole="button"
-        accessibilityHint="Ölçtüğün basınçları girersin"
+        accessibilityHint={t('Ölçtüğün basınçları girersin')}
         disabled={busy}
         onPress={() => open('measured')}
-        accessibilityLabel={`${WHEEL_NAMES[key]}: ${measured ? showPressure(measured[key], measured.unit) : 'ölçülmedi'}${state === 'low' ? ', eksik' : state === 'high' ? ', fazla' : ''}${recommended ? `, öneri ${showPressure(recommended[axleOf(key)], recommended.unit)}` : ''}`}
+        accessibilityLabel={`${t(WHEEL_NAMES[key])}: ${measured ? showPressure(measured[key], measured.unit) : t('ölçülmedi')}${state === 'low' ? t(', eksik') : state === 'high' ? t(', fazla') : ''}${recommended ? t(', öneri {pressure}', { pressure: showPressure(recommended[axleOf(key)], recommended.unit) }) : ''}`}
         style={[s.wheel, { alignItems: right ? 'flex-start' : 'flex-end' }]}
       >
         <Text
@@ -225,7 +228,7 @@ export function TyresPage({ carId }: { carId: number }) {
         </Text>
         {state && (
           <Text style={[s.small, { color: state === 'ok' ? c.muted : c.amber }]}>
-            {state === 'ok' ? 'Uygun' : state === 'low' ? 'Eksik' : 'Fazla'}
+            {state === 'ok' ? t('Uygun') : state === 'low' ? t('Eksik') : t('Fazla')}
           </Text>
         )}
         {target}
@@ -237,12 +240,14 @@ export function TyresPage({ carId }: { carId: number }) {
     <>
       <View style={[s.card, { backgroundColor: c.panel }]}>
         <Text accessibilityRole="header" style={[s.heading, { color: c.text }]}>
-          Lastik basıncı
+          {t('Lastik basıncı')}
         </Text>
         <Text style={[s.title, { color: advice.alert ? c.amber : c.text }]}>{advice.title}</Text>
         {measured && (
           <Text style={[s.small, { color: c.muted }]}>
-            {measured.fromCar ? 'Araçtan alındı' : 'Son ölçüm'}: {date(measured.time)}
+            {t(measured.fromCar ? 'Araçtan alındı: {day}' : 'Son ölçüm: {day}', {
+              day: date(measured.time),
+            })}
           </Text>
         )}
         <View style={s.car}>
@@ -255,11 +260,11 @@ export function TyresPage({ carId }: { carId: number }) {
         {measuring ? (
           <>
             <Text style={[s.text, { color: c.muted }]}>
-              Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.
+              {t('Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.')}
             </Text>
             {problem}
-            {button(busy ? 'Kaydediliyor…' : 'Kaydet', () => void saveMeasured(), true)}
-            {button('Vazgeç', () => setEditing(undefined))}
+            {button(busy ? t('Kaydediliyor…') : t('Kaydet'), () => void saveMeasured(), true)}
+            {button(t('Vazgeç'), () => setEditing(undefined))}
           </>
         ) : (
           <>
@@ -268,21 +273,29 @@ export function TyresPage({ carId }: { carId: number }) {
                 {text}
               </Text>
             ))}
-            {button(measured ? 'Yeni ölçüm gir' : 'Basınçları gir', () => open('measured'), true)}
+            {button(
+              measured ? t('Yeni ölçüm gir') : t('Basınçları gir'),
+              () => open('measured'),
+              true,
+            )}
           </>
         )}
       </View>
 
       <Group
-        title={recommended?.estimated ? 'Önerilen basınç · tahmini' : 'Önerilen basınç'}
+        title={recommended?.estimated ? t('Önerilen basınç · tahmini') : t('Önerilen basınç')}
         note={
           !recommended
-            ? 'Bu araç için güvenli bir tahmin yok. Doğrusu sürücü kapısının içindeki veya depo kapağındaki etikette yazar.'
+            ? t(
+                'Bu araç için güvenli bir tahmin yok. Doğrusu sürücü kapısının içindeki veya depo kapağındaki etikette yazar.',
+              )
             : recommended.estimated
-              ? 'Bu tür araçlarda yaygın olan değerdir, senin aracınınki farklı olabilir. Kapının içindeki veya depo kapağındaki etiket farklıysa etikete uy ve buraya gir.'
+              ? t(
+                  'Bu tür araçlarda yaygın olan değerdir, senin aracınınki farklı olabilir. Kapının içindeki veya depo kapağındaki etiket farklıysa etikete uy ve buraya gir.',
+                )
               : label?.fromCar
-                ? 'Aracın bildirdiği hedef basınca göre.'
-                : 'Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.'
+                ? t('Aracın bildirdiği hedef basınca göre.')
+                : t('Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.')
         }
       >
         {editing === 'label' ? (
@@ -290,9 +303,13 @@ export function TyresPage({ carId }: { carId: number }) {
             <View style={s.two}>
               {(['front', 'rear'] as const).map((axle) => (
                 <View key={axle} style={s.half}>
-                  <Text style={[s.small, { color: c.muted }]}>{axle === 'front' ? 'Ön' : 'Arka'}</Text>
+                  <Text style={[s.small, { color: c.muted }]}>
+                    {axle === 'front' ? t('Ön') : t('Arka')}
+                  </Text>
                   <TextInput
-                    accessibilityLabel={axle === 'front' ? 'Önerilen ön basınç' : 'Önerilen arka basınç'}
+                    accessibilityLabel={
+                      axle === 'front' ? t('Önerilen ön basınç') : t('Önerilen arka basınç')
+                    }
                     autoFocus={axle === 'front'}
                     value={axles[axle]}
                     onChangeText={(text) => {
@@ -308,13 +325,13 @@ export function TyresPage({ carId }: { carId: number }) {
               ))}
             </View>
             {problem}
-            {button('Kaydet', saveLabel, true)}
-            {button('Vazgeç', () => setEditing(undefined))}
+            {button(t('Kaydet'), saveLabel, true)}
+            {button(t('Vazgeç'), () => setEditing(undefined))}
           </View>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Etiketteki değerleri girersin"
+            accessibilityHint={t('Etiketteki değerleri girersin')}
             disabled={busy}
             onPress={() => open('label')}
             style={({ pressed }) => [s.label, { opacity: pressed ? 0.55 : 1 }]}
@@ -325,7 +342,7 @@ export function TyresPage({ carId }: { carId: number }) {
                   {(['front', 'rear'] as const).map((axle) => (
                     <View key={axle} style={{ flex: 1 }}>
                       <Text style={[s.small, { color: c.muted }]}>
-                        {axle === 'front' ? 'Ön' : 'Arka'}
+                        {axle === 'front' ? t('Ön') : t('Arka')}
                       </Text>
                       <Text style={[s.value, { color: c.text }]}>
                         {pressureNumber(recommended[axle], recommended.unit)}
@@ -339,7 +356,7 @@ export function TyresPage({ carId }: { carId: number }) {
                 <Text style={[s.small, { color: c.muted }]}>{recommended.because}</Text>
               )}
               <Text style={[s.text, { color: c.accent, fontWeight: '600' }]}>
-                {label ? 'Etiket değerini değiştir' : 'Etiketteki değeri gir'}
+                {label ? t('Etiket değerini değiştir') : t('Etiketteki değeri gir')}
               </Text>
             </View>
           </Pressable>
@@ -347,16 +364,20 @@ export function TyresPage({ carId }: { carId: number }) {
       </Group>
 
       <Group
-        title="Hava"
-        note="Hava için bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir. Hava verisi: Open-Meteo.com (CC BY 4.0)"
+        title={t('Hava')}
+        note={t(
+          'Hava için bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir. Hava verisi: Open-Meteo.com (CC BY 4.0)',
+        )}
       >
         <View style={s.form}>
           {weather && (
             <>
               <Text style={[s.text, { color: c.text }]}>
-                Bugün {Math.round(weather.temperature)}°. Önümüzdeki 3 gün:
+                {t('Bugün {degrees}°. Önümüzdeki 3 gün:', {
+                  degrees: Math.round(weather.temperature),
+                })}
               </Text>
-              {(tips.length ? tips : ['Araç için özel bir uyarı yok.']).map((text) => (
+              {(tips.length ? tips : [t('Araç için özel bir uyarı yok.')]).map((text) => (
                 <Text key={text} style={[s.text, { color: c.text }]}>
                   • {text}
                 </Text>
