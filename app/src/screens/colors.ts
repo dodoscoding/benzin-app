@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 
 // Local to the previews until the shared theme lands in #7.
@@ -26,30 +27,14 @@ export const dark = {
   onAmber: '#2b1900',
 };
 
-export function useColors() {
-  return useColorScheme() === 'dark' ? dark : light;
+/** For the tutorial, which ends at night and is dark in both themes. */
+export const DarkOnly = createContext(false);
+
+export function useDark() {
+  const scheme = useColorScheme();
+  return useContext(DarkOnly) || scheme === 'dark';
 }
 
-// The road and the home screen of the tutorial.
-const scenery = {
-  light: {
-    sky: '#cfe0f0',
-    far: '#b3c6d6',
-    near: '#93aa9f',
-    road: '#55606d',
-    dash: '#dfe6ee',
-    wallpaper: '#cfd8e2',
-  },
-  dark: {
-    sky: '#1a2740',
-    far: '#22324b',
-    near: '#1b2a33',
-    road: '#2b333f',
-    dash: '#8b98a8',
-    wallpaper: '#080b10',
-  },
-};
-
-export function useScenery() {
-  return useColorScheme() === 'dark' ? scenery.dark : scenery.light;
+export function useColors() {
+  return useDark() ? dark : light;
 }

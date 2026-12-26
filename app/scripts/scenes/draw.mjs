@@ -1,4 +1,5 @@
-// Draws the scenes behind the car again: `npm run scenes`. Needs Playwright with Chromium, which the
+// Draws the scenes behind the car again: `npm run scenes`, or
+// `npm run scenes -- night,night-bare` for some. Needs Playwright with Chromium, which the
 // app itself does not use: `npx -y -p playwright npm run scenes` when it isn't installed.
 import { Buffer } from 'node:buffer';
 import { writeFileSync } from 'node:fs';
@@ -10,10 +11,13 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage();
 await page.goto(new URL('scenes.html', import.meta.url).href);
-for (const name of ['rain', 'snow', 'sunset', 'night']) {
+// The tutorial's roads, on which the car drives, are the bare ones.
+const pictures = ['rain', 'snow', 'sunset', 'night', 'sunset-bare', 'night-bare'];
+for (const picture of process.argv[2]?.split(',') ?? pictures) {
+  const [name, bare] = picture.split('-');
   for (const side of [false, true]) {
-    const url = await page.evaluate((args) => globalThis.draw(...args), [name, side]);
-    const file = `../../src/screens/scenes/${name}${side ? '-side' : ''}.jpg`;
+    const url = await page.evaluate((args) => globalThis.draw(...args), [name, side, !!bare]);
+    const file = `../../src/screens/scenes/${picture}${side ? '-side' : ''}.jpg`;
     writeFileSync(new URL(file, import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
   }
 }
