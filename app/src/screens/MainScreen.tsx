@@ -2,7 +2,6 @@ import {
   type ComponentRef,
   type ReactNode,
   type Ref,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -29,6 +28,7 @@ import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
 import type { Fuel } from 'fuel-engine';
 import { selected } from '../haptics';
 import { TankBar } from './TankBar';
+import { useCarSwipe } from './useCarSwipe';
 import { useReducedMotion } from './useReducedMotion';
 import { clock, date, dayBefore, number, type Drive, isHighway } from './trips';
 import { useLocalDay } from './useLocalDay';
@@ -86,10 +86,13 @@ function CarSlides({
   image,
   reduced,
   road,
+  swipeable,
 }: {
   image: ImageSourcePropType;
   reduced?: boolean;
   road?: Road;
+  /** Whether a swipe changes the view. Otherwise it changes the car, and only the dots do. */
+  swipeable: boolean;
 }) {
   const c = useColors();
   const dot = road ? onScene.text : c.text,
@@ -127,6 +130,7 @@ function CarSlides({
         <ScrollView
           horizontal
           ref={scroll}
+          scrollEnabled={swipeable}
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           directionalLockEnabled
@@ -326,31 +330,20 @@ export function MainScreen({
   };
   const reduced = useReducedMotion();
   const [expanded, expand] = useState(false);
-  const [progress] = useState(() => new Animated.Value(1));
-  const previous = useRef(activeId);
-  useLayoutEffect(() => {
-    if (previous.current === activeId) return;
-    previous.current = activeId;
-    expand(false);
-    if (reduced !== false) return;
-    progress.setValue(0);
-    const transition = Animated.timing(progress, {
-      toValue: 1,
-      duration: 270,
-      useNativeDriver: true,
-    });
-    transition.start();
-    return () => {
-      transition.stop();
-      progress.setValue(1);
-    };
-  }, [activeId, progress, reduced]);
   const switchable = !!onSwitch && !!vehicles && vehicles.length > 1;
   // The driver's own change of car. onSwitch also runs for the open car, as it clears other state.
   const changeCar = (id: number) => {
     if (id !== activeId) selected();
     onSwitch?.(id);
   };
+  const car = useCarSwipe({
+    activeId,
+    cars: switchable ? vehicles.map((v) => v.id) : [],
+    width,
+    reduced,
+    changeCar,
+    onCarChanged: () => expand(false),
+  });
   const [slosh, setSlosh] = useState(false);
   const { low, km, litres } = fuelDisplay(fuel, capacity);
   const now = useLocalDay();
@@ -372,7 +365,7 @@ export function MainScreen({
       // The sky goes on behind the status bar.
       style={{ backgroundColor: c.bg, overflow: road ? 'visible' : 'scroll' }}
       showsVerticalScrollIndicator={false}
-      scrollEnabled={!slosh}
+      scrollEnabled={!slosh && !car.swiping}
       onAccessibilityEscape={onExitPreview}
     >
       <StatusBar style={road ? 'light' : 'auto'} />
@@ -501,16 +494,11 @@ export function MainScreen({
         )}
         <View>
           <Animated.View
-            style={{
-              marginHorizontal: road && garageImage ? -22 : 0,
-              opacity: progress,
-              transform: [
-                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) },
-              ],
-            }}
+            {...car.panHandlers}
+            style={[{ marginHorizontal: road && garageImage ? -22 : 0 }, car.style]}
           >
             {garageImage?.(road, setMirrored) ?? (
-              <CarSlides image={image} reduced={reduced} road={road} />
+              <CarSlides image={image} reduced={reduced} road={road} swipeable={!switchable} />
             )}
           </Animated.View>
         </View>
