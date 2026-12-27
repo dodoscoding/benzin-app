@@ -92,7 +92,7 @@ describe('Combined main screen', () => {
     expect(latestTrip(setTripExcluded(excluded, 2, false))).toEqual(newer);
     expect(latestTrip([])).toBeUndefined();
   });
-  it('moves the liquid on touch without changing the level', () => {
+  it('moves the liquid on a splash without changing the level', () => {
     const liquid = createLiquid();
     liquid.fraction = 0.68;
     const before = wave(liquid, 346, 0);
@@ -139,7 +139,7 @@ describe('Combined main screen', () => {
     expect(sway(8)).toBe(0);
     expect(sway(600)).toBe(0);
   });
-  it('rests without idle waves for Reduce Motion but still reacts to a touch', () => {
+  it('rests without idle waves, as for Reduce Motion, until something splashes it', () => {
     const liquid = createLiquid();
     liquid.fraction = 0.68;
     const still = (time: number) => wave(liquid, 346, time, false, 0);

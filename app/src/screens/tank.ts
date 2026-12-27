@@ -38,19 +38,26 @@ export function kick(liquid: Liquid, force: number) {
   center(liquid.velocity);
 }
 
-// Touch affects the shape only. The level comes exclusively from the estimate.
+/** A bubble where the fuel is touched, if it makes one. The surface stays as it is. */
+export function bubble(liquid: Liquid, width: number, x: number, y: number, force: number) {
+  if (x >= width * liquid.fraction || liquid.drops.length >= 26 || Math.abs(force) <= 0.5)
+    return false;
+  liquid.drops.push({
+    x: x + (Math.random() - 0.5) * 26,
+    y: y + (Math.random() - 0.5) * 20,
+    r: 1.5 + Math.random() * 3.5,
+  });
+  return true;
+}
+
+// A splash affects the shape only. The level comes exclusively from the estimate.
 export function splash(liquid: Liquid, width: number, x: number, y: number, force: number) {
   for (let i = 0; i < COUNT; i++) {
     const offset = (yAt(i) - y) / 24;
     liquid.velocity[i] += force * (Math.exp(-offset * offset) + 0.35 * (1 - (2 * i) / (COUNT - 1)));
   }
   center(liquid.velocity);
-  if (x < width * liquid.fraction && liquid.drops.length < 26 && Math.abs(force) > 0.5)
-    liquid.drops.push({
-      x: x + (Math.random() - 0.5) * 26,
-      y: y + (Math.random() - 0.5) * 20,
-      r: 1.5 + Math.random() * 3.5,
-    });
+  bubble(liquid, width, x, y, force);
 }
 
 export function step(liquid: Liquid, target: number, time: number) {
