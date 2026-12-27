@@ -2,6 +2,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { estimate } from 'fuel-engine';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { fillPreview } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { TripPoint } from '../tracking/trip';
 import type { SavedCar } from './rules';
@@ -564,4 +565,33 @@ it('lets the fuel page change and remove a fill-up through its history source', 
   expect(s.readHistory()?.fillUps).toEqual([{ id: 1, ...changed }]);
   s.storedSource.removeFillUp?.(1);
   expect(s.readHistory()?.fillUps).toEqual([]);
+});
+
+it('saves a level corrected for a purchase just before it, whatever its date becomes', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const source = s.storedSource;
+  // Dated back after the level was chosen.
+  const fillUp = { time: now - HOUR, litres: 20, full: false };
+  expect(fillPreview(source.read(), fillUp, 0.1)).toMatchObject({ litres: 25, rangeKm: 350 });
+  expect(source.addFillUp(fillUp, 0.1)).toBeNull();
+  expect(fuelState(source.read()).estimate.fuel).toMatchObject({ litres: 25, rangeKm: 350 });
+  expect(s.readHistory()?.levelReadings).toEqual([{ id: 1, time: now - HOUR - 1, level: 0.1 }]);
+});
+
+it('saves the purchase and its corrected level both or neither', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const { addFillUp } = s.storedSource;
+  const fillUp = { time: now, litres: 20, full: false };
+  expect(addFillUp(fillUp, 1.2)).toBe('invalidLevel');
+  expect(addFillUp({ ...fillUp, litres: 0 }, 0.1)).toBe('invalidLitres');
+  expect(addFillUp({ ...fillUp, time: now + 1 }, 0.1)).toBe('futureTime');
+  for (const table of ['level_reading', 'fill_up']) {
+    sqlite.exec(`CREATE TRIGGER full_disk BEFORE INSERT ON ${table}
+      BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+    expect(() => addFillUp(fillUp, 0.1)).toThrow();
+    sqlite.exec('DROP TRIGGER full_disk');
+  }
+  expect(s.readHistory()).toMatchObject({ fillUps: [], levelReadings: [] });
 });

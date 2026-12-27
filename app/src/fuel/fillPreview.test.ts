@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillPreview } from './fillPreview';
+import { fillPreview, litresAt } from './fillPreview';
 import { fuelState } from './fuelState';
 import { memorySource, type CarHistory, type RecordedTrip } from './historySource';
 
@@ -61,5 +61,40 @@ describe('the preview of a fill-up', () => {
   it('is unknown while the level is', () => {
     const before = { ...history(300), fillUps: [] };
     expect(fillPreview(before, { time: 3 * HOUR, litres: 20, full: false })).toBeNull();
+  });
+});
+
+it('previews a level corrected for the purchase, also where none was known', () => {
+  const before = { ...history(300), fillUps: [] };
+  const fillUp = { time: 3 * HOUR, litres: 20, full: false };
+  const preview = fillPreview(before, fillUp, 0.1)!;
+  expect(preview).toMatchObject({ litres: 25, rangeKm: 260 });
+  const source = memorySource(before);
+  source.addFillUp(fillUp, 0.1);
+  expect(fuelState(source.read()).estimate.fuel).toMatchObject(preview);
+});
+
+describe('the estimate at a moment', () => {
+  // 30 L on a full tank at 0, then 300 km in the city, at 9.6 L/100 km, from hour 1 to hour 2.
+  const later = {
+    ...history(300),
+    fillUps: [
+      { time: 0, litres: 30, full: true },
+      { time: 4 * HOUR, litres: 10, full: false },
+    ],
+    levelReadings: [{ time: 5 * HOUR, level: 0.1 }],
+  };
+
+  it('has neither later entries nor later trips', () => {
+    expect(litresAt(later, HOUR)).toBe(50);
+    expect(litresAt(later, 3 * HOUR)).toBeCloseTo(21.2);
+  });
+
+  it('counts a trip under way only that far', () => {
+    expect(litresAt(later, 1.5 * HOUR)).toBeCloseTo(35.6);
+  });
+
+  it('is unknown before the level was', () => {
+    expect(litresAt(later, 0)).toBeNull();
   });
 });

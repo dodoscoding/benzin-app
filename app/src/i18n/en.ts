@@ -14,6 +14,7 @@ export const en = {
   Tamam: 'Done',
   Geri: 'Back',
   Devam: 'Continue',
+  'Yakıta dön': 'Back to fuel',
   Evet: 'Yes',
   Hayır: 'No',
   Düzelt: 'Correct it',

@@ -1,10 +1,9 @@
-import { estimate } from 'fuel-engine';
 import { it, expect } from 'vitest';
 import {
   dateFields,
+  draftTime,
   hasDraft,
   isFull,
-  levelTime,
   mask,
   parseEntry,
   pulledLitres,
@@ -105,31 +104,14 @@ it('has a purchase to keep once litres, full or a time were given', () => {
   expect(hasDraft({ ...opened, full: false, startFull: null })).toBe(true);
   expect(hasDraft({ ...opened, fields: dateFields(new Date(now)) })).toBe(true);
 });
-it('dates the level just before a purchase with its own time, else now', () => {
-  expect(levelTime(null, now)).toEqual({ time: now });
-  expect(levelTime({ day: '31.12.2025', hour: '10:00' }, now)).toEqual({
-    time: new Date(2025, 11, 31, 10).getTime() - 1,
-  });
-  expect(levelTime({ day: '31.02.2025', hour: '10:00' }, now)).toEqual({
-    error: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
-  });
-  expect(levelTime({ day: '01.01.2026', hour: '12:01' }, now)).toEqual({
-    error: 'Gelecekte bir tarih seçemezsin.',
-  });
-});
-it('adds a kept purchase on top of the corrected level', () => {
-  const fields = { day: '31.12.2025', hour: '10:00' };
-  const saved = parseEntry({ ...fill, raw: '16', fields }, now);
-  const level = levelTime(fields, now);
-  if (!('entry' in saved && 'litres' in saved.entry && 'time' in level)) throw Error('refused');
-  const { fuel } = estimate({
-    car: { tankLitres: 50, averageConsumption: 7 },
-    trips: [],
-    odometerReadings: [],
-    levelReadings: [{ time: level.time, level: 0.2 }],
-    fillUps: [saved.entry],
-  });
-  expect(fuel?.litres).toBe(26);
+it('dates a purchase with its own time, and none while that can’t be saved', () => {
+  const at = (day: string, hour: string, start?: number) =>
+    draftTime({ day, hour }, start, now);
+  expect(at('31.12.2025', '10:00')).toBe(new Date(2025, 11, 31, 10).getTime());
+  // Unchanged since the form opened with it.
+  expect(at('01.01.2026', '11:58', now - 90_500)).toBe(now - 90_500);
+  expect(at('31.02.2025', '10:00')).toBeNull();
+  expect(at('01.01.2026', '12:01')).toBeNull();
 });
 it('reads an edited level reading, with its date and time', () => {
   const level: Draft = { kind: 'level', level: 0.45, fields: null };

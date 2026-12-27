@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { fillPreview } from '../fuel/fillPreview';
+import { fillPreview, litresAt } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
@@ -133,7 +133,11 @@ export function CarScreens({
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
-  const preview = useCallback((fill: Fill) => fillPreview(history, fill), [history]);
+  const preview = useCallback(
+    (fill: Fill, levelBefore?: number) => fillPreview(history, fill, levelBefore),
+    [history],
+  );
+  const litresThen = useCallback((time: number) => litresAt(history, time), [history]);
   const back = () => setPage('main');
   const tabs: Partial<Record<Tab, () => void>> = {
     main: back,
@@ -276,14 +280,15 @@ export function CarScreens({
           capacity={tankLitres}
           fuelNow={fuel}
           preview={preview}
+          litresAt={litresThen}
           time={answers?.question.stoppedAt}
           full={answers?.full}
           close={() => setEntry(undefined)}
-          save={(record) => {
+          save={(record, levelBefore) => {
             if ('level' in record) return source.addLevelReading(record);
             if ('km' in record) return source.addOdometerReading(record);
             if (questions && answers) return questions.addFillUp(answers.question.id, record);
-            const problem = source.addFillUp(record);
+            const problem = source.addFillUp(record, levelBefore);
             if (!problem) onFillUpTyped?.();
             return problem;
           }}

@@ -61,22 +61,10 @@ export const hasDraft = (draft: {
   fields: Fields | null;
 }) => draft.raw.trim() !== '' || draft.full !== draft.startFull || draft.fields !== null;
 
-/**
- * When a level holds that was read before the purchase being typed. A purchase with its own date
- * comes right after it, as the engine lets a level at the same moment win over a fill-up.
- */
-export function levelTime(fields: Fields | null, now: number): { time: number } | { error: string } {
-  if (!fields) return { time: now };
-  const time = entryTime(fields, now) - 1;
-  const problem = levelProblem({ time: time + 1, level: 0 }, now);
-  return problem ? { error: t(MESSAGES[problem]) } : { time };
-}
-
 /** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {
   const { fields, start } = draft;
-  const unchanged = fields && start !== undefined && isSameMinute(fields, start);
-  const time = unchanged ? start : entryTime(fields, now);
+  const time = typedTime(fields, start, now);
   if (draft.kind === 'fill') {
     const { full } = draft;
     const entry = { time, litres: decimal(draft.raw), full: full ?? false };
@@ -113,6 +101,16 @@ const isSameMinute = (fields: Fields, time: number) => {
   const { day, hour } = dateFields(new Date(time));
   return fields.day === day && fields.hour === hour;
 };
+
+/** The time of an entry: the one the form opened with for as long as its fields still show it. */
+const typedTime = (fields: Fields | null, start: number | undefined, now: number) =>
+  fields && start !== undefined && isSameMinute(fields, start) ? start : entryTime(fields, now);
+
+/** When a purchase with its own date and time was made, or null while that can't be saved. */
+export function draftTime(fields: Fields, start: number | undefined, now: number) {
+  const time = typedTime(fields, start, now);
+  return levelProblem({ time, level: 0 }, now) ? null : time;
+}
 
 /** The typed local time, or NaN when there is no such date or time. */
 function entryTime(fields: Fields | null, now: number) {

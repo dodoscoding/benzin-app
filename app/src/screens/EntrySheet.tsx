@@ -29,9 +29,9 @@ import { fillTicks } from './tutorialExample';
 import {
   dateFields,
   decimal,
+  draftTime,
   hasDraft,
   isFull,
-  levelTime,
   mask,
   MESSAGES,
   parseEntry,
@@ -62,14 +62,19 @@ type Props = {
   /** The fuel in the tank now, for a new fill-up. The tank in the form starts there. */
   fuelNow?: { litres: number } | null;
   /** The fuel and range once a new fill-up is saved. Without it no range is shown. */
-  preview?: (fillUp: Fill) => { litres: number; rangeKm: number } | null;
+  preview?: (fillUp: Fill, levelBefore?: number) => { litres: number; rangeKm: number } | null;
+  /** The litres the estimate had at an earlier moment, for a level read off the gauge then. */
+  litresAt?: (time: number) => number | null;
   /** The time to start with, instead of the moment of saving. */
   time?: number;
   /** Null shows a choice between full and partial, with nothing chosen. */
   full?: boolean | null;
   close: () => void;
-  /** Returns why the entry was refused, or null when it was saved. */
-  save: (entry: Entry) => keyof typeof MESSAGES | null;
+  /**
+   * Returns why the entry was refused, or null when it was saved. `levelBefore` is a level
+   * corrected while a new fill-up was typed.
+   */
+  save: (entry: Entry, levelBefore?: number) => keyof typeof MESSAGES | null;
   /** Saves the level on the car's gauge. With it the fuel form also offers to correct the level. */
   saveLevel?: (level: number, time: number) => boolean;
   /** Opens on the level instead of a fill-up. */
@@ -94,6 +99,7 @@ function EntryForm({
   capacity,
   fuelNow,
   preview,
+  litresAt,
   time,
   initialValue,
   full: startFull = false,
@@ -120,15 +126,23 @@ function EntryForm({
   const [pulledFull, setPulledFull] = useState(false);
   const [error, setError] = useState('');
   const [levelling, setLevelling] = useState(levelFirst && !!saveLevel);
-  /** The level the form opens with, on the gauge's steps. */
-  const startLevel = fuelNow
-    ? Math.round(Math.min(1, fuelNow.litres / capacity) * LEVEL_STEPS) / LEVEL_STEPS
-    : null;
-  const [level, setLevel] = useState(kind === 'level' ? (initialValue ?? null) : startLevel);
+  /** A level on the gauge's steps. */
+  const onSteps = (inTank: number | null) =>
+    inTank === null
+      ? null
+      : Math.round(Math.min(1, inTank / capacity) * LEVEL_STEPS) / LEVEL_STEPS;
+  const [level, setLevel] = useState(
+    kind === 'level' ? (initialValue ?? null) : onSteps(fuelNow?.litres ?? null),
+  );
+  /** A level corrected for the purchase being typed. It is saved together with it. */
+  const [levelBefore, setLevelBefore] = useState<number | null>(null);
   const label = fuel ? t('Alınan yakıt (L)') : t('Kilometre sayacı');
   /** A finger pulls the fuel, so the form must not scroll. */
   const [pulling, setPulling] = useState(false);
-  const litresNow = Math.min(fuelNow?.litres ?? 0, capacity);
+  /** The fuel the purchase is added to. */
+  const litresNow =
+    levelBefore === null ? Math.min(fuelNow?.litres ?? 0, capacity) : levelBefore * capacity;
+  const levelKnown = levelBefore !== null || !!fuelNow;
   // While a decimal is typed, "12," is still 12.
   const entered = raw.trim().replace(/[.,]$/, '');
   const litres = decimal(entered) || 0;
@@ -145,8 +159,10 @@ function EntryForm({
       currentTime(),
     );
     // Nothing for an amount or a time that would be refused.
-    return 'entry' in result && preview ? preview(result.entry as Fill) : null;
-  }, [typed, typedFull, fields, time, capacity, preview]);
+    return 'entry' in result && preview
+      ? preview(result.entry as Fill, levelBefore ?? undefined)
+      : null;
+  }, [typed, typedFull, fields, time, capacity, preview, levelBefore]);
   /** Where the last tick was felt. */
   const felt = useRef(share);
   function pull(to: number) {
@@ -167,8 +183,19 @@ function EntryForm({
     setError('');
   }
   /** A purchase typed before going to the level. It is kept: leaving the level goes back to it. */
-  const draft =
-    levelling && !levelFirst && hasDraft({ raw, full: chosenFull, startFull, fields });
+  const purchase =
+    !levelFirst &&
+    (levelBefore !== null || hasDraft({ raw, full: chosenFull, startFull, fields }));
+  const draft = levelling && purchase;
+  /** A purchase with its own date is corrected against the estimate of that moment. */
+  const ownTime = purchase && fields ? draftTime(fields, time, currentTime()) : undefined;
+  const estimated = useMemo(() => {
+    if (ownTime === undefined) return fuelNow?.litres ?? null;
+    return ownTime === null ? null : (litresAt?.(ownTime) ?? null);
+  }, [ownTime, fuelNow, litresAt]);
+  /** Where the "x% → y%" line starts. The corrected level isn't the estimate now of a backdated one. */
+  const from =
+    levelBefore !== null && (!fields || !fuelNow) ? levelBefore : (fuelNow?.litres ?? 0) / capacity;
   function leaveLevel() {
     setLevelling(false);
     setError('');
@@ -179,14 +206,14 @@ function EntryForm({
       refused();
       return setError(t('Önce yakıtı göstergedeki yere kadar çek.'));
     }
-    // Without a draft the date and time aren't the level's.
-    const at = levelTime(draft ? fields : null, currentTime());
-    if ('error' in at) {
-      refused();
-      return setError(at.error);
+    if (draft) {
+      // Saved with the purchase, as its date may still change.
+      setLevelBefore(level);
+      selected();
+      return leaveLevel();
     }
     try {
-      if (saveLevel!(level, at.time)) {
+      if (saveLevel!(level, currentTime())) {
         saved();
         return dismiss();
       }
@@ -211,7 +238,7 @@ function EntryForm({
       return setError(result.error);
     }
     try {
-      const problem = save(result.entry);
+      const problem = save(result.entry, levelBefore ?? undefined);
       if (problem) {
         refused();
         setError(t(MESSAGES[problem]));
@@ -226,7 +253,7 @@ function EntryForm({
     }
   }
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
-  const total = fuelNow ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
+  const total = levelKnown ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');
   /** Nothing is entered yet: a question stands there instead of a zero. */
   const empty = raw === '';
@@ -340,10 +367,10 @@ function EntryForm({
                   ? t('Yakıt almadan önce gösterge neyi gösteriyordu?')
                   : t('Arabanın göstergesi neyi gösteriyor?'),
               )}
-              {fuelNow && (
+              {estimated !== null && (
                 <Text style={{ color: c.muted, marginTop: 4 }}>
                   {t('Tahmin: {percent}', {
-                    percent: percentText(tankPercent(fuelNow.litres, capacity)),
+                    percent: percentText(tankPercent(estimated, capacity)),
                   })}
                 </Text>
               )}
@@ -398,10 +425,10 @@ function EntryForm({
                           : t('Yakıtı sağa çek ya da litreyi yaz')}
                       </Text>
                     ) : (
-                      fuelNow && (
+                      levelKnown && (
                         <>
                           <Text style={{ color: c.muted, fontSize: 15 }}>
-                            {percentText(Math.round((litresNow / capacity) * 100))} →{' '}
+                            {percentText(Math.round(from * 100))} →{' '}
                             <Text style={[s.strong, { color: c.text }]}>
                               {percentText(Math.round((after ? after.litres / capacity : share) * 100))}
                             </Text>
@@ -491,7 +518,7 @@ function EntryForm({
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
-                    setLevel(startLevel);
+                    setLevel(levelBefore ?? onSteps(estimated));
                     setLevelling(true);
                     setError('');
                   }}
@@ -516,7 +543,9 @@ function EntryForm({
             <Text style={{ fontSize: 17, fontWeight: '600', color: c.bg }}>
               {fuel && !levelling && initialValue === undefined && litres > 0
                 ? t('{litres} L ekle', { litres: litreText(litres) })
-                : t('Kaydet')}
+                : draft
+                  ? t('Yakıta dön')
+                  : t('Kaydet')}
             </Text>
           </Pressable>
           {remove && (
