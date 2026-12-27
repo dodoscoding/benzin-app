@@ -7,6 +7,16 @@ export type Forecast = { temperature: number; days: Day[] };
 /** About 10 km, so the service never learns where the car is exactly. */
 export const coarse = (degrees: number) => degrees.toFixed(1);
 
+export const placeQuery = (latitude: number, longitude: number) =>
+  `latitude=${coarse(latitude)}&longitude=${coarse(longitude)}`;
+
+/** The address of the forecast for the scene, which widget-extension/Sky.swift asks too. */
+export const skyUrl = (place: string) =>
+  `https://api.open-meteo.com/v1/forecast?${place}` +
+  '&hourly=weather_code&daily=sunrise,sunset' +
+  '&models=best_match,ecmwf_ifs025,gfs_seamless,meteofrance_seamless,ukmo_seamless' +
+  '&forecast_days=3&timezone=auto&timeformat=unixtime';
+
 export async function forecast(latitude: number, longitude: number): Promise<Forecast> {
   const response = await fetch(
     'https://api.open-meteo.com/v1/forecast' +
@@ -33,13 +43,8 @@ export async function forecast(latitude: number, longitude: number): Promise<For
 }
 
 /** The weather of the coming days hour by hour, for the scene behind the car. */
-export async function skyForecast(latitude: number, longitude: number): Promise<Sky> {
-  const response = await fetch(
-    'https://api.open-meteo.com/v1/forecast' +
-      `?latitude=${coarse(latitude)}&longitude=${coarse(longitude)}` +
-      '&hourly=weather_code&daily=sunrise,sunset' +
-      '&forecast_days=3&timezone=auto&timeformat=unixtime',
-  );
+export async function skyForecast(place: string): Promise<Sky> {
+  const response = await fetch(skyUrl(place));
   const sky = response.ok ? readSky(await response.json(), Date.now()) : null;
   if (!sky) throw new Error('No forecast');
   return sky;

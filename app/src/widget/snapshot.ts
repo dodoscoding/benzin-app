@@ -6,21 +6,26 @@ import { number } from '../screens/trips';
 
 import { artworkFor } from './artwork';
 import type { Finish } from '../garage/garage';
-import { laterScenes, savedScene } from '../screens/savedScene';
+import { laterScenes, savedScene, skyPlace } from '../screens/savedScene';
+import { skyUrl } from '../weather/forecast';
 import { t } from '../i18n';
 
 /**
  * What the widgets show of a car, as texts. `later` holds the texts that change by themselves
- * after midnight, and `roads` the roads that come with the weather and the time of day, because the app may not run by then.
+ * after midnight, and `roads` the roads that come with the weather and the time of day, because the
+ * app may not run by then. At `sky` the widgets get a newer forecast themselves, if they may.
  */
 export function snapshot(history: CarHistory | null, finish?: Finish, warning?: string) {
   // The road of the main screen, on which the widgets show the car.
   const scene = savedScene();
   const roads = JSON.stringify(laterScenes().map(({ at, scene }) => ({ at: at / 1000, scene })));
+  const place = skyPlace();
+  const sky = place && skyUrl(place);
   if (!history)
     return {
       scene,
       roads,
+      sky,
       ...artworkFor(),
       body: '',
       fraction: '',
@@ -44,6 +49,7 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
     ...artworkFor(finish),
     scene,
     roads,
+    sky,
     stamp,
     updated,
     line,

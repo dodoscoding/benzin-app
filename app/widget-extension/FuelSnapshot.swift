@@ -13,7 +13,7 @@ struct DriveAttributes: ActivityAttributes {
     init(vehicle: String, fields: [String:String], revision: Date) {
       self.vehicle = vehicle
       // The card doesn't show these, and iOS allows it 4 KB in all.
-      self.fields = fields.filter { !["label","later","line","scene"].contains($0.key) }
+      self.fields = fields.filter { !["label","later","line","scene","roads","sky"].contains($0.key) }
       self.revision = revision
     }
   }
@@ -38,6 +38,17 @@ enum FuelSnapshot {
     q[kSecReturnData as String] = true
     guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess else { return nil }
     return result as? Data
+  }
+  static func write(_ data: Data, to account: String) -> Bool {
+    let q = query(account)
+    let fields: [String: Any] = [kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+    var status = SecItemUpdate(q as CFDictionary, fields as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(q.merging(fields) { _, new in new } as CFDictionary, nil)
+    }
+    if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
+    return status == errSecSuccess
   }
 }
 /// The texts made here follow the app's language, like those the app sends. What iOS itself shows, such
@@ -137,15 +148,7 @@ struct EndDriveCard: LiveActivityIntent {
 class FuelSnapshotWriter: NSObject {
   private static let queue = DispatchQueue(label: "Benzin.widget")
   private static func write(_ data: Data, to account: String) -> Bool {
-    let q = FuelSnapshot.query(account)
-    let fields: [String: Any] = [kSecValueData as String: data,
-      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-    var status = SecItemUpdate(q as CFDictionary, fields as CFDictionary)
-    if status == errSecItemNotFound {
-      status = SecItemAdd(q.merging(fields) { _, new in new } as CFDictionary, nil)
-    }
-    if status != errSecSuccess { NSLog("Fuel widget store: %d", status) }
-    return status == errSecSuccess
+    FuelSnapshot.write(data,to:account)
   }
   @objc static func shortcutVehicle() -> String? {
     guard #available(iOS 17.0, *), let id = UserDefaults.standard.string(forKey:"shortcutVehicle"),
@@ -283,6 +286,8 @@ class FuelSnapshotWriter: NSObject {
         let data = Data(catalog.utf8)
         if FuelSnapshot.read("cars") != data { _ = write(data,to:"cars") }
       }
+      // The widgets may no longer ask for the weather, so what they got goes too.
+      if (fields["sky"] ?? "").isEmpty { SecItemDelete(FuelSnapshot.query("sky") as CFDictionary) }
       let key = fields["artKey"] ?? ""
       let uri = fields.removeValue(forKey:"photo") ?? ""
       if key.isEmpty {

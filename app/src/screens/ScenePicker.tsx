@@ -9,7 +9,12 @@ import { savedChoice, onSceneChanged } from './savedScene';
 import { CHOICES, SCENE_NAMES, type Choice, type Road } from './scenes';
 import { t } from '../i18n';
 import { selected } from '../haptics';
-import { agreeToSceneWeather, chooseScene, sceneNote } from '../weather/autoScene';
+import {
+  agreeToSceneWeather,
+  chooseScene,
+  followOnlyTheTime,
+  sceneNote,
+} from '../weather/autoScene';
 
 /** What stands for the choice that changes by itself. */
 const CHANGING: Road[] = ['sunny', 'rain', 'night'];
@@ -36,6 +41,14 @@ export function ScenePicker({ close }: { close: () => void }) {
       weatherAnswerNotKept(agreeing.button());
     }
   };
+  const refuse = () => {
+    try {
+      followOnlyTheTime();
+    } catch (error) {
+      console.error('Weather answer not saved', error);
+      weatherAnswerNotKept(agreeing.button());
+    }
+  };
   useEffect(() => agreeing.keep(agree));
   const choose = (next: Choice) => {
     startedAgain();
@@ -44,9 +57,12 @@ export function ScenePicker({ close }: { close: () => void }) {
     Alert.alert(
       t('Tema bulunduğun yerin havasına göre değişsin mi?'),
       t(
-        'Bunun için uygulama açıkken en çok saatte bir, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.',
+        'Bunun için bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir: uygulama açıkken en çok saatte bir. Ana ekranındaki widget da, uygulama kapalıyken bile, en çok yarım saatte bir son gönderilen yerin havasını sorar. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.',
       ),
-      [{ text: t('Yalnızca saate göre') }, { text: t('Gönder'), onPress: agree }],
+      [
+        { text: t('Yalnızca saate göre'), onPress: refuse },
+        { text: t('Gönder'), onPress: agree },
+      ],
     );
   };
   return (

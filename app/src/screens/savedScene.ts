@@ -4,6 +4,8 @@ import { choiceFrom, type Choice, type Scene } from './scenes';
 
 const KEY = 'scene';
 const SKY_KEY = 'sceneSky';
+/** The place of that forecast, rounded, for the widgets to ask again. */
+const PLACE_KEY = 'scenePlace';
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
@@ -45,13 +47,30 @@ export function saveScene(choice: Choice): void {
   changed();
 }
 
-export function saveSky(sky: Sky): void {
+export function saveSky(sky: Sky, place: string): void {
   storage.setItemSync(SKY_KEY, JSON.stringify(sky));
+  storage.setItemSync(PLACE_KEY, place);
   changed();
 }
 
 export function forgetSky(): void {
   storage.removeItemSync(SKY_KEY);
+  forgetSkyPlace();
+}
+
+/** The widgets stop asking for the weather. */
+export function forgetSkyPlace(): void {
+  storage.removeItemSync(PLACE_KEY);
+  changed();
+}
+
+/** Where the widgets ask for the weather, or empty where the scene doesn't follow it. */
+export function skyPlace(): string {
+  try {
+    return savedChoice() === 'auto' ? (storage.getItemSync(PLACE_KEY) ?? '') : '';
+  } catch {
+    return '';
+  }
 }
 
 /** The time of day may have changed the scene. */

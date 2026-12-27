@@ -40,11 +40,11 @@ it.each([
   expect(sceneAt(day(0), at(hour, minute))).toBe(scene);
 });
 
-it('shows rain and snow at night, but no clouds or fog', () => {
+it('shows rain and snow at night, and no stars behind clouds or fog', () => {
   expect(sceneAt(day(61), at(22))).toBe('rain');
   expect(sceneAt(day(73), at(22))).toBe('snow');
-  expect(sceneAt(day(3), at(22))).toBe('night');
-  expect(sceneAt(day(45), at(22))).toBe('night');
+  expect(sceneAt(day(3), at(22))).toBe('overcast');
+  expect(sceneAt(day(45), at(22))).toBe('overcast');
   expect(sceneAt(day(3), at(8))).toBe('cloudy');
 });
 
@@ -79,6 +79,31 @@ it('lists the coming changes, each once', () => {
   ]);
   expect(sceneChanges(day(0, codes), at(10), 2)).toHaveLength(2);
   expect(changes.every((change) => change.at > at(10) && change.at <= at(58))).toBe(true);
+});
+
+it('counts rain that the best model misses when two others see it', () => {
+  const s = at(0) / 1000;
+  const read = (best: number | null, ...others: (number | null)[]) =>
+    readSky(
+      {
+        hourly: {
+          time: [s],
+          weather_code_ecmwf_ifs025: [others[0]],
+          weather_code_gfs_seamless: [others[1]],
+          weather_code_ukmo_seamless: [others[2]],
+          weather_code_best_match: [best],
+        },
+        daily: { sunrise_best_match: [s + 8 * 3600], sunset_best_match: [s + 18 * 3600] },
+      },
+      5,
+    )?.codes;
+  expect(read(3, 51, 53, 2)).toEqual([51]);
+  expect(read(3, 51, 2, 2)).toEqual([3]);
+  expect(read(61, 0, 0, 0)).toEqual([61]);
+  expect(read(3, 71, 73, 61)).toEqual([71]);
+  expect(read(3, 71, 61, null)).toEqual([61]);
+  expect(read(null, 2, null, null)).toEqual([2]);
+  expect(read(null, null, null, null)).toEqual([]);
 });
 
 it('reads Open-Meteo’s answer and refuses anything else', () => {

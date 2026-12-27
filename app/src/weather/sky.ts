@@ -8,28 +8,60 @@ const DAY = 24 * HOUR;
 export type Sky = {
   /** When it was fetched. */
   at: number;
-  /** The time of the first of the hourly weather codes (WMO). */
+  /** The time of the first of the hourly weather codes (WMO), on which the models agreed. */
   from: number;
   codes: number[];
   /** Sunrise and sunset of each day. */
   sun: [number, number][];
 };
 
-const numbers = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'number');
+const isSnow = (code: number) => (code >= 71 && code <= 77) || code === 85 || code === 86;
+const isWet = (code: number) => code >= 51;
+
+type Column = (number | null)[];
+/** The columns of a variable, one for each weather model, with the best one first. */
+function columns(table: unknown, name: string): Column[] {
+  const found = Object.entries(table ?? {}).filter(
+    (entry): entry is [string, Column] =>
+      (entry[0] === name || entry[0].startsWith(name + '_')) &&
+      Array.isArray(entry[1]) &&
+      entry[1].every((item) => item === null || typeof item === 'number'),
+  );
+  const rank = ([key]: [string, Column]) => (key.endsWith('best_match') ? 0 : 1);
+  return found.sort((a, b) => rank(a) - rank(b)).map(([, column]) => column);
+}
+
+/**
+ * One code from those of several models. A single model often misses light rain, so it also counts
+ * when two of the others see it.
+ */
+function agreed(codes: number[]): number | undefined {
+  const [best] = codes;
+  const wet = codes.filter(isWet);
+  if (best === undefined || isWet(best) || wet.length < 2) return best;
+  const snow = wet.filter(isSnow).length * 2 > wet.length;
+  return wet.find((code) => isSnow(code) === snow);
+}
 
 /** Reads Open-Meteo's answer, whose times are in seconds. Null if it isn't as expected. */
 export function readSky(answer: unknown, now: number): Sky | null {
-  const { hourly, daily } = (answer ?? {}) as Record<string, Record<string, unknown> | undefined>;
-  const [times, codes] = [hourly?.time, hourly?.weather_code];
-  const [rise, set] = [daily?.sunrise, daily?.sunset];
-  if (!numbers(times) || !times.length || !numbers(codes) || !numbers(rise) || !numbers(set))
-    return null;
+  const { hourly, daily } = (answer ?? {}) as Record<string, unknown>;
+  const [times] = columns(hourly, 'time');
+  const models = columns(hourly, 'weather_code');
+  const [rise] = columns(daily, 'sunrise');
+  const [set] = columns(daily, 'sunset');
+  if (!times?.[0] || !models.length || !rise || !set) return null;
+  const codes: number[] = [];
+  for (let i = 0; i < times.length; i++) {
+    const code = agreed(models.map((model) => model[i]).filter((item) => typeof item === 'number'));
+    if (code === undefined) break;
+    codes.push(code);
+  }
   return {
     at: now,
-    from: times[0]! * 1000,
+    from: times[0] * 1000,
     codes,
-    sun: rise.map((time, i): [number, number] => [time * 1000, (set[i] ?? 0) * 1000]),
+    sun: rise.map((time, i): [number, number] => [(time ?? 0) * 1000, (set[i] ?? 0) * 1000]),
   };
 }
 
@@ -41,8 +73,8 @@ export function weatherAt(sky: Sky | null, time: number): 'clear' | Road | undef
   if (code <= 2) return 'clear';
   if (code === 3) return 'cloudy';
   if (code === 45 || code === 48) return 'fog';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
-  return code >= 51 ? 'rain' : 'clear';
+  if (isSnow(code)) return 'snow';
+  return isWet(code) ? 'rain' : 'clear';
 }
 
 /** Sunrise and sunset in the middle of Turkey, near enough while no forecast says better. */
@@ -72,8 +104,9 @@ export function sceneAt(sky: Sky | null, time: number): Road {
     partsOf(sunAt(sky, time)).findLast(({ at }) => time >= at)?.light ?? ('night' as const);
   const weather = weatherAt(sky, time) ?? 'clear';
   if (weather === 'rain' || weather === 'snow') return weather;
-  // Clouds and fog are drawn by day.
-  return light === 'night' || weather === 'clear' ? light : weather;
+  if (weather === 'clear') return light;
+  // Clouds and fog are drawn by day. At night they hide the stars.
+  return light === 'night' ? 'overcast' : weather;
 }
 
 /** The next changes of the scene over two days, a few at most. */
