@@ -35,6 +35,7 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 
 ## Before a release
 
+- [ ] Replace the temporary publisher name and `privacy@example.com` in both policy pages with the real ones, and remove the note below them. The name has to match the App Store account.
 - [ ] Turn on GitHub Pages (**Settings → Pages → Source: GitHub Actions**), and open both addresses on a phone.
 - [ ] Set `CAR_ACCOUNTS` to `false`, unless BMW and Volvo have allowed this use in writing ([car accounts](car-accounts.md)). If it stays on, add the vehicle number and fuel data to the answers above after checking what the makers keep, and to `ios.privacyManifests`. If it goes off, take the account out of both policy pages.
 - [ ] Leave `EXPO_PUBLIC_GARAGE_URL` unset, or name the host it points to in the policy.
