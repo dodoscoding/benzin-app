@@ -127,8 +127,8 @@ export function allDataDeleted(result: DeletionResult): void {
 export function dueDateSaved(allowed: boolean): void {
   if (allowed) return success(t('Tarih kaydedildi'));
   settingsWarning(
-    t('Tarih kaydedildi, bildirimler kapalı'),
-    t('Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.'),
+    t('Bildirimler kapalı'),
+    t('Tarih kaydedildi ama hatırlatma gelmez.'),
   );
 }
 export const dueDateDeleted = () => success(t('Tarih silindi'));

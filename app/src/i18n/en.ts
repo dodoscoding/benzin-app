@@ -254,9 +254,9 @@ export const en = {
   // Road licence and insurance
   Seyrüsefer: 'Road licence',
   Sigorta: 'Insurance',
-  'Tarih kaydedildi, bildirimler kapalı': 'Date saved, but notifications are off',
-  'Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.':
-    'To be reminded, allow notifications in the iPhone’s Settings.',
+  'Bildirimler kapalı': 'Notifications are off',
+  'Tarih kaydedildi ama hatırlatma gelmez.':
+    'The date is saved, but you won’t get a reminder.',
   '+ {kind} tarihi ekle': '+ {kind}: add date',
   'Tarihi değiştirir': 'Changes the date',
   '{kind} son günü': '{kind}: last valid day',

@@ -168,7 +168,7 @@ it('says how deleting all data ended', () => {
 
 it('warns, and only warns, about a due date saved with notifications off', () => {
   dueDateSaved(false);
-  expect(shown()).toEqual(['warning', 'Tarih kaydedildi, bildirimler kapalı']);
+  expect(shown()).toEqual(['warning', 'Bildirimler kapalı']);
   expect(currentPopup()?.button?.label).toBe('Ayarları aç');
   pressButton();
   expect(openSettings).toHaveBeenCalledOnce();
