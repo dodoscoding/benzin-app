@@ -11,6 +11,8 @@ export const storedSource: HistorySource = {
   },
   subscribe,
   addFillUp: fillUps.add,
+  changeFillUp: fillUps.change,
+  removeFillUp: fillUps.remove,
   addLevelReading: levelReadings.add,
   addOdometerReading: odometerReadings.add,
   setNotMyCar,

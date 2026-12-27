@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Alert, FlatList, Pressable, SafeAreaView, Text, View } from 'react-native';
+import { FlatList, Pressable, SafeAreaView, Text, View } from 'react-native';
 import {
   readHistory,
   subscribe,
@@ -7,7 +7,7 @@ import {
   levelReadings,
   odometerReadings,
 } from '../db/history';
-import { askingToDelete } from '../haptics';
+import { askToDelete } from './askToDelete';
 import { date, clock, number } from './trips';
 import { EntrySheet } from './EntrySheet';
 import { useColors } from './colors';
@@ -21,29 +21,6 @@ export function RecordsScreen({ back }: { back: () => void }) {
   const [filter, setFilter] = useState<RecordFilter>('all');
   const [edit, setEdit] = useState<RecordItem>();
   if (!history) return null;
-  function remove(item: RecordItem) {
-    askingToDelete();
-    Alert.alert(
-      t('Kaydı sil?'),
-      t('{when} tarihli kayıt silinecek. Tahminler yeniden hesaplanacak. Bu işlem geri alınamaz.', {
-        when: date(item.time) + ' · ' + clock(item.time),
-      }),
-      [
-        { text: t('Vazgeç'), style: 'cancel' },
-        {
-          text: t('Sil'),
-          style: 'destructive',
-          onPress: () => {
-            try {
-              tableOf(item).remove(item.id);
-            } catch {
-              Alert.alert(t('Kayıt silinemedi'), t('Tekrar dene.'));
-            }
-          },
-        },
-      ],
-    );
-  }
   const tableOf = (item: RecordItem) =>
     'litres' in item ? fillUps : 'level' in item ? levelReadings : odometerReadings;
   const link = (label: string, action: () => void, color = c.accent) => (
@@ -127,7 +104,7 @@ export function RecordsScreen({ back }: { back: () => void }) {
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 {link(t('Düzenle'), () => setEdit(item))}
-                {link(t('Sil'), () => remove(item), c.amber)}
+                {link(t('Sil'), () => askToDelete(item.time, () => tableOf(item).remove(item.id)), c.amber)}
               </View>
             </View>
           )}

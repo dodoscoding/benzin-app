@@ -14,7 +14,8 @@ import { fillPreview } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
-import { FuelScreen } from './FuelScreen';
+import { FuelScreen, type SavedFill } from './FuelScreen';
+import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
@@ -39,6 +40,7 @@ const images = {
 type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'level' }
+  | { kind: 'edit'; fill: SavedFill }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
 /**
@@ -141,6 +143,7 @@ export function CarScreens({
     onReading: () => setEntry({ kind: 'reading' }),
   };
   const answers = entry?.kind === 'fill' ? entry.answers : undefined;
+  const { changeFillUp, removeFillUp } = source;
   const cards = (
     <>
       {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
@@ -175,6 +178,9 @@ export function CarScreens({
           estimate={estimate}
           tankLitres={tankLitres}
           fillUps={history.fillUps}
+          onEdit={
+            changeFillUp && removeFillUp ? (fill) => setEntry({ kind: 'edit', fill }) : undefined
+          }
           back={back}
           {...buttons}
         />
@@ -233,7 +239,27 @@ export function CarScreens({
           onChange={(tab) => tabs[tab]?.()}
         />
       )}
-      {entry && (
+      {entry?.kind === 'edit' && (
+        <EntrySheet
+          kind="fill"
+          initialValue={entry.fill.litres}
+          time={entry.fill.time}
+          full={entry.fill.full}
+          capacity={tankLitres}
+          history={history.odometerReadings}
+          close={() => setEntry(undefined)}
+          save={(record) =>
+            'litres' in record ? changeFillUp!(entry.fill.id, record) : 'notFound'
+          }
+          remove={() =>
+            askToDelete(entry.fill.time, () => {
+              removeFillUp!(entry.fill.id);
+              setEntry(undefined);
+            })
+          }
+        />
+      )}
+      {entry && entry.kind !== 'edit' && (
         <EntrySheet
           kind={entry.kind === 'level' ? 'fill' : entry.kind}
           levelFirst={entry.kind === 'level'}

@@ -10,16 +10,28 @@ import type { Fill } from './entries';
 import { number } from './trips';
 import { t } from '../i18n';
 
+export type SavedFill = Fill & { id: number };
+
 type Props = {
   estimate: Estimate;
   tankLitres: number;
-  fillUps: readonly Fill[];
+  fillUps: readonly (Fill & { id?: number })[];
+  /** Opens a saved fill-up. Without it, or without an id, its row is only read. */
+  onEdit?: (fill: SavedFill) => void;
   back: () => void;
   onFill: () => void;
   onReading: () => void;
 };
 
-export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onReading }: Props) {
+export function FuelScreen({
+  estimate,
+  tankLitres,
+  fillUps,
+  onEdit,
+  back,
+  onFill,
+  onReading,
+}: Props) {
   const c = useColors();
   const now = useLocalDay();
   const data = useMemo(() => fuelPageData(estimate, fillUps, now), [estimate, fillUps, now]);
@@ -98,17 +110,39 @@ export function FuelScreen({ estimate, tankLitres, fillUps, back, onFill, onRead
             </Text>
           </>
         }
-        renderItem={({ item }) => (
-          <View accessible style={[s.row, s.fill, { borderColor: c.line }]}>
-            <View>
-              <Text style={[s.text, { color: c.text }]}>{fuelDate(item.time, now)}</Text>
-              <Text style={[s.small, { color: c.muted }]}>
-                {item.full ? t('Depo doldu') : t('Kısmi alım')}
-              </Text>
+        renderItem={({ item }) => {
+          const { id } = item;
+          const edit = onEdit && id !== undefined ? () => onEdit({ ...item, id }) : undefined;
+          const row = (
+            <>
+              <View>
+                <Text style={[s.text, { color: c.text }]}>{fuelDate(item.time, now)}</Text>
+                <Text style={[s.small, { color: c.muted }]}>
+                  {item.full ? t('Depo doldu') : t('Kısmi alım')}
+                </Text>
+              </View>
+              <View style={s.amount}>
+                <Text style={[s.strong, { color: c.text }]}>{number(item.litres, 1)} L</Text>
+                {edit && <Icon name="next" color={c.muted} size={18} />}
+              </View>
+            </>
+          );
+          const style = [s.row, s.fill, { borderColor: c.line }];
+          return edit ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={t('Kaydı düzenlemek için açar')}
+              onPress={edit}
+              style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              {row}
+            </Pressable>
+          ) : (
+            <View accessible style={style}>
+              {row}
             </View>
-            <Text style={[s.strong, { color: c.text }]}>{number(item.litres, 1)} L</Text>
-          </View>
-        )}
+          );
+        }}
         ListEmptyComponent={
           <Text style={[s.text, { color: c.muted, paddingVertical: 12 }]}>
             {t('Henüz yakıt alımı yok. İlk kaydın için “Yakıt ekle”ye dokun.')}
@@ -143,4 +177,5 @@ const s = StyleSheet.create({
   },
   fact: { paddingVertical: 12 },
   fill: { minHeight: 58, paddingVertical: 11 },
+  amount: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

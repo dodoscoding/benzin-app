@@ -65,6 +65,8 @@ type Props = {
   saveLevel?: (level: number, time: number) => boolean;
   /** Opens on the level instead of a fill-up. */
   levelFirst?: boolean;
+  /** Deletes the entry being edited. It asks first. */
+  remove?: () => void;
 };
 
 /** The form for one entry. Another `time` or `full` starts it again. */
@@ -90,6 +92,7 @@ function EntryForm({
   save,
   saveLevel,
   levelFirst = false,
+  remove,
 }: Props) {
   const last = history.reduce<Reading | undefined>(
     (latest, r) => (!latest || r.time > latest.time ? r : latest),
@@ -479,6 +482,13 @@ function EntryForm({
                 : t('Kaydet')}
             </Text>
           </Pressable>
+          {remove && (
+            <Pressable accessibilityRole="button" onPress={remove} style={s.remove}>
+              <Text style={{ color: c.amber, fontSize: 16, fontWeight: '600' }}>
+                {t('Kaydı sil')}
+              </Text>
+            </Pressable>
+          )}
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -566,6 +576,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
+  remove: { minHeight: 44, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   save: {
     marginTop: 18,
     borderRadius: 26,

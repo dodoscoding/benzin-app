@@ -553,3 +553,15 @@ it('changes and removes a level reading, and the estimate follows', async () => 
   expect(s.readHistory()?.levelReadings).toEqual([]);
   expect(litresLeft()).toBeUndefined();
 });
+
+it('lets the fuel page change and remove a fill-up through its history source', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.fillUps.add({ time: now - HOUR, litres: 20, full: false });
+  expect(s.storedSource.read().fillUps[0].id).toBe(1);
+  const changed = { time: now - HOUR, litres: 25, full: true };
+  expect(s.storedSource.changeFillUp?.(1, changed)).toBeNull();
+  expect(s.readHistory()?.fillUps).toEqual([{ id: 1, ...changed }]);
+  s.storedSource.removeFillUp?.(1);
+  expect(s.readHistory()?.fillUps).toEqual([]);
+});

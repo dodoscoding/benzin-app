@@ -6,9 +6,11 @@ import type { FillUpProblem, LevelProblem, OdometerProblem, SavedCar } from '../
 export type RecordedTrip = Trip & { id: number | null };
 
 /** Everything entered or recorded for the car, with trips that can be told apart. */
-export type CarHistory = Omit<FuelHistory, 'car' | 'trips'> & {
+export type CarHistory = Omit<FuelHistory, 'car' | 'trips' | 'fillUps'> & {
   car: SavedCar;
   trips: readonly RecordedTrip[];
+  /** The previews' fill-ups have no id, so they can't be changed. */
+  fillUps: readonly (FillUp & { id?: number })[];
 };
 
 /** Why an entry was refused. */
@@ -28,6 +30,9 @@ export interface HistorySource {
   addOdometerReading: (reading: OdometerReading) => EntryProblem | null;
   addLevelReading: (reading: LevelReading) => LevelProblem | 'noCar' | null;
   setNotMyCar: (tripId: number, notMyCar: boolean) => void;
+  /** Without these two, fill-ups can't be edited. */
+  changeFillUp?: (id: number, fillUp: FillUp) => EntryProblem | 'notFound' | null;
+  removeFillUp?: (id: number) => void;
   /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
   readRoute?: ReadRoute;
 }

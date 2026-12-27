@@ -314,6 +314,8 @@ export const en = {
   'Kaç litre aldın?': 'How many litres did you add?',
   'Kilometreyi yaz': 'Type the odometer reading',
   'Kaydı düzenle': 'Edit entry',
+  'Kaydı düzenlemek için açar': 'Opens the entry to edit it',
+  'Kaydı sil': 'Delete entry',
   'Depodaki seviye': 'Level in the tank',
   'Tahmin: {percent}': 'Estimate: {percent}',
   Seviye: 'Level',

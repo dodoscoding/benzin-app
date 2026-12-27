@@ -1,0 +1,29 @@
+import { Alert } from 'react-native';
+import { askingToDelete } from '../haptics';
+import { clock, date } from './trips';
+import { t } from '../i18n';
+
+/** Asks before it deletes one saved entry, as that can't be undone. */
+export function askToDelete(time: number, remove: () => void) {
+  askingToDelete();
+  Alert.alert(
+    t('Kaydı sil?'),
+    t('{when} tarihli kayıt silinecek. Tahminler yeniden hesaplanacak. Bu işlem geri alınamaz.', {
+      when: date(time) + ' · ' + clock(time),
+    }),
+    [
+      { text: t('Vazgeç'), style: 'cancel' },
+      {
+        text: t('Sil'),
+        style: 'destructive',
+        onPress: () => {
+          try {
+            remove();
+          } catch {
+            Alert.alert(t('Kayıt silinemedi'), t('Tekrar dene.'));
+          }
+        },
+      },
+    ],
+  );
+}
