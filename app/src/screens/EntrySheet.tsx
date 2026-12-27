@@ -7,12 +7,21 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { pumped, refused, saved, selected } from '../haptics';
 import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
+import {
+  amountScale,
+  digits,
+  ENTRY_SIZE,
+  HINT_SIZE,
+  hintScale,
+  UNIT_SIZE,
+} from './entrySize';
 import { Icon } from './MainScreen';
 import { PullTank } from './PullTank';
 import { tankPercent } from './fuelPage';
@@ -35,11 +44,11 @@ import {
 import { number, date, clock } from './trips';
 import { decimalSign, percentText, t } from '../i18n';
 
-/** As wide as its digits, so that the unit stands right after the number. */
-const digits = (text: string, size: number) =>
-  [...text].reduce((width, sign) => width + size * (/\d/.test(sign) ? 0.65 : 0.3), 8);
 const TANK_SIZE = 44;
-const ENTRY_SIZE = 52;
+/** The sheet's padding left and right. */
+const SIDES = 22;
+/** How far the text in the tank grows, as its height is fixed. */
+const TANK_TEXT = 1.3;
 const currentTime = () => Date.now();
 /** Nothing entered is an empty field, not a zero. */
 const litreText = (litres: number) => (litres ? decimalSign(litres) : '');
@@ -103,6 +112,8 @@ function EntryForm({
   );
   const c = useColors(),
     fuel = kind === 'fill';
+  const { width, fontScale } = useWindowDimensions();
+  const tankText = Math.min(fontScale, TANK_TEXT);
   const [raw, setRaw] = useState(initialValue === undefined ? '' : decimalSign(initialValue));
   const [chosenFull, setFull] = useState(startFull);
   /** The end of the tank said that it is full, not the driver. */
@@ -219,10 +230,17 @@ function EntryForm({
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');
   /** Nothing is entered yet: a question stands there instead of a zero. */
   const empty = raw === '';
+  const unit = fuel ? 'L' : 'km';
+  const plus = fuel && !empty && initialValue === undefined;
+  // Sized here and not by React Native, so that a long amount still fits.
+  const grown = empty
+    ? hintScale(hint, fontScale, width - 2 * SIDES)
+    : amountScale({ raw, unit, plus, fontScale, width: width - 2 * SIDES });
+  const size = ENTRY_SIZE * grown;
   const amount = (
     <View style={[s.row, s.entry]}>
-      {fuel && !empty && initialValue === undefined && (
-        <Text allowFontScaling={false} style={[s.input, s.entered, { color: c.accent }]}>
+      {plus && (
+        <Text allowFontScaling={false} style={[s.input, { fontSize: size, color: c.accent }]}>
           +
         </Text>
       )}
@@ -241,12 +259,20 @@ function EntryForm({
         style={[
           s.input,
           { color: c.text },
-          empty ? s.question : [s.entered, { width: digits(raw, ENTRY_SIZE) }],
+          empty
+            ? [s.question, { fontSize: HINT_SIZE * grown }]
+            : { fontSize: size, width: digits(raw, size) },
         ]}
       />
       {!empty && (
-        <Text allowFontScaling={false} style={[s.entryUnit, { color: c.muted }]}>
-          {fuel ? 'L' : 'km'}
+        <Text
+          allowFontScaling={false}
+          style={[
+            s.entryUnit,
+            { color: c.muted, fontSize: UNIT_SIZE * grown, marginTop: 16 * grown },
+          ]}
+        >
+          {unit}
         </Text>
       )}
     </View>
@@ -331,13 +357,15 @@ function EntryForm({
                     <PullTank
                       amount={
                         total !== '' && (
-                          <Text allowFontScaling={false} style={[s.input, s.total]}>
+                          <Text maxFontSizeMultiplier={TANK_TEXT} style={[s.input, s.total]}>
                             {total}
                             <Text style={s.unit}> L</Text>
                           </Text>
                         )
                       }
-                      amountWidth={total === '' ? 0 : digits(total, TANK_SIZE) + 26}
+                      amountWidth={
+                        total === '' ? 0 : digits(total, TANK_SIZE * tankText) + 26 * tankText
+                      }
                       level={share}
                       before={litresNow / capacity}
                       onPull={pull}
@@ -364,7 +392,7 @@ function EntryForm({
                   </View>
                   <View style={[s.row, s.status]}>
                     {litres === 0 ? (
-                      <Text style={{ color: c.muted }}>
+                      <Text style={{ color: c.muted, flexShrink: 1 }}>
                         {full
                           ? t('Pompada yazan litreyi gir.')
                           : t('Yakıtı sağa çek ya da litreyi yaz')}
@@ -390,7 +418,7 @@ function EntryForm({
                       )
                     )}
                   </View>
-                  <View style={[s.row, { minHeight: 48, justifyContent: 'space-between' }]}>
+                  <View style={[s.row, s.wrap, { minHeight: 48 }]}>
                     <Text style={{ color: c.text }}>{t('Depo doldu mu?')}</Text>
                     <Segments
                       choices={[
@@ -410,7 +438,7 @@ function EntryForm({
                   setFields(fields ? null : dateFields(new Date(time ?? Date.now())));
                   setError('');
                 }}
-                style={[s.row, { minHeight: 44, marginTop: 6, justifyContent: 'space-between' }]}
+                style={[s.row, s.wrap, { minHeight: 44, marginTop: 6 }]}
               >
                 <Text style={{ color: c.text }}>{t('Tarih ve saat')}</Text>
                 <Text style={{ color: c.accent }}>
@@ -418,12 +446,20 @@ function EntryForm({
                 </Text>
               </Pressable>
               {fields && (
-                <View style={[s.row, { gap: 12 }]}>
+                <View style={[s.row, s.wrap]}>
                   {(['day', 'hour'] as const).map((key) => {
                     const day = key === 'day';
                     const label = day ? t('Tarih') : t('Saat');
                     return (
-                      <View key={key} style={{ flex: day ? 1.6 : 1 }}>
+                      <View
+                        key={key}
+                        // Under each other once the text is too large for one row.
+                        style={{
+                          flexGrow: day ? 1.6 : 1,
+                          flexShrink: 1,
+                          flexBasis: (day ? 120 : 70) * fontScale,
+                        }}
+                      >
                         <Text style={{ color: c.muted }}>{label}</Text>
                         <TextInput
                           accessibilityLabel={label}
@@ -431,6 +467,7 @@ function EntryForm({
                           placeholderTextColor={c.muted}
                           keyboardType="number-pad"
                           value={fields[key]}
+                          maxFontSizeMultiplier={2}
                           selectTextOnFocus
                           onChangeText={(text) => {
                             setFields({ ...fields, [key]: mask(text, day ? '.' : ':') });
@@ -458,7 +495,7 @@ function EntryForm({
                     setLevelling(true);
                     setError('');
                   }}
-                  style={[s.row, { minHeight: 44, justifyContent: 'space-between' }]}
+                  style={[s.row, s.wrap, { minHeight: 44 }]}
                 >
                   <Text style={{ color: c.text }}>{t('Depodaki seviye yanlış mı?')}</Text>
                   <Text style={{ color: c.accent }}>{t('Düzelt')}</Text>
@@ -532,25 +569,25 @@ function Segments({
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  title: { fontWeight: '600', fontSize: 20 },
+  title: { fontWeight: '600', fontSize: 20, flexShrink: 1 },
+  wrap: { flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sheet: {
     maxHeight: '90%',
     paddingTop: 16,
-    paddingHorizontal: 22,
+    paddingHorizontal: SIDES,
     paddingBottom: 40,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopLeftRadius: 34,
     borderTopRightRadius: 34,
   },
-  entry: { justifyContent: 'center', height: 64, marginVertical: 8 },
-  entered: { fontSize: ENTRY_SIZE },
-  question: { fontSize: 24, letterSpacing: 0, textAlign: 'center', flex: 1, height: 64 },
-  entryUnit: { fontSize: 22, fontWeight: '600', marginTop: 16 },
+  entry: { justifyContent: 'center', minHeight: 64, marginVertical: 8 },
+  question: { letterSpacing: 0, textAlign: 'center', flex: 1, minHeight: 64 },
+  entryUnit: { fontWeight: '600' },
   total: { color: '#fff', fontSize: TANK_SIZE },
   unit: { color: '#c3d6f0', fontSize: 18, letterSpacing: 0 },
   strong: { fontWeight: '600' },
-  status: { minHeight: 44, justifyContent: 'space-between', gap: 12 },
+  status: { minHeight: 44, flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
   input: {
     fontWeight: '600',
     letterSpacing: -1,
