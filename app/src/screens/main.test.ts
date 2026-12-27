@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rangeDisplay, latestTrip, tankDisplay, fuelDisplay, updateText } from './main';
-import { createLiquid, settled, splash, step, sway, wave } from './tank';
+import { createLiquid, settled, splash, step, swell, wave } from './tank';
 import { setTripExcluded } from './trips';
 
 describe('Combined main screen', () => {
@@ -92,7 +92,7 @@ describe('Combined main screen', () => {
     expect(latestTrip(setTripExcluded(excluded, 2, false))).toEqual(newer);
     expect(latestTrip([])).toBeUndefined();
   });
-  it('moves the liquid on touch without changing the level', () => {
+  it('moves the liquid on a splash without changing the level', () => {
     const liquid = createLiquid();
     liquid.fraction = 0.68;
     const before = wave(liquid, 346, 0);
@@ -133,13 +133,21 @@ describe('Combined main screen', () => {
     expect(liquid.fraction).toBe(1);
   });
   it('ends the idle waves softly, so that an open screen stops drawing', () => {
-    expect(sway(0)).toBe(1);
-    expect(sway(6)).toBe(1);
-    expect(sway(7)).toBe(0.5);
-    expect(sway(8)).toBe(0);
-    expect(sway(600)).toBe(0);
+    expect(swell(1, 1, 1)).toBe(1);
+    expect(swell(1, 5.5, 0.5)).toBe(1);
+    expect(swell(1, 7, 1)).toBe(0.5);
+    expect(swell(0.5, 8, 1)).toBe(0);
+    expect(swell(0, 600, 1)).toBe(0);
   });
-  it('rests without idle waves for Reduce Motion but still reacts to a touch', () => {
+  it('grows the idle waves from rest over a second', () => {
+    expect(swell(0, 0.25, 0.25)).toBe(0.25);
+    expect(swell(0.25, 0.5, 0.25)).toBe(0.5);
+    expect(swell(0.5, 1, 0.5)).toBe(1);
+  });
+  it('grows the idle waves from the size they have when touched as they fade', () => {
+    expect(swell(0.5, 0.25, 0.25)).toBe(0.75);
+  });
+  it('rests without idle waves, as for Reduce Motion, until something splashes it', () => {
     const liquid = createLiquid();
     liquid.fraction = 0.68;
     const still = (time: number) => wave(liquid, 346, time, false, 0);

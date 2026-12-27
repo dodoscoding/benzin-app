@@ -4,7 +4,7 @@ import { liquidMoved } from '../haptics';
 import { type LiquidTicks, liquidTick, startTicks } from './liquidTicks';
 import { tankDisplay } from './main';
 import { TankGlow, TankLook, TankMarks, tankStyle } from './TankLook';
-import { createLiquid, FULL, settled, splash, step, still, sway, wave } from './tank';
+import { bubble, createLiquid, FULL, settled, step, still, swell, wave } from './tank';
 
 export function TankBar({
   ref,
@@ -30,7 +30,7 @@ export function TankBar({
   reduced?: boolean;
   /** Ticks under a sideways drag. The tutorial has its own haptics, so it leaves this off. */
   haptics?: boolean;
-  /** Tells the page to stop scrolling while a sideways drag moves the liquid. */
+  /** Tells the page to stop scrolling while a sideways drag plays with the liquid. */
   onSideways?: (active: boolean) => void;
 }) {
   const { target, percent, label } = tankDisplay(litres, capacity, estimated);
@@ -51,21 +51,18 @@ export function TankBar({
     if (!width || reduced === undefined) return;
     // Under the opening the liquid already stands where the opening lands.
     if (ref) still(liquid, target);
-    // With Reduce Motion the liquid rests until it is touched.
+    // With Reduce Motion the surface lies still.
     const idles = !reduced && target > 0 && target < FULL;
     let last = 0,
-      // When the idle waves began, and whether they grow again from a surface at rest.
+      // The size of the idle waves, and the seconds since the bar began to move or was touched.
+      size = 1,
       since = 0,
-      grow = false,
       drawn = false,
       raf = 0,
       // Not yet 'active' at launch, or for a whole drive when iOS starts the app in the background.
       active = AppState.currentState === 'active';
     const animate = (ms: number) => {
       if (!last) last = ms - 17;
-      if (!since) since = ms;
-      const seconds = (ms - since) / 1000;
-      const idle = idles ? sway(seconds) * (grow ? Math.min(1, seconds) : 1) : 0;
       const steps = Math.min(6, Math.floor((ms - last) * 0.06));
       // Drawing is what costs battery. At rest the surface moves less than half a point in 4 steps.
       const resting = liquid.fraction === target && settled(liquid);
@@ -73,24 +70,27 @@ export function TankBar({
         drawn = true;
         last = steps === 6 ? ms : last + steps / 0.06;
         const t = ms / 1000;
+        since += steps / 60;
+        size = idles ? swell(size, since, steps / 60) : 0;
         if (reduced) liquid.fraction = target;
         for (let i = steps - 1; i >= 0; i--) step(liquid, target, t - i / 60);
         setFrame({
-          front: wave(liquid, width, t, false, idle),
-          back: wave(liquid, width, t, true, idle),
+          front: wave(liquid, width, t, false, size),
+          back: wave(liquid, width, t, true, size),
           edge: liquid.fraction * width,
           bubbles: liquid.drops.map(({ x, y, r }) => ({ x: x + Math.sin(y * 0.12) * 2, y, r })),
         });
       }
-      const ended = !idles || sway(seconds) === 0;
-      const moving = !ended || liquid.fraction !== target || !settled(liquid);
-      if (ended) grow = true;
+      // Right after a touch at rest, the waves have no size until the next drawing.
+      const waving = idles && (size > 0 || since === 0);
+      const moving = waving || liquid.fraction !== target || !settled(liquid);
       raf = moving ? requestAnimationFrame(animate) : 0;
     };
+    // Lets the waves play again. A loop that already runs keeps its pace.
     const start = () => {
+      since = 0;
       if (raf || !active) return;
       last = 0;
-      since = 0;
       raf = requestAnimationFrame(animate);
     };
     const stop = () => {
@@ -112,7 +112,7 @@ export function TankBar({
   }, [ref, target, width, reduced, liquid]);
 
   const push = (x: number, y: number, force: number) => {
-    splash(liquid, width, x, y, force);
+    bubble(liquid, width, x, y, force);
     play.current?.();
   };
   const release = () => {
@@ -144,7 +144,7 @@ export function TankBar({
             sideways: false,
             at: e.timestamp,
           };
-          push(e.locationX, e.locationY, e.locationX < liquid.fraction * width ? 5 : -5);
+          push(e.locationX, e.locationY, 5);
         }}
         onTouchMove={(event) => {
           const held = touch.current,
