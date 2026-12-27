@@ -121,11 +121,16 @@ export function SetupScreen({
 
   useEffect(() => () => onTyped?.(false), [onTyped]);
   const title = useRef<ComponentRef<typeof Text>>(null);
+  // Counts the taps that exchange the makes and the results, unlike typing.
+  const [turn, setTurn] = useState(0);
   useEffect(() => {
     // VoiceOver reads each step from its title, also once the cover is gone.
     if (!covered && title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
-  }, [covered, step]);
+  }, [covered, step, turn]);
   const page = useRef<FlatList<Engine>>(null);
+  useLayoutEffect(() => {
+    if (turn) page.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [turn]);
   const [entry] = useState(() => new Animated.Value(1));
   const previous = useRef(step);
   useLayoutEffect(() => {
@@ -213,7 +218,17 @@ export function SetupScreen({
             : t('Hepsi hazır, istersen değiştir.'),
         ],
   }[step];
-  const back = step > 1 ? () => act({ type: 'back' }) : onExit;
+  // On the first step, back leaves a search for the makes before it leaves setup.
+  const searching = step === 1 && query.trim() !== '';
+  const search = (text: string) => {
+    onTyped?.(text !== '' || state !== emptySetup);
+    setQuery(text);
+  };
+  const searchByTap = (text: string) => {
+    search(text);
+    setTurn((n) => n + 1);
+  };
+  const back = step > 1 ? () => act({ type: 'back' }) : searching ? () => searchByTap('') : onExit;
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 14 }}>
@@ -250,10 +265,8 @@ export function SetupScreen({
               ))}
             <ModelStep
               query={query}
-              onQuery={(text) => {
-                onTyped?.(true);
-                setQuery(text);
-              }}
+              onQuery={search}
+              onMake={searchByTap}
               onModel={(chosen) => act({ type: 'model', model: chosen })}
               onManual={() => act({ type: 'manual' })}
             />
@@ -330,7 +343,7 @@ export function SetupScreen({
           {back && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={step > 1 ? t('Geri') : t('Vazgeç')}
+              accessibilityLabel={step > 1 || searching ? t('Geri') : t('Vazgeç')}
               onPress={back}
               style={s.back}
             >

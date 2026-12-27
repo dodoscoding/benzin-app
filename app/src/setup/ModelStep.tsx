@@ -1,31 +1,26 @@
 import { useMemo } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useColors } from '../screens/colors';
 import { findModels } from './carFinder';
-import { Link, mix } from './ui';
-import { Wash } from './Wash';
+import { MAKES } from './makes';
+import { Link } from './ui';
 import { t } from '../i18n';
 
-/** Six cars that are common in Cyprus, painted by scripts/setup-tiles.mjs. */
-const TILES = [
-  { name: 'Toyota Vitz', tone: '#225297', picture: require('./tiles/toyota-vitz.png') },
-  { name: 'Mazda Demio', tone: '#b31b28', picture: require('./tiles/mazda-demio.png') },
-  { name: 'Honda Fit', tone: '#a6b0bb', picture: require('./tiles/honda-fit.png') },
-  { name: 'Toyota Aqua', tone: '#f6f5ef', picture: require('./tiles/toyota-aqua.png') },
-  { name: 'Honda Vezel', tone: '#145646', picture: require('./tiles/honda-vezel.png') },
-  { name: 'Nissan March', tone: '#7927da', picture: require('./tiles/nissan-march.png') },
-];
 /** More than this is quicker to narrow down by typing on. */
 const SHOWN = 30;
+const ROWS = Array.from({ length: MAKES.length / 3 }, (_, i) => MAKES.slice(3 * i, 3 * i + 3));
 
 export function ModelStep({
   query,
   onQuery,
+  onMake,
   onModel,
   onManual,
 }: {
   query: string;
   onQuery: (query: string) => void;
+  onMake: (make: string) => void;
   onModel: (model: string) => void;
   onManual: () => void;
 }) {
@@ -48,17 +43,37 @@ export function ModelStep({
         <>
           <Text style={{ color: c.muted }}>{t('Kıbrıs’ta yaygın')}</Text>
           <View style={s.tiles}>
-            {TILES.map(({ name, tone, picture }) => (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                onPress={() => onModel(name)}
-                style={({ pressed }) => [s.tile, { opacity: pressed ? 0.7 : 1 }]}
-              >
-                <Wash top={mix(tone, c.bg, 0.12)} bottom={mix(tone, c.bg, 0.26)} />
-                <Image accessible={false} source={picture} resizeMode="contain" style={s.picture} />
-                <Text style={[s.name, { color: c.text }]}>{name}</Text>
-              </Pressable>
+            {ROWS.map((row) => (
+              <View key={row[0].name} style={s.row}>
+                {row.map(({ name, logo }) => (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="button"
+                    onPress={() => onMake(name)}
+                    style={({ pressed }) => [
+                      s.tile,
+                      { backgroundColor: c.panel, opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={s.logo}
+                    >
+                      <Svg width={40} height={40} viewBox="0 0 24 24">
+                        <Path d={logo} fill={c.text} />
+                      </Svg>
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[s.name, { color: c.text }]}
+                    >
+                      {name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             ))}
           </View>
         </>
@@ -92,10 +107,11 @@ export function ModelStep({
 
 const s = StyleSheet.create({
   search: { fontSize: 17, padding: 14, borderRadius: 14, borderWidth: 1 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  tile: { width: '48%', borderRadius: 22, overflow: 'hidden', padding: 8, paddingBottom: 14 },
-  picture: { width: '100%', height: undefined, aspectRatio: 1.5 },
-  name: { textAlign: 'center', fontWeight: '600', fontSize: 16 },
+  tiles: { gap: 10 },
+  row: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 6, gap: 8 },
+  logo: { alignItems: 'center' },
+  name: { textAlign: 'center', fontWeight: '600', fontSize: 14 },
   list: { borderRadius: 18, overflow: 'hidden' },
   result: {
     minHeight: 56,
