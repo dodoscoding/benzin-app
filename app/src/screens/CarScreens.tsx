@@ -1,6 +1,7 @@
 import { savedFinish, GarageImage } from '../garage/GarageScreen';
 import {
   type ComponentRef,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import { SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { fillPreview } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
@@ -17,6 +19,7 @@ import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
 import { PapersScreen } from '../due/PapersScreen';
 import { TabBar, type Tab } from './TabBar';
@@ -125,6 +128,7 @@ export function CarScreens({
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
+  const preview = useCallback((fill: Fill) => fillPreview(history, fill), [history]);
   const back = () => setPage('main');
   const tabs: Partial<Record<Tab, () => void>> = {
     main: back,
@@ -240,6 +244,7 @@ export function CarScreens({
           history={history.odometerReadings}
           capacity={tankLitres}
           fuelNow={fuel}
+          preview={preview}
           time={answers?.question.stoppedAt}
           full={answers?.full}
           close={() => setEntry(undefined)}

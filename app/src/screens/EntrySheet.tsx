@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -14,7 +14,6 @@ import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
 import { Icon } from './MainScreen';
-import { rangeDisplay } from './main';
 import { PullTank } from './PullTank';
 import { fillTicks } from './tutorialExample';
 import {
@@ -24,6 +23,7 @@ import {
   MESSAGES,
   parseEntry,
   type Entry,
+  type Fill,
   type Fields,
   type Reading,
 } from './entries';
@@ -47,7 +47,9 @@ type Props = {
   history: readonly Reading[];
   capacity: number;
   /** The fuel in the tank now, for a new fill-up. The tank in the form starts there. */
-  fuelNow?: { litres: number; rangeKm: number } | null;
+  fuelNow?: { litres: number } | null;
+  /** The fuel and range once a new fill-up is saved. Without it no range is shown. */
+  preview?: (fillUp: Fill) => { litres: number; rangeKm: number } | null;
   /** The time to start with, instead of the moment of saving. */
   time?: number;
   /** Null shows a choice between full and partial, with nothing chosen. */
@@ -76,6 +78,7 @@ function EntryForm({
   history,
   capacity,
   fuelNow,
+  preview,
   time,
   initialValue,
   full: startFull = false,
@@ -115,10 +118,17 @@ function EntryForm({
   const full = chosenFull && pulledFull ? filled >= NEARLY_FULL : chosenFull;
   /** How full the tank is with what went in. */
   const share = full ? 1 : Math.min(1, filled);
-  const range =
-    fuelNow && fuelNow.litres > 0
-      ? rangeDisplay((share * capacity * fuelNow.rangeKm) / fuelNow.litres).km
-      : null;
+  // Behind the finger, so that pulling stays smooth.
+  const typed = useDeferredValue(entered);
+  const typedFull = useDeferredValue(full);
+  const after = useMemo(() => {
+    const result = parseEntry(
+      { kind: 'fill', raw: typed, full: !!typedFull, fields, start: time, capacity },
+      currentTime(),
+    );
+    // Nothing for an amount or a time that would be refused.
+    return 'entry' in result && preview ? preview(result.entry as Fill) : null;
+  }, [typed, typedFull, fields, time, capacity, preview]);
   /** Where the last tick was felt. */
   const felt = useRef(share);
   function pull(to: number) {
@@ -326,12 +336,14 @@ function EntryForm({
                           <Text style={{ color: c.muted, fontSize: 15 }}>
                             {percentText(Math.round((litresNow / capacity) * 100))} →{' '}
                             <Text style={[s.strong, { color: c.text }]}>
-                              {percentText(Math.round(share * 100))}
+                              {percentText(Math.round((after ? after.litres / capacity : share) * 100))}
                             </Text>
                           </Text>
-                          {range && (
+                          {after && (
                             <Text style={{ color: c.muted, fontSize: 15 }}>
-                              <Text style={[s.strong, { color: c.text }]}>~{number(range)} km</Text>{' '}
+                              <Text style={[s.strong, { color: c.text }]}>
+                                ~{number(after.rangeKm)} km
+                              </Text>{' '}
                               {t('menzil')}
                             </Text>
                           )}
