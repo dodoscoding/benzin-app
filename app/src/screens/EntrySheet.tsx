@@ -153,7 +153,7 @@ function EntryForm({
   const full = isFull(chosenFull, pulledFull, litres, filled);
   /** How full the tank is with what went in. */
   const share = full ? 1 : Math.min(1, filled);
-  // Behind the finger, so that pulling stays smooth.
+  // The estimate is worked out after the finger's own update.
   const typed = useDeferredValue(entered);
   const typedFull = useDeferredValue(full);
   const after = useMemo(() => {
