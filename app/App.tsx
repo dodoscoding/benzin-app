@@ -1,4 +1,5 @@
 import { useOpening } from './src/screens/useOpening';
+import { PopupHost } from './src/popup/PopupHost';
 import {
   type ReactNode,
   useCallback,
@@ -23,8 +24,8 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
-import { subscribe, readHistory, saveCar } from './src/db/history';
-import { refused, saved } from './src/haptics';
+import { subscribe, readHistory } from './src/db/history';
+import { renameCar } from './src/screens/renameCar';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
@@ -46,7 +47,8 @@ import {
   pageAfterTutorial,
   type Page,
 } from './src/screens/pages';
-import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { allDataDeleted, startedAgain, trackingNotSwitched } from './src/popup/results';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import { Tutorial } from './src/screens/Tutorial';
@@ -78,13 +80,20 @@ const garage = {
 
 export default function App() {
   const [testing, setTesting] = useState(() => __DEV__ && Settings.get('FueLLogTest') === 'local');
+  let screen = <Dashboard />;
   if (__DEV__ && testing) {
     const { ApiPreview } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- exclude local API from release
       require('./src/simulation/ApiPreview') as typeof import('./src/simulation/ApiPreview');
-    return <ApiPreview onExit={() => setTesting(false)} />;
+    screen = <ApiPreview onExit={() => setTesting(false)} />;
   }
-  return <Dashboard />;
+  // Beside the pages, so that a popup stays when they change.
+  return (
+    <>
+      {screen}
+      <PopupHost root />
+    </>
+  );
 }
 
 function Dashboard() {
@@ -236,8 +245,9 @@ function Dashboard() {
       });
   };
   /** As the settings toggle and the main screen switch it. */
-  const switchTracking = (on: boolean, failed: (message: string) => void) => {
+  const switchTracking = (on: boolean) => {
     if (switching.current) return;
+    startedAgain();
     switching.current = true;
     setBusy(true);
     setError('');
@@ -249,7 +259,10 @@ function Dashboard() {
     };
     void (on ? start() : pauseTracking())
       .then(refresh)
-      .catch(() => failed(t('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.')))
+      .catch((e) => {
+        console.error('Tracking not switched', e);
+        trackingNotSwitched();
+      })
       .finally(() => {
         switching.current = false;
         setBusy(false);
@@ -271,6 +284,8 @@ function Dashboard() {
     void deleteAllData().then((result) => {
       setDeleting(false);
       readStatus();
+      // At the root, so that it is there on the welcome screen too.
+      allDataDeleted(result);
       if (result === 'deleted') {
         setTap(undefined);
         setPreview(undefined);
@@ -278,7 +293,6 @@ function Dashboard() {
         return;
       }
       setPage('settings'); // to try again
-      reportDeletion(result);
     });
   };
   const leave = () => {
@@ -355,28 +369,7 @@ function Dashboard() {
             t('Bu isim ana ekranda ve widget’ta görünür.'),
             [
               { text: t('Vazgeç'), style: 'cancel' },
-              {
-                text: t('Kaydet'),
-                onPress: (value?: string) => {
-                  if (id !== fleet().active) {
-                    refused();
-                    return Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
-                  }
-                  if (!value?.trim()) {
-                    refused();
-                    return Alert.alert(t('Araç adı boş olamaz.'));
-                  }
-                  try {
-                    if (saveCar({ ...current, name: value.trim() }, true)) {
-                      refused();
-                      Alert.alert(t('İsim kaydedilemedi.'));
-                    } else saved();
-                  } catch {
-                    refused();
-                    Alert.alert(t('İsim kaydedilemedi.'));
-                  }
-                },
-              },
+              { text: t('Kaydet'), onPress: (value?: string) => renameCar(id, value) },
             ],
             'plain-text',
             current.name,
@@ -388,7 +381,7 @@ function Dashboard() {
         tracking={status}
         onAllowLocation={() => leaveCar('locationIntro')}
         onResumeTracking={
-          paused ? () => switchTracking(true, (message) => Alert.alert(message)) : undefined
+          paused ? () => switchTracking(true) : undefined
         }
       />
     );
@@ -469,7 +462,7 @@ function Dashboard() {
           setPage('tutorial');
         }}
         toggle={() => {
-          if (status) switchTracking(status === 'off', setError);
+          if (status) switchTracking(status === 'off');
         }}
       />,
     );

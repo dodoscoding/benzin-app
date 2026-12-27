@@ -35,6 +35,7 @@ import { TyresPage } from '../weather/TyresPage';
 import { readTyres } from '../weather/tyreStore';
 import { usualFor } from '../weather/usualFor';
 import { CarPhoto } from './CarPhoto';
+import { connectionChanged, notificationsChecked } from '../popup/results';
 import { useColors } from './colors';
 import { askToRemoveCar } from './removeCarDialog';
 import { Back, Group, Row, s } from './rows';
@@ -88,7 +89,7 @@ export function FleetScreen({
     const device = audioRoute();
     if (!device || device.uid !== route?.uid) {
       refresh();
-      Alert.alert(t('Bağlantı değişti'), t('Araç ses sistemine bağlanıp tekrar dene.'));
+      connectionChanged();
       return;
     }
     const prior = routes.find((r) => r.uid === device.uid);
@@ -447,12 +448,7 @@ async function checkNotifications() {
   const current = await getPermissionsAsync();
   const status =
     current.granted || !current.canAskAgain ? current : await requestPermissionsAsync();
-  Alert.alert(
-    status.granted ? t('Bildirim izni açık') : t('Bildirim izni kapalı'),
-    status.granted
-      ? t('Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.')
-      : t('iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.'),
-  );
+  notificationsChecked(status.granted);
 }
 
 const own = StyleSheet.create({

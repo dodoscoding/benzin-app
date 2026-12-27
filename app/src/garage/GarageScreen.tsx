@@ -1,7 +1,6 @@
 import { useState, useEffect, useEffectEvent, useMemo, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   Image,
   NativeModules,
   Button,
@@ -15,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import storage from 'expo-sqlite/kv-store';
+import { openPage } from '../popup/links';
 import { useColors } from '../screens/colors';
 import type { Road } from '../screens/scenes';
 import { isMirrored, usualStance, type Stance } from '../screens/stance';
@@ -350,9 +350,7 @@ export function Garage({
               accessibilityRole="link"
               style={{ color: c.muted }}
               onPress={() =>
-                Linking.openURL(
-                  meter ? 'https://carimage.dev/' : 'https://carimageryapi.com/',
-                ).catch(() => {})
+                openPage(meter ? 'https://carimage.dev/' : 'https://carimageryapi.com/')
               }
             >
               {t('Görsel · {source}', { source: meter ? 'Car Image API' : 'CarImagery' })}

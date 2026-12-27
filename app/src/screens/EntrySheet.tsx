@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,7 +10,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { pumped, refused, saved, selected } from '../haptics';
+import { pumped, refused, selected } from '../haptics';
+import { PopupHost } from '../popup/PopupHost';
+import { entrySaved, levelSaved, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
@@ -92,6 +95,7 @@ export function EntrySheet(props: Props) {
         key={`${props.kind}/${props.initialValue}/${props.time}/${props.full}`}
         {...props}
       />
+      <PopupHost />
     </Modal>
   );
 }
@@ -204,6 +208,7 @@ function EntryForm({
     setError('');
   }
   const dismiss = draft ? leaveLevel : close;
+  const retrying = useRetry<'entry' | 'level'>();
   function submitLevel() {
     if (level === null) {
       refused();
@@ -217,17 +222,19 @@ function EntryForm({
     }
     try {
       if (saveLevel!(level, currentTime())) {
-        saved();
+        levelSaved();
         return dismiss();
       }
     } catch (e) {
       console.error('Level not saved', e);
     }
-    refused();
-    setError(t('Kaydedilemedi. Tekrar dene.'));
+    notSaved(retrying.button('level'));
   }
   function submit() {
-    if (levelling) return submitLevel();
+    if (levelling) submitLevel();
+    else submitEntry();
+  }
+  function submitEntry() {
     const result = parseEntry(
       fuel
         ? { kind: 'fill', raw: entered, full, fields, start: time, capacity }
@@ -246,15 +253,22 @@ function EntryForm({
         refused();
         setError(t(MESSAGES[problem]));
       } else {
-        saved();
+        entrySaved(result.entry);
         close();
       }
     } catch (e) {
-      refused();
       console.error('Entry not saved', e);
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retrying.button('entry'));
     }
   }
+  useEffect(() =>
+    retrying.keep((what) => {
+      // With the level correction open over it, the purchase goes with the last confirmed level.
+      if (what === 'entry') return submitEntry();
+      if (!levelling || draft) return false;
+      submitLevel();
+    }),
+  );
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
   const total = levelKnown ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');

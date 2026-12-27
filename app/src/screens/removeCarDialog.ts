@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
 import { cars, removeCar } from '../db/fleet';
+import { carInUse, carNotRemoved, carRemoved, trackingNotStopped } from '../popup/results';
 import { stopTracking } from '../tracking/tracker';
 import { t } from '../i18n';
 
@@ -18,22 +19,14 @@ export function askToRemoveCar(id: number, name: string, onRemoved: (anyLeft: bo
         style: 'destructive',
         onPress: () => {
           try {
-            if (!removeCar(id)) {
-              Alert.alert(
-                t('Araç şimdi kaldırılamaz'),
-                t('Bu araçla bir yolculuk sürüyor. Yolculuk bitince tekrar dene.'),
-              );
-              return;
-            }
-          } catch {
-            Alert.alert(t('Araç kaldırılamadı. Tekrar dene.'));
-            return;
+            if (!removeCar(id)) return void carInUse();
+          } catch (e) {
+            console.error('Car not removed', e);
+            return void carNotRemoved();
           }
+          carRemoved();
           const anyLeft = cars().length > 0;
-          if (!anyLeft)
-            void stopTracking().catch(() =>
-              Alert.alert(t('Takip durdurulamadı. Ayarlardan kontrol et.')),
-            );
+          if (!anyLeft) void stopTracking().catch(trackingNotStopped);
           onRemoved(anyLeft);
         },
       },

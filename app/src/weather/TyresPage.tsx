@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { bodyTypeOf } from '../db/fleet';
 import { savedFinish } from '../garage/GarageScreen';
-import { refused, saved } from '../haptics';
+import { refused } from '../haptics';
+import { notSaved, startedAgain, tyresSaved, weatherAnswerNotKept } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { Group } from '../screens/rows';
 import { date } from '../screens/trips';
@@ -67,7 +69,6 @@ export function TyresPage({ carId }: { carId: number }) {
   }));
   const [startRequest] = useState(latestOnly);
   const [answer, setAnswer] = useState(weatherAnswer);
-  const [answerError, setAnswerError] = useState('');
   const asked = useRef(false);
   const [tyres, setTyres] = useState<Tyres>(() => readTyres(carId));
   const [editing, setEditing] = useState<'label' | 'measured'>();
@@ -107,25 +108,27 @@ export function TyresPage({ carId }: { carId: number }) {
       },
     );
   }, [startRequest]);
+  const answering = useRetry<boolean>();
   const allow = useCallback(
     (allowed: boolean) => {
+      startedAgain();
       let kept = true;
       try {
         answerWeather(allowed);
       } catch (e) {
         console.error('Weather answer not saved', e);
-        refused();
+        weatherAnswerNotKept(answering.button(allowed));
         kept = false;
       }
-      setAnswerError(kept ? '' : t('Kaydedilemedi. Tekrar dene.'));
       // An answer that wasn't kept changes nothing here, so that it can be given again.
       if (kept) setAnswer(allowed ? 'yes' : 'no');
       setShown({ note: allowed && kept ? t('Bugünün havası alınıyor…') : '' });
       if (allowed && kept) return void show();
       setNow(currentTime());
     },
-    [show],
+    [show, answering],
   );
+  useEffect(() => answering.keep(allow));
   useEffect(() => {
     const given = weatherAnswer();
     if (given === 'yes') void show();
@@ -145,16 +148,16 @@ export function TyresPage({ carId }: { carId: number }) {
   }, [show, allow]);
 
   const { label, measured } = tyres;
-  const keep = (next: Tyres) => {
+  const retrying = useRetry<'label' | 'measured'>();
+  const keep = (next: Tyres, what: 'label' | 'measured') => {
     try {
       saveTyres(carId, next);
     } catch (e) {
       console.error('Tyres not saved', e);
-      refused();
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retrying.button(what));
       return false;
     }
-    saved();
+    tyresSaved();
     setTyres(next);
     setNow(currentTime());
     setError('');
@@ -170,19 +173,26 @@ export function TyresPage({ carId }: { carId: number }) {
     const read = readPressures(axles);
     if (!read) return mistyped();
     // Read again: a temperature may have been added since this page read them.
-    keep({ ...readTyres(carId), label: { ...read.bars, unit: read.unit } });
+    keep({ ...readTyres(carId), label: { ...read.bars, unit: read.unit } }, 'label');
   };
   const saveMeasured = () => {
     const read = readPressures(wheels);
     if (!read) return mistyped();
     const time = currentTime();
     const measured = { ...read.bars, unit: read.unit, temperature: null, time };
-    if (!keep({ ...tyres, measured })) return;
+    if (!keep({ ...tyres, measured }, 'measured')) return;
     // With today's temperature, so that a later cold spell can be judged.
     void addTemperature(carId, time, async () => (await show())?.temperature).then(
       (next) => next && setTyres(next),
     );
   };
+  useEffect(() =>
+    retrying.keep((what) => {
+      if (editing !== what) return false;
+      if (what === 'label') saveLabel();
+      else saveMeasured();
+    }),
+  );
   const open = (what: 'label' | 'measured') => {
     setError('');
     setWheels(NO_WHEELS);
@@ -433,11 +443,6 @@ export function TyresPage({ carId }: { carId: number }) {
           )}
           {answer === 'yes' && !!weatherStatus && (
             <Text style={[s.text, { color: c.muted }]}>{weatherStatus}</Text>
-          )}
-          {!!answerError && (
-            <Text accessibilityRole="alert" style={[s.text, { color: c.amber }]}>
-              {answerError}
-            </Text>
           )}
           {answer === 'yes'
             ? button(t('Hava durumunu kapat'), () => allow(false))
