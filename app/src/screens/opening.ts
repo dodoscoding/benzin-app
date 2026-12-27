@@ -1,3 +1,5 @@
+import { RADIUS } from './tank';
+
 /** A rectangle in the window, in points. */
 export type Box = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
@@ -74,7 +76,7 @@ export function openingAt(
 
   return {
     frame,
-    radius: mix(0, 38, m),
+    radius: mix(0, RADIUS, m),
     turn,
     /** The frame's extent in the direction the liquid fills, and across it. */
     along: frame.width * sin + frame.height * cos,

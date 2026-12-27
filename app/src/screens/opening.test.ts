@@ -38,7 +38,7 @@ describe('the opening', () => {
     for (const t of [1.6, 1.75]) {
       expect(at(t)).toMatchObject({
         frame: bar,
-        radius: 38,
+        radius: 34,
         turn: 90,
         along: 346,
         across: 136,
