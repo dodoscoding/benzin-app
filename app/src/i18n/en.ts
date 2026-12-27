@@ -178,7 +178,6 @@ export const en = {
   'Özel ton': 'Own shade',
   'Görsel yüklenemedi · Tekrar dene': 'Picture not loaded · Try again',
   Garaj: 'Garage',
-  'Bu aracın kasası doğrulanmadı.': 'This car’s body has not been verified.',
   'Görsel · {source}': 'Picture · {source}',
   'Başka araç seç': 'Choose another car',
   'Ön çapraz': 'Front, at an angle',

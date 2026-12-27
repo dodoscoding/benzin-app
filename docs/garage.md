@@ -1,12 +1,12 @@
 # Garaj
 
-Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi ve boyama cihazda çalışır. Yedi hazır rengin yanında **Başka ton** ile renk karesinden ve ton çubuğundan istenen renk seçilir. Araç parmak kalkınca boyanır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir. Ford Transit kasası henüz doğrulanmadı.
+Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve listeleme sırasında fotoğraf isteği yapılmaz. Bir model açılınca tek ön çapraz PNG yüklenir. Renk seçimi ve boyama cihazda çalışır. Yedi hazır rengin yanında **Başka ton** ile renk karesinden ve ton çubuğundan istenen renk seçilir. Araç parmak kalkınca boyanır. Kırmızı kaynak görseldir. Diğer renkler yaklaşık gösterilir.
 
 **Görseli seç** ile forma dönün. **Kaydet** seçili araç kimliğini ve rengini SQLite'a yazar. **Vazgeç** kayıtlı seçimi değiştirmez. Ana ekrandan **Araç bilgileri · Garaj** ile forma dönülür. Örnek ekranlar genel kasa görsellerini kullanır.
 
 ## Kurulumda araç görseli
 
-İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, yılı aracın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
+İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, aracın yılı fotoğraftaki kasanın satıldığı yıllar içindeyse (`catalog.json` içindeki `from` ve `to`) ya da fotoğrafın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
 
 İlk adımda, arama boşken, Kıbrıs'ta yaygın on iki marka logosu ve adıyla gösterilir. Markaya dokunmak adını aramaya yazar ve modelleri listelenir. Logo çizimleri [Simple Icons](https://simpleicons.org)'tandır (CC0; Mercedes 9.21.0, diğerleri 16.41.0). Logolar sahiplerinin ticari markalarıdır ve yalnızca markayı belirtmek için kullanılır. Marka eklemek için `app/src/setup/makes.ts` listesine adını, başka markada olmayan bir rengi (`#rrggbb`) ve 24×24 SVG yolunu ekleyin. Testler, rengin öbür markalardan ayrıldığını, açık ve koyu temada logo için yeterince görünür, arkasındaki sönük yazı için de okunur kaldığını denetler. Ad, arama sonuçlarındaki model adlarının başıyla aynı olmalı; testler bunu denetler. Izgara üç sütunludur; son satırın hizalı kalması için marka sayısı üçün katı olmalıdır.
 
@@ -27,6 +27,12 @@ Aşağıdaki kareler yıldız göründükten 350 ms sonra alındı. iPhone 17 si
 ## Görsel kaynağı
 
 Uygulama varsayılan olarak `app/src/garage/catalog.json` içindeki `png` adresine doğrudan HTTPS GET isteği yapar. API anahtarı veya ayrı sunucu gerekmez. Görseli barındıran CarImagery bu istek sırasında IP adresini ve istenen görseli görebilir. Renk kodu cihazda kalır. [API belgeleri](https://carimageryapi.com/docs) ve [görsel kullanım koşulları](https://carimageryapi.com/terms) geçerlidir. Bağlantılar uygulama içi görüntüleme için kullanılır. Görselleri bağımsız koleksiyon olarak dağıtmayın.
+
+## Eksik fotoğraflar
+
+`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak (100) bitince durur. `--paid` eklenirse hesaptaki krediyi de harcar (görsel başına 0,02 €). Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Yeni e-posta onaylanana kadar yalnızca 10 görsel verilir.
+
+Görselleri yapay zekâ çizdiği için her yeni fotoğrafa kaydetmeden önce bakın: dosyalar Git dışındaki `garage-assets` klasörüne iner, `garage-assets/new.html` hepsini adlarıyla gösterir. Yanlış aracın satırını `catalog.json` dosyasından silin. Kasa yanlışsa `car-photos.mjs` içindeki `VARIANTS` listesine ekleyip yeniden isteyin.
 
 ## Test
 

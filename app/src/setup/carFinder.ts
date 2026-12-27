@@ -160,7 +160,7 @@ export function readListedModels(): string[] {
   return [...models.values()].slice(listed.length).map(({ name }) => name);
 }
 
-const allModels = () => (known ??= buildModels());
+export const allModels = () => (known ??= buildModels());
 
 const rank = (name: string) =>
   localOrder.includes(name) ? localOrder.indexOf(name) : localOrder.length;
@@ -421,9 +421,17 @@ export function typicalValues(engines: Engine[]) {
 export type Picture = { use?: string; older?: { id: string; year: number } };
 
 /** A photo from this many years away still looks like the driver's car. */
-const NEAR_YEARS = 3;
+export const NEAR_YEARS = 3;
 
-const photosOf = (name: string) => catalog.filter((car) => modelNames(car.name).includes(name));
+/** A photo; `from` and `to` are the years its generation was sold, where that has been looked up. */
+type Photo = { id: string; name: string; year: number; from?: number; to?: number };
+
+/** Whether the car looked like this that year, as far as its generation has been looked up. */
+const sameGeneration = ({ from, to }: Photo, year: number) =>
+  !!from && !!to && from <= year && year <= to;
+
+const photosOf = (name: string): Photo[] =>
+  catalog.filter((car) => modelNames(car.name).includes(name));
 
 /** The newest photo of a model, for as long as its year isn't known. */
 export const anyPicture = (name: string) => photosOf(name).sort((a, b) => b.year - a.year)[0]?.id;
@@ -433,9 +441,13 @@ export function pictureFor(name: string, year: number, engineLabel?: string): Pi
   // The engine's own label may name the generation, such as the E90.
   const named = engineLabel ? autoPhoto(engineLabel, year) : undefined;
   if (named && photos.some((car) => car.id === named.id)) photos.unshift(named);
-  const [nearest] = photos.sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year));
+  const [nearest] = photos.sort(
+    (a, b) =>
+      Number(sameGeneration(b, year)) - Number(sameGeneration(a, year)) ||
+      Math.abs(a.year - year) - Math.abs(b.year - year),
+  );
   if (!nearest) return {};
-  return Math.abs(nearest.year - year) <= NEAR_YEARS
+  return sameGeneration(nearest, year) || Math.abs(nearest.year - year) <= NEAR_YEARS
     ? { use: nearest.id }
     : { older: { id: nearest.id, year: nearest.year } };
 }

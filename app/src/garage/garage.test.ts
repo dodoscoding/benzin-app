@@ -14,13 +14,11 @@ describe('Garaj', () => {
     expect(new Set(catalog.map((c) => c.id)).size).toBe(catalog.length);
     expect(search('C180 2012')[0]?.name).toContain('Coupé');
     expect(search('C180 2013')).toHaveLength(0);
-    expect(
-      search('BMW 3 Serisi')
-        .map((x) => x.year)
-        .sort(),
-    ).toEqual([2008, 2023]);
+    expect(search('BMW 3 Serisi').map((x) => x.year)).toEqual(
+      expect.arrayContaining([2008, 2023]),
+    );
     for (const term of ['Mercedes A serisi', 'VW golf', 'Škoda Octavia', 'Škoda Superb'])
-      expect(search(term)).toHaveLength(1);
+      expect(new Set(search(term).map((x) => x.name)).size, term).toBe(1);
   });
   it('rejects stale, corrupt and invalid preferences', () => {
     const valid = { id: catalog[0].id, color: '#abc123' };
