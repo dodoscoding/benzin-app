@@ -23,7 +23,9 @@ import { StatusBar } from 'expo-status-bar';
 import { addCar, saveCarAndLevel } from '../db/history';
 import { fleet, removedCars, restoreCar } from '../db/fleet';
 import { saveFinish, storePhoto } from '../garage/GarageScreen';
-import { refused, saved, selected } from '../haptics';
+import { refused, selected } from '../haptics';
+import { carChanged, carSaved, levelNotSavedWithCar, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { CAR_MESSAGES, typedCar } from '../screens/carFields';
 import { useColors, useDark } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
@@ -171,14 +173,14 @@ export function SetupScreen({
     dispatch(action);
   };
 
+  const retrying = useRetry();
   function save(confirmed: boolean) {
     try {
       const request = { adding, owner, car: typedCar(fields), level, finish, confirmed };
       const result = saveSetup(STORAGE, request);
       // The question about unusual values outlives the screen, and a widget may have opened another car.
       if (result === 'carChanged') {
-        refused();
-        Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
+        carChanged();
       } else if (result === 'unusualValues') {
         Alert.alert(
           t('Değerler alışılmadık'),
@@ -192,17 +194,12 @@ export function SetupScreen({
           ],
         );
       } else if (result === 'levelNotSaved') {
-        refused();
-        setError(t('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.'));
+        levelNotSavedWithCar(retrying.button());
       } else if (result === 'saved') {
-        saved();
+        carSaved(adding ? 'added' : 'first', true);
         onSaved();
       } else if (result === 'savedWithoutPicture') {
-        saved();
-        Alert.alert(
-          t('Araç kaydedildi'),
-          t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
-        );
+        carSaved(adding ? 'added' : 'first', false);
         onSaved();
       } else {
         refused();
@@ -210,10 +207,12 @@ export function SetupScreen({
       }
     } catch (e) {
       console.error('Car not saved', e);
-      refused();
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retrying.button());
     }
   }
+
+  // Only the last step saves: a retry from an earlier one would save what isn't on screen.
+  useEffect(() => retrying.keep(() => (step === 5 ? save(false) : false)));
 
   const car = `${model}, ${year}`;
   const [heading, lead] = {

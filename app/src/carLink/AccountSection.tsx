@@ -3,6 +3,8 @@ import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 're
 import { fleet } from '../db/fleet';
 import { locale, t, type Text as Words } from '../i18n';
 import { lastRead } from '../liveFuel/store';
+import { accountLinked, carRead, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { forgetAccount, readAccount, readAccountData, saveAccount, type Account } from './accounts';
 import * as bmw from './bmw';
@@ -13,7 +15,7 @@ import { finishJlr, startJlr, type JlrTokens } from './jlr';
 import { jlrKey } from './jlrKey';
 import { pleosCars, type PleosBrand } from './pleos';
 import { newProof, randomText, type Proof } from './proof';
-import { saveCarData } from './read';
+import { takeCarData } from './read';
 import { skodaData } from './skoda';
 import {
   finishVolvoLogin,
@@ -139,6 +141,7 @@ export function AccountSection({
     readAccount(carId).then(setAccount, () => say(t('Kayıtlı bağlantı okunamadı.')));
   }, [carId]);
 
+  const retrying = useRetry();
   const run = (work: () => Promise<void>) => {
     setBusy(true);
     say(t('Bekle…'));
@@ -148,6 +151,12 @@ export function AccountSection({
       )
       .finally(() => setBusy(false));
   };
+
+  const readNow = () =>
+    run(async () =>
+      say(carRead(takeCarData(await readAccountData(carId), carId), retrying.button())),
+    );
+  useEffect(() => retrying.keep(() => (account ? readNow() : false)));
 
   const keys = { apiKey: apiKey.trim(), clientId: clientId.trim(), secret: secret.trim() };
   const checkKeys = () => {
@@ -163,8 +172,12 @@ export function AccountSection({
     setLogin(undefined);
     setCodeLogin(undefined);
     for (const clear of [setApiKey, setClientId, setSecret, setVin, setAddress]) clear('');
-    say(t('Hesap bağlandı.'));
-    if (fleet().active === carId) say(saveCarData(await readAccountData(carId), carId));
+    accountLinked();
+    if (fleet().active !== carId) return say('');
+    const reading = takeCarData(await readAccountData(carId), carId);
+    // The popup says that the account is linked, so what came with it stays beside the button.
+    say(reading.failed ? '' : reading.note);
+    if (reading.failed) notSaved(retrying.button(), t('Araçtan okunan değer kaydedilmedi.'));
   };
 
   const choose = async (cars: Found[]) => {
@@ -374,10 +387,7 @@ export function AccountSection({
             })}
           </Text>
         )}
-        {isActive &&
-          action('read', t('Şimdi al'), () =>
-            run(async () => say(saveCarData(await readAccountData(carId), carId))),
-          )}
+        {isActive && action('read', t('Şimdi al'), readNow)}
         {action('unlink', t('Bağlantıyı kaldır'), () =>
           run(async () => {
             await forgetAccount(carId);

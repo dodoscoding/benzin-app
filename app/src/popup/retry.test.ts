@@ -7,9 +7,9 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {} }));
 const { closePopup, currentPopup, pressButton, showPopup } = await import('./popup');
-const { retryButton } = await import('./retry');
+const { retryButton, retrySlot } = await import('./retry');
 
 let car = 1;
 beforeEach(() => {
@@ -51,4 +51,18 @@ it('saves nothing for another car, and says why', () => {
   pressButton();
   expect(save).not.toHaveBeenCalled();
   expect(shown()).toEqual(['Kaydedilemedi', 'Aktif araç değişti. Lütfen tekrar dene.']);
+});
+
+it('holds the save of a form until the form is gone', () => {
+  const save = vi.fn();
+  const form = retrySlot<string>(() => car);
+  const leave = form.keep(save);
+  showPopup({ kind: 'error', title: 'Kaydedilemedi', button: form.button('label') });
+  pressButton();
+  expect(save.mock.calls).toEqual([['label']]);
+  showPopup({ kind: 'error', title: 'Kaydedilemedi', button: form.button('label') });
+  leave();
+  pressButton();
+  expect(save).toHaveBeenCalledOnce();
+  expect(currentPopup()?.detail).toBe('Form kapandı. Yeniden açıp kaydet.');
 });

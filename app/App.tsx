@@ -24,8 +24,8 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { clock, onTripsChanged, stationQuestions } from './src/driveTest';
 import { listTrips, type SavedTrip } from './src/tracking/store';
-import { subscribe, readHistory, saveCar } from './src/db/history';
-import { refused, saved } from './src/haptics';
+import { subscribe, readHistory } from './src/db/history';
+import { renameCar } from './src/screens/renameCar';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
 import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
@@ -363,28 +363,7 @@ function Dashboard() {
             t('Bu isim ana ekranda ve widget’ta görünür.'),
             [
               { text: t('Vazgeç'), style: 'cancel' },
-              {
-                text: t('Kaydet'),
-                onPress: (value?: string) => {
-                  if (id !== fleet().active) {
-                    refused();
-                    return Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
-                  }
-                  if (!value?.trim()) {
-                    refused();
-                    return Alert.alert(t('Araç adı boş olamaz.'));
-                  }
-                  try {
-                    if (saveCar({ ...current, name: value.trim() }, true)) {
-                      refused();
-                      Alert.alert(t('İsim kaydedilemedi.'));
-                    } else saved();
-                  } catch {
-                    refused();
-                    Alert.alert(t('İsim kaydedilemedi.'));
-                  }
-                },
-              },
+              { text: t('Kaydet'), onPress: (value?: string) => renameCar(id, value) },
             ],
             'plain-text',
             current.name,

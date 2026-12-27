@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -13,8 +13,7 @@ import {
 import { pumped, refused, selected } from '../haptics';
 import { PopupHost } from '../popup/PopupHost';
 import { entrySaved, levelSaved, notSaved } from '../popup/results';
-import type { Save } from '../popup/retry';
-import { retry, useRetry } from '../popup/useRetry';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
@@ -209,7 +208,7 @@ function EntryForm({
     setError('');
   }
   const dismiss = draft ? leaveLevel : close;
-  const latestRef = useRef<Save>(undefined);
+  const retrying = useRetry();
   function submitLevel() {
     if (level === null) {
       refused();
@@ -229,7 +228,7 @@ function EntryForm({
     } catch (e) {
       console.error('Level not saved', e);
     }
-    notSaved(retry(latestRef));
+    notSaved(retrying.button());
   }
   function submit() {
     if (levelling) return submitLevel();
@@ -256,10 +255,10 @@ function EntryForm({
       }
     } catch (e) {
       console.error('Entry not saved', e);
-      notSaved(retry(latestRef));
+      notSaved(retrying.button());
     }
   }
-  useRetry(latestRef, submit);
+  useEffect(() => retrying.keep(submit));
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
   const total = levelKnown ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');

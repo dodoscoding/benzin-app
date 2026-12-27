@@ -9,7 +9,7 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => phone.voiceOver,
   },
 }));
-const haptics = { saved: vi.fn(), refused: vi.fn(), popupClosed: vi.fn() };
+const haptics = { saved: vi.fn(), refused: vi.fn(), warned: vi.fn(), popupClosed: vi.fn() };
 vi.mock('../haptics', () => haptics);
 const {
   showPopup,
@@ -170,4 +170,13 @@ it('remembers that a card was drawn, until the next popup', () => {
   expect(wasDrawn()).toBe(true);
   success();
   expect(wasDrawn()).toBe(false);
+});
+
+it('keeps a warning for 5 seconds, with one warning haptic', async () => {
+  showPopup({ kind: 'warning', title: 'Araç kaydedildi' });
+  await after(4999);
+  expect(title()).toBe('Araç kaydedildi');
+  await after(1);
+  expect(currentPopup()).toBeUndefined();
+  expect(haptics.warned).toHaveBeenCalledOnce();
 });

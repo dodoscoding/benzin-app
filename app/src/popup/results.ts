@@ -1,4 +1,6 @@
 // Which popup belongs to which result. Screens only say what happened.
+import type { CarReading } from '../carLink/read';
+import { saved } from '../haptics';
 import { t } from '../i18n';
 import type { Entry } from '../screens/entries';
 import { showPopup, type PopupButton } from './popup';
@@ -20,6 +22,41 @@ export const levelSaved = () => success(t('Yakıt seviyesi kaydedildi'));
 const error = (title: string, detail?: string, button?: PopupButton) =>
   showPopup({ kind: 'error', title, detail, button });
 
-/** Storage failed. The form keeps what was typed. */
-export const notSaved = (retry?: PopupButton) =>
-  error(t('Kaydedilemedi'), t('Yazdıkların formda duruyor.'), retry);
+/** Storage failed. A form keeps what was typed, which the line says unless there is none. */
+export const notSaved = (retry?: PopupButton, detail = t('Yazdıkların formda duruyor.')) =>
+  error(t('Kaydedilemedi'), detail, retry);
+
+/** A car saved from its form or setup. After the first one the tutorial opens, so it is only felt. */
+export function carSaved(how: 'changed' | 'added' | 'first', pictureKept: boolean): void {
+  if (!pictureKept)
+    showPopup({
+      kind: 'warning',
+      title: t('Araç kaydedildi'),
+      detail: t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
+    });
+  else if (how === 'first') saved();
+  else success(how === 'added' ? t('Araç eklendi') : t('Araç bilgileri kaydedildi'));
+}
+
+export const carChanged = () => notSaved(undefined, t('Aktif araç değişti. Lütfen tekrar dene.'));
+
+export const levelNotSavedWithCar = (retry: PopupButton) =>
+  error(t('Yakıt seviyesi kaydedilemedi'), t('Araç bilgileri kaydedildi.'), retry);
+
+export const nameSaved = () => success(t('Araç adı kaydedildi'));
+export const nameEmpty = () => error(t('Araç adı boş olamaz.'));
+export const nameNotSaved = (retry: PopupButton) =>
+  error(t('İsim kaydedilemedi.'), undefined, retry);
+
+export const tyresSaved = () => success(t('Lastik basıncı kaydedildi'));
+export const sensorsSaved = () => success(t('Lastik sensörleri kaydedildi'));
+export const accountLinked = () => success(t('Hesap bağlandı'));
+
+/** A reading the driver asked the car account for. Returns what is left to say beside the button. */
+export function carRead({ note, saved: what, failed }: CarReading, retry: PopupButton): string {
+  if (failed) notSaved(retry, t('Araçtan okunan değer kaydedilmedi.'));
+  else if (what === 'fuel') levelSaved();
+  else if (what === 'tyres') tyresSaved();
+  else return note;
+  return '';
+}

@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
+const saved = vi.fn();
 vi.mock('react-native', () => ({
   AccessibilityInfo: {
     announceForAccessibility: () => {},
@@ -7,15 +8,19 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => saved(), refused: () => {}, warned: () => {} }));
 const { closePopup, currentPopup } = await import('./popup');
-const { entrySaved, notSaved } = await import('./results');
+const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead } =
+  await import('./results');
 
 const shown = () => {
   const popup = currentPopup();
   return popup && [popup.kind, popup.title];
 };
-beforeEach(closePopup);
+beforeEach(() => {
+  closePopup();
+  saved.mockClear();
+});
 
 it('names the kind of entry that was saved', () => {
   entrySaved({ time: 0, litres: 30, full: true });
@@ -31,4 +36,57 @@ it('says that a save failed, and that nothing typed is lost', () => {
   notSaved(retry);
   expect(shown()).toEqual(['error', 'Kaydedilemedi']);
   expect(currentPopup()).toMatchObject({ detail: 'Yazdıkların formda duruyor.', button: retry });
+});
+
+it('confirms a changed car and an added one', () => {
+  carSaved('changed', true);
+  expect(shown()).toEqual(['success', 'Araç bilgileri kaydedildi']);
+  carSaved('added', true);
+  expect(shown()).toEqual(['success', 'Araç eklendi']);
+});
+
+it('shows no popup after the first car, which the tutorial follows, but lets it be felt', () => {
+  carSaved('first', true);
+  expect(currentPopup()).toBeUndefined();
+  expect(saved).toHaveBeenCalledOnce();
+});
+
+it('warns when a car is saved without its picture, also the first one', () => {
+  for (const how of ['changed', 'added', 'first'] as const) {
+    closePopup();
+    carSaved(how, false);
+    expect(shown()).toEqual(['warning', 'Araç kaydedildi']);
+    expect(currentPopup()?.detail).toBe(
+      'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.',
+    );
+  }
+  expect(saved).not.toHaveBeenCalled();
+});
+
+it('offers no retry once another car is active', () => {
+  carChanged();
+  expect(shown()).toEqual(['error', 'Kaydedilemedi']);
+  expect(currentPopup()).toMatchObject({
+    detail: 'Aktif araç değişti. Lütfen tekrar dene.',
+    button: { label: 'Tamam' },
+  });
+});
+
+it('says that only the level of a saved car was lost', () => {
+  levelNotSavedWithCar({ label: 'Tekrar dene', onPress: () => {} });
+  expect(shown()).toEqual(['error', 'Yakıt seviyesi kaydedilemedi']);
+  expect(currentPopup()?.detail).toBe('Araç bilgileri kaydedildi.');
+});
+
+it('tells a reading of the car account in a popup only, and leaves the rest beside the button', () => {
+  const retry = { label: 'Tekrar dene', onPress: () => {} };
+  expect(carRead({ note: 'Yeni veri yok.' }, retry)).toBe('Yeni veri yok.');
+  expect(currentPopup()).toBeUndefined();
+  expect(carRead({ note: '30 L kaydedildi.', saved: 'fuel' }, retry)).toBe('');
+  expect(shown()).toEqual(['success', 'Yakıt seviyesi kaydedildi']);
+  expect(carRead({ note: 'Lastik basınçları alındı.', saved: 'tyres' }, retry)).toBe('');
+  expect(shown()).toEqual(['success', 'Lastik basıncı kaydedildi']);
+  expect(carRead({ note: 'Kaydedilemedi.', failed: true }, retry)).toBe('');
+  expect(shown()).toEqual(['error', 'Kaydedilemedi']);
+  expect(currentPopup()?.button).toBe(retry);
 });

@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { bodyTypeOf } from '../db/fleet';
 import { savedFinish } from '../garage/GarageScreen';
-import { refused, saved } from '../haptics';
+import { refused } from '../haptics';
+import { notSaved, tyresSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { Group } from '../screens/rows';
 import { date } from '../screens/trips';
@@ -145,16 +147,16 @@ export function TyresPage({ carId }: { carId: number }) {
   }, [show, allow]);
 
   const { label, measured } = tyres;
-  const keep = (next: Tyres) => {
+  const retrying = useRetry<'label' | 'measured'>();
+  const keep = (next: Tyres, what: 'label' | 'measured') => {
     try {
       saveTyres(carId, next);
     } catch (e) {
       console.error('Tyres not saved', e);
-      refused();
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retrying.button(what));
       return false;
     }
-    saved();
+    tyresSaved();
     setTyres(next);
     setNow(currentTime());
     setError('');
@@ -170,19 +172,26 @@ export function TyresPage({ carId }: { carId: number }) {
     const read = readPressures(axles);
     if (!read) return mistyped();
     // Read again: a temperature may have been added since this page read them.
-    keep({ ...readTyres(carId), label: { ...read.bars, unit: read.unit } });
+    keep({ ...readTyres(carId), label: { ...read.bars, unit: read.unit } }, 'label');
   };
   const saveMeasured = () => {
     const read = readPressures(wheels);
     if (!read) return mistyped();
     const time = currentTime();
     const measured = { ...read.bars, unit: read.unit, temperature: null, time };
-    if (!keep({ ...tyres, measured })) return;
+    if (!keep({ ...tyres, measured }, 'measured')) return;
     // With today's temperature, so that a later cold spell can be judged.
     void addTemperature(carId, time, async () => (await show())?.temperature).then(
       (next) => next && setTyres(next),
     );
   };
+  useEffect(() =>
+    retrying.keep((what) => {
+      if (editing !== what) return false;
+      if (what === 'label') saveLabel();
+      else saveMeasured();
+    }),
+  );
   const open = (what: 'label' | 'measured') => {
     setError('');
     setWheels(NO_WHEELS);

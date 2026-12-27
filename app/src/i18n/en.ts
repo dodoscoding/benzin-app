@@ -56,8 +56,6 @@ export const en = {
     'Tank {tank} L, consumption {average} L/100 km. Is that right?',
   'Doğru, kaydet': 'Yes, save',
   'Araç kaydedildi': 'Car saved',
-  'Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.':
-    'The car was saved, but the fuel level was not. Try again.',
   'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.':
     'The picture was not saved. You can choose it again in the garage.',
   'Örn. Kara Şimşek': 'E.g. Black Lightning',
@@ -96,7 +94,6 @@ export const en = {
   'Bekle…': 'Please wait…',
   'Bağlantı kurulamadı. Tekrar dene.': 'Could not connect. Try again.',
   'Client ID biçimini kontrol et.': 'Check the format of the Client ID.',
-  'Hesap bağlandı.': 'Account connected.',
   'Bu hesapta ana kullanıcısı olduğun araç yok.':
     'There is no car in this account that you are the main user of.',
   'Hangi araç?': 'Which car?',
@@ -347,8 +344,6 @@ export const en = {
   'Adaptörünü seç.': 'Choose your adapter.',
   'Yakında adaptör bulunamadı.': 'No adapter was found nearby.',
   'Araçtan okunuyor…': 'Reading from the car…',
-  'Tahmin bu değere göre düzeltildi. Bundan sonra uygulama açılınca kendisi okur.':
-    'The estimate has been updated. The app will read the fuel level automatically when it opens.',
   'Aktif araç değişti. Tekrar oku.': 'The active car changed. Read again.',
   'Otomatik okuma açık: uygulama açılınca depo seviyesi adaptörden alınır.':
     'Automatic readings are on. The app reads the fuel level from the adapter when it opens.',
@@ -942,4 +937,14 @@ export const en = {
   'Yakıt seviyesi kaydedildi': 'Fuel level saved',
   'Form kapandı. Yeniden açıp kaydet.': 'The form was closed. Open it again and save.',
   'Yazdıkların formda duruyor.': 'What you typed is still in the form.',
+  'Araç bilgileri kaydedildi': 'Car details saved',
+  'Araç eklendi': 'Car added',
+  'Yakıt seviyesi kaydedilemedi': 'Fuel level not saved',
+  'Araç bilgileri kaydedildi.': 'The car details were saved.',
+  'Araç adı kaydedildi': 'Car name saved',
+  'Lastik basıncı kaydedildi': 'Tyre pressure saved',
+  'Lastik sensörleri kaydedildi': 'Tyre sensors saved',
+  'Hesap bağlandı': 'Account linked',
+  'Araçtan okunan değer kaydedilmedi.': 'The value read from the car was not saved.',
+  'Seçtiğin sensörler duruyor.': 'The sensors you chose are kept.',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

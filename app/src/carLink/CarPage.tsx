@@ -3,7 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fleet, selectCar } from '../db/fleet';
 import { levelReadings, loadHistory } from '../db/history';
 import { fuelState } from '../fuel/fuelState';
-import { refused, saved } from '../haptics';
+import { refused } from '../haptics';
+import { levelSaved, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { locale, t, type Text as Words } from '../i18n';
 import { readRemembered } from '../liveFuel/auto';
 import { lastRead, rememberedAdapter } from '../liveFuel/store';
@@ -51,16 +53,22 @@ function Gauge({
   const c = useColors();
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const retrying = useRetry();
   const save = () => {
-    if (level === null || levelReadings.add({ time: Date.now(), level })) {
+    if (level === null) {
       refused();
-      return setError(
-        level === null ? t('Önce göstergendeki yere kadar çek.') : t('Kaydedilemedi.'),
-      );
+      return setError(t('Önce göstergendeki yere kadar çek.'));
     }
-    saved();
+    try {
+      if (levelReadings.add({ time: Date.now(), level })) throw Error('Reading refused');
+    } catch (e) {
+      console.error('Level not saved', e);
+      return void notSaved(retrying.button());
+    }
+    levelSaved();
     done();
   };
+  useEffect(() => retrying.keep(save));
   return (
     <View style={{ gap: 12 }}>
       <LevelGauge
