@@ -16,7 +16,7 @@ One question per screen, with a back arrow and a five-part progress bar. From st
 
 | Step | Title | What it asks |
 | --- | --- | --- |
-| 1 | Aracın hangisi? | Search by make and model. While the search is empty, six cars that are common in Cyprus are shown as pictures. "Aracımı bulamadım" is always there. |
+| 1 | Aracın hangisi? | Search by make and model. While the search is empty, twelve makes that are common in Cyprus are shown with logo and name. Tapping one searches for it, and back returns to the makes. "Aracımı bulamadım" is always there. |
 | 2 | Kaç model? | The year, newest first. Any photo of the model is shown until the year is known. |
 | 3 | Motoru hangisi? | The engine. First comes "Motorumu bilmiyorum". With more than six engines there are filters: Benzin or Dizel, Manuel or Otomatik. Skipped when there is no fuel data for that model and year. |
 | 4 | Hangi renk? | Seven colours and "Başka ton". With a drawing instead of a photo the title is "Aracın böyle görünecek" and the body type is asked. |
@@ -40,7 +40,7 @@ One question per screen, with a back arrow and a five-part progress bar. From st
 - Otherwise the drawing for the body type is shown, with "<year> modelinin fotoğrafını kullan". That can be undone with "Çizime dön".
 - The painted photo is stored when the car is saved, so the main screen shows it at once.
 - When a photo can't be loaded, the drawing takes its place in setup and on the main screen, and the photo is tried again the next time.
-- Searching never requests a photo. The six pictures on step 1 are part of the app.
+- Searching never requests a photo. The logos on step 1 are part of the app.
 
 ## Colour picker
 

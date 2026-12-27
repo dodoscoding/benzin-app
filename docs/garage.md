@@ -8,11 +8,11 @@ Kayıtlı aracın görseli **Araç bilgileri → Garaj** ile seçilir. Arama ve 
 
 İlk araç ve sonradan eklenen her araç beş adımda kaydedilir. Fotoğraf, yılı aracın yılından en çok 3 yıl uzaksa kendiliğinden kullanılır. Yoksa kasa tipinin çizimi gösterilir ve eski ya da yeni yılın fotoğrafı sürücüye önerilir. Fotoğraf yüklenemezse kurulumda ve ana ekranda çizim durur, fotoğraf sonraki sefer yeniden denenir. Kayıtta boyanmış görsel ana ekran için saklanır; kayıt bunu beklemez.
 
-İlk adımdaki altı küçük görsel uygulamayla gelir. Telefonda altı fotoğraf boyamak yavaş olduğu için `npm run setup-tiles -w app` bunları kaynak görsellerden uygulamanın boyama koduyla üretir.
+İlk adımda, arama boşken, Kıbrıs'ta yaygın on iki marka logosu ve adıyla gösterilir. Markaya dokunmak adını aramaya yazar ve modelleri listelenir. Logo çizimleri [Simple Icons](https://simpleicons.org)'tandır (CC0; Mercedes 9.21.0, diğerleri 16.41.0). Logolar sahiplerinin ticari markalarıdır ve yalnızca markayı belirtmek için kullanılır. Marka eklemek için `app/src/setup/makes.ts` listesine adını ve 24×24 SVG yolunu ekleyin. Ad, arama sonuçlarındaki model adlarının başıyla aynı olmalı; testler bunu denetler. Izgara üç sütunludur; son satırın hizalı kalması için marka sayısı üçün katı olmalıdır.
 
 ## Boyama
 
-Telefonda fotoğrafı `app/modules/car-paint` içindeki Swift kodu, ekranı durdurmadan boyar. Aynı hesap `app/src/garage/garage.ts` içindeki `paint` işlevinde de vardır. Testler ve `setup-tiles` onu kullanır, uygulama da yerel kod yoksa veya hata verirse ona döner. Biri değişirse öteki de değişmelidir.
+Telefonda fotoğrafı `app/modules/car-paint` içindeki Swift kodu, ekranı durdurmadan boyar. Aynı hesap `app/src/garage/garage.ts` içindeki `paint` işlevinde de vardır. Testler onu kullanır, uygulama da yerel kod yoksa veya hata verirse ona döner. Biri değişirse öteki de değişmelidir.
 
 Uygulamayla gelen 60 fotoğraf `app/src/garage/references` klasöründe PNG olarak durur. Yeni bir fotoğraf `references.ts` listesine de eklenir. Dosyalar `zopflipng` ile kayıpsız küçültüldü.
 
