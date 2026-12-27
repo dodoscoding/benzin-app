@@ -280,7 +280,6 @@ struct FuelView: View {
         } else {
           HStack(alignment:.lastTextBaseline,spacing:3) {
             Text(digits).font(.system(size:size,weight:.semibold)).monospacedDigit().fixedSize()
-              .scaleEffect(x:1.2,y:1).padding(.horizontal,CGFloat(digits.count)*size*0.06)
             Text("km").font(.system(size:small ? 13 : 15,weight:.medium)).fixedSize()
           }.foregroundStyle(entry.low ? amber : ink)
           if small && entry.stamp.count > 11 {
