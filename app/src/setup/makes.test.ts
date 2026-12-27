@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { findModels } from './carFinder';
-import { MAKES } from './makes';
+import { makeOf, MAKES } from './makes';
 
 const names = (query: string) => findModels(query).map((m) => m.name);
 
@@ -22,4 +22,22 @@ it('lists a make once', () => {
 
 it('fills every row of three', () => {
   expect(MAKES.length % 3).toBe(0);
+});
+
+it('gives each make a colour', () => {
+  for (const make of MAKES) expect(make.colour).toMatch(/^#[0-9a-f]{6}$/);
+});
+
+it.each([
+  ['Toyota Vitz', 'Toyota'],
+  ['Mercedes-Benz A-Class', 'Mercedes'],
+  ['toyota co', 'Toyota'],
+  ['SUZUKİ swıft', 'Suzuki'],
+  ['KIA', 'Kia'],
+])('knows the make that "%s" begins with', (text, make) => {
+  expect(makeOf(text)?.name).toBe(make);
+});
+
+it.each(['Mini Cooper', '', 'Fordson', 'toyo', undefined])('finds no make in "%s"', (text) => {
+  expect(makeOf(text)).toBeUndefined();
 });

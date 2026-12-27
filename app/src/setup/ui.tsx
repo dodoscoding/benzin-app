@@ -2,27 +2,13 @@ import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BodyType } from '../db/rules';
 import { useColors } from '../screens/colors';
-
-/** A colour laid over another one, both as #rrggbb. */
-export function mix(colour: string, ground: string, share: number) {
-  return (
-    '#' +
-    [1, 3, 5]
-      .map((i) => {
-        const [over, under] = [colour, ground].map((hex) => parseInt(hex.slice(i, i + 2), 16));
-        return Math.round(under + (over - under) * share)
-          .toString(16)
-          .padStart(2, '0');
-      })
-      .join('')
-  );
-}
+import { linkColour } from './tone';
 
 export function Link({ label, onPress }: { label: string; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={s.link}>
-      <Text style={[s.strong, { color: c.accent }]}>{label}</Text>
+      <Text style={[s.strong, { color: linkColour(c) }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -33,12 +19,15 @@ export function Choice({
   selected,
   onPress,
   basis,
+  background,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   /** The least width, from which the choices share their row. */
   basis: number;
+  /** While it isn't the chosen one, instead of the panel. */
+  background?: string;
 }) {
   const c = useColors();
   return (
@@ -46,7 +35,10 @@ export function Choice({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[s.choice, { flexBasis: basis, backgroundColor: selected ? c.accent : c.panel }]}
+      style={[
+        s.choice,
+        { flexBasis: basis, backgroundColor: selected ? c.accent : (background ?? c.panel) },
+      ]}
     >
       <Text style={[s.strong, { color: selected ? c.onAccent : c.text }]}>{label}</Text>
     </Pressable>
