@@ -1,5 +1,5 @@
 import type { FillUp, OdometerReading } from 'fuel-engine';
-import { fillUpProblem, odometerProblem } from '../db/rules';
+import { fillUpProblem, levelProblem, odometerProblem, type LevelProblem } from '../db/rules';
 import type { EntryProblem } from '../fuel/historySource';
 import type { AnswerProblem } from '../stations/stationQuestions';
 import { t, type Text } from '../i18n';
@@ -17,13 +17,14 @@ export type Draft = { raw: string; fields: Fields | null; start?: number } & (
   | { kind: 'reading'; history: readonly Reading[] }
 );
 
-export const MESSAGES: Record<EntryProblem | AnswerProblem | 'notFound', Text> = {
+export const MESSAGES: Record<EntryProblem | LevelProblem | AnswerProblem | 'notFound', Text> = {
   notFound: 'Bu kayıt artık mevcut değil.',
   noCar: 'Önce araç bilgilerini kaydet.',
   invalidTime: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
   futureTime: 'Gelecekte bir tarih seçemezsin.',
   invalidLitres: 'Sıfırdan büyük bir litre değeri gir.',
   moreThanTank: 'Yakıt miktarı depo kapasitesini aşamaz.',
+  invalidLevel: 'Önce yakıtı göstergedeki yere kadar çek.',
   invalidKm: 'Kilometreyi negatif olmayan bir tam sayı olarak gir.',
   differentKmAtSameTime: 'Bu saatte farklı bir kilometre kaydı var.',
   lowerThanPrevious: 'Kilometre önceki kayıttan düşük olamaz.',
@@ -50,6 +51,25 @@ export const isFull = (chosen: boolean | null, pulled: boolean, litres: number, 
  */
 export const pulledLitres = (to: number, capacity: number, litresNow: number) =>
   to >= 1 ? 0 : Math.round(Math.max(0, to * capacity - litresNow) * 2) / 2;
+
+/** Whether the fill form holds a purchase that would be lost by closing it. */
+export const hasDraft = (draft: {
+  raw: string;
+  full: boolean | null;
+  startFull: boolean | null;
+  fields: Fields | null;
+}) => draft.raw.trim() !== '' || draft.full !== draft.startFull || draft.fields !== null;
+
+/**
+ * When a level holds that was read before the purchase being typed. A purchase with its own date
+ * comes right after it, as the engine lets a level at the same moment win over a fill-up.
+ */
+export function levelTime(fields: Fields | null, now: number): { time: number } | { error: string } {
+  if (!fields) return { time: now };
+  const time = entryTime(fields, now) - 1;
+  const problem = levelProblem({ time: time + 1, level: 0 }, now);
+  return problem ? { error: t(MESSAGES[problem]) } : { time };
+}
 
 /** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {

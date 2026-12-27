@@ -239,7 +239,7 @@ export function CarScreens({
           levelFirst={entry.kind === 'level'}
           // A question at a station is about a fill-up only.
           saveLevel={
-            answers ? undefined : (level) => !source.addLevelReading({ time: Date.now(), level })
+            answers ? undefined : (level, time) => !source.addLevelReading({ time, level })
           }
           history={history.odometerReadings}
           capacity={tankLitres}

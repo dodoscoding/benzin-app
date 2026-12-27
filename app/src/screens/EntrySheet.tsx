@@ -19,7 +19,9 @@ import { fillTicks } from './tutorialExample';
 import {
   dateFields,
   decimal,
+  hasDraft,
   isFull,
+  levelTime,
   mask,
   MESSAGES,
   parseEntry,
@@ -58,7 +60,7 @@ type Props = {
   /** Returns why the entry was refused, or null when it was saved. */
   save: (entry: Entry) => keyof typeof MESSAGES | null;
   /** Saves the level on the car's gauge. With it the fuel form also offers to correct the level. */
-  saveLevel?: (level: number) => boolean;
+  saveLevel?: (level: number, time: number) => boolean;
   /** Opens on the level instead of a fill-up. */
   levelFirst?: boolean;
 };
@@ -148,6 +150,14 @@ function EntryForm({
     setFull(choice);
     setError('');
   }
+  /** A purchase typed before going to the level. It is kept: leaving the level goes back to it. */
+  const draft =
+    levelling && !levelFirst && hasDraft({ raw, full: chosenFull, startFull, fields });
+  function leaveLevel() {
+    setLevelling(false);
+    setError('');
+  }
+  const dismiss = draft ? leaveLevel : close;
   function submitLevel() {
     // The estimate was right already, so there is nothing to correct.
     if (level !== null && level === startLevel) return close();
@@ -155,10 +165,16 @@ function EntryForm({
       refused();
       return setError(t('Önce yakıtı göstergedeki yere kadar çek.'));
     }
+    // Without a draft the date and time aren't the level's.
+    const at = levelTime(draft ? fields : null, currentTime());
+    if ('error' in at) {
+      refused();
+      return setError(at.error);
+    }
     try {
-      if (saveLevel!(level)) {
+      if (saveLevel!(level, at.time)) {
         saved();
-        return close();
+        return dismiss();
       }
     } catch (e) {
       console.error('Level not saved', e);
@@ -235,10 +251,10 @@ function EntryForm({
       behavior="padding"
       style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#05090fb8' }}
     >
-      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
+      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
       <View
         accessibilityViewIsModal
-        onAccessibilityEscape={close}
+        onAccessibilityEscape={dismiss}
         style={[s.sheet, { backgroundColor: c.bg, borderColor: c.line }]}
       >
         <ScrollView scrollEnabled={!pulling} keyboardShouldPersistTaps="handled">
@@ -255,7 +271,7 @@ function EntryForm({
             <Pressable
               accessibilityLabel={t('Kapat')}
               accessibilityRole="button"
-              onPress={close}
+              onPress={dismiss}
               style={s.icon}
             >
               <Icon name="close" color={c.text} />
@@ -274,7 +290,11 @@ function EntryForm({
           {levelling ? (
             <View style={{ marginTop: 16 }}>
               <LevelGauge
-                title={t('Arabanın göstergesi neyi gösteriyor?')}
+                title={
+                  draft
+                    ? t('Yakıt almadan önce gösterge neyi gösteriyordu?')
+                    : t('Arabanın göstergesi neyi gösteriyor?')
+                }
                 clearable={false}
                 level={level}
                 tankLitres={capacity}
@@ -417,6 +437,7 @@ function EntryForm({
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
+                    setLevel(startLevel);
                     setLevelling(true);
                     setError('');
                   }}

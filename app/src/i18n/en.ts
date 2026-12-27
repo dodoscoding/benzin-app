@@ -318,6 +318,7 @@ export const en = {
   'Son kayıt {km} km · {when}': 'Last entry {km} km · {when}',
   'Henüz kilometre kaydı yok.': 'No odometer entries yet.',
   'Arabanın göstergesi neyi gösteriyor?': 'What does the car’s gauge show?',
+  'Yakıt almadan önce gösterge neyi gösteriyordu?': 'What did the gauge show before you bought fuel?',
   'Alınan yakıt': 'Fuel added',
   '{litres} litre eklendi, depoda {total}': '{litres} litres added, {total} in the tank',
   bilinmiyor: 'unknown',
