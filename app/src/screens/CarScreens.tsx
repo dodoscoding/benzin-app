@@ -248,50 +248,48 @@ export function CarScreens({
           onChange={(tab) => tabs[tab]?.()}
         />
       )}
-      {entry?.kind === 'edit' && (
+      {/* One for all, as iOS drops a modal that opens while another one closes. */}
+      {entry && (
         <EntrySheet
-          kind="fill"
-          initialValue={entry.fill.litres}
-          time={entry.fill.time}
-          full={entry.fill.full}
           capacity={tankLitres}
           history={history.odometerReadings}
           close={() => setEntry(undefined)}
-          save={(record) =>
-            'litres' in record ? changeFillUp!(entry.fill.id, record) : 'notFound'
-          }
-          remove={() =>
-            askToDelete(entry.fill.time, () => {
-              removeFillUp!(entry.fill.id);
-              setEntry(undefined);
-            })
-          }
-        />
-      )}
-      {entry && entry.kind !== 'edit' && (
-        <EntrySheet
-          kind={entry.kind === 'level' ? 'fill' : entry.kind}
-          levelFirst={entry.kind === 'level'}
-          // A question at a station is about a fill-up only.
-          saveLevel={
-            answers ? undefined : (level, time) => !source.addLevelReading({ time, level })
-          }
-          history={history.odometerReadings}
-          capacity={tankLitres}
-          fuelNow={fuel}
-          preview={preview}
-          litresAt={litresThen}
-          time={answers?.question.stoppedAt}
-          full={answers?.full}
-          close={() => setEntry(undefined)}
-          save={(record, levelBefore) => {
-            if ('level' in record) return source.addLevelReading(record);
-            if ('km' in record) return source.addOdometerReading(record);
-            if (questions && answers) return questions.addFillUp(answers.question.id, record);
-            const problem = source.addFillUp(record, levelBefore);
-            if (!problem) onFillUpTyped?.();
-            return problem;
-          }}
+          {...(entry.kind === 'edit'
+            ? {
+                kind: 'fill',
+                initialValue: entry.fill.litres,
+                time: entry.fill.time,
+                full: entry.fill.full,
+                save: (record) =>
+                  'litres' in record ? changeFillUp!(entry.fill.id, record) : 'notFound',
+                remove: () =>
+                  askToDelete(entry.fill.time, () => {
+                    removeFillUp!(entry.fill.id);
+                    setEntry(undefined);
+                  }),
+              }
+            : {
+                kind: entry.kind === 'level' ? 'fill' : entry.kind,
+                levelFirst: entry.kind === 'level',
+                // A question at a station is about a fill-up only.
+                saveLevel: answers
+                  ? undefined
+                  : (level, time) => !source.addLevelReading({ time, level }),
+                fuelNow: fuel,
+                preview,
+                litresAt: litresThen,
+                time: answers?.question.stoppedAt,
+                full: answers?.full,
+                save: (record, levelBefore) => {
+                  if ('level' in record) return source.addLevelReading(record);
+                  if ('km' in record) return source.addOdometerReading(record);
+                  if (questions && answers)
+                    return questions.addFillUp(answers.question.id, record);
+                  const problem = source.addFillUp(record, levelBefore);
+                  if (!problem) onFillUpTyped?.();
+                  return problem;
+                },
+              })}
         />
       )}
     </SafeAreaView>

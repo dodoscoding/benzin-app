@@ -83,12 +83,15 @@ type Props = {
   remove?: () => void;
 };
 
-/** The form for one entry. Another `time` or `full` starts it again. */
+/** The form for one entry. Another kind, value, `time` or `full` starts it again. */
 export function EntrySheet(props: Props) {
   return (
     <Modal transparent animationType="fade" onRequestClose={props.close}>
       {/* Only the form starts again: iOS drops a modal that opens while another one closes. */}
-      <EntryForm key={`${props.time}/${props.full}`} {...props} />
+      <EntryForm
+        key={`${props.kind}/${props.initialValue}/${props.time}/${props.full}`}
+        {...props}
+      />
     </Modal>
   );
 }
