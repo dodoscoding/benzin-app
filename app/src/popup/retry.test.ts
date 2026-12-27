@@ -7,7 +7,7 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {}, informed: () => {} }));
 const { closePopup, currentPopup, pressButton, showPopup } = await import('./popup');
 const { retryButton, retrySlot } = await import('./retry');
 

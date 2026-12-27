@@ -30,7 +30,6 @@ export const en = {
   'Tekrar dene.': 'Try again.',
   Kaydedilemedi: 'Not saved',
   'Kaydedilemedi.': 'Not saved.',
-  'Kaydedilemedi. Tekrar dene.': 'Not saved. Try again.',
   'Ana ekran': 'Main screen',
   Yolculuklar: 'Trips',
   Araçlarım: 'My cars',
@@ -77,8 +76,6 @@ export const en = {
   'Araç adı boş olamaz.': 'The car needs a name.',
   'İsim kaydedilemedi.': 'The name was not saved.',
   'Araç kayıtları okunamadı.': 'Your cars could not be read.',
-  'Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.':
-    'Tracking could not be changed. Check the location access and try again.',
   'Ana ekrana dön': 'Back to the main screen',
   'Sürüş testi': 'Drive test',
   'Takibi başlat': 'Start tracking',
@@ -579,8 +576,6 @@ export const en = {
   'Geri getir': 'Bring back',
   'Bildirim izni açık': 'Notifications are allowed',
   'Bildirim izni kapalı': 'Notifications are not allowed',
-  'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.':
-    'If the Live Activity can’t start, a notification shows the fuel and range of the car that was recognised.',
   'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.':
     'You can turn on lock screen notifications in the iPhone’s Settings → Notifications.',
 
@@ -950,4 +945,10 @@ export const en = {
   'Takip durdurulamadı': 'Couldn\'t stop tracking',
   'Ayarlardan kontrol et.': 'Check in Settings.',
   'Tüm veriler silindi': 'All data deleted',
+  'Tarih kaydedildi': 'Date saved',
+  'Tarih silindi': 'Date deleted',
+  'Tarih silinemedi': 'Date not deleted',
+  'Takip değiştirilemedi': 'Couldn\'t switch tracking',
+  'Konum izinlerini kontrol edip tekrar dene.': 'Check the location permissions and try again.',
+  'Cevabın kaydedilmedi.': 'Your answer was not saved.',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

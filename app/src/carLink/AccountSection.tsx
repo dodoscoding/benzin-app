@@ -3,6 +3,7 @@ import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 're
 import { fleet } from '../db/fleet';
 import { locale, t, type Text as Words } from '../i18n';
 import { lastRead } from '../liveFuel/store';
+import { openPage } from '../popup/links';
 import { accountLinked, carRead, notSaved } from '../popup/results';
 import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
@@ -405,7 +406,7 @@ export function AccountSection({
         <Text style={text}>
           {t('Açılan sayfada bu kodu onayla: {code}', { code: codeLogin.code })}
         </Text>
-        {action('open', t('Onay sayfasını aç'), () => void Linking.openURL(codeLogin.url))}
+        {action('open', t('Onay sayfasını aç'), () => openPage(codeLogin.url))}
         {action('approved', t('Onayladım'), () => run(api === 'jlr' ? endJlr : finishBmw))}
         {action('cancel', t('Vazgeç'), () => setCodeLogin(undefined))}
       </>
@@ -442,7 +443,7 @@ export function AccountSection({
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
           {action('help', t('Bu bilgiler nasıl alınır?'), () => showHelp(!help))}
           {help && <Text style={text}>{how}</Text>}
-          {help && page && action('page', t('Sayfayı aç'), () => void Linking.openURL(page))}
+          {help && page && action('page', t('Sayfayı aç'), () => openPage(page))}
         </View>
       </>
     );

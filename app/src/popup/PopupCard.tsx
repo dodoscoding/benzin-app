@@ -16,6 +16,7 @@ import { closePopup, markDrawn, pressButton, swipeAway, wasDrawn, type Shown } f
 
 const ICONS = {
   success: 'M5.5 12.5l4.3 4.3 8.7-9.3',
+  info: 'M12 11v6M12 7v.01',
   warning: 'M12 6v7M12 17.5v.01',
   error: 'M7.5 7.5l9 9M16.5 7.5l-9 9',
 };

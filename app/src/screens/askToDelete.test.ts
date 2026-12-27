@@ -11,7 +11,7 @@ vi.mock('react-native', () => ({
   },
 }));
 const askingToDelete = vi.fn();
-vi.mock('../haptics', () => ({ askingToDelete, saved: () => {}, refused: () => {}, warned: () => {} }));
+vi.mock('../haptics', () => ({ askingToDelete, saved: () => {}, refused: () => {}, warned: () => {}, informed: () => {} }));
 const { askToDelete } = await import('./askToDelete');
 const { closePopup, currentPopup } = await import('../popup/popup');
 

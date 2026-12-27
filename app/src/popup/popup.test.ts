@@ -9,7 +9,7 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => phone.voiceOver,
   },
 }));
-const haptics = { saved: vi.fn(), refused: vi.fn(), warned: vi.fn(), popupClosed: vi.fn() };
+const haptics = { saved: vi.fn(), refused: vi.fn(), warned: vi.fn(), informed: vi.fn(), popupClosed: vi.fn() };
 vi.mock('../haptics', () => haptics);
 const {
   showPopup,
@@ -179,4 +179,13 @@ it('keeps a warning for 5 seconds, with one warning haptic', async () => {
   await after(1);
   expect(currentPopup()).toBeUndefined();
   expect(haptics.warned).toHaveBeenCalledOnce();
+});
+
+it('keeps an information popup for 3 seconds, with one soft tap', async () => {
+  showPopup({ kind: 'info', title: 'Paylaşılacak veri yok' });
+  await after(2999);
+  expect(title()).toBe('Paylaşılacak veri yok');
+  await after(1);
+  expect(currentPopup()).toBeUndefined();
+  expect(haptics.informed).toHaveBeenCalledOnce();
 });

@@ -32,6 +32,7 @@ export const dark = {
 /** The popup's solid colours, with white on them. The same in both themes. */
 export const popup = {
   success: '#1a7f45',
+  info: '#0a63d6',
   warning: '#a85a00',
   error: '#c8102e',
   on: '#fff',

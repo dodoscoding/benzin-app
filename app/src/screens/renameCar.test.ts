@@ -7,7 +7,7 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {}, informed: () => {} }));
 let active = 1;
 vi.mock('../db/fleet', () => ({ fleet: () => ({ active }) }));
 const saveCar = vi.fn((_car: { name: string }, _confirmed: boolean): string | null => null);

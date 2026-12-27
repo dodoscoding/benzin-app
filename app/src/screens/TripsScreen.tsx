@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -37,6 +35,7 @@ import {
   tripTimes,
   type Drive,
 } from './trips';
+import { openMap } from '../popup/links';
 import { PopupHost } from '../popup/PopupHost';
 import { useColors } from './colors';
 import { t, type Text as Words } from '../i18n';
@@ -662,9 +661,9 @@ export function TripDetailsScreen({
                 accessibilityHint={t('Bitiş konumunu Apple Haritalar’da gösterir')}
                 style={(p) => [styles.action, { backgroundColor: c.accent }, pressed(p)]}
                 onPress={() =>
-                  void Linking.openURL(
+                  openMap(
                     `https://maps.apple.com/?ll=${end.latitude},${end.longitude}&q=${encodeURIComponent(t('Yolculuğun bitişi'))}`,
-                  ).catch(() => Alert.alert(t('Harita açılamadı')))
+                  )
                 }
               >
                 <Txt color={c.onAccent} kind="button" style={{ textAlign: 'center' }}>

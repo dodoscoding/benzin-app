@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Alert,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,7 +25,8 @@ import {
   chooseAppearance,
   savedAppearance,
 } from './appearance';
-import { MESSAGES } from './entries';
+import { openPage, openSettings } from '../popup/links';
+import { nothingToShare, notShared } from '../popup/results';
 import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
 import { Back, Group, Row, s } from './rows';
 import { t } from '../i18n';
@@ -34,11 +34,11 @@ import { t } from '../i18n';
 function share(withLocations: boolean) {
   shareExport(withLocations)
     .then((result) => {
-      if (result === 'noCar') Alert.alert(t('Paylaşılacak veri yok'), t(MESSAGES.noCar));
+      if (result === 'noCar') nothingToShare();
     })
     .catch((e) => {
       console.error('History not shared', e);
-      Alert.alert(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
+      notShared();
     });
 }
 
@@ -249,9 +249,7 @@ export function SettingsScreen({
         )}
         <Row
           label={t('iPhone izinleri')}
-          onPress={() =>
-            void Linking.openSettings().catch(() => Alert.alert(t('Ayarlar açılamadı')))
-          }
+          onPress={openSettings}
         />
       </Group>
       <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
@@ -263,11 +261,7 @@ export function SettingsScreen({
         <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />
         <Row
           label={t('Gizlilik politikası')}
-          onPress={() =>
-            void Linking.openURL(privacyPolicyUrl()).catch(() =>
-              Alert.alert(t('Sayfa açılamadı')),
-            )
-          }
+          onPress={() => openPage(privacyPolicyUrl())}
         />
         <Row
           label={t('Tüm verileri sil')}

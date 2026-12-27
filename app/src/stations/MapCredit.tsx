@@ -1,4 +1,5 @@
-import { Linking, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { openPage } from '../popup/links';
 
 /** The credit that OpenStreetMap asks for in an app that contains its data. */
 export function MapCredit() {
@@ -6,7 +7,7 @@ export function MapCredit() {
     <Text
       accessibilityRole="link"
       style={styles.credit}
-      onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}
+      onPress={() => openPage('https://www.openstreetmap.org/copyright')}
     >
       © OpenStreetMap contributors
     </Text>

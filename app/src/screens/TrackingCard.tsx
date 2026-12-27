@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LocationProblem } from '../tracking/locationProblem';
 import { currentLocationProblem, onLocationProblemChanged } from '../tracking/tracker';
+import { openSettings } from '../popup/links';
 import { useColors } from './colors';
 import { t, type Text as Words } from '../i18n';
 
@@ -26,7 +27,7 @@ export function TrackingCard({ onAllow }: { onAllow: () => void }) {
   const [label, onPress] =
     problem === 'neverAsked'
       ? ([t('İzin ver'), onAllow] as const)
-      : ([t('Ayarları aç'), () => void Linking.openSettings()] as const);
+      : ([t('Ayarları aç'), openSettings] as const);
   return (
     <View style={[s.card, { backgroundColor: c.panel }]}>
       <Text style={[s.text, { color: c.text }]}>{t(TEXT[problem])}</Text>

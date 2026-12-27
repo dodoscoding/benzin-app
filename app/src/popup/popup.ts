@@ -1,8 +1,8 @@
 import { AccessibilityInfo } from 'react-native';
-import { popupClosed, refused, saved, warned } from '../haptics';
+import { informed, popupClosed, refused, saved, warned } from '../haptics';
 import { t } from '../i18n';
 
-export type Kind = 'success' | 'warning' | 'error';
+export type Kind = 'success' | 'info' | 'warning' | 'error';
 export type PopupButton = { label: string; onPress: () => void };
 /** A second line and a button are for warnings and errors. */
 export type Popup = { kind: Kind; title: string; detail?: string; button?: PopupButton };
@@ -10,8 +10,8 @@ export type Popup = { kind: Kind; title: string; detail?: string; button?: Popup
 export type Shown = Popup & { id: number };
 
 /** How long each kind stays. An error stays until it is closed. */
-const STAYS: Partial<Record<Kind, number>> = { success: 3000, warning: 5000 };
-const HAPTICS = { success: saved, warning: warned, error: refused };
+const STAYS: Partial<Record<Kind, number>> = { success: 3000, info: 3000, warning: 5000 };
+const HAPTICS = { success: saved, info: informed, warning: warned, error: refused };
 /** How long the card takes to reach its place, where its haptic is played. */
 export const LANDS_AFTER = 200;
 

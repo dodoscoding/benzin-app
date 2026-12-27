@@ -1,16 +1,18 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const saved = vi.fn();
+const openSettings = vi.fn(async () => {});
 vi.mock('react-native', () => ({
+  Linking: { openSettings: () => openSettings() },
   AccessibilityInfo: {
     announceForAccessibility: () => {},
     isReduceMotionEnabled: async () => false,
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => saved(), refused: () => {}, warned: () => {} }));
-const { closePopup, currentPopup } = await import('./popup');
-const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead, allDataDeleted } =
+vi.mock('../haptics', () => ({ saved: () => saved(), refused: () => {}, warned: () => {}, informed: () => {} }));
+const { closePopup, currentPopup, pressButton } = await import('./popup');
+const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead, allDataDeleted, dueDateSaved, notificationsChecked } =
   await import('./results');
 
 const shown = () => {
@@ -100,4 +102,30 @@ it('says how deleting all data ended', () => {
   allDataDeleted('nothingDeleted');
   expect(shown()).toEqual(['error', 'Hiçbir şey silinmedi']);
   expect(currentPopup()?.detail).toBe('Takip durdurulamadı. Tekrar dene.');
+});
+
+it('warns, and only warns, about a due date saved with notifications off', () => {
+  dueDateSaved(false);
+  expect(shown()).toEqual(['warning', 'Tarih kaydedildi, bildirimler kapalı']);
+  expect(currentPopup()?.button?.label).toBe('Ayarları aç');
+  pressButton();
+  expect(openSettings).toHaveBeenCalledOnce();
+  dueDateSaved(true);
+  expect(shown()).toEqual(['success', 'Tarih kaydedildi']);
+});
+
+it('tells whether notifications are on, with the way to the settings when off', () => {
+  notificationsChecked(true);
+  expect(shown()).toEqual(['info', 'Bildirim izni açık']);
+  expect(currentPopup()?.button).toBeUndefined();
+  notificationsChecked(false);
+  expect(shown()).toEqual(['warning', 'Bildirim izni kapalı']);
+  expect(currentPopup()?.button?.label).toBe('Ayarları aç');
+});
+
+it('says so when the settings could not be opened', async () => {
+  openSettings.mockRejectedValueOnce(new Error('denied'));
+  dueDateSaved(false);
+  pressButton();
+  await vi.waitFor(() => expect(shown()).toEqual(['error', 'Ayarlar açılamadı']));
 });

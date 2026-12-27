@@ -10,7 +10,7 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {}, informed: () => {} }));
 let garage: { id: number }[];
 let riding: number | null;
 vi.mock('../db/fleet', () => ({

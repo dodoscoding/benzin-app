@@ -47,7 +47,7 @@ import {
   pageAfterTutorial,
   type Page,
 } from './src/screens/pages';
-import { allDataDeleted } from './src/popup/results';
+import { allDataDeleted, trackingNotSwitched } from './src/popup/results';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
@@ -245,7 +245,7 @@ function Dashboard() {
       });
   };
   /** As the settings toggle and the main screen switch it. */
-  const switchTracking = (on: boolean, failed: (message: string) => void) => {
+  const switchTracking = (on: boolean) => {
     if (switching.current) return;
     switching.current = true;
     setBusy(true);
@@ -258,7 +258,10 @@ function Dashboard() {
     };
     void (on ? start() : pauseTracking())
       .then(refresh)
-      .catch(() => failed(t('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.')))
+      .catch((e) => {
+        console.error('Tracking not switched', e);
+        trackingNotSwitched();
+      })
       .finally(() => {
         switching.current = false;
         setBusy(false);
@@ -377,7 +380,7 @@ function Dashboard() {
         tracking={status}
         onAllowLocation={() => leaveCar('locationIntro')}
         onResumeTracking={
-          paused ? () => switchTracking(true, (message) => Alert.alert(message)) : undefined
+          paused ? () => switchTracking(true) : undefined
         }
       />
     );
@@ -458,7 +461,7 @@ function Dashboard() {
           setPage('tutorial');
         }}
         toggle={() => {
-          if (status) switchTracking(status === 'off', setError);
+          if (status) switchTracking(status === 'off');
         }}
       />,
     );

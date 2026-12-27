@@ -3,10 +3,12 @@ import type { CarReading } from '../carLink/read';
 import { saved } from '../haptics';
 import type { DeletionResult } from '../deleteAllData';
 import { t } from '../i18n';
+import { openSettings } from './links';
 import type { Entry } from '../screens/entries';
 import { showPopup, type PopupButton } from './popup';
 
 const success = (title: string) => showPopup({ kind: 'success', title });
+const info = (title: string) => showPopup({ kind: 'info', title });
 
 export function entrySaved(entry: Entry): void {
   success(
@@ -20,6 +22,13 @@ export function entrySaved(entry: Entry): void {
 
 export const levelSaved = () => success(t('Yakıt seviyesi kaydedildi'));
 
+const settingsWarning = (title: string, detail: string) =>
+  showPopup({
+    kind: 'warning',
+    title,
+    detail,
+    button: { label: t('Ayarları aç'), onPress: openSettings },
+  });
 const error = (title: string, detail?: string, button?: PopupButton) =>
   showPopup({ kind: 'error', title, detail, button });
 
@@ -82,3 +91,31 @@ export function allDataDeleted(result: DeletionResult): void {
     error(t('Silme tamamlanmadı'), t('Bazı veriler telefonda kalmış olabilir. Tekrar dene.'));
   else error(t('Hiçbir şey silinmedi'), t('Takip durdurulamadı. Tekrar dene.'));
 }
+
+/** With notifications off the reminder won't come, so that is said instead of the success. */
+export function dueDateSaved(allowed: boolean): void {
+  if (allowed) return success(t('Tarih kaydedildi'));
+  settingsWarning(
+    t('Tarih kaydedildi, bildirimler kapalı'),
+    t('Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.'),
+  );
+}
+export const dueDateDeleted = () => success(t('Tarih silindi'));
+export const dueDateNotDeleted = () => error(t('Tarih silinemedi'), t('Tekrar dene.'));
+
+export function notificationsChecked(granted: boolean): void {
+  if (granted) return info(t('Bildirim izni açık'));
+  settingsWarning(
+    t('Bildirim izni kapalı'),
+    t('iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.'),
+  );
+}
+
+export const nothingToShare = () => info(t('Paylaşılacak veri yok'));
+export const notShared = () => error(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
+export const trackingNotSwitched = () =>
+  error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
+export const weatherAnswerNotKept = (retry: PopupButton) =>
+  notSaved(retry, t('Cevabın kaydedilmedi.'));
+export const connectionChanged = () =>
+  error(t('Bağlantı değişti'), t('Araç ses sistemine bağlanıp tekrar dene.'));
