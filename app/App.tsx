@@ -35,6 +35,8 @@ import { useColors } from './src/screens/colors';
 import { SetupScreen } from './src/setup/SetupScreen';
 import { CarScreens, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
+import { autoRead } from './src/liveFuel/auto';
+import { followSensors, stopFollowing } from './src/tyreSensors/listen';
 import { Intro } from './src/screens/Intro';
 import { LocationIntro } from './src/screens/LocationIntro';
 import {
@@ -69,7 +71,10 @@ const STATUS_TEXT = {
   on: 'Takip açık',
 } as const;
 
-const garage = { readCar: readHistory, countRemoved: () => removedCars().length };
+const garage = {
+  readCar: readHistory,
+  countRemoved: () => removedCars().length,
+};
 
 export default function App() {
   const [testing, setTesting] = useState(() => __DEV__ && Settings.get('FueLLogTest') === 'local');
@@ -116,6 +121,20 @@ function Dashboard() {
     else setConnected(id);
   });
   useEffect(() => observeVehicle((id) => handleConnection(id)), []);
+  // Only with the app on screen: the Keychain and Bluetooth aren't there for every background start.
+  useEffect(() => {
+    const read = (state?: string | null) => {
+      if (state !== 'active') return stopFollowing();
+      void autoRead();
+      followSensors();
+    };
+    read(AppState.currentState);
+    const appState = AppState.addEventListener('change', read);
+    return () => {
+      appState.remove();
+      stopFollowing();
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const paused = useSyncExternalStore(onPausedChanged, shownPaused);
   /** Set at once, so that a double tap switches tracking only once. */
@@ -517,7 +536,13 @@ function Dashboard() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingTop: 80, paddingHorizontal: 20, gap: 12, backgroundColor: 'white' },
+  screen: {
+    flex: 1,
+    paddingTop: 80,
+    paddingHorizontal: 20,
+    gap: 12,
+    backgroundColor: 'white',
+  },
   title: { fontSize: 24, fontWeight: 'bold' },
   error: { color: 'firebrick' },
   trip: { paddingVertical: 8 },

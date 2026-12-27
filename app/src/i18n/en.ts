@@ -101,39 +101,162 @@ export const en = {
   'Bu hesapta ana kullanıcısı olduğun araç yok.':
     'There is no car in this account that you are the main user of.',
   'Hangi araç?': 'Which car?',
-  'Bağlantı telefondan silindi. BMW sitesinden de iznini kaldırabilirsin.':
-    'The connection was deleted from the phone. You can also withdraw the permission on BMW’s website.',
-  'Araç hesabı (isteğe bağlı)': 'Car account (optional)',
-  '{car} aracının bildirdiği yakıtı BMW veya Volvo’dan al. Bilgiler telefonundan doğrudan üreticiye gider.':
-    'Get the fuel that {car} reports from BMW or Volvo. Your details go straight from your phone to the manufacturer.',
-  'Yakıtı BMW’den al': 'Get the fuel from BMW',
-  'BMW hesabı garajdaki başka bir araca bağlı.':
-    'The BMW account is connected to another car in your garage.',
+  'Değerler aktif araca ({car}) kaydedilir.': 'Readings are saved for the active car ({car}).',
+  'Bu marka için uygulamada henüz API yok. OBD-II adaptörünü deneyebilirsin.':
+    'The app does not yet support an API for this make. You can try an OBD-II adapter.',
+  'Mercedes verisini yalnızca şirketlere satıyor. OBD-II adaptörünü deneyebilirsin.':
+    'Mercedes only sells vehicle data to businesses. You can try an OBD-II adapter.',
+  'Son otomatik okuma ({when}): {result}': 'Last automatic reading ({when}): {result}',
+  'Şimdi al': 'Read now',
+  'Lastik basınçları alındı.': 'Tyre pressures received.',
+  'Lastik basınçlarında yeni veri yok.': 'No new tyre pressure readings.',
+  'Okunuyor…': 'Reading…',
+  'Bağlantı kurulamadı.': 'Could not connect.',
   'Bağlantıyı kaldır': 'Disconnect',
-  'Şasi …{vin}': 'VIN …{vin}',
-  'BMW sayfasında bu kodu onayla: {code}': 'Confirm this code on BMW’s page: {code}',
-  'BMW sayfasını aç': 'Open BMW’s page',
   Onayladım: 'I have confirmed it',
-  'BMW hesabını bağla': 'Connect a BMW account',
-  'Volvo (geliştirici testi)': 'Volvo (developer test)',
   'VCC API anahtarı': 'VCC API key',
-  'Yakıtı Volvo’dan al': 'Get the fuel from Volvo',
-  'BMW bağlantısı geçersiz. Hesabı yeniden bağla.':
-    'The BMW connection is no longer valid. Connect the account again.',
-  'BMW bağlantıyı başlatmadı. Client ID’yi ve CarData API iznini kontrol et.':
-    'BMW did not start the connection. Check the Client ID and its CarData API permission.',
-  'BMW beklenmeyen bir yanıt verdi.': 'BMW gave an unexpected answer.',
-  'BMW onayı henüz gelmedi. Kodu onaylayıp tekrar dene.':
-    'BMW has not confirmed it yet. Confirm the code and try again.',
-  'BMW araç listesi alınamadı.': 'BMW’s list of cars could not be loaded.',
-  'BMW veri listesi oluşturulamadı.': 'BMW’s data list could not be created.',
-  'BMW yakıt bilgisi alınamadı.': 'The fuel level could not be loaded from BMW.',
-  'Günlük sorgu sınırı doldu. Yarın tekrar dene.':
-    'The daily request limit is reached. Try again tomorrow.',
   'Araç yakıt miktarını bildirmiyor.': 'The car does not report its fuel.',
-  'Volvo yanıt vermedi. API anahtarını ve test token’ını kontrol et.':
-    'Volvo did not answer. Check the API key and the test token.',
-  'Bu token ile araç bulunamadı.': 'No car was found with this token.',
+  'şasi …{vin}': 'VIN …{vin}',
+  '{maker} hesabına internetten gir, CarData bölümünde bir Client ID oluştur ve CarData API iznini aç. Aracın ana kullanıcısı olman gerekir.':
+    'Sign in to your {maker} account on the web, create a Client ID in its CarData section and turn on the CarData API permission. You must be the car’s main user.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Hyundai’yi seç, Bluelink hesabınla gir ve verilen anahtarları buraya yaz.':
+    'Join Pleos Playground, choose Hyundai under Workspace › My Vehicle Data API, sign in with your Bluelink account and type the keys that you get here.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Kia’yı seç, Kia Connect hesabınla gir ve verilen anahtarları buraya yaz.':
+    'Join Pleos Playground, choose Kia under Workspace › My Vehicle Data API, sign in with your Kia Connect account and type the keys that you get here.',
+  'MyŠkoda uygulamasında kişisel bir API anahtarı oluştur. Şasi numarası ruhsatta yazar.':
+    'Create a personal API key in the MyŠkoda app. The VIN is in the car’s registration document.',
+  'Volvo ID’nle gir, bir uygulama oluştur ve Publish’e bas. Bütün izinleri seç, Redirect URI olarak {address} yaz.':
+    'Sign in with your Volvo ID, create an application and press Publish. Choose all permissions, and type {address} as the Redirect URI.',
+  'Yakıt ve dört lastiğin basıncı, uygulamayı açtığında kendiliğinden gelir.':
+    'The fuel and the pressure of all four tyres come in by themselves when you open the app.',
+  'Yakıt, uygulamayı açtığında kendiliğinden gelir. Lastik basıncını bu marka vermiyor.':
+    'The fuel comes in by itself when you open the app. This make does not give tyre pressures.',
+  'Uygulama açıldığında veriler kendiliğinden alınır, en çok yarım saatte bir.':
+    'The data is read by itself when the app opens, at most every half hour.',
+  'Veriler, bu araç aktif olduğunda alınır.': 'The data is read while this car is the open one.',
+  'Açılan sayfada bu kodu onayla: {code}': 'Confirm this code on the page that opens: {code}',
+  'Onay sayfasını aç': 'Open the confirmation page',
+  '{maker} hesabını bağla': 'Connect your {maker} account',
+  '{maker} hesabın bağlı': 'Your {maker} account is connected',
+  'Bu bilgiler nasıl alınır?': 'How do I get these?',
+  'Sayfayı aç': 'Open the page',
+  'Client ID': 'Client ID',
+  Bağlı: 'Connected',
+  yok: 'none',
+  'Tüm markalar': 'All makes',
+  'Yakıt ve lastik verisi': 'Fuel and tyre data',
+  'Yakıtını ve lastik basıncını görmek için aracını seç.':
+    'Choose your car to see its fuel and tyre pressures.',
+  'Canlı takip': 'Live tracking',
+  'Hesap, adaptör ve sensör isteğe bağlıdır. Hiçbiri olmadan da elle girebilirsin.':
+    'The account, adapter and sensors are optional. You can also type the values without them.',
+  'Üye olman veya ödeme yapman gerekmez. Adaptör ve sensör isteğe bağlıdır.':
+    'You don’t need to sign up or pay. The adapter and the sensors are optional.',
+  'Bağlantı başlatılamadı. Client ID’yi ve CarData API iznini kontrol et.':
+    'Could not start the connection. Check the Client ID and its CarData API permission.',
+  'Beklenmeyen bir yanıt geldi.': 'The answer was not what the app expected.',
+  'Onay henüz gelmedi. Kodu onaylayıp tekrar dene.':
+    'Not confirmed yet. Confirm the code and try again.',
+  'Araç listesi alınamadı.': 'The list of cars could not be loaded.',
+  'Veri listesi oluşturulamadı.': 'The data list could not be created.',
+  'Henüz yok|hesap': 'Not yet',
+  'Bağlantı geçersiz. Hesabı yeniden bağla.':
+    'The connection is no longer valid. Connect the account again.',
+  'Bütün alanları doldur.': 'Fill in all fields.',
+  'Bu hesapta araç bulunamadı.': 'No cars were found on this account.',
+  'Şasi numarası 17 karakter olmalı. Ruhsatta yazar.':
+    'The VIN must be 17 characters long. You can find it on the registration certificate.',
+  'Anahtarlar telefondan silindi. Üreticinin sitesinden de kaldırabilirsin.':
+    'Keys removed from this phone. You can also revoke them on the manufacturer’s website.',
+  '{maker} sayfasında girişi tamamla. Sonunda açılmayan bir sayfa görürsün, bu normaldir. Adres çubuğundaki adresin tamamını kopyalayıp buraya yapıştır.':
+    'Complete sign-in on the {maker} page. The last page will fail to load. This is expected. Copy the full address from the address bar and paste it here.',
+  'Ford bunu AB’de oturanlara veriyor. Ücretsiz bir geliştirici hesabı aç, FordConnect Query için kişisel kullanımı ve bütün veri türlerini seç, Redirect URL olarak {address} yaz. Anahtarlar yaklaşık iki saat sonra çalışır.':
+    'Ford gives this to residents of the EU. Open a free developer account, choose personal use and all data categories for FordConnect Query, and enter {address} as the Redirect URL. The keys work after about two hours.',
+  'Pleos Playground’a üye ol, Workspace › My Vehicle Data API altında Genesis’i seç, Genesis hesabınla gir ve verilen anahtarları buraya yaz.':
+    'Join Pleos Playground, choose Genesis under Workspace › My Vehicle Data API, sign in with your Genesis account and enter the keys here.',
+  '{maker} hesabınla gir ve “device-based” türünde bir erişim oluştur. Aracını ve bütün veri türlerini seç, sertifikayı yapıştır, verilen Client ID’yi buraya yaz.':
+    'Sign in with your {maker} account and create a “device-based” credential. Select your car and all data categories, paste the certificate, and enter the Client ID here.',
+  'Sertifikayı kopyala': 'Copy the certificate',
+  'Sertifikanın süresi doldu. Hesabı yeniden bağla.':
+    'The certificate has expired. Connect the account again.',
+  'Bağlantı başlatılamadı. Client ID’yi ve yapıştırdığın sertifikayı kontrol et.':
+    'Could not start connecting. Check the Client ID and the certificate that you pasted.',
+  'Araç bilgisi alınamadı. data.jlr.com’da aracı ve bütün veri türlerini seç.':
+    'Could not get the car’s data. Select the car and all data categories at data.jlr.com.',
+  'Ford girişi tamamlanamadı. Anahtarlar yeniyse iki saat bekleyip yeniden dene.':
+    'The Ford sign-in did not finish. If the keys are new, wait two hours and try again.',
+  'Ford bağlantısı geçersiz. Ford yılda bir yeniden giriş ister. Hesabı yeniden bağla.':
+    'The Ford connection is no longer valid. Ford asks for a new sign-in once a year. Connect the account again.',
+  'Adres (https://localhost/…)': 'Address (https://localhost/…)',
+  Bağla: 'Link',
+  'API anahtarı': 'API key',
+  'Şasi numarası (VIN)': 'Vehicle identification number (VIN)',
+  'Bağlantı kaldırıldı.': 'Account disconnected.',
+  'Bu araca bağlı hesap yok.': 'No account is linked to this car.',
+  'Üreticinin sorgu sınırı doldu. Daha sonra tekrar dene.':
+    'The manufacturer’s request limit has been reached. Try again later.',
+  'Client ID ve Client Secret kabul edilmedi. Süresi dolduysa Pleos’ta yenile.':
+    'Client ID and Client Secret were rejected. If they have expired, renew them in Pleos.',
+  'Araç bilgisi alınamadı.': 'Could not get vehicle data.',
+  'Araç yakıt veya lastik basıncı bildirmiyor.':
+    'The car reports neither fuel level nor tyre pressures.',
+  'Škoda yanıt vermedi. API anahtarını ve şasi numarasını kontrol et.':
+    'Škoda did not respond. Check the API key and VIN.',
+  'Adres eksik veya bu girişe ait değil. Adres çubuğunun tamamını yapıştır.':
+    'The address is incomplete or belongs to a different sign-in. Paste the full address.',
+  'Volvo girişi tamamlanamadı. Client ID ve Client Secret’ı kontrol edip yeniden dene.':
+    'Could not complete the Volvo sign-in. Check the Client ID and Client Secret and try again.',
+  'Volvo bağlantısı geçersiz. Hesabı yeniden bağla.':
+    'The Volvo connection is no longer valid. Link your account again.',
+  'Volvo yanıt vermedi. VCC API anahtarını kontrol et.':
+    'Volvo did not respond. Check the VCC API key.',
+
+  // A car's own page and its valve sensors
+  'Sensörlerden alındı: {day}': 'From the sensors: {day}',
+  'Gösterge değeri': 'Gauge reading',
+  'Lastik sensörleri': 'Tyre sensors',
+  'Önce göstergendeki yere kadar çek.': 'Pull it to where your gauge stands first.',
+  Bilinmiyor: 'Unknown',
+  'Yaklaşık {litres} L': 'About {litres} L',
+  'Yolculuklarından ve son bilinen seviyeden hesaplandı.':
+    'Worked out from your trips and the last known level.',
+  'Bir kez gösterge değerini girersen uygulama hesaplamaya başlar.':
+    'Enter the gauge reading once and the app starts working it out.',
+  'Adaptörden son okuma, {when}: {result}': 'Last reading from the adapter, {when}: {result}',
+  'Şimdi oku': 'Read now',
+  'Gösterge değerini gir': 'Enter the gauge reading',
+  'Adaptör ayarları': 'Adapter settings',
+  'OBD-II adaptörü bağla': 'Connect an OBD-II adapter',
+  'Yakıtı girmek için bu aracı aktif yap': 'Open this car to enter its fuel',
+  'Sensörlerden, {when}.': 'From the sensors, {when}.',
+  'Ön sol, ön sağ, arka sol, arka sağ. {source}, {when}.':
+    'Front left, front right, rear left, rear right. {source}, {when}.',
+  'Araçtan alındı': 'From the car',
+  'Sensörlerden alındı': 'From the sensors',
+  'Elle girildi': 'Typed in',
+  'Basınçları elle girebilir veya sibop sensörü bağlayabilirsin.':
+    'You can type the pressures or connect valve sensors.',
+  'Lastik sayfasını aç': 'Open the tyre page',
+  'Sensör ayarları': 'Sensor settings',
+  'Lastik sensörü bağla': 'Connect tyre sensors',
+  'Ön sol': 'Front left',
+  'Ön sağ': 'Front right',
+  'Arka sol': 'Rear left',
+  'Arka sağ': 'Rear right',
+  'Bluetooth kapalı veya izin verilmemiş.': 'Bluetooth is off or not allowed.',
+  '{wheel} kaydedildi': '{wheel} saved',
+  'Sensörleri sibop kapağının yerine, sırayla tak. Bulunan sensöre dokunursan o tekere eşlenir.':
+    'Screw the sensors on in place of the valve caps, one after the other. Tap a sensor that is found to match it to that wheel.',
+  'Bluetooth yayınında adı “BR” olan sibop sensörleri okunur. Bu bağlantı gerçek sensörle henüz denenmedi.':
+    'Valve sensors that broadcast over Bluetooth as “BR” are read. This has not been tried with a real sensor yet.',
+  'Şimdi tak, dinleniyor…': 'Screw it on now, listening…',
+  Sırada: 'Up next',
+  '{pressure} bulundu, {wheel} tekere eşle': '{pressure} found, match to the {wheel} wheel',
+  'Yeniden eşle': 'Match again',
+  'Sensörleri bağla': 'Connect the sensors',
+  'Sensörleri kaldır': 'Remove the sensors',
+  'Park halinde sensörler birkaç dakikada bir yayın yapar. Değerler uygulama açıkken okunur.':
+    'While parked, the sensors broadcast every few minutes. The values are read while the app is open.',
 
   // Road licence and insurance
   Seyrüsefer: 'Road licence',
@@ -225,7 +348,15 @@ export const en = {
   'Adaptörünü seç.': 'Choose your adapter.',
   'Yakında adaptör bulunamadı.': 'No adapter was found nearby.',
   'Araçtan okunuyor…': 'Reading from the car…',
-  'Tahmin bu değere göre düzeltildi.': 'The estimate was corrected to this value.',
+  'Tahmin bu değere göre düzeltildi. Bundan sonra uygulama açılınca kendisi okur.':
+    'The estimate has been updated. The app will read the fuel level automatically when it opens.',
+  'Aktif araç değişti. Tekrar oku.': 'The active car changed. Read again.',
+  'Otomatik okuma açık: uygulama açılınca depo seviyesi adaptörden alınır.':
+    'Automatic readings are on. The app reads the fuel level from the adapter when it opens.',
+  'Otomatik okumayı kapat': 'Turn off automatic readings',
+  'Otomatik okuma kapatıldı.': 'Automatic readings are off.',
+  '{percent} kaydedildi.': 'Saved {percent}.',
+  'Adaptöre veya araca ulaşılamadı.': 'Could not reach the adapter or the car.',
   'Araç bağlantısı (isteğe bağlı)': 'Connection to the car (optional)',
   'Kablosuz (Bluetooth LE) OBD-II adaptörün varsa depo seviyesini {car} aracından okuyabilirsin. Her araç bu bilgiyi vermez. Lastik basıncı OBD-II’den okunmaz.':
     'With a wireless (Bluetooth LE) OBD-II adapter you can read the fuel level from {car}. Not every car reports it. Tyre pressure is not read over OBD-II.',
@@ -504,7 +635,7 @@ export const en = {
   'Takip durdurulamadı. Tekrar dene.': 'Tracking could not be stopped. Try again.',
   'Lastik basıncı ve hava': 'Tyre pressure and weather',
   'OBD-II adaptörü': 'OBD-II adapter',
-  'BMW ve Volvo hesabı': 'BMW and Volvo account',
+  'Geliştirici: tüm markalar': 'Developer tools for all makes',
   'Güncelleniyor…': 'Updating…',
   'Kapalı, sürüşlerin kaydedilmiyor': 'Off, your trips are not recorded',
   'Konum izni sınırlı': 'Location access is limited',
@@ -710,6 +841,8 @@ export const en = {
   Eksik: 'Low',
   Fazla: 'High',
   'Son ölçüm: {day}': 'Last measured: {day}',
+  'Araçtan alındı: {day}': 'Read from the car on {day}',
+  'Aracın bildirdiği hedef basınca göre.': 'Based on the target pressure reported by the car.',
   'Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.':
     'Measure while the tyres are cold. You can type bar, psi or kPa.',
   'Yeni ölçüm gir': 'Enter a new measurement',

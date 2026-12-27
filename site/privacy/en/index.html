@@ -26,7 +26,7 @@
 <li><strong>Location and motion:</strong> to tell when a trip starts and ends, measure its distance, and notice a stop at a petrol station in Cyprus. If you allow it, this also works while the app is closed. GPS points are saved with their time, speed and accuracy. The software component that measures location keeps its own copy of these points and a technical log on your phone for a short time.</li>
 <li><strong>Car details and your entries:</strong> the car’s name, body type, colour, tank and consumption, fill-ups, odometer and fuel level readings, tyre pressures, and road licence and insurance dates. They are used to estimate fuel and range and to remind you.</li>
 <li><strong>The car’s audio system:</strong> its name and identifier, if you pair it with a car, to recognise which car you are in. No sound is recorded and the microphone isn’t used.</li>
-<li><strong>Bluetooth:</strong> only when you search for an OBD-II adapter. The fuel level is read from it, and saved if you accept it.</li>
+<li><strong>Bluetooth:</strong> only when you use an OBD-II adapter or tyre sensors. The fuel level is read from the adapter, and saved if you accept it. After you have accepted it once, the same adapter is read by itself when you open the app, until you switch that off. The pressures of tyre sensors you have set up are received and saved while the app is on screen. The identifiers of the adapter and the sensors are kept on your phone.</li>
 </ul>
 <p>Reminders and station questions are notifications made on your phone. None are sent from a server. The widgets, the drive card and the notification that a car is connected can show your car’s name, fuel and range on the lock screen.</p>
 
@@ -38,7 +38,7 @@
 <tbody>
 <tr><td>If you allowed the weather: you open the tyre pressure and weather page, or save a measurement there</td><td>Your location rounded to about 10 km. If location is allowed but can’t be read at that moment, the last point of your latest trip, rounded the same way.</td><td><a href="https://open-meteo.com/en/terms">Open-Meteo</a>, for the weather forecast. It says it deletes server logs, which may contain coordinates, after 90 days.</td></tr>
 <tr><td>A car model is shown whose photo doesn’t come with the app</td><td>The address of that model’s photo. The colour you chose isn’t sent.</td><td><a href="https://carimageryapi.com/privacy">CarImagery</a>, to download the photo.</td></tr>
-<tr><td>You choose to link a BMW, MINI or Volvo account and get the fuel level from it</td><td>The access keys you enter and your car’s identification number (VIN).</td><td>Your car’s maker: BMW or Volvo. Its answer holds the identification numbers of the cars in your account and the fuel data. For BMW, the key and the VIN are kept in your phone’s Keychain. For Volvo, neither is kept.</td></tr>
+<tr><td>You choose to link a BMW, MINI, Ford, Land Rover, Jaguar, Hyundai, Kia, Genesis, Škoda or Volvo account, and, while it is linked, you open the app (at most every half hour) or get the data yourself</td><td>The access keys that you enter or that the maker gives for the link and, where needed, your car’s identification number (VIN).</td><td>The service of your car’s maker: BMW (also for MINI), Ford, Jaguar Land Rover, Škoda or Volvo; for Hyundai, Kia and Genesis, Pleos. Its answer can hold the identification numbers and names of your cars, the fuel data and, for some makes, the tyre pressures. The keys and the VIN are kept only in your phone’s Keychain.</td></tr>
 <tr><td>You tap “Open where you arrived on the map” on a trip</td><td>Where that trip ended.</td><td>Apple Maps.</td></tr>
 <tr><td>You use “Share data”</td><td>A file with your records. Locations are only added if you choose so.</td><td>The person or app you pick in the share sheet.</td></tr>
 </tbody>
@@ -52,14 +52,14 @@
 <h2>How long data is kept, and how to delete it</h2>
 <ul>
 <li>Your records stay on your phone until you delete them. So does the history of a car you removed from the garage. The location component’s own copy is deleted after about 1 day and its technical log after 7 days.</li>
-<li><strong>Settings → Delete all data</strong> deletes your cars, trips, locations, entries, notifications and the details of a linked account from your phone. Your appearance and language choices stay. Access you gave in your BMW account stays on until you remove it on BMW’s website.</li>
-<li>Use <strong>Delete all data</strong> before you remove the app. iOS may keep what the widgets show, and the key and VIN of a linked BMW account, in the Keychain after the app is gone.</li>
+<li><strong>Settings → Delete all data</strong> deletes your cars, trips, locations, entries, notifications and the details of a linked account from your phone. Your appearance and language choices stay. Access you gave in a car maker’s account stays on until you remove it on the maker’s website or in its app.</li>
+<li>Use <strong>Delete all data</strong> before you remove the app. iOS may keep what the widgets show, and the keys and VINs of linked car accounts, in the Keychain after the app is gone.</li>
 <li>Your iPhone backup may contain the app’s data. The app can’t delete backups or files you have shared.</li>
 <li>If you email us, we use your message only to answer it and delete it when the matter is closed.</li>
 </ul>
 
 <h2>Withdrawing permission</h2>
-<p>You can turn tracking off with <strong>Settings → Automatic tracking</strong>, and stop sending your location for the weather with <strong>Turn weather off</strong> on the tyre pressure page. You can withdraw access to location, motion, Bluetooth and notifications in the iPhone’s Settings app. Without location you can still enter fuel and odometer readings. You can also remove a linked account’s access on the car maker’s website.</p>
+<p>You can turn tracking off with <strong>Settings → Automatic tracking</strong>, and stop sending your location for the weather with <strong>Turn weather off</strong> on the tyre pressure page. You can withdraw access to location, motion, Bluetooth and notifications in the iPhone’s Settings app. Without location you can still enter fuel and odometer readings. You can also unlink a car account on the car’s page, and remove its access on the maker’s website or in its app.</p>
 
 <h2>Your rights</h2>
 <p>Under the GDPR and Article 11 of the KVKK you can ask for access to your data, for it to be corrected or deleted, and object to its use. As we don’t hold your records, you can see them in the app, get your cars, trips, entries and dates with <strong>Share data</strong>, and delete everything with <strong>Delete all data</strong>. For anything else, write to us. You can also complain to the data protection authority in your country.</p>
