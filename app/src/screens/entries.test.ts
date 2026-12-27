@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { dateFields, mask, parseEntry, type Draft } from './entries';
+import { dateFields, isFull, mask, parseEntry, pulledLitres, type Draft } from './entries';
 
 const now = new Date(2026, 0, 1, 12).getTime();
 const fill: Draft = { kind: 'fill', raw: '12,5', capacity: 50, full: false, fields: null };
@@ -62,4 +62,28 @@ it('keeps the exact time the form was opened with until the driver changes it', 
 });
 it('asks for a choice between full and partial when the form opened without one', () => {
   expect(parseEntry({ ...fill, full: null }, now)).toHaveProperty('error');
+});
+it('takes only the pump’s litres for a full fill-up', () => {
+  for (const raw of ['', ' '])
+    expect(parseEntry({ ...fill, raw, full: true }, now)).toEqual({
+      error: 'Pompada yazan litreyi gir.',
+    });
+  expect(parseEntry({ ...fill, raw: '' }, now)).toEqual({
+    error: 'Sıfırdan büyük bir litre değeri gir.',
+  });
+});
+it('fills in half litres for a pull, and none for one to the very end', () => {
+  // 10 of 50 L are in.
+  expect(pulledLitres(0.53, 50, 10)).toBe(16.5);
+  expect(pulledLitres(0.1, 50, 10)).toBe(0);
+  expect(pulledLitres(1, 50, 10)).toBe(0);
+});
+it('stays full without litres, and after a pull to the end only when they nearly fill it', () => {
+  expect(isFull(true, true, 0, 0.2)).toBe(true);
+  expect(isFull(true, true, 33, 0.86)).toBe(true);
+  expect(isFull(true, true, 16, 0.52)).toBe(false);
+  // Said by the driver, not by the end of the tank.
+  expect(isFull(true, false, 16, 0.52)).toBe(true);
+  expect(isFull(null, false, 0, 0.2)).toBeNull();
+  expect(isFull(false, false, 45, 1.1)).toBe(false);
 });

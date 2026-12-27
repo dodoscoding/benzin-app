@@ -19,9 +19,11 @@ import { fillTicks } from './tutorialExample';
 import {
   dateFields,
   decimal,
+  isFull,
   mask,
   MESSAGES,
   parseEntry,
+  pulledLitres,
   type Entry,
   type Fill,
   type Fields,
@@ -35,8 +37,6 @@ const digits = (text: string, size: number) =>
   [...text].reduce((width, sign) => width + size * (/\d/.test(sign) ? 0.65 : 0.3), 8);
 const TANK_SIZE = 44;
 const ENTRY_SIZE = 52;
-/** A tank pulled to its end still counts as full when the typed litres fill it this far. */
-const NEARLY_FULL = 0.85;
 const currentTime = () => Date.now();
 /** Nothing entered is an empty field, not a zero. */
 const litreText = (litres: number) => (litres ? decimalSign(litres) : '');
@@ -115,7 +115,7 @@ function EntryForm({
   const entered = raw.trim().replace(/[.,]$/, '');
   const litres = decimal(entered) || 0;
   const filled = (litresNow + litres) / capacity;
-  const full = chosenFull && pulledFull ? filled >= NEARLY_FULL : chosenFull;
+  const full = isFull(chosenFull, pulledFull, litres, filled);
   /** How full the tank is with what went in. */
   const share = full ? 1 : Math.min(1, filled);
   // Behind the finger, so that pulling stays smooth.
@@ -137,17 +137,13 @@ function EntryForm({
     // Back down it ticks as often, but light.
     if (Math.ceil(to * 20) < Math.ceil(before * 20)) selected();
     felt.current = to;
-    const added = Math.max(0, to * capacity - litresNow);
-    // At full to a tenth, else half litres, which a finger can stop at.
-    setRaw(litreText(to >= 1 ? Math.floor(added * 10) / 10 : Math.round(added * 2) / 2));
+    setRaw(litreText(pulledLitres(to, capacity, litresNow)));
     setPulledFull(to >= 1);
     // A question about full or partial stays open until it is answered.
     if (to >= 1 || full) setFull(to >= 1);
     setError('');
   }
   function chooseFull(choice: boolean) {
-    // The estimate says how much was missing. The driver can still type what the pump showed.
-    if (choice && fuelNow && litres === 0) pull(1);
     setPulledFull(false);
     setFull(choice);
     setError('');
@@ -313,10 +309,14 @@ function EntryForm({
                         setPulling(down);
                       }}
                       label={t('Alınan yakıt')}
-                      value={t('{litres} litre eklendi, depoda {total}', {
-                        litres: litreText(litres) || 0,
-                        total: total || t('bilinmiyor'),
-                      })}
+                      value={
+                        full && litres === 0
+                          ? t('Depo dolu, litre girilmedi')
+                          : t('{litres} litre eklendi, depoda {total}', {
+                              litres: litreText(litres) || 0,
+                              total: total || t('bilinmiyor'),
+                            })
+                      }
                       onStep={(step) =>
                         pull(
                           Math.max(litresNow, Math.min(capacity, share * capacity + step * 0.5)) /
@@ -328,7 +328,9 @@ function EntryForm({
                   <View style={[s.row, s.status]}>
                     {litres === 0 ? (
                       <Text style={{ color: c.muted }}>
-                        {t('Yakıtı sağa çek ya da litreyi yaz')}
+                        {full
+                          ? t('Pompada yazan litreyi gir.')
+                          : t('Yakıtı sağa çek ya da litreyi yaz')}
                       </Text>
                     ) : (
                       fuelNow && (

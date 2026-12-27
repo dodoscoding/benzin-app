@@ -322,6 +322,8 @@ export const en = {
   '{litres} litre eklendi, depoda {total}': '{litres} litres added, {total} in the tank',
   bilinmiyor: 'unknown',
   'Yakıtı sağa çek ya da litreyi yaz': 'Pull the fuel to the right, or type the litres',
+  'Pompada yazan litreyi gir.': 'Enter the litres shown at the pump.',
+  'Depo dolu, litre girilmedi': 'Tank full, litres not entered',
   menzil: 'range',
   'Depo doldu mu?': 'Is the tank full?',
   'Tarih ve saat': 'Date and time',

@@ -37,6 +37,20 @@ export function decimal(text: string) {
   return /^\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
 }
 
+/** A tank pulled to its end still counts as full when the typed litres fill it this far. */
+const NEARLY_FULL = 0.85;
+
+/** Whether the form's fill-up is full. `filled` is how full the typed litres make the tank. */
+export const isFull = (chosen: boolean | null, pulled: boolean, litres: number, filled: number) =>
+  chosen && pulled && litres > 0 ? filled >= NEARLY_FULL : chosen;
+
+/**
+ * The litres a pull fills in, in half litres, which a finger can stop at. None at the very end: that
+ * would be the estimate, and only the pump's litres may teach consumption.
+ */
+export const pulledLitres = (to: number, capacity: number, litresNow: number) =>
+  to >= 1 ? 0 : Math.round(Math.max(0, to * capacity - litresNow) * 2) / 2;
+
 /** Reads what was typed. Storage applies the same rules again when it saves the entry. */
 export function parseEntry(draft: Draft, now: number): { entry: Entry } | { error: string } {
   const { fields, start } = draft;
@@ -45,6 +59,7 @@ export function parseEntry(draft: Draft, now: number): { entry: Entry } | { erro
   if (draft.kind === 'fill') {
     const { full } = draft;
     const entry = { time, litres: decimal(draft.raw), full: full ?? false };
+    if (full && !draft.raw.trim()) return { error: t('Pompada yazan litreyi gir.') };
     const problem = fillUpProblem(entry, draft.capacity, now);
     if (problem) return { error: t(MESSAGES[problem]) };
     return full === null ? { error: t('Depo doldu mu, kısmi alım mı? Birini seç.') } : { entry };
