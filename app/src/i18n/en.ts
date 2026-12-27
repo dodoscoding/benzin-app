@@ -712,6 +712,16 @@ export const en = {
   'Etiket değerini değiştir': 'Change the label’s value',
   'Etiketteki değeri gir': 'Enter the label’s value',
   Hava: 'Weather',
+  'Hava durumu için yaklaşık konumun gönderilsin mi?':
+    'Send your approximate location for the weather?',
+  'Bu sayfayı her açtığında ve ölçüm kaydettiğinde, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik önerisi havaya göre düzeltilir. Bunu bu sayfadan değiştirebilirsin.':
+    'Each time you open this page or save a measurement, where you are, rounded to about 10 km, is sent to Open-Meteo. Tyre advice is then adjusted to the weather. You can change this on this page.',
+  Gönder: 'Send',
+  'Hava durumu kapalı.': 'Weather is off.',
+  'Hava durumunu aç': 'Turn weather on',
+  'Hava durumunu kapat': 'Turn weather off',
+  'Açarsan bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir.':
+    'If you turn it on, your approximate location (to about 10 km) is sent to Open-Meteo.',
   'Hava için bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir. Hava verisi: Open-Meteo.com (CC BY 4.0)':
     'For the weather, your approximate location (to about 10 km) is sent to Open-Meteo. Weather data: Open-Meteo.com (CC BY 4.0)',
   'Bugün {degrees}°. Önümüzdeki 3 gün:': 'Today {degrees}°. The next 3 days:',

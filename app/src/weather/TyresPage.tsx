@@ -1,6 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -27,6 +28,7 @@ import {
   type Tyres,
   type Wheel,
 } from './advice';
+import { answerWeather, weatherAnswer } from './consent';
 import { forecast, type Forecast } from './forecast';
 import { weatherPlace } from './place';
 import { recommend } from './recommend';
@@ -59,6 +61,9 @@ export function TyresPage({ carId }: { carId: number }) {
   const { width } = useWindowDimensions();
   const [weather, setWeather] = useState<Forecast>();
   const [weatherStatus, setWeatherStatus] = useState(t('Bugünün havası alınıyor…'));
+  const [answer, setAnswer] = useState(weatherAnswer);
+  const [answerError, setAnswerError] = useState('');
+  const asked = useRef(false);
   const [tyres, setTyres] = useState<Tyres>(() => readTyres(carId));
   const [editing, setEditing] = useState<'label' | 'measured'>();
   const [wheels, setWheels] = useState(NO_WHEELS);
@@ -72,25 +77,60 @@ export function TyresPage({ carId }: { carId: number }) {
   }));
   const [usual] = useState(() => usualFor(carId));
 
-  const show = useCallback(
-    () =>
-      todaysWeather().then(
-        (result) => {
-          if (result) setWeather(result);
-          setNow(currentTime());
-          setWeatherStatus(result ? '' : t('Hava için konum izni gerekiyor.'));
-          return result;
-        },
-        () => {
-          setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
-          return null;
-        },
-      ),
-    [],
+  const show = useCallback(() => {
+    if (weatherAnswer() !== 'yes') return Promise.resolve(null);
+    return todaysWeather().then(
+      (result) => {
+        // Switched off while it was loading: it is neither shown nor used.
+        if (weatherAnswer() !== 'yes') return null;
+        if (result) setWeather(result);
+        setNow(currentTime());
+        setWeatherStatus(result ? '' : t('Hava için konum izni gerekiyor.'));
+        return result;
+      },
+      () => {
+        setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
+        return null;
+      },
+    );
+  }, []);
+  const allow = useCallback(
+    (allowed: boolean) => {
+      let kept = true;
+      try {
+        answerWeather(allowed);
+      } catch (e) {
+        console.error('Weather answer not saved', e);
+        refused();
+        kept = false;
+      }
+      setAnswerError(kept ? '' : t('Kaydedilemedi. Tekrar dene.'));
+      // An answer that wasn't kept changes nothing here, so that it can be given again.
+      if (kept) setAnswer(allowed ? 'yes' : 'no');
+      setWeatherStatus(allowed && kept ? t('Bugünün havası alınıyor…') : '');
+      if (allowed && kept) return void show();
+      setWeather(undefined);
+      setNow(currentTime());
+    },
+    [show],
   );
   useEffect(() => {
-    void show();
-  }, [show]);
+    const given = weatherAnswer();
+    if (given === 'yes') void show();
+    // Once for this opening, also where the effect runs twice.
+    if (given || asked.current) return;
+    asked.current = true;
+    Alert.alert(
+      t('Hava durumu için yaklaşık konumun gönderilsin mi?'),
+      t(
+        'Bu sayfayı her açtığında ve ölçüm kaydettiğinde, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik önerisi havaya göre düzeltilir. Bunu bu sayfadan değiştirebilirsin.',
+      ),
+      [
+        { text: t('Hayır'), onPress: () => allow(false) },
+        { text: t('Gönder'), onPress: () => allow(true) },
+      ],
+    );
+  }, [show, allow]);
 
   const { label, measured } = tyres;
   const keep = (next: Tyres) => {
@@ -354,11 +394,18 @@ export function TyresPage({ carId }: { carId: number }) {
 
       <Group
         title={t('Hava')}
-        note={t(
-          'Hava için bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir. Hava verisi: Open-Meteo.com (CC BY 4.0)',
-        )}
+        note={
+          answer === 'yes'
+            ? t(
+                'Hava için bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir. Hava verisi: Open-Meteo.com (CC BY 4.0)',
+              )
+            : t('Açarsan bulunduğun yerin yaklaşık konumu (10 km kadar) Open-Meteo’ya gönderilir.')
+        }
       >
         <View style={s.form}>
+          {answer !== 'yes' && (
+            <Text style={[s.text, { color: c.muted }]}>{t('Hava durumu kapalı.')}</Text>
+          )}
           {weather && (
             <>
               <Text style={[s.text, { color: c.text }]}>
@@ -373,9 +420,17 @@ export function TyresPage({ carId }: { carId: number }) {
               ))}
             </>
           )}
-          {!!weatherStatus && (
+          {answer === 'yes' && !!weatherStatus && (
             <Text style={[s.text, { color: c.muted }]}>{weatherStatus}</Text>
           )}
+          {!!answerError && (
+            <Text accessibilityRole="alert" style={[s.text, { color: c.amber }]}>
+              {answerError}
+            </Text>
+          )}
+          {answer === 'yes'
+            ? button(t('Hava durumunu kapat'), () => allow(false))
+            : button(t('Hava durumunu aç'), () => allow(true))}
         </View>
       </Group>
     </>

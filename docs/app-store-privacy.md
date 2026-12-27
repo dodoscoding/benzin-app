@@ -18,14 +18,14 @@ The app needs no App Tracking Transparency question. `ios.privacyManifests` in `
 
 ## Why not "Data Not Collected"
 
-Apple counts data as collected when it leaves the phone and is kept for longer than it takes to answer the request. The tyre page sends the position, rounded to one decimal of a degree, to Open-Meteo, whose [terms](https://open-meteo.com/en/terms) say that its server logs may contain coordinates and are deleted after 90 days. Fewer than three decimals is Coarse Location. The page sends it by itself whenever it is opened, so Apple's exception for optional, occasional data doesn't apply. Whether Apple counts a service without code in the app as a "partner" is open to reading. This takes the careful one.
+Apple counts data as collected when it leaves the phone and is kept for longer than it takes to answer the request. The tyre page sends the position, rounded to one decimal of a degree, to Open-Meteo, whose [terms](https://open-meteo.com/en/terms) say that its server logs may contain coordinates and are deleted after 90 days. Fewer than three decimals is Coarse Location. The page asks once (guideline 5.1.2(i)) and then sends it whenever it is opened, so Apple's exception for optional data, which needs a choice each time, doesn't apply. Whether Apple counts a service without code in the app as a "partner" is open to reading. This takes the careful one.
 
 ## What each part of the app does
 
 | Data | Leaves the phone? | Declare |
 | --- | --- | --- |
 | GPS points, trips, motion | No. The location library has no upload address set, and its own privacy manifest declares nothing collected | – |
-| Rounded position, for the weather | Yes, to Open-Meteo, and only with location access | Coarse Location |
+| Rounded position, for the weather | Yes, to Open-Meteo, only after the driver agreed and with location access | Coarse Location |
 | Address of a car model's photo | Yes, to CarImagery, for the 128 photos that aren't in the app | – It names a model, not the driver. See "Still open" |
 | BMW or Volvo keys, VIN and fuel | Yes, between the phone and the maker, when the driver links an account | – Only while `CAR_ACCOUNTS` is off in the release. See "Before a release" |
 | End of a trip | Only when the driver opens it in Apple Maps | – |
@@ -37,7 +37,6 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 
 - [ ] Turn on GitHub Pages (**Settings → Pages → Source: GitHub Actions**), and open both addresses on a phone.
 - [ ] Set `CAR_ACCOUNTS` to `false`, unless BMW and Volvo have allowed this use in writing ([car accounts](car-accounts.md)). If it stays on, add the vehicle number and fuel data to the answers above after checking what the makers keep, and to `ios.privacyManifests`. If it goes off, take the account out of both policy pages.
-- [ ] Ask before the weather request. Guideline 5.1.2(i) wants clear disclosure and explicit permission before personal data goes to a third party. Today the tyre page says so in a note, but sends the position as soon as it opens.
 - [ ] Leave `EXPO_PUBLIC_GARAGE_URL` unset, or name the host it points to in the policy.
 - [ ] Read Xcode's privacy report for the archive (**Product → Archive → Generate Privacy Report**) and compare it with this page. It can't be made on Linux.
 - [ ] Check that the Open-Meteo free service still fits: it is for non-commercial use only.
