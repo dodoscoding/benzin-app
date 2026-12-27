@@ -379,8 +379,8 @@ export const en = {
   'Tahmini menzil {km} kilometre, depo yüzde {percent} dolu, {litres} litre':
     'Estimated range {km} kilometres, tank {percent} percent full, {litres} litres',
   'Gerçek menzil bu aralıkta olabilir': 'The real range may be anywhere in here',
-  'Menzili görmek için depoyu doldurduğunda yakıt ekle.':
-    'To see the range, add fuel here when you fill the tank.',
+  'Menzili görmek için göstergendeki seviyeyi gir ya da depoyu doldurduğunda yakıt ekle.':
+    'To see the range, enter the level on your gauge, or add fuel when you fill the tank.',
   'Şehir içi tüketim': 'City consumption',
   'Şehir dışı tüketim': 'Highway consumption',
   'Son düzeltme': 'Last correction',

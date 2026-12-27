@@ -182,6 +182,7 @@ export function CarScreens({
             changeFillUp && removeFillUp ? (fill) => setEntry({ kind: 'edit', fill }) : undefined
           }
           back={back}
+          onEnterLevel={() => setEntry({ kind: 'level' })}
           {...buttons}
         />
       ) : (

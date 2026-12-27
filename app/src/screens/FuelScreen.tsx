@@ -18,6 +18,7 @@ type Props = {
   fillUps: readonly (Fill & { id?: number })[];
   /** Opens a saved fill-up. Without it, or without an id, its row is only read. */
   onEdit?: (fill: SavedFill) => void;
+  onEnterLevel: () => void;
   back: () => void;
   onFill: () => void;
   onReading: () => void;
@@ -28,6 +29,7 @@ export function FuelScreen({
   tankLitres,
   fillUps,
   onEdit,
+  onEnterLevel,
   back,
   onFill,
   onReading,
@@ -78,8 +80,22 @@ export function FuelScreen({
               <Text style={[s.small, { color: c.muted, textAlign: 'center' }]}>
                 {fuel
                   ? t('Gerçek menzil bu aralıkta olabilir')
-                  : t('Menzili görmek için depoyu doldurduğunda yakıt ekle.')}
+                  : t(
+                      'Menzili görmek için göstergendeki seviyeyi gir ya da depoyu doldurduğunda yakıt ekle.',
+                    )}
               </Text>
+              {!fuel && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onEnterLevel}
+                  style={({ pressed }) => [
+                    s.level,
+                    { backgroundColor: c.accent, opacity: pressed ? 0.65 : 1 },
+                  ]}
+                >
+                  <Text style={[s.strong, { color: c.onAccent }]}>{t('Seviyeyi gir')}</Text>
+                </Pressable>
+              )}
               {data.warnings.map((warning) => (
                 <Text
                   key={warning}
@@ -164,6 +180,14 @@ const s = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '600' },
   content: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 16 },
   span: { alignItems: 'center', gap: 4, marginTop: 18, marginBottom: 22 },
+  level: {
+    alignSelf: 'stretch',
+    minHeight: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
   text: { fontSize: 15, lineHeight: 21 },
   small: { fontSize: 13, lineHeight: 18 },
   strong: { fontSize: 15, lineHeight: 21, fontWeight: '600', fontVariant: ['tabular-nums'] },
