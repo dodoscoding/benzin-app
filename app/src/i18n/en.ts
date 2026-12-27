@@ -710,7 +710,6 @@ export const en = {
   'Son ölçüm: {day}': 'Last measured: {day}',
   'Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.':
     'Measure while the tyres are cold. You can type bar, psi or kPa.',
-  'Kaydediliyor…': 'Saving…',
   'Yeni ölçüm gir': 'Enter a new measurement',
   'Basınçları gir': 'Enter the pressures',
   'Önerilen basınç · tahmini': 'Recommended pressure · estimate',
