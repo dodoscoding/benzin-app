@@ -1,6 +1,7 @@
 import { savedFinish, GarageImage } from '../garage/GarageScreen';
 import {
   type ComponentRef,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -9,14 +10,17 @@ import {
 } from 'react';
 import { SafeAreaView, type View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { fillPreview, litresAt } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { HistorySource } from '../fuel/historySource';
 import type { StationQuestion, StationQuestions } from '../stations/stationQuestions';
-import { FuelScreen } from './FuelScreen';
+import { FuelScreen, type SavedFill } from './FuelScreen';
+import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
 import { EntrySheet } from './EntrySheet';
+import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
 import { PapersScreen } from '../due/PapersScreen';
 import { TabBar, type Tab } from './TabBar';
@@ -36,6 +40,7 @@ const images = {
 type OpenEntry =
   | { kind: 'reading' }
   | { kind: 'level' }
+  | { kind: 'edit'; fill: SavedFill }
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
 /**
@@ -69,6 +74,7 @@ export function CarScreens({
   onRename,
   onEditCar,
   onAllowLocation,
+  onResumeTracking,
   onExit,
 }: {
   source: HistorySource;
@@ -101,6 +107,8 @@ export function CarScreens({
   onExit?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
+  /** Set while the driver keeps tracking switched off. */
+  onResumeTracking?: () => void;
 }) {
   const c = useColors();
   const finish = useMemo(
@@ -125,6 +133,11 @@ export function CarScreens({
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
+  const preview = useCallback(
+    (fill: Fill, levelBefore?: number) => fillPreview(history, fill, levelBefore),
+    [history],
+  );
+  const litresThen = useCallback((time: number) => litresAt(history, time), [history]);
   const back = () => setPage('main');
   const tabs: Partial<Record<Tab, () => void>> = {
     main: back,
@@ -137,6 +150,7 @@ export function CarScreens({
     onReading: () => setEntry({ kind: 'reading' }),
   };
   const answers = entry?.kind === 'fill' ? entry.answers : undefined;
+  const { changeFillUp, removeFillUp } = source;
   const cards = (
     <>
       {onAllowLocation && <TrackingCard onAllow={onAllowLocation} />}
@@ -171,7 +185,11 @@ export function CarScreens({
           estimate={estimate}
           tankLitres={tankLitres}
           fillUps={history.fillUps}
+          onEdit={
+            changeFillUp && removeFillUp ? (fill) => setEntry({ kind: 'edit', fill }) : undefined
+          }
           back={back}
+          onEnterLevel={() => setEntry({ kind: 'level' })}
           {...buttons}
         />
       ) : (
@@ -217,6 +235,7 @@ export function CarScreens({
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
           onEnterLevel={() => setEntry({ kind: 'level' })}
+          onResumeTracking={onResumeTracking}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
           {...buttons}
@@ -229,27 +248,48 @@ export function CarScreens({
           onChange={(tab) => tabs[tab]?.()}
         />
       )}
+      {/* One for all, as iOS drops a modal that opens while another one closes. */}
       {entry && (
         <EntrySheet
-          kind={entry.kind === 'level' ? 'fill' : entry.kind}
-          levelFirst={entry.kind === 'level'}
-          // A question at a station is about a fill-up only.
-          saveLevel={
-            answers ? undefined : (level) => !source.addLevelReading({ time: Date.now(), level })
-          }
-          history={history.odometerReadings}
           capacity={tankLitres}
-          fuelNow={fuel}
-          time={answers?.question.stoppedAt}
-          full={answers?.full}
+          history={history.odometerReadings}
           close={() => setEntry(undefined)}
-          save={(record) => {
-            if (!('litres' in record)) return source.addOdometerReading(record);
-            if (questions && answers) return questions.addFillUp(answers.question.id, record);
-            const problem = source.addFillUp(record);
-            if (!problem) onFillUpTyped?.();
-            return problem;
-          }}
+          {...(entry.kind === 'edit'
+            ? {
+                kind: 'fill',
+                initialValue: entry.fill.litres,
+                time: entry.fill.time,
+                full: entry.fill.full,
+                save: (record) =>
+                  'litres' in record ? changeFillUp!(entry.fill.id, record) : 'notFound',
+                remove: () =>
+                  askToDelete(entry.fill.time, () => {
+                    removeFillUp!(entry.fill.id);
+                    setEntry(undefined);
+                  }),
+              }
+            : {
+                kind: entry.kind === 'level' ? 'fill' : entry.kind,
+                levelFirst: entry.kind === 'level',
+                // A question at a station is about a fill-up only.
+                saveLevel: answers
+                  ? undefined
+                  : (level, time) => !source.addLevelReading({ time, level }),
+                fuelNow: fuel,
+                preview,
+                litresAt: litresThen,
+                time: answers?.question.stoppedAt,
+                full: answers?.full,
+                save: (record, levelBefore) => {
+                  if ('level' in record) return source.addLevelReading(record);
+                  if ('km' in record) return source.addOdometerReading(record);
+                  if (questions && answers)
+                    return questions.addFillUp(answers.question.id, record);
+                  const problem = source.addFillUp(record, levelBefore);
+                  if (!problem) onFillUpTyped?.();
+                  return problem;
+                },
+              })}
         />
       )}
     </SafeAreaView>

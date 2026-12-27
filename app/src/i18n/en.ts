@@ -14,6 +14,7 @@ export const en = {
   Tamam: 'Done',
   Geri: 'Back',
   Devam: 'Continue',
+  'Yakıta dön': 'Back to fuel',
   Evet: 'Yes',
   Hayır: 'No',
   Düzelt: 'Correct it',
@@ -65,6 +66,9 @@ export const en = {
   // The app around the pages
   'Takip kapalı': 'Tracking is off',
   'Takip açık': 'Tracking is on',
+  'Takip kapalı, yeni yolculuklar menzile yansımıyor.':
+    'Tracking is off, so new trips don’t change the range.',
+  'Takibi aç': 'Turn tracking on',
   'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı':
     'Location access must be “Always”, with “Precise Location” on',
   'Takip durumu okunamadı.': 'The tracking status could not be read.',
@@ -189,6 +193,10 @@ export const en = {
   '{n} araç · Araç görselleri': ['{n} car · Car pictures', '{n} cars · Car pictures'],
   'Araç ara': 'Search for a car',
   'Marka, model veya yıl': 'Make, model or year',
+  '“{typed}” yerine “{corrected}” gösteriliyor.': 'Showing “{corrected}” instead of “{typed}”.',
+  '“{words}” eşleşmedi.': 'Nothing matched “{words}”.',
+  '“{words}” eşleşmedi, geri kalanına göre gösteriliyor.':
+    'No match for “{words}”, showing results for the rest.',
   'Bu aramayla eşleşen araç yok.': 'No car matches this search.',
   'Yıl seç ›': 'Choose the year ›',
   'Diğer modeller · {count}': 'Other models · {count}',
@@ -314,14 +322,21 @@ export const en = {
   'Kaç litre aldın?': 'How many litres did you add?',
   'Kilometreyi yaz': 'Type the odometer reading',
   'Kaydı düzenle': 'Edit entry',
+  'Kaydı düzenlemek için açar': 'Opens the entry to edit it',
+  'Kaydı sil': 'Delete entry',
   'Depodaki seviye': 'Level in the tank',
+  'Tahmin: {percent}': 'Estimate: {percent}',
+  Seviye: 'Level',
   'Son kayıt {km} km · {when}': 'Last entry {km} km · {when}',
   'Henüz kilometre kaydı yok.': 'No odometer entries yet.',
   'Arabanın göstergesi neyi gösteriyor?': 'What does the car’s gauge show?',
+  'Yakıt almadan önce gösterge neyi gösteriyordu?': 'What did the gauge show before you bought fuel?',
   'Alınan yakıt': 'Fuel added',
   '{litres} litre eklendi, depoda {total}': '{litres} litres added, {total} in the tank',
   bilinmiyor: 'unknown',
   'Yakıtı sağa çek ya da litreyi yaz': 'Pull the fuel to the right, or type the litres',
+  'Pompada yazan litreyi gir.': 'Enter the litres shown at the pump.',
+  'Depo dolu, litre girilmedi': 'Tank full, litres not entered',
   menzil: 'range',
   'Depo doldu mu?': 'Is the tank full?',
   'Tarih ve saat': 'Date and time',
@@ -372,8 +387,8 @@ export const en = {
   'Tahmini menzil {km} kilometre, depo yüzde {percent} dolu, {litres} litre':
     'Estimated range {km} kilometres, tank {percent} percent full, {litres} litres',
   'Gerçek menzil bu aralıkta olabilir': 'The real range may be anywhere in here',
-  'Menzili görmek için depoyu doldurduğunda yakıt ekle.':
-    'To see the range, add fuel here when you fill the tank.',
+  'Menzili görmek için göstergendeki seviyeyi gir ya da depoyu doldurduğunda yakıt ekle.':
+    'To see the range, enter the level on your gauge, or add fuel when you fill the tank.',
   'Şehir içi tüketim': 'City consumption',
   'Şehir dışı tüketim': 'Highway consumption',
   'Son düzeltme': 'Last correction',
@@ -679,6 +694,10 @@ export const en = {
     'Enter all values in the same unit: 2.3 (bar), 33 (psi) or 230 (kPa).',
   'Bugünün havası alınıyor…': 'Loading today’s weather…',
   'Hava için konum izni gerekiyor.': 'The weather needs location access.',
+  'Konumun alınamadı. Hava, son yolculuğunun bittiği yere göre ({when}).':
+    'Your location could not be read. The weather is for where your last trip ended ({when}).',
+  'Konumun şu an alınamadı, bu yüzden hava gösterilmiyor.':
+    'Your location can’t be read right now, so no weather is shown.',
   'Hava durumu alınamadı. İnternetini kontrol et.':
     'The weather could not be loaded. Check your internet connection.',
   'Öneri {pressure}': 'Rec. {pressure}',
@@ -693,7 +712,6 @@ export const en = {
   'Son ölçüm: {day}': 'Last measured: {day}',
   'Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.':
     'Measure while the tyres are cold. You can type bar, psi or kPa.',
-  'Kaydediliyor…': 'Saving…',
   'Yeni ölçüm gir': 'Enter a new measurement',
   'Basınçları gir': 'Enter the pressures',
   'Önerilen basınç · tahmini': 'Recommended pressure · estimate',

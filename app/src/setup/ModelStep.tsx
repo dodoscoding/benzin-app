@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from '../screens/colors';
-import { findModels } from './carFinder';
+import { searchModels } from './carFinder';
 import { MAKES } from './makes';
 import { Link } from './ui';
 import { t } from '../i18n';
@@ -25,7 +25,23 @@ export function ModelStep({
   onManual: () => void;
 }) {
   const c = useColors();
-  const found = useMemo(() => findModels(query), [query]);
+  const search = useMemo(() => searchModels(query), [query]);
+  const found = search.models;
+  const note =
+    search.how === 'corrected'
+      ? t('“{typed}” yerine “{corrected}” gösteriliyor.', {
+          typed: query.trim(),
+          corrected: search.corrected,
+        }) + (search.words ? ' ' + t('“{words}” eşleşmedi.', { words: search.words }) : '')
+      : search.how === 'ignored'
+        ? t('“{words}” eşleşmedi, geri kalanına göre gösteriliyor.', { words: search.words })
+        : '';
+  // Read out once the typing pauses, not on every key.
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(note), 1000);
+    return () => clearTimeout(timer);
+  }, [note]);
   return (
     <View style={{ gap: 12 }}>
       <TextInput
@@ -78,27 +94,32 @@ export function ModelStep({
           </View>
         </>
       ) : (
-        <View style={[s.list, { backgroundColor: c.panel }]}>
-          {found.slice(0, SHOWN).map(({ name, same }) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              onPress={() => onModel(name)}
-              style={[s.result, { borderColor: c.line }]}
-            >
-              <Text style={[s.model, { color: c.text }]}>{name}</Text>
-              {same && (
-                <Text style={{ color: c.muted }}>{t('{model} ile aynı', { model: same })}</Text>
-              )}
-            </Pressable>
-          ))}
-          {found.length === 0 && (
-            <Text style={[s.result, { color: c.muted }]}>{t('Bu aramayla eşleşen araç yok.')}</Text>
-          )}
-          {found.length > SHOWN && (
-            <Text style={[s.result, { color: c.muted }]}>{t('Devamı için yazmayı sürdür.')}</Text>
-          )}
-        </View>
+        <>
+          {!!note && <Text style={{ color: c.muted }}>{note}</Text>}
+          <View style={[s.list, { backgroundColor: c.panel }]}>
+            {found.slice(0, SHOWN).map(({ name, same }) => (
+              <Pressable
+                key={name}
+                accessibilityRole="button"
+                onPress={() => onModel(name)}
+                style={[s.result, { borderColor: c.line }]}
+              >
+                <Text style={[s.model, { color: c.text }]}>{name}</Text>
+                {same && (
+                  <Text style={{ color: c.muted }}>{t('{model} ile aynı', { model: same })}</Text>
+                )}
+              </Pressable>
+            ))}
+            {found.length === 0 && (
+              <Text style={[s.result, { color: c.muted }]}>
+                {t('Bu aramayla eşleşen araç yok.')}
+              </Text>
+            )}
+            {found.length > SHOWN && (
+              <Text style={[s.result, { color: c.muted }]}>{t('Devamı için yazmayı sürdür.')}</Text>
+            )}
+          </View>
+        </>
       )}
       <Link label={t('Aracımı bulamadım')} onPress={onManual} />
     </View>

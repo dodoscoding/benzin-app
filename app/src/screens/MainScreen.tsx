@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColors } from './colors';
 import { SceneBackground, SceneWeather } from './SceneBackground';
 import { ScenePicker } from './ScenePicker';
+import { PausedNotice } from './PausedNotice';
 import { StandingCar, STANDING_HEIGHT } from './StandingCar';
 import { sideStance } from './stance';
 import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
@@ -282,6 +283,8 @@ type Props = Entries & {
   onFuel: () => void;
   /** Offered while the fuel level is unknown. */
   onEnterLevel: () => void;
+  /** Set while the driver keeps tracking switched off. */
+  onResumeTracking?: () => void;
   onExitPreview?: () => void;
   /** Set while the opening plays, which lands on the tank bar. */
   tankRef?: Ref<ComponentRef<typeof View>>;
@@ -306,6 +309,7 @@ export function MainScreen({
   onTrips,
   onFuel,
   onEnterLevel,
+  onResumeTracking,
   onFill,
   onReading,
   onExitPreview,
@@ -553,6 +557,7 @@ export function MainScreen({
           )}
           <Icon name="next" size={17} color={c.muted} />
         </Pressable>
+        {onResumeTracking && <PausedNotice onResume={onResumeTracking} />}
         {fuel === null && (
           <Pressable
             accessibilityRole="button"

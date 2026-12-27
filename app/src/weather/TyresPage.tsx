@@ -29,18 +29,21 @@ import {
   type Wheel,
 } from './advice';
 import { answerWeather, weatherAnswer } from './consent';
-import { forecast, type Forecast } from './forecast';
-import { weatherPlace } from './place';
+import { forecast } from './forecast';
+import { placeNote, weatherPlace } from './place';
 import { recommend } from './recommend';
+import { latestOnly, shownAfter, type Shown } from './shownWeather';
 import { TopCar } from './TopCar';
-import { readTyres, saveTyres } from './tyreStore';
+import { addTemperature, readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
 import { t } from '../i18n';
 
-/** The weather where the phone is today, or null without any position. */
+/** Today's weather and its place. No weather without a usable place, no place without consent. */
 async function todaysWeather() {
   const place = await weatherPlace();
-  return place ? forecast(place.latitude, place.longitude) : null;
+  const weather =
+    place && 'latitude' in place ? await forecast(place.latitude, place.longitude) : null;
+  return { place, weather };
 }
 
 const currentTime = () => Date.now();
@@ -59,8 +62,10 @@ const NO_COLOUR = '#8d99a6';
 export function TyresPage({ carId }: { carId: number }) {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const [weather, setWeather] = useState<Forecast>();
-  const [weatherStatus, setWeatherStatus] = useState(t('Bugünün havası alınıyor…'));
+  const [{ weather, note: weatherStatus }, setShown] = useState<Shown>(() => ({
+    note: t('Bugünün havası alınıyor…'),
+  }));
+  const [startRequest] = useState(latestOnly);
   const [answer, setAnswer] = useState(weatherAnswer);
   const [answerError, setAnswerError] = useState('');
   const asked = useRef(false);
@@ -69,7 +74,6 @@ export function TyresPage({ carId }: { carId: number }) {
   const [wheels, setWheels] = useState(NO_WHEELS);
   const [axles, setAxles] = useState({ front: '', rear: '' });
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [car] = useState(() => ({
     color: savedFinish(carId)?.color ?? NO_COLOUR,
@@ -79,21 +83,30 @@ export function TyresPage({ carId }: { carId: number }) {
 
   const show = useCallback(() => {
     if (weatherAnswer() !== 'yes') return Promise.resolve(null);
+    const isLatest = startRequest();
+    const display = (next: Shown) => {
+      // An older request that ends late says nothing new.
+      if (!isLatest()) return;
+      setShown((shown) => shownAfter(shown, next));
+      setNow(currentTime());
+    };
     return todaysWeather().then(
-      (result) => {
+      ({ place, weather }) => {
         // Switched off while it was loading: it is neither shown nor used.
-        if (weatherAnswer() !== 'yes') return null;
-        if (result) setWeather(result);
-        setNow(currentTime());
-        setWeatherStatus(result ? '' : t('Hava için konum izni gerekiyor.'));
-        return result;
+        if (!place || weatherAnswer() !== 'yes') return null;
+        display({
+          weather: weather ?? undefined,
+          note: placeNote(place, currentTime()),
+          noAccess: place.from === 'noAccess',
+        });
+        return weather;
       },
       () => {
-        setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
+        display({ note: t('Hava durumu alınamadı. İnternetini kontrol et.') });
         return null;
       },
     );
-  }, []);
+  }, [startRequest]);
   const allow = useCallback(
     (allowed: boolean) => {
       let kept = true;
@@ -107,9 +120,8 @@ export function TyresPage({ carId }: { carId: number }) {
       setAnswerError(kept ? '' : t('Kaydedilemedi. Tekrar dene.'));
       // An answer that wasn't kept changes nothing here, so that it can be given again.
       if (kept) setAnswer(allowed ? 'yes' : 'no');
-      setWeatherStatus(allowed && kept ? t('Bugünün havası alınıyor…') : '');
+      setShown({ note: allowed && kept ? t('Bugünün havası alınıyor…') : '' });
       if (allowed && kept) return void show();
-      setWeather(undefined);
       setNow(currentTime());
     },
     [show],
@@ -139,13 +151,15 @@ export function TyresPage({ carId }: { carId: number }) {
     } catch (e) {
       console.error('Tyres not saved', e);
       refused();
-      return setError(t('Kaydedilemedi. Tekrar dene.'));
+      setError(t('Kaydedilemedi. Tekrar dene.'));
+      return false;
     }
     saved();
     setTyres(next);
     setNow(currentTime());
     setError('');
     setEditing(undefined);
+    return true;
   };
   const mistyped = () => {
     refused();
@@ -155,24 +169,19 @@ export function TyresPage({ carId }: { carId: number }) {
   const saveLabel = () => {
     const read = readPressures(axles);
     if (!read) return mistyped();
-    keep({ ...tyres, label: { ...read.bars, unit: read.unit } });
+    // Read again: a temperature may have been added since this page read them.
+    keep({ ...readTyres(carId), label: { ...read.bars, unit: read.unit } });
   };
-  const saveMeasured = async () => {
+  const saveMeasured = () => {
     const read = readPressures(wheels);
     if (!read) return mistyped();
-    setBusy(true);
+    const time = currentTime();
+    const measured = { ...read.bars, unit: read.unit, temperature: null, time };
+    if (!keep({ ...tyres, measured })) return;
     // With today's temperature, so that a later cold spell can be judged.
-    const today = await show();
-    setBusy(false);
-    keep({
-      ...tyres,
-      measured: {
-        ...read.bars,
-        unit: read.unit,
-        temperature: today?.temperature ?? null,
-        time: currentTime(),
-      },
-    });
+    void addTemperature(carId, time, async () => (await show())?.temperature).then(
+      (next) => next && setTyres(next),
+    );
   };
   const open = (what: 'label' | 'measured') => {
     setError('');
@@ -190,13 +199,11 @@ export function TyresPage({ carId }: { carId: number }) {
   const button = (name: string, onPress: () => void, filled = false) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: busy }}
-      disabled={busy}
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
         filled && { backgroundColor: c.accent },
-        { opacity: pressed || busy ? 0.55 : 1 },
+        { opacity: pressed ? 0.55 : 1 },
       ]}
     >
       <Text style={[s.buttonText, { color: filled ? c.onAccent : c.accent }]}>{name}</Text>
@@ -244,7 +251,6 @@ export function TyresPage({ carId }: { carId: number }) {
         key={key}
         accessibilityRole="button"
         accessibilityHint={t('Ölçtüğün basınçları girersin')}
-        disabled={busy}
         onPress={() => open('measured')}
         accessibilityLabel={`${t(WHEEL_NAMES[key])}: ${measured ? showPressure(measured[key], measured.unit) : t('ölçülmedi')}${state === 'low' ? t(', eksik') : state === 'high' ? t(', fazla') : ''}${recommended ? t(', öneri {pressure}', { pressure: showPressure(recommended[axleOf(key)], recommended.unit) }) : ''}`}
         style={[s.wheel, { alignItems: right ? 'flex-start' : 'flex-end' }]}
@@ -294,7 +300,7 @@ export function TyresPage({ carId }: { carId: number }) {
               {t('Lastikler soğukken ölç. bar, psi veya kPa yazabilirsin.')}
             </Text>
             {problem}
-            {button(busy ? t('Kaydediliyor…') : t('Kaydet'), () => void saveMeasured(), true)}
+            {button(t('Kaydet'), saveMeasured, true)}
             {button(t('Vazgeç'), () => setEditing(undefined))}
           </>
         ) : (
@@ -361,7 +367,6 @@ export function TyresPage({ carId }: { carId: number }) {
           <Pressable
             accessibilityRole="button"
             accessibilityHint={t('Etiketteki değerleri girersin')}
-            disabled={busy}
             onPress={() => open('label')}
             style={({ pressed }) => [s.label, { opacity: pressed ? 0.55 : 1 }]}
           >

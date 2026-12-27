@@ -6,6 +6,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   Settings,
@@ -56,6 +57,7 @@ import {
   startTrackingIfAllowed,
   trackingStatus,
 } from './src/tracking/tracker';
+import { onPausedChanged, shownPaused } from './src/tracking/pause';
 
 import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
@@ -115,6 +117,18 @@ function Dashboard() {
   });
   useEffect(() => observeVehicle((id) => handleConnection(id)), []);
   const [busy, setBusy] = useState(false);
+  const paused = useSyncExternalStore(onPausedChanged, shownPaused);
+  /** Set at once, so that a double tap switches tracking only once. */
+  const switching = useRef(false);
+  /** Whether a form or another page is open in front of the main screen. */
+  const carBusy = useRef(false);
+  const onCarBusy = useCallback(
+    (value: boolean) => {
+      carBusy.current = value;
+      onBusy(value);
+    },
+    [onBusy],
+  );
   const [preview, setPreview] = useState<'trips' | Sample>();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [status, setStatus] = useState<keyof typeof STATUS_TEXT>();
@@ -191,15 +205,35 @@ function Dashboard() {
     startTrackingIfAllowed()
       .then(readStatus)
       .catch((e) => console.error('Tracking not started', e));
+  /** Not when the driver or a tapped notification has opened another page meanwhile. */
+  const goFromHere = (to: Page) => setPage((now) => (now === page ? to : now));
   /** The location is explained before iOS may ask for it. */
   const toLocationStep = () => {
-    // Not when a tapped notification has opened another page meanwhile.
-    const go = (to: Page) => setPage((now) => (now === page ? to : now));
     needsLocationIntro()
-      .then((needed) => go(needed ? 'locationIntro' : 'car'))
+      .then((needed) => goFromHere(needed ? 'locationIntro' : 'car'))
       .catch((e) => {
         console.error('Location access not read', e);
-        go('car');
+        goFromHere('car');
+      });
+  };
+  /** As the settings toggle and the main screen switch it. */
+  const switchTracking = (on: boolean, failed: (message: string) => void) => {
+    if (switching.current) return;
+    switching.current = true;
+    setBusy(true);
+    setError('');
+    // iOS may only ask after the explanation.
+    const start = async () => {
+      if (!(await locationNeverAsked())) return startTracking();
+      // Not over what was opened on the car's screens meanwhile.
+      if (page !== 'car' || !carBusy.current) goFromHere('locationIntro');
+    };
+    void (on ? start() : pauseTracking())
+      .then(refresh)
+      .catch(() => failed(t('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.')))
+      .finally(() => {
+        switching.current = false;
+        setBusy(false);
       });
   };
   const firstCarSaved = (restored = false) => {
@@ -274,7 +308,7 @@ function Dashboard() {
         source={storedSource}
         opening={opening}
         onOpened={onOpened}
-        onBusy={onBusy}
+        onBusy={onCarBusy}
         activeId={fleet().active}
         onSwitch={switchTo}
         connected={tappedCar ?? connected}
@@ -334,6 +368,9 @@ function Dashboard() {
         onRecords={() => leaveCar('records')}
         tracking={status}
         onAllowLocation={() => leaveCar('locationIntro')}
+        onResumeTracking={
+          paused ? () => switchTracking(true, (message) => Alert.alert(message)) : undefined
+        }
       />
     );
   }
@@ -413,18 +450,7 @@ function Dashboard() {
           setPage('tutorial');
         }}
         toggle={() => {
-          if (!status || busy) return;
-          setBusy(true);
-          setError('');
-          // iOS may only ask after the explanation.
-          const start = async () =>
-            (await locationNeverAsked()) ? setPage('locationIntro') : startTracking();
-          void (status === 'off' ? start() : pauseTracking())
-            .then(refresh)
-            .catch(() =>
-              setError(t('Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.')),
-            )
-            .finally(() => setBusy(false));
+          if (status) switchTracking(status === 'off', setError);
         }}
       />,
     );

@@ -2,6 +2,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { estimate } from 'fuel-engine';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { fillPreview } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
 import type { TripPoint } from '../tracking/trip';
 import type { SavedCar } from './rules';
@@ -537,4 +538,60 @@ it('adds no car when its level can’t be saved, so trying again adds only one',
   sqlite.exec('DROP TRIGGER no_level');
   expect(s.addCar({ ...car, name: 'Golf' }, 0.5)).toBeNull();
   expect(s.cars().map((c) => c.name)).toEqual(['C 200', 'Golf']);
+});
+
+it('changes and removes a level reading, and the estimate follows', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  expect(s.levelReadings.add({ time: now - HOUR, level: 0.8 })).toBeNull();
+  const litresLeft = () => estimate(s.readHistory()!).fuel?.litres;
+  expect(s.levelReadings.change(1, { time: now - 2 * HOUR, level: 0.3 })).toBeNull();
+  expect(s.readHistory()?.levelReadings).toEqual([{ id: 1, time: now - 2 * HOUR, level: 0.3 }]);
+  expect(litresLeft()).toBe(15);
+  expect(s.levelReadings.change(1, { time: now + 1, level: 0.3 })).toBe('futureTime');
+  expect(s.levelReadings.change(2, { time: now, level: 0.3 })).toBe('notFound');
+  s.levelReadings.remove(1);
+  expect(s.readHistory()?.levelReadings).toEqual([]);
+  expect(litresLeft()).toBeUndefined();
+});
+
+it('lets the fuel page change and remove a fill-up through its history source', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.fillUps.add({ time: now - HOUR, litres: 20, full: false });
+  expect(s.storedSource.read().fillUps[0].id).toBe(1);
+  const changed = { time: now - HOUR, litres: 25, full: true };
+  expect(s.storedSource.changeFillUp?.(1, changed)).toBeNull();
+  expect(s.readHistory()?.fillUps).toEqual([{ id: 1, ...changed }]);
+  s.storedSource.removeFillUp?.(1);
+  expect(s.readHistory()?.fillUps).toEqual([]);
+});
+
+it('saves a level corrected for a purchase just before it, whatever its date becomes', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const source = s.storedSource;
+  // Dated back after the level was chosen.
+  const fillUp = { time: now - HOUR, litres: 20, full: false };
+  expect(fillPreview(source.read(), fillUp, 0.1)).toMatchObject({ litres: 25, rangeKm: 350 });
+  expect(source.addFillUp(fillUp, 0.1)).toBeNull();
+  expect(fuelState(source.read()).estimate.fuel).toMatchObject({ litres: 25, rangeKm: 350 });
+  expect(s.readHistory()?.levelReadings).toEqual([{ id: 1, time: now - HOUR - 1, level: 0.1 }]);
+});
+
+it('saves the purchase and its corrected level both or neither', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const { addFillUp } = s.storedSource;
+  const fillUp = { time: now, litres: 20, full: false };
+  expect(addFillUp(fillUp, 1.2)).toBe('invalidLevel');
+  expect(addFillUp({ ...fillUp, litres: 0 }, 0.1)).toBe('invalidLitres');
+  expect(addFillUp({ ...fillUp, time: now + 1 }, 0.1)).toBe('futureTime');
+  for (const table of ['level_reading', 'fill_up']) {
+    sqlite.exec(`CREATE TRIGGER full_disk BEFORE INSERT ON ${table}
+      BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+    expect(() => addFillUp(fillUp, 0.1)).toThrow();
+    sqlite.exec('DROP TRIGGER full_disk');
+  }
+  expect(s.readHistory()).toMatchObject({ fillUps: [], levelReadings: [] });
 });
