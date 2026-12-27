@@ -1,6 +1,12 @@
 import { afterEach, it, expect, vi } from 'vitest';
 import { sampleHistory } from '../fuel/sampleHistory';
 import { snapshot } from './snapshot';
+
+let scene: string | null = null;
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: (key: string) => (key === 'scene' ? scene : null) },
+}));
+
 it('distinguishes setup, unknown fuel and zero litres', () => {
   expect(snapshot(null).range).toBe('Aracını ekle');
   const h = sampleHistory('new');
@@ -102,4 +108,12 @@ it('has the bottom line of every later time, with and without low fuel', () => {
 
 it('has no bottom line without a car', () => {
   expect(snapshot(null).line).toBe('');
+});
+
+it('names the road chosen on the main screen, with and without a car', () => {
+  expect(snapshot(null).scene).toBe('sunset');
+  scene = 'snow';
+  expect(snapshot(null).scene).toBe('snow');
+  expect(snapshot(sampleHistory('new')).scene).toBe('snow');
+  scene = null;
 });

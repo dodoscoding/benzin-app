@@ -4,31 +4,102 @@ import WidgetKit
 import UIKit
 import AppIntents
 
-// Fit the car itself, ignoring transparent padding and faint ground shadows.
-private func centeredCar(_ image: UIImage) -> UIImage {
-  guard let cg = image.cgImage else { return image }
-  let w = cg.width, h = cg.height
-  guard let mask = CGContext(data:nil, width:w, height:h, bitsPerComponent:8,
-                             bytesPerRow:w*4, space:CGColorSpaceCreateDeviceRGB(),
-                             bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
-        let pixels = mask.data?.assumingMemoryBound(to: UInt8.self) else { return image }
-  let bounds = CGRect(x:0, y:0, width:w, height:h)
-  mask.draw(cg, in:bounds)
-  var left = w, top = h, right = -1, bottom = -1
-  for y in 0..<h {
-    for x in 0..<w where pixels[y * mask.bytesPerRow + 4*x + 3] > 96 {
-      left = min(left,x)
-      right = max(right,x)
-      top = min(top,y)
-      bottom = max(bottom,y)
+/// A picture cut to the car itself, without its transparent margin and faint ground shadow.
+struct CarPicture {
+  let image: UIImage
+  /// The car faces right, unlike in most garage photos.
+  let mirrored: Bool
+
+  init(_ source: UIImage) {
+    guard let cg = source.cgImage, let car = CarPicture.measure(cg) else {
+      image = source
+      mirrored = false
+      return
+    }
+    mirrored = car.mirrored
+    guard let crop = cg.cropping(to:car.box) else {
+      image = source
+      return
+    }
+    // iOS refuses a widget with too large a picture.
+    let scale = min(1,600/CGFloat(crop.width))
+    let size = CGSize(width:(CGFloat(crop.width)*scale).rounded(),height:(CGFloat(crop.height)*scale).rounded())
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    image = UIGraphicsImageRenderer(size:size,format:format).image { _ in
+      UIImage(cgImage:crop).draw(in:CGRect(origin:.zero,size:size))
     }
   }
-  guard right >= left, bottom >= top else { return image }
-  let pad = CGFloat(max(w,h)) * 0.012
-  let box = CGRect(x:left,y:top,width:right-left+1,height:bottom-top+1)
-    .insetBy(dx:-pad,dy:-pad).integral.intersection(bounds)
-  guard let crop = cg.cropping(to:box) else { return image }
-  return UIImage(cgImage:crop)
+
+  private static func measure(_ cg: CGImage) -> (box: CGRect, mirrored: Bool)? {
+    let w = cg.width, h = cg.height
+    guard let mask = CGContext(data:nil, width:w, height:h, bitsPerComponent:8,
+                               bytesPerRow:w*4, space:CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+          let pixels = mask.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+    let bounds = CGRect(x:0, y:0, width:w, height:h)
+    mask.draw(cg, in:bounds)
+    var left = w, top = h, right = -1, bottom = -1
+    // The lowest solid pixel of every column, -1 for an empty one.
+    var lowest = [Int](repeating:-1,count:w)
+    for y in 0..<h {
+      for x in 0..<w {
+        let alpha = pixels[y * mask.bytesPerRow + 4*x + 3]
+        if alpha > 96 {
+          left = min(left,x)
+          right = max(right,x)
+          top = min(top,y)
+          bottom = max(bottom,y)
+        }
+        if alpha > 200 { lowest[x] = y }
+      }
+    }
+    guard right >= left, bottom >= top else { return nil }
+    let pad = CGFloat(max(w,h)) * 0.012
+    let box = CGRect(x:left,y:top,width:right-left+1,height:bottom-top+1)
+      .insetBy(dx:-pad,dy:-pad).integral.intersection(bounds)
+    return (box,facesRight(lowest))
+  }
+
+  /// The same as stanceFrom and isMirrored in src/screens/stance.ts: change both.
+  static func facesRight(_ lowest: [Int]) -> Bool {
+    guard let first = lowest.firstIndex(where: { $0 >= 0 }),
+          let last = lowest.lastIndex(where: { $0 >= 0 }) else { return false }
+    let length = Double(last-first)
+    func wheel(_ from: Double, _ to: Double) -> (x: Double, y: Double)? {
+      let start = first + Int((from*length).rounded()), end = first + Int((to*length).rounded())
+      guard start < end, let y = lowest[start..<end].max() else { return nil }
+      let touching = (start..<end).filter { lowest[$0] >= y-1 }
+      return (Double(touching[touching.count/2]),Double(y))
+    }
+    guard let a = wheel(0,0.25), let near = wheel(0.25,0.65), let b = wheel(0.7,1),
+          a.x < near.x, near.x < b.x, a.y < near.y, b.y < near.y else { return false }
+    return (near.y-a.y)/(near.x-a.x) > 1.25 * (near.y-b.y)/(b.x-near.x)
+  }
+}
+
+/// The road of the app's main screen behind the car. The pictures are from scripts/widget-scenes.mjs.
+struct Road {
+  let scene: String
+  let view: String
+  /// What the scene's light leaves of the car's colours, as in src/screens/StandingCar.tsx.
+  let tone: Color
+
+  /// Nothing for the plain theme, or for a scene that this version doesn't know.
+  init?(scene: String?, drawn: Bool, mirrored: Bool) {
+    switch scene {
+    case "sunset": tone = Color(red:236/255,green:211/255,blue:193/255)
+    case "rain": tone = Color(red:180/255,green:188/255,blue:195/255)
+    case "snow": tone = Color(red:217/255,green:224/255,blue:233/255)
+    case "night": tone = Color(red:154/255,green:162/255,blue:181/255)
+    default: return nil
+    }
+    self.scene = scene ?? ""
+    view = drawn ? "side" : mirrored ? "mirrored" : "front"
+  }
+  func picture(small: Bool) -> UIImage? {
+    UIImage(named:"widget-"+scene+"-"+view+"-"+(small ? "small" : "medium")+".jpg")
+  }
 }
 
 /// The texts of an entry from a later time on, such as "dün" from midnight.
@@ -50,7 +121,8 @@ struct Entry: TimelineEntry {
   var percent = ""
   var low = false
   var car: UIImage?
-  var gauge: GaugeArtwork?
+  /// What the car stands on. Without one the widget is plain.
+  var road: Road?
   var stamp = ""
   var updated = ""
   /// The bottom line of the rectangular lock screen widget.
@@ -99,7 +171,7 @@ struct Provider: AppIntentTimelineProvider {
   var fallbackIndex: Int?
   func placeholder(in context: Context) -> Entry {
     Entry(name:"Benzin",range:"~420 km",last:Words.pick("Son sürüş 12 km","Last trip 12 km"),
-          fraction:0.59,percent:Words.pick("%59","59%"),gauge:GaugeArtwork(style:"sedan",low:false),line:Words.pick("Güncelleme 08:40","Updated 08:40"))
+          fraction:0.59,percent:Words.pick("%59","59%"),car:UIImage(named:"sedan"),road:Road(scene:"sunset",drawn:true,mirrored:false),line:Words.pick("Güncelleme 08:40","Updated 08:40"))
   }
   func snapshot(for configuration: PickVehicle, in context: Context) async -> Entry {
     let entry = read(configuration)
@@ -127,7 +199,7 @@ struct Provider: AppIntentTimelineProvider {
     }
     return readVehicle(id, name:configuration.vehicle?.name)
   }
-  func readVehicle(_ id:String, name:String?, photo:Bool = false) -> Entry {
+  func readVehicle(_ id:String, name:String?) -> Entry {
     guard let data = FuelSnapshot.read("current."+id),
           let d = try? JSONDecoder().decode([String:String].self, from:data)
       else { return Entry(name:name ?? "Benzin",range:Words.openApp,showsName:Vehicle.all().count > 1,vehicle:id) }
@@ -138,13 +210,14 @@ struct Provider: AppIntentTimelineProvider {
         car = UIImage(data:Data(art.dropFirst(prefix.count)))
       }
     }
-    if photo, car == nil, let body = d["body"], !body.isEmpty {
+    let drawn = car == nil
+    if drawn, let body = d["body"], !body.isEmpty {
       car = UIImage(named:body)
     }
-    let cropped = car.map(centeredCar)
+    let picture = car.map(CarPicture.init)
     var entry = Entry(name:d["name"] ?? "Benzin", range:d["range"] ?? "",
                  last:d["last"] ?? "", fraction:Double(d["fraction"] ?? ""),percent:d["percent"] ?? "",
-                 low:d["low"] == "yes",car:photo ? cropped : nil,gauge:photo ? nil : GaugeArtwork(photo:cropped,style:d["body"] ?? "sedan",low:d["low"] == "yes"),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
+                 low:d["low"] == "yes",car:picture?.image,road:Road(scene:d["scene"],drawn:drawn,mirrored:picture?.mirrored ?? false),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
                  line:d["line"] ?? d["updated"] ?? "",showsName:Vehicle.all().count > 1,
                  label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
     // A car whose level is known has a fraction.
@@ -153,143 +226,128 @@ struct Provider: AppIntentTimelineProvider {
   }
 }
 
-// Apply the same sRGB filters as scripts/widget-cars.mjs to each garage photo.
-// Clip after each operation, before premultiplying the resulting channels.
-enum GaugeFilter {
-  static func render(_ image: CGImage, dark: Bool, filled: Bool, low: Bool) -> CGImage? {
-    let w = image.width, h = image.height
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let ctx = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:4*w,
-            space:space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
-          let bytes = ctx.data?.assumingMemoryBound(to:UInt8.self) else { return nil }
-    ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
-    let angle = (low ? -8.0 : 176.0) * Double.pi / 180
-    let c = cos(angle), s = sin(angle)
-    let saturation = low ? 3.4 : (dark ? 3.6 : 3)
-    let brightness = low ? 1.15 : (dark ? 1.02 : 0.95)
-    func clip(_ x: Double) -> Double { min(1,max(0,x)) }
-    for i in stride(from:0,to:w*h*4,by:4) {
-      let a = Double(bytes[i+3])
-      if a == 0 { continue }
-      let r = Double(bytes[i])/a, g = Double(bytes[i+1])/a, b = Double(bytes[i+2])/a
-      if !filled {
-        let l = 0.2126*r + 0.7152*g + 0.0722*b
-        let v = (clip(l * (dark ? 0.42 : 1.25)) - 0.5) * (dark ? 0.9 : 0.45) + 0.5
-        let alpha = dark ? a : (a*0.5).rounded()
-        bytes[i+3] = UInt8(alpha)
-        let gray = UInt8((v*alpha).rounded())
-        bytes[i] = gray
-        bytes[i+1] = gray
-        bytes[i+2] = gray
-        continue
-      }
-      let x = clip(0.393*r + 0.769*g + 0.189*b)
-      let y = clip(0.349*r + 0.686*g + 0.168*b)
-      let z = clip(0.272*r + 0.534*g + 0.131*b)
-      let l = 0.213*x + 0.715*y + 0.072*z
-      let red = clip(l + c*(x-l) + s*(z-l))
-      let green = clip(l + c*(y-l) + s*(0.143*x + 0.14*y - 0.283*z))
-      let blue = clip(l + c*(z-l) + s*(l-x))
-      let base = 0.213*red + 0.715*green + 0.072*blue
-      func channel(_ value:Double) -> UInt8 {
-        UInt8((a * clip(clip(base + saturation*(value-base))*brightness)).rounded())
-      }
-      bytes[i] = channel(red)
-      bytes[i+1] = channel(green)
-      bytes[i+2] = channel(blue)
-    }
-    return ctx.makeImage()
-  }
-}
-
-struct GaugeArtwork {
-  struct Layers {
-    let empty: UIImage
-    let full: UIImage
-  }
-  let light: Layers?
-  let dark: Layers?
-
-  init(photo: UIImage? = nil, style: String, low: Bool) {
-    let body = ["sedan","hatchback","suv"].contains(style) ? style : "sedan"
-    func layers(_ dark: Bool) -> Layers? {
-      if let source = photo?.cgImage,
-         let empty = GaugeFilter.render(source,dark:dark,filled:false,low:low),
-         let full = GaugeFilter.render(source,dark:dark,filled:true,low:low) {
-        return Layers(empty:UIImage(cgImage:empty),full:UIImage(cgImage:full))
-      }
-      let theme = dark ? "dark" : "light"
-      guard let empty = UIImage(named:body+"-empty-"+theme),
-            let full = UIImage(named:body+(low ? "-low" : "-full-"+theme)) else { return nil }
-      return Layers(empty:empty,full:full)
-    }
-    light = layers(false)
-    dark = layers(true)
-  }
-}
-
-private struct GaugeLayers: View {
-  @Environment(\.widgetRenderingMode) var mode
-  let layers: GaugeArtwork.Layers
-  let width: CGFloat
+/// How full the tank is, as a thin line.
+private struct LevelLine: View {
   let level: Double
-
-  @ViewBuilder private func picture(_ image: UIImage) -> some View {
-    if #available(iOS 18.0, *) {
-      Image(uiImage:image).resizable().widgetAccentedRenderingMode(.accentedDesaturated)
-    } else {
-      Image(uiImage:image).resizable()
-    }
-  }
+  let colors: [Color]
+  let track: Color
   var body: some View {
-    let height = width * layers.empty.size.height / layers.empty.size.width
-    ZStack(alignment:.bottom) {
-      picture(layers.empty).frame(width:width,height:height).opacity(mode == .accented ? 0.35 : 1)
-      if level > 0 {
-        picture(layers.full).frame(width:width,height:height)
-          .frame(height:height * min(1,level),alignment:.bottom).clipped()
+    GeometryReader { box in
+      ZStack(alignment:.leading) {
+        Capsule().fill(track)
+        // Never shorter than it is high, or it would lose its round ends.
+        if level > 0 {
+          Capsule().fill(LinearGradient(colors:colors,startPoint:.leading,endPoint:.trailing))
+            .frame(width:max(box.size.height,box.size.width * min(1,level))).widgetAccentable()
+        }
       }
     }
   }
 }
 
+/// The car on the road of the app's main screen, with the range. It fills the widget to its edges.
 struct FuelView: View {
+  @Environment(\.widgetRenderingMode) var mode
+  @Environment(\.showsWidgetContainerBackground) var showsBackground
   let entry: Entry
   let small: Bool
   let dark: Bool
-  var body: some View {
-    let ink = dark ? Color(red:241/255,green:245/255,blue:250/255) : Color(red:18/255,green:26/255,blue:36/255)
-    let muted = dark ? Color(red:163/255,green:176/255,blue:193/255) : Color(red:78/255,green:92/255,blue:109/255)
-    let blue = dark ? Color(red:63/255,green:164/255,blue:1) : Color(red:10/255,green:99/255,blue:214/255)
-    let amber = dark ? Color(red:245/255,green:171/255,blue:61/255) : Color(red:168/255,green:90/255,blue:0)
-    let digits = entry.range.replacingOccurrences(of:" km",with:"")
-    let width: CGFloat = small ? 128 : digits.count > 5 ? 116 : 158
-    let size: CGFloat = small ? (digits.count > 5 ? 24 : 33) : 38
-    let percent = Text(entry.percent).font(.system(size:15,weight:.bold)).foregroundStyle(entry.low ? amber : blue)
-    let updated = Text(small ? entry.stamp : entry.updated).font(.system(size:12)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.8)
-    ZStack(alignment:.topTrailing) {
-      if let layers = dark ? entry.gauge?.dark : entry.gauge?.light {
-        GaugeLayers(layers:layers,width:width,level:entry.fraction ?? 0).padding(.top,small ? 0 : 28)
+
+  private func rgb(_ red: Double, _ green: Double, _ blue: Double) -> Color {
+    Color(red:red/255,green:green/255,blue:blue/255)
+  }
+  /// On a road the texts are white in both themes, and also where iOS takes the background away.
+  private var bright: Bool { dark || entry.road != nil || !showsBackground }
+  private var ink: Color { entry.road != nil ? .white : bright ? rgb(241,245,250) : rgb(18,26,36) }
+  private var muted: Color { entry.road != nil ? .white.opacity(0.85) : bright ? rgb(163,176,193) : rgb(78,92,109) }
+  private var amber: Color { entry.road != nil ? rgb(255,192,97) : bright ? rgb(245,171,61) : rgb(168,90,0) }
+
+  /// `unit` is a point of a 170 points high widget: the smaller iPhones' widgets shrink as a whole.
+  @ViewBuilder private func car(_ unit: CGFloat) -> some View {
+    if let image = entry.car {
+      let width = (small ? 146 : 196) * unit
+      let picture = Image(uiImage:image).resizable()
+      let onRoad = entry.road != nil && showsBackground
+      Group {
+        if #available(iOS 18.0, *) { picture.widgetAccentedRenderingMode(.accentedDesaturated).scaledToFit() }
+        else { picture.scaledToFit() }
       }
-      VStack(alignment:.leading,spacing:0) {
-        if !small { Text(entry.name).font(.system(size:15,weight:.semibold)).lineLimit(1) }
-        Spacer(minLength:0)
-        if entry.fraction == nil {
-          Text(entry.levelUnknown ? Words.pick("Yakıt seviyesi bilinmiyor","Fuel level unknown") : entry.range)
-            .font(.system(size:small ? 13 : 15,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
-        } else {
-          HStack(alignment:.lastTextBaseline,spacing:3) {
-            Text(digits).font(.system(size:size,weight:.semibold)).monospacedDigit().fixedSize()
-              .scaleEffect(x:1.2,y:1).padding(.horizontal,CGFloat(digits.count)*size*0.06)
-            Text("km").font(.system(size:small ? 13 : 15,weight:.medium)).fixedSize()
-          }.foregroundStyle(entry.low ? amber : ink)
-          if small && entry.stamp.count > 11 {
-            VStack(alignment:.leading,spacing:0) { percent; updated }
-          } else {
-            HStack(alignment:.lastTextBaseline,spacing:small ? 8 : 12) { percent; updated }
-          }
+      .colorMultiply(mode == .fullColor && onRoad ? entry.road?.tone ?? .white : .white)
+      .frame(width:width,height:(small ? 60 : 88) * unit,alignment:.bottom)
+      .background(alignment:.bottom) {
+        if onRoad {
+          EllipticalGradient(colors:[.black.opacity(0.8),.black.opacity(0)])
+            .frame(width:width,height:18 * unit).offset(y:5 * unit)
         }
-      }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+      }
+      // The wheels stand on the road of the pictures.
+      .padding(.bottom,(small ? 33 : 18) * unit).padding(.trailing,(small ? 12 : 10) * unit)
+    }
+  }
+  private func range(_ unit: CGFloat) -> some View {
+    let digits = entry.range.replacingOccurrences(of:" km",with:"")
+    // From 1.000 km the range has a dot and six characters.
+    let size: CGFloat = small ? (digits.count > 5 ? 28 : 33) : digits.count > 5 ? 34 : 40
+    return HStack(alignment:.lastTextBaseline,spacing:3 * unit) {
+      Text(digits).font(.system(size:size * unit,weight:.semibold)).monospacedDigit()
+      Text("km").font(.system(size:(small ? 14 : 16) * unit,weight:.medium))
+    }.fixedSize().foregroundStyle(entry.low ? amber : ink)
+  }
+  private func message(_ unit: CGFloat) -> some View {
+    Text(entry.levelUnknown ? Words.pick("Yakıt seviyesi bilinmiyor","Fuel level unknown") : entry.range)
+      .font(.system(size:(small ? 13 : 15) * unit,weight:.medium)).lineLimit(2)
+      .fixedSize(horizontal:false,vertical:true)
+  }
+  /// Low fuel is named beside the time, as on the lock screen.
+  private func updated(_ unit: CGFloat) -> some View {
+    Text(entry.low && !entry.line.isEmpty ? entry.line : small ? entry.stamp : entry.updated)
+      .font(.system(size:12 * unit)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.7)
+  }
+  private func tank(_ level: Double, _ unit: CGFloat) -> some View {
+    HStack(spacing:8 * unit) {
+      LevelLine(level:level,
+                colors:entry.low ? [rgb(217,122,6),rgb(255,192,97)] : [rgb(47,143,245),rgb(127,216,255)],
+                track:ink.opacity(0.28))
+        .frame(maxWidth:small ? .infinity : 92 * unit).frame(height:7 * unit)
+      Text(entry.percent).font(.system(size:14 * unit,weight:.bold)).monospacedDigit().fixedSize()
+    }
+  }
+  private func texts(_ unit: CGFloat) -> some View {
+    VStack(alignment:.leading,spacing:0) {
+      if small {
+        if let level = entry.fraction {
+          range(unit)
+          updated(unit)
+          Spacer(minLength:0)
+          tank(level,unit)
+        } else {
+          message(unit)
+          Spacer(minLength:0)
+        }
+      } else {
+        Text(entry.name).font(.system(size:15 * unit,weight:.semibold)).lineLimit(1)
+        if let level = entry.fraction {
+          updated(unit).padding(.top,1 * unit)
+          Spacer(minLength:0)
+          range(unit)
+          tank(level,unit).padding(.top,3 * unit)
+        } else {
+          Spacer(minLength:0)
+          message(unit).frame(maxWidth:(entry.car == nil ? 330 : 140) * unit,alignment:.leading)
+        }
+      }
+    }
+    .padding(.horizontal,16 * unit).padding(.top,(small ? 11 : 15) * unit)
+    .padding(.bottom,(small ? 10 : 14) * unit)
+    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+  }
+  var body: some View {
+    GeometryReader { box in
+      let unit = min(box.size.height / 170,box.size.width / (small ? 170 : 364))
+      ZStack(alignment:.bottomTrailing) {
+        car(unit)
+        texts(unit)
+      }.frame(width:box.size.width,height:box.size.height,alignment:.bottomTrailing)
     }.foregroundStyle(ink)
   }
 }
@@ -357,6 +415,8 @@ struct LockFuelView: View {
 }
 struct WidgetContent: View {
   @Environment(\.widgetFamily) var family
+  /// The widgets turn these off for the road. The lock screen ones keep them.
+  @Environment(\.widgetContentMargins) var margins
   @Environment(\.colorScheme) var scheme
   let entry: Entry
   /// Opens the app on the widget's car. The extension's identifier is the app's with ".fuel" behind it.
@@ -368,7 +428,7 @@ struct WidgetContent: View {
     family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
   }
   @ViewBuilder private var texts: some View {
-    if accessory { LockFuelView(entry:entry) }
+    if accessory { LockFuelView(entry:entry).padding(margins) }
     else { FuelView(entry:entry,small:family == .systemSmall,dark:scheme == .dark) }
   }
   /// The round widget has only a symbol without a car, so VoiceOver needs the request in words.
@@ -382,6 +442,9 @@ struct WidgetContent: View {
       else { texts.accessibilityElement(children:.ignore).accessibilityLabel(label) }
     }.widgetURL(home).containerBackground(for:.widget) {
       if accessory { Color.clear }
+      else if let road = entry.road?.picture(small:family == .systemSmall) {
+        Image(uiImage:road).resizable().scaledToFill()
+      }
       else if dark { Color(red:18/255,green:23/255,blue:31/255) }
       else { Color(red:232/255,green:237/255,blue:243/255) }
     }
@@ -393,6 +456,7 @@ struct CarWidget: Widget {
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aracım").description("Bir araç seç. Seçim yapmazsan uygulamada açık olan araç görünür.")
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
+      .contentMarginsDisabled()
   }
 }
 
@@ -402,6 +466,7 @@ struct SecondWidget: Widget {
       WidgetContent(entry:entry)
     }.configurationDisplayName("İkinci aracım").description("İkinci aracı gösterir. Düzenle ile istediğin aracı seçebilirsin.")
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
+      .contentMarginsDisabled()
   }
 }
 struct ActiveProvider: TimelineProvider {
@@ -422,13 +487,14 @@ struct ActiveWidget: Widget {
       WidgetContent(entry:entry)
     }.configurationDisplayName("Aktif araç").description("Uygulamada açık olan aracı takip eder.")
       .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
+      .contentMarginsDisabled()
   }
 }
 struct DriveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for:DriveAttributes.self) { context in
       let d = context.state.fields
-      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"],photo:true)
+      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"])
       let color = d["low"] == "yes" ? Color.orange : Color.mint
       HStack(spacing:12) {
         VStack(alignment:.leading,spacing:5) {

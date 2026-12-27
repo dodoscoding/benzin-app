@@ -12,7 +12,7 @@ The three transparent PNGs were generated for FueLLog with OpenAI ImageGen. Bund
 
 ## Road scenes
 
-The rainy, snowy, sunset and night roads behind the car are drawn by our own code in `app/scripts/scenes`, so no picture rights are involved. `npm run scenes -w app` draws them again. They use the camera of the garage photos, which were all taken from nearly the same place, and a second set seen from the side goes with the three drawn cars.
+The rainy, snowy, sunset and night roads behind the car are drawn by our own code in `app/scripts/scenes`, so no picture rights are involved. `npm run scenes -w app` draws them again. They use the camera of the garage photos, which were all taken from nearly the same place, and a second set seen from the side goes with the three drawn cars. `npm run widget-scenes -w app` cuts the widget's roads out of them. The widgets show the road chosen on the main screen.
 
 ## Texts
 

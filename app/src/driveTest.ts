@@ -10,6 +10,7 @@ import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
+import { onSceneChanged } from './screens/savedScene';
 import { onArtwork } from './widget/artwork';
 import { currentWarning, keepWarning } from './widget/warning';
 import { currentLanguage, type Language, locale, onLanguageChanged } from './i18n';
@@ -77,6 +78,7 @@ function publishWidget() {
       const finished = JSON.stringify([
         { ...history, trips: history?.trips.filter((trip) => trip.id !== null) },
         data.artKey,
+        data.scene,
         warning,
         catalog,
         currentLanguage(),
@@ -117,6 +119,7 @@ export const prepareDriveTest = () => {
   setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);
+  onSceneChanged(publishWidget);
   onLocationProblemChanged(publishWidget);
   onLanguageChanged(publishWidget);
   publishWidget();

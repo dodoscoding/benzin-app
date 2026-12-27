@@ -6,6 +6,7 @@ import { number } from '../screens/trips';
 
 import { artworkFor } from './artwork';
 import type { Finish } from '../garage/garage';
+import { savedScene } from '../screens/savedScene';
 import { t } from '../i18n';
 
 /**
@@ -13,8 +14,11 @@ import { t } from '../i18n';
  * after midnight, because the app may not run by then.
  */
 export function snapshot(history: CarHistory | null, finish?: Finish, warning?: string) {
+  // The road of the main screen, on which the widgets show the car.
+  const scene = savedScene();
   if (!history)
     return {
+      scene,
       ...artworkFor(),
       body: '',
       fraction: '',
@@ -36,6 +40,7 @@ export function snapshot(history: CarHistory | null, finish?: Finish, warning?: 
   const { stamp, updated, line, range, label } = now!.content;
   return {
     ...artworkFor(finish),
+    scene,
     stamp,
     updated,
     line,

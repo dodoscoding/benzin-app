@@ -2,55 +2,57 @@ import { type ComponentRef, type Ref, useEffect, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import type { BodyType } from '../db/rules';
 import type { WidgetContent } from '../widget/widgetContent';
-import { useColors, useDark } from './colors';
+import { useColors } from './colors';
+import { savedScene } from './savedScene';
+import { isMirrored, sideStance, type Stance } from './stance';
 import { Star } from './Star';
 import { DRAWINGS } from './TutorialRoad';
 import { flightFrom, type Place } from './widgetExample';
 import { t } from '../i18n';
 
-// The real widget's own pictures of the drawn cars.
-const pictures = {
-  sedan: {
-    light: require('../widget/cars/sedan-full-light.png'),
-    dark: require('../widget/cars/sedan-full-dark.png'),
-    low: require('../widget/cars/sedan-low.png'),
+// The real widget's own roads, by how the car on them is seen.
+const roads = {
+  sunset: {
+    front: require('../widget/scenes/widget-sunset-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-sunset-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-sunset-side-medium.jpg'),
   },
-  hatchback: {
-    light: require('../widget/cars/hatchback-full-light.png'),
-    dark: require('../widget/cars/hatchback-full-dark.png'),
-    low: require('../widget/cars/hatchback-low.png'),
+  rain: {
+    front: require('../widget/scenes/widget-rain-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-rain-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-rain-side-medium.jpg'),
   },
-  suv: {
-    light: require('../widget/cars/suv-full-light.png'),
-    dark: require('../widget/cars/suv-full-dark.png'),
-    low: require('../widget/cars/suv-low.png'),
+  snow: {
+    front: require('../widget/scenes/widget-snow-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-snow-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-snow-side-medium.jpg'),
+  },
+  night: {
+    front: require('../widget/scenes/widget-night-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-night-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-night-side-medium.jpg'),
   },
 };
 
-/** The car in the widget: the garage photo as it is, or the body type's full picture. */
-function useWidgetPicture(bodyType: BodyType, low: boolean, photo?: { uri: string }) {
-  const theme = useDark() ? 'dark' : 'light';
-  return photo
-    ? { source: { uri: photo.uri }, aspect: 2 / 3 }
-    : {
-        source: pictures[bodyType][low ? 'low' : theme],
-        aspect: DRAWINGS[bodyType].aspect,
-      };
-}
+type Photo = { uri: string; stance: Stance };
 
-function WidgetRange({ content }: { content: WidgetContent }) {
+/** The real widget's height, in which its measures below are given, and its width. */
+const HEIGHT = 170;
+const WIDTH = 364;
+const carUnits = (photo?: Photo) => (photo ? 214 : 196);
+
+function WidgetRange({ content, unit }: { content: WidgetContent; unit: number }) {
   const c = useColors();
-  const color = content.low ? c.amber : c.text;
+  const onRoad = savedScene() !== 'plain';
+  // As in the widget: from 1.000 km the range has a dot and six characters.
+  const size = content.range.length > 5 ? 34 : 40;
+  const color = content.low ? c.amber : onRoad ? '#fff' : c.text;
   return (
-    <View style={s.baseline}>
-      <Text
-        allowFontScaling={false}
-        // Stretched like the main screen's digits, which takes no room by itself.
-        style={[s.range, { color, marginHorizontal: content.range.length * 38 * 0.06 }]}
-      >
+    <View style={[s.baseline, { gap: 3 * unit }]}>
+      <Text allowFontScaling={false} style={[s.range, { color, fontSize: size * unit }]}>
         {content.range}
       </Text>
-      <Text allowFontScaling={false} style={[s.km, { color }]}>
+      <Text allowFontScaling={false} style={[s.km, { color, fontSize: 16 * unit }]}>
         km
       </Text>
     </View>
@@ -60,7 +62,7 @@ function WidgetRange({ content }: { content: WidgetContent }) {
 type ViewRef = Ref<ComponentRef<typeof View>>;
 
 /**
- * A home screen with the widget of widget/FuelWidget.tsx, rebuilt here. Like the real one, its text
+ * A home screen with the medium widget of widget-extension/FuelWidgets.swift, rebuilt here. Like the real one, its text
  * has one size.
  */
 export function TutorialWidget({
@@ -75,7 +77,7 @@ export function TutorialWidget({
 }: {
   content: WidgetContent;
   bodyType: BodyType;
-  photo?: { uri: string };
+  photo?: Photo;
   /** The car and the range are still on their way, so their places are empty. */
   arriving: boolean;
   carRef: ViewRef;
@@ -85,11 +87,19 @@ export function TutorialWidget({
   onPhotoError: () => void;
 }) {
   const c = useColors();
-  const { source, aspect } = useWidgetPicture(bodyType, content.low, photo);
+  const [scene] = useState(savedScene);
   const [width, setWidth] = useState(0);
-  // Narrower on a small iPhone, so that the range doesn't reach under the car.
-  const car = { width: Math.min(158, Math.round(width * 0.44)), height: 0 };
-  car.height = car.width * aspect;
+  const unit = width / WIDTH;
+  const { source, aspect } = photo
+    ? { source: { uri: photo.uri }, aspect: 2 / 3 }
+    : DRAWINGS[bodyType];
+  // The photo has a margin around the car, the drawing has none.
+  const carWidth = carUnits(photo) * unit;
+  const car = { width: carWidth, height: carWidth * aspect };
+  const wheels = (photo?.stance ?? sideStance).near.y * car.height;
+  const view = !photo ? 'side' : isMirrored(photo.stance) ? 'mirrored' : 'front';
+  const text = scene === 'plain' ? c.text : '#fff';
+  const small = { fontSize: 12 * unit, color: scene === 'plain' ? c.muted : '#ffffffd9' };
   useEffect(() => {
     if (width) onLaidOut();
     // Once, when the width is known.
@@ -105,26 +115,50 @@ export function TutorialWidget({
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           style={[s.widget, { backgroundColor: c.bg }]}
         >
+          {scene !== 'plain' && <Image source={roads[scene][view]} style={s.road} />}
           <View
             ref={carRef}
             collapsable={false}
-            style={[s.gauge, car, { opacity: arriving ? 0 : 1 }]}
+            style={[
+              s.car,
+              car,
+              {
+                right: (photo ? 1 : 10) * unit,
+                top: 152 * unit - wheels,
+                opacity: arriving ? 0 : 1,
+              },
+            ]}
           >
             <Image source={source} onError={photo ? onPhotoError : undefined} style={car} />
           </View>
-          <Text allowFontScaling={false} numberOfLines={1} style={[s.name, { color: c.text }]}>
-            {content.name}
-          </Text>
-          <View style={s.numbers}>
-            <View ref={rangeRef} collapsable={false} style={{ opacity: arriving ? 0 : 1 }}>
-              <WidgetRange content={content} />
+          <View style={[s.texts, { paddingHorizontal: 16 * unit, paddingVertical: 14 * unit }]}>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[s.name, { color: text, fontSize: 15 * unit }]}
+            >
+              {content.name}
+            </Text>
+            <Text allowFontScaling={false} style={small}>
+              {content.updated}
+            </Text>
+            <View style={s.space} />
+            <View
+              ref={rangeRef}
+              collapsable={false}
+              style={[s.fitted, { opacity: arriving ? 0 : 1 }]}
+            >
+              <WidgetRange content={content} unit={unit} />
             </View>
-            <View style={[s.baseline, { gap: 12 }]}>
-              <Text allowFontScaling={false} style={[s.percent, { color: c.accent }]}>
+            <View style={[s.tank, { gap: 8 * unit }]}>
+              <View style={[s.track, { width: 92 * unit, height: 7 * unit }]}>
+                <View style={[s.fuel, { width: `${content.level * 100}%` }]} />
+              </View>
+              <Text
+                allowFontScaling={false}
+                style={[s.percent, { color: text, fontSize: 14 * unit }]}
+              >
                 {content.percent}
-              </Text>
-              <Text allowFontScaling={false} style={[s.updated, { color: c.muted }]}>
-                {content.updated}
               </Text>
             </View>
           </View>
@@ -172,10 +206,10 @@ export function TutorialFlight({
   range: Leg;
   content: WidgetContent;
   bodyType: BodyType;
-  photo?: { uri: string };
+  photo?: Photo;
   onDone: () => void;
 }) {
-  const { source } = useWidgetPicture(bodyType, content.low, photo);
+  const source = photo ? { uri: photo.uri } : DRAWINGS[bodyType].source;
   const [flown] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const flight = Animated.timing(flown, {
@@ -208,22 +242,16 @@ export function TutorialFlight({
       ],
     };
   };
+  const unit = car.to.width / carUnits(photo);
   const size = { width: car.to.width, height: car.to.height };
 
   return (
     <View pointerEvents="none" accessibilityElementsHidden style={StyleSheet.absoluteFill}>
       <Animated.View style={moving(car)}>
         <Image source={source} style={size} />
-        {/* The drawing takes on the widget's colours on the way. */}
-        {!photo && (
-          <Animated.Image
-            source={DRAWINGS[bodyType].source}
-            style={[s.over, size, { opacity: between(1, 0) }]}
-          />
-        )}
       </Animated.View>
       <Animated.View style={moving(range)}>
-        <WidgetRange content={content} />
+        <WidgetRange content={content} unit={unit} />
       </Animated.View>
     </View>
   );
@@ -232,26 +260,20 @@ export function TutorialFlight({
 const s = StyleSheet.create({
   play: { flexGrow: 1, justifyContent: 'center', gap: 12, paddingVertical: 12 },
   stage: { paddingVertical: 8 },
-  widget: {
-    minHeight: 158,
-    borderRadius: 26,
-    padding: 16,
-    justifyContent: 'space-between',
-  },
-  gauge: { position: 'absolute', top: 40, right: 14 },
-  over: { position: 'absolute', left: 0, top: 0 },
-  name: { fontSize: 15, fontWeight: '600' },
-  numbers: { alignItems: 'flex-start', marginTop: 8 },
-  baseline: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  range: {
-    fontSize: 38,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    transform: [{ scaleX: 1.2 }],
-  },
-  km: { fontSize: 15, fontWeight: '500' },
-  percent: { fontSize: 15, fontWeight: '700' },
-  updated: { fontSize: 12 },
+  widget: { aspectRatio: WIDTH / HEIGHT, borderRadius: 26, overflow: 'hidden' },
+  road: { position: 'absolute', width: '100%', height: '100%' },
+  car: { position: 'absolute' },
+  texts: { flex: 1, alignItems: 'flex-start' },
+  space: { flex: 1 },
+  fitted: { alignSelf: 'flex-start' },
+  name: { fontWeight: '600' },
+  baseline: { flexDirection: 'row', alignItems: 'baseline' },
+  range: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  km: { fontWeight: '500' },
+  tank: { flexDirection: 'row', alignItems: 'center' },
+  track: { borderRadius: 4, overflow: 'hidden', backgroundColor: '#ffffff47' },
+  fuel: { height: '100%', borderRadius: 4, backgroundColor: '#5cb8fa' },
+  percent: { fontWeight: '700' },
   apps: { gap: 16, marginTop: 18 },
   row: { flexDirection: 'row', justifyContent: 'space-around' },
   app: {

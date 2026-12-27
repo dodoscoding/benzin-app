@@ -11,14 +11,14 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { useColors } from './colors';
 import { SceneBackground, SceneWeather } from './SceneBackground';
 import { ScenePicker } from './ScenePicker';
 import { StandingCar, STANDING_HEIGHT } from './StandingCar';
 import { sideStance } from './stance';
-import { SCENE_NAMES, sceneFrom, type Road, type Scene } from './scenes';
+import { savedScene, saveScene } from './savedScene';
+import { SCENE_NAMES, type Road, type Scene } from './scenes';
 import type { Fuel } from 'fuel-engine';
 import { selected } from '../haptics';
 import { TankBar } from './TankBar';
@@ -65,15 +65,6 @@ export function Icon({
       />
     </Svg>
   );
-}
-
-const SCENE_KEY = 'scene';
-function savedScene(): Scene {
-  try {
-    return sceneFrom(storage.getItemSync(SCENE_KEY));
-  } catch {
-    return sceneFrom(null);
-  }
 }
 
 /** On a road the texts are white in both themes, as every sky is dark at the top. */
@@ -329,11 +320,7 @@ export function MainScreen({
   const chooseScene = (next: Scene) => {
     if (next !== scene) selected();
     setScene(next);
-    try {
-      storage.setItemSync(SCENE_KEY, next);
-    } catch {
-      console.warn('Scene not saved');
-    }
+    saveScene(next);
   };
   const reduced = useReducedMotion();
   const [expanded, expand] = useState(false);
@@ -471,9 +458,7 @@ export function MainScreen({
           </Pressable>
         )}
         <View style={{ marginTop: air }}>
-          <Animated.View
-            style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}
-          >
+          <Animated.View style={[{ marginHorizontal: road && photo ? -22 : 0 }, carSwipe.style]}>
             {photo ? (
               <Animated.View {...carSwipe.panHandlers} style={carSwipe.swipeStyle}>
                 {photo(road, setMirrored, () => setNoPhoto(true))}
