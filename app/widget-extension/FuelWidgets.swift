@@ -278,9 +278,9 @@ struct FuelView: View {
         if onRoad {
           // Dark right under the wheels, or the car seems to float.
           EllipticalGradient(stops:[.init(color:.black.opacity(0.85),location:0),
-                                    .init(color:.black.opacity(0.7),location:0.6),
+                                    .init(color:.black.opacity(0.8),location:0.7),
                                     .init(color:.black.opacity(0),location:1)])
-            .frame(width:width,height:14 * unit).offset(y:5 * unit)
+            .frame(width:width,height:18 * unit).offset(y:3 * unit)
         }
       }
       // The wheels stand on the road of the pictures.
