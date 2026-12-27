@@ -154,11 +154,16 @@ A change in what the app sends must change both pages, the privacy manifest in [
 
 ### Run the checks
 
-From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml).
+From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml). They run together and report every failure.
 
 ```sh
-npm run typecheck
-npm run lint
-npm test
-(cd app && npx expo export --platform ios)
+npm run check
+```
+
+Name checks to run only those, such as `npm run check -- typecheck test`.
+
+A change to Swift, a plugin or a native dependency also has to compile. This needs a Mac with Xcode and CocoaPods, takes several minutes and runs on GitHub [for such changes only](.github/workflows/ios.yml).
+
+```sh
+npm run check:ios
 ```
