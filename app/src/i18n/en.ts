@@ -36,6 +36,7 @@ export const en = {
   Araçlarım: 'My cars',
   Ayarlar: 'Settings',
   Araç: 'Car',
+  Yaklaşık: 'About',
   Yakıt: 'Fuel',
   Kilometre: 'Odometer',
   'Yakıt ekle': 'Add fuel',

@@ -336,14 +336,25 @@ struct FuelView: View {
       .padding(.bottom,(small ? 33 : 18) * unit).padding(.trailing,(small ? 12 : 10) * unit)
     }
   }
+  /// The app's "~" reads like a minus sign on the road, so a word above the number says it instead.
   private func range(_ unit: CGFloat) -> some View {
-    let digits = entry.range.replacingOccurrences(of:" km",with:"")
-    // From 1.000 km the range has a dot and six characters.
-    let size: CGFloat = small ? (digits.count > 5 ? 28 : 33) : digits.count > 5 ? 30 : 40
-    return HStack(alignment:.lastTextBaseline,spacing:3 * unit) {
-      Text(digits).font(.system(size:size * unit,weight:.semibold)).monospacedDigit()
-      Text("km").font(.system(size:(small ? 14 : 16) * unit,weight:.medium))
-    }.fixedSize().foregroundStyle(entry.low ? amber : ink)
+    let digits = entry.range.replacingOccurrences(of:" km",with:"").replacingOccurrences(of:"~",with:"")
+    // From 1.000 km the range has a dot and five characters.
+    let size: CGFloat = digits.count > 4 ? (small ? 27 : 28) : small ? 32 : 36
+    return HStack(spacing:6 * unit) {
+      Text(digits).monospacedDigit()
+      Text("km")
+    }.font(.system(size:size * unit,weight:.semibold)).fixedSize().foregroundStyle(entry.low ? amber : ink)
+  }
+  private func note(_ text: String, _ unit: CGFloat) -> some View {
+    Text(text).font(.system(size:13 * unit)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.7)
+  }
+  private var about: String { Words.pick("Yaklaşık","About") }
+  /// The small widget has one line above the range: low fuel, a location problem or a time that isn't
+  /// today's come before "about".
+  private var smallNote: String {
+    if entry.low && !entry.line.isEmpty { return entry.line }
+    return entry.stamp.contains(where:\.isLetter) ? entry.stamp : about
   }
   private func message(_ unit: CGFloat) -> some View {
     Text(entry.levelUnknown ? Words.pick("Yakıt seviyesi bilinmiyor","Fuel level unknown") : entry.range)
@@ -352,7 +363,7 @@ struct FuelView: View {
   }
   /// Low fuel is named beside the time, as on the lock screen.
   private func updated(_ unit: CGFloat) -> some View {
-    Text(entry.low && !entry.line.isEmpty ? entry.line : small ? entry.stamp : entry.updated)
+    Text(entry.low && !entry.line.isEmpty ? entry.line : entry.updated)
       .font(.system(size:12 * unit)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.7)
   }
   private func tank(_ level: Double, _ unit: CGFloat) -> some View {
@@ -368,8 +379,8 @@ struct FuelView: View {
     VStack(alignment:.leading,spacing:0) {
       if small {
         if let level = entry.fraction {
+          note(smallNote,unit)
           range(unit)
-          updated(unit)
           Spacer(minLength:0)
           tank(level,unit)
         } else {
@@ -381,6 +392,7 @@ struct FuelView: View {
         if let level = entry.fraction {
           updated(unit).padding(.top,1 * unit)
           Spacer(minLength:0)
+          note(about,unit)
           range(unit)
           tank(level,unit).padding(.top,3 * unit)
         } else {

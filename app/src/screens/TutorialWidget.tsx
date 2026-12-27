@@ -46,15 +46,17 @@ const carUnits = (photo?: Photo) => (photo ? 214 : 196);
 function WidgetRange({ content, unit }: { content: WidgetContent; unit: number }) {
   const c = useColors();
   const onRoad = savedScene() !== 'plain';
-  // As in the widget: from 1.000 km the range has a dot and six characters.
-  const size = content.range.length > 5 ? 30 : 40;
+  // As in the widget: a word above the number says that it is an estimate.
+  const digits = content.range.replace('~', '');
+  // From 1.000 km the range has a dot and five characters.
+  const size = { fontSize: (digits.length > 4 ? 28 : 36) * unit };
   const color = content.low ? c.amber : onRoad ? '#fff' : c.text;
   return (
-    <View style={[s.baseline, { gap: 3 * unit }]}>
-      <Text allowFontScaling={false} style={[s.range, { color, fontSize: size * unit }]}>
-        {content.range}
+    <View style={[s.baseline, { gap: 6 * unit }]}>
+      <Text allowFontScaling={false} style={[s.range, size, { color }]}>
+        {digits}
       </Text>
-      <Text allowFontScaling={false} style={[s.km, { color, fontSize: 16 * unit }]}>
+      <Text allowFontScaling={false} style={[s.range, size, { color }]}>
         km
       </Text>
     </View>
@@ -158,6 +160,9 @@ export function TutorialWidget({
               {content.updated}
             </Text>
             <View style={s.space} />
+            <Text allowFontScaling={false} style={[small, { fontSize: 13 * unit }]}>
+              {t('Yaklaşık')}
+            </Text>
             <View
               ref={rangeRef}
               collapsable={false}
@@ -284,7 +289,6 @@ const s = StyleSheet.create({
   name: { fontWeight: '600' },
   baseline: { flexDirection: 'row', alignItems: 'baseline' },
   range: { fontWeight: '600', fontVariant: ['tabular-nums'] },
-  km: { fontWeight: '500' },
   tank: { flexDirection: 'row', alignItems: 'center' },
   track: { borderRadius: 4, overflow: 'hidden', backgroundColor: '#ffffff47' },
   fuel: { height: '100%', borderRadius: 4, backgroundColor: '#5cb8fa' },
