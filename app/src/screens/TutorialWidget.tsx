@@ -43,11 +43,7 @@ function WidgetRange({ content }: { content: WidgetContent }) {
   const color = content.low ? c.amber : c.text;
   return (
     <View style={s.baseline}>
-      <Text
-        allowFontScaling={false}
-        // Stretched like the main screen's digits, which takes no room by itself.
-        style={[s.range, { color, marginHorizontal: content.range.length * 38 * 0.06 }]}
-      >
+      <Text allowFontScaling={false} style={[s.range, { color }]}>
         {content.range}
       </Text>
       <Text allowFontScaling={false} style={[s.km, { color }]}>
@@ -247,7 +243,6 @@ const s = StyleSheet.create({
     fontSize: 38,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-    transform: [{ scaleX: 1.2 }],
   },
   km: { fontSize: 15, fontWeight: '500' },
   percent: { fontSize: 15, fontWeight: '700' },

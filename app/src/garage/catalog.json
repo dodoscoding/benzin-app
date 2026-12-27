@@ -4,14 +4,18 @@
     "name": "Volkswagen Golf",
     "year": 2017,
     "png": "https://api.carimageryapi.com/img/a0/a06709d7477afb37f2a533cca1c5107dfef4f8fb.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2013,
+    "to": 2019
   },
   {
     "id": "toyota-corolla-2025",
     "name": "Toyota Corolla",
     "year": 2025,
     "png": "https://api.carimageryapi.com/img/ea/eaa62b847bc09acd057b10a4611d22aa3dcc9d89.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2019,
+    "to": 2026
   },
   {
     "id": "honda-civic-si-2025",
@@ -134,7 +138,9 @@
     "name": "Toyota Yaris",
     "year": 2014,
     "png": "https://api.carimageryapi.com/img/79/795e94d973549d8dfc74790d4358ca260d413b80.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2019
   },
   {
     "id": "renault-clio-rs-2013",
@@ -153,13 +159,15 @@
     "name": "Honda Jazz / Fit",
     "year": 2013,
     "png": "https://api.carimageryapi.com/img/57/5714f2da309e8e3763905293079167ee841c007f.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2008,
+    "to": 2013
   },
   {
-    "id": "ford-transit-2018",
+    "id": "ford-transit-2023",
     "name": "Ford Transit",
-    "year": 2018,
-    "png": "https://api.carimageryapi.com/img/64/64529df0daaba3350e898080e17b3f2fb6fe6d1b.png"
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/91/91aa01c8eb9c59674d3ebdfdd633be8facbf85f8.png"
   },
   {
     "id": "mercedes-benz-c-180-coup-2012",
@@ -172,7 +180,9 @@
     "name": "Toyota Prius",
     "year": 2020,
     "png": "https://api.carimageryapi.com/img/2f/2fdbdfb54c0de0578ceac03cd2c9833ae6e0ca67.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2016,
+    "to": 2022
   },
   {
     "id": "toyota-land-cruiser-2026",
@@ -193,7 +203,9 @@
     "name": "Nissan Note",
     "year": 2013,
     "png": "https://api.carimageryapi.com/img/b8/b87d76ff5f161fa42b597b1dd3e6b793588e6ef4.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2013,
+    "to": 2020
   },
   {
     "id": "nissan-micra-2021",
@@ -228,7 +240,9 @@
     "name": "Mazda 2",
     "year": 2025,
     "png": "https://api.carimageryapi.com/img/bd/bd5ce2c735b89abd8b306e697eb5c9f82a982301.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2015,
+    "to": 2026
   },
   {
     "id": "mazda-cx-3-2020",
@@ -249,7 +263,9 @@
     "name": "Suzuki Swift",
     "year": 2023,
     "png": "https://api.carimageryapi.com/img/18/1873117cad0f267b3faa4b386fff96b0c4a0a108.png",
-    "kktc": true
+    "kktc": true,
+    "from": 2017,
+    "to": 2023
   },
   {
     "id": "suzuki-alto-2012",
@@ -292,10 +308,10 @@
     "kktc": true
   },
   {
-    "id": "ford-mustang-2024",
+    "id": "ford-mustang-2022",
     "name": "Ford Mustang",
-    "year": 2024,
-    "png": "https://api.carimageryapi.com/img/51/51cbd15391634dbd26cf03169dfe2a104ad39ac7.png"
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/17/1711274300dca0e0c2dcd43371462354283b080c.png"
   },
   {
     "id": "jeep-wrangler-2009",
@@ -823,7 +839,9 @@
     "year": 2018,
     "png": "bundle:toyota-vitz-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2019
   },
   {
     "id": "honda-fit-2019",
@@ -831,7 +849,9 @@
     "year": 2019,
     "png": "bundle:honda-fit-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2014,
+    "to": 2019
   },
   {
     "id": "mazda-demio-2017",
@@ -839,7 +859,9 @@
     "year": 2017,
     "png": "bundle:mazda-demio-2017",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2015,
+    "to": 2019
   },
   {
     "id": "toyota-aqua-2018",
@@ -847,7 +869,9 @@
     "year": 2018,
     "png": "bundle:toyota-aqua-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2020
   },
   {
     "id": "honda-vezel-2019",
@@ -855,7 +879,9 @@
     "year": 2019,
     "png": "bundle:honda-vezel-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2014,
+    "to": 2020
   },
   {
     "id": "nissan-march-2019",
@@ -863,7 +889,9 @@
     "year": 2019,
     "png": "bundle:nissan-march-2019",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2011,
+    "to": 2022
   },
   {
     "id": "toyota-corolla-axio-2018",
@@ -871,7 +899,9 @@
     "year": 2018,
     "png": "bundle:toyota-corolla-axio-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2025
   },
   {
     "id": "toyota-corolla-fielder-2018",
@@ -879,7 +909,9 @@
     "year": 2018,
     "png": "bundle:toyota-corolla-fielder-2018",
     "provider": "CarImagery",
-    "kktc": true
+    "kktc": true,
+    "from": 2012,
+    "to": 2025
   },
   {
     "id": "toyota-raize-2022",
@@ -887,7 +919,9 @@
     "year": 2022,
     "png": "bundle:toyota-raize-2022",
     "provider": "Meter",
-    "kktc": true
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
   },
   {
     "id": "toyota-yaris-cross-2022",
@@ -895,7 +929,9 @@
     "year": 2022,
     "png": "bundle:toyota-yaris-cross-2022",
     "provider": "Meter",
-    "kktc": true
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
   },
   {
     "id": "toyota-passo-2018",
@@ -1266,5 +1302,104 @@
     "year": 2024,
     "png": "bundle:jeep-grand-cherokee-2024",
     "provider": "Meter"
+  },
+  {
+    "id": "mazda-demio-2013",
+    "name": "Mazda Demio",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/b1/b11a02419fa75a7ae9298988d9b18c3612eabc16.png",
+    "from": 2011,
+    "to": 2014,
+    "kktc": true
+  },
+  {
+    "id": "toyota-vitz-2008",
+    "name": "Toyota Vitz",
+    "year": 2008,
+    "png": "https://api.carimageryapi.com/img/2a/2a368dd3985f2a7232e98647a6d02a55c11f45f5.png",
+    "from": 2005,
+    "to": 2010,
+    "kktc": true
+  },
+  {
+    "id": "mazda-demio-2010",
+    "name": "Mazda Demio",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/71/71814aac120c3b02d0e49439289a64a6601de28b.png",
+    "from": 2007,
+    "to": 2010,
+    "kktc": true
+  },
+  {
+    "id": "nissan-march-2013",
+    "name": "Nissan March",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/34/34a1358f32f7c5ebaefc350ef9dc47b6aad75cad.png",
+    "from": 2011,
+    "to": 2013,
+    "kktc": true
+  },
+  {
+    "id": "honda-fit-2010",
+    "name": "Honda Fit",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/dc/dc19eebb0406b237e33796cf6b61eda9f4f687c2.png",
+    "from": 2008,
+    "to": 2010,
+    "kktc": true
+  },
+  {
+    "id": "toyota-aqua-2025",
+    "name": "Toyota Aqua",
+    "year": 2025,
+    "png": "https://api.carimageryapi.com/img/65/65e6c2ce9156466d13de5e66e0c818f473fcf3c4.png",
+    "from": 2022,
+    "to": 2026,
+    "kktc": true
+  },
+  {
+    "id": "honda-fit-2026",
+    "name": "Honda Fit",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/9d/9d53613d25121d55e932d86111c97ac824fff28f.png",
+    "from": 2020,
+    "to": 2026,
+    "kktc": true
+  },
+  {
+    "id": "honda-vezel-2026",
+    "name": "Honda Vezel",
+    "year": 2026,
+    "png": "https://api.carimageryapi.com/img/46/468925cce2bd2082a4cd8ded4630724170cd0136.png",
+    "from": 2021,
+    "to": 2026,
+    "kktc": true
+  },
+  {
+    "id": "mazda-2-2014",
+    "name": "Mazda 2",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/90/9011b1d9d300ceb17cf286ff7e86d33627c97b47.png",
+    "from": 2011,
+    "to": 2014,
+    "kktc": true
+  },
+  {
+    "id": "toyota-corolla-2015",
+    "name": "Toyota Corolla",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/38/3850129041a8b70169217ffd36a142e32b915dab.png",
+    "from": 2014,
+    "to": 2018,
+    "kktc": true
+  },
+  {
+    "id": "suzuki-swift-2015",
+    "name": "Suzuki Swift",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/2b/2b092cf32acbca74c8267e5f7897ea7b7823be4f.png",
+    "from": 2011,
+    "to": 2016,
+    "kktc": true
   }
 ]

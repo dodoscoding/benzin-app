@@ -7,12 +7,13 @@
     "start": "expo start",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "stations": "node scripts/stations.mjs",
     "widget-cars": "node scripts/widget-cars.mjs",
     "scenes": "node scripts/scenes/draw.mjs",
     "listed-models": "node scripts/listed-models.mjs",
+    "car-photos": "node scripts/car-photos.mjs",
     "prototype": "python3 -m http.server 4187 --bind 127.0.0.1 --directory prototype"
   },
   "dependencies": {

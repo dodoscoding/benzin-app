@@ -1,7 +1,14 @@
 name: App
-on: [push, pull_request]
+on:
+  # Branches are checked through their pull request, so that each commit runs once.
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -13,8 +20,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npx expo export --platform ios
-        working-directory: app
+      - run: npm run check

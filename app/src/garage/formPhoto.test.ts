@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { red, type Finish } from './garage';
 import { photoFor, photoWhileTyping } from './formPhoto';
 
-const BLUE_VITZ = { id: 'toyota-vitz-2018', color: '#225297' };
+// The newest one, which a name without a year brings.
+const BLUE_VITZ = { id: photoFor('Toyota Vitz')!.id, color: '#225297' };
 
 /** What is shown after each letter of the name, as the form does it. */
 function type(name: string, chosen?: Finish) {
@@ -27,5 +28,5 @@ it('follows a typed model, and drops its picture when the name no longer says it
 
 it('finds no picture for an engine of an unknown model', () => {
   expect(photoFor('Kara Şimşek', 2018, [BLUE_VITZ])).toBeUndefined();
-  expect(photoFor('Toyota Vitz', 2018, [BLUE_VITZ])).toBe(BLUE_VITZ);
+  expect(photoFor('Toyota Vitz', undefined, [BLUE_VITZ])).toBe(BLUE_VITZ);
 });

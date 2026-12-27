@@ -1,5 +1,6 @@
 import { readHistory, subscribe } from '../db/history';
 import type { BodyType } from '../db/rules';
+import { onPausedChanged } from '../tracking/pause';
 import { markWidgetSent } from '../tracking/store';
 import { onLocationProblemChanged } from '../tracking/tracker';
 import { bridge } from '../tracking/routeSource';
@@ -38,7 +39,7 @@ function askForCar(): void {
  * only logged, because nothing here may stop a trip from being saved.
  *
  * New points of a trip in progress are held back for a while. They need no timer to get out later:
- * the end of the trip is a change too. A change of the location warning is not held back.
+ * the end of the trip is a change too. A change of the warning is not held back.
  */
 function update(): void | Promise<void> {
   try {
@@ -99,13 +100,14 @@ export function clearWidget(): void {
 }
 
 /**
- * Keeps the widget up to date from now on, also with the location warning, and sends it the
+ * Keeps the widget up to date from now on, also with its warning, and sends it the
  * current content. Not tied to React, so it also works when iOS launches the app in the background.
  */
 export function startWidgetUpdates() {
   if (bridge) return; // widget-extension has the widgets, see driveTest.ts
   subscribe(update);
   onLocationProblemChanged(update);
+  onPausedChanged(() => void update());
   onLanguageChanged(() => {
     askedForCar = false; // asks again, in the new language
     void update();

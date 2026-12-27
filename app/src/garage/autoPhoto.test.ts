@@ -4,7 +4,8 @@ import { autoPhoto } from './autoPhoto';
 
 it('matches catalog names even with a different year', () => {
   for (const car of catalog) {
-    expect(autoPhoto(car.name + ' 2021')?.id, car.name).toBe(car.id);
+    expect(autoPhoto(car.name + ' ' + car.year)?.id, car.name).toBe(car.id);
+    expect(autoPhoto(car.name + ' 1990')?.name, car.name).toBe(car.name);
   }
 });
 it('matches engine labels and model-only names', () => {

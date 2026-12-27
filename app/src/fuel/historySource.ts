@@ -1,14 +1,22 @@
 import type { FillUp, FuelHistory, LevelReading, OdometerReading, Trip } from 'fuel-engine';
 import type { Position } from '../tracking/trip';
-import type { FillUpProblem, LevelProblem, OdometerProblem, SavedCar } from '../db/rules';
+import {
+  readingBefore,
+  type FillUpProblem,
+  type LevelProblem,
+  type OdometerProblem,
+  type SavedCar,
+} from '../db/rules';
 
 /** The trip in progress has no id until it finishes. */
 export type RecordedTrip = Trip & { id: number | null };
 
 /** Everything entered or recorded for the car, with trips that can be told apart. */
-export type CarHistory = Omit<FuelHistory, 'car' | 'trips'> & {
+export type CarHistory = Omit<FuelHistory, 'car' | 'trips' | 'fillUps'> & {
   car: SavedCar;
   trips: readonly RecordedTrip[];
+  /** The previews' fill-ups have no id, so they can't be changed. */
+  fillUps: readonly (FillUp & { id?: number })[];
 };
 
 /** Why an entry was refused. */
@@ -24,10 +32,14 @@ export interface HistorySource {
   read: () => CarHistory;
   /** Calls the listener after every change, also when the tracker saves a trip. Returns a function that stops this. */
   subscribe: (listener: () => void) => () => void;
-  addFillUp: (fillUp: FillUp) => EntryProblem | null;
+  /** `levelBefore` is a level the driver read off the gauge just before it, saved with it. */
+  addFillUp: (fillUp: FillUp, levelBefore?: number) => EntryProblem | LevelProblem | null;
   addOdometerReading: (reading: OdometerReading) => EntryProblem | null;
   addLevelReading: (reading: LevelReading) => LevelProblem | 'noCar' | null;
   setNotMyCar: (tripId: number, notMyCar: boolean) => void;
+  /** Without these two, fill-ups can't be edited. */
+  changeFillUp?: (id: number, fillUp: FillUp) => EntryProblem | 'notFound' | null;
+  removeFillUp?: (id: number) => void;
   /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
   readRoute?: ReadRoute;
 }
@@ -53,8 +65,13 @@ export function memorySource(initial: CarHistory, readRoute?: ReadRoute): Histor
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    addFillUp(fillUp) {
-      change({ fillUps: [...history.fillUps, fillUp] });
+    addFillUp(fillUp, levelBefore) {
+      change({
+        fillUps: [...history.fillUps, fillUp],
+        ...(levelBefore !== undefined && {
+          levelReadings: [...history.levelReadings, readingBefore(fillUp, levelBefore)],
+        }),
+      });
       return null;
     },
     addOdometerReading(reading) {

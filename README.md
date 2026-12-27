@@ -20,7 +20,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | --- | --- |
 | Automatic trip recording | After the driver allows location access, the app records distance, start and end times, and average moving speed in the background. |
 | When tracking can't work | A card on the main screen names the problem (location not allowed, location services off, not "Always", Precise Location off, or motion access off) and leads to where it can be fixed. |
-| Widgets | On the Home Screen (small and medium) and the lock screen (round, rectangular and the line above the clock), for iOS 17 and later. **Aracım** and **İkinci aracım** show a car you choose, **Aktif araç** the one open in the app. Until you choose, **Aracım** also follows the open car and **İkinci aracım** shows the second one. On the Home Screen they show the car, with its garage photo if it has one, filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The rectangular lock screen widget shows the percentage large, the range beside it and the time of the last update below, with a warning symbol and “Az yakıt” when fuel is low. With one car in the garage it also has a bar that shows how full the tank is, with more than one the car's name. The round one has a ring, open at the bottom, that fills up to the fuel level, with the percentage in the middle and a pump symbol, or the warning symbol when fuel is low. The line above the clock has the percentage and the range, after the same symbol. Neither has room for the time or the location warning. The numbers and the time need a known fuel level. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the time on the Home Screen and in the rectangular widget. |
+| Widgets | On the Home Screen (small and medium) and the lock screen (round, rectangular and the line above the clock), for iOS 17 and later. **Aracım** and **İkinci aracım** show a car you choose, **Aktif araç** the one open in the app. Until you choose, **Aracım** also follows the open car and **İkinci aracım** shows the second one. On the Home Screen they show the car, with its garage photo if it has one, filled with colour up to the fuel level, the range, the percentage and the time of the last update, in amber when fuel is low. The rectangular lock screen widget shows the percentage large, the range beside it and the time of the last update below, with a warning symbol and “Az yakıt” when fuel is low. With one car in the garage it also has a bar that shows how full the tank is, with more than one the car's name. The round one has a ring, open at the bottom, that fills up to the fuel level, with the percentage in the middle and a pump symbol, or the warning symbol when fuel is low. The line above the clock has the percentage and the range, after the same symbol. Neither has room for the time or the location warning. The numbers and the time need a known fuel level. When trips can't be recorded properly, “Konum kapalı” or “Konum sınırlı” replaces the time on the Home Screen and in the rectangular widget, and “Takip kapalı” does while the driver keeps tracking switched off. |
 | Drive card | While the phone is connected to a paired car's sound system, a Live Activity on the lock screen shows that car's fuel and range. |
 | Your car | Drivers can save their car, log fill-ups, enter odometer readings and exclude trips taken in another car. Everything stays on the phone. Setup asks one question at a time and fills in the tank size and consumption from the model. |
 | Station questions | After a stop of at least 3 minutes at a petrol station in Cyprus, the app asks whether the driver bought fuel: in a notification for drivers who allow it, and always on a card in the app. The station is recognised on the phone, without a connection. |
@@ -84,11 +84,11 @@ The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım**
 
 With more than one car, swipe the car image to open the next or previous one, or tap the car's name for the list. Each change you make is felt as a tick, and a drawn car's views then change with the dots only.
 
-Tapping the widget opens the main screen with the car that widget shows, also when the app was left on another page. An open entry form stays, and keeps its car until you close it. Setup or a car form with typed or chosen values, and the tutorial, ignore the tap. Without a car the widget asks you to add one and a tap on it opens the welcome screen, and while the fuel level is unknown it says so instead of showing numbers. “Konum kapalı” (never asked, location services off, or access refused) or “Konum sınırlı” (only “While Using”, or Precise Location off) stands in place of the update time; motion access off doesn't change it. iOS doesn't start the app when a permission changes, so the widget can show the change only after the app runs again.
+Tapping the widget opens the main screen with the car that widget shows, also when the app was left on another page. An open entry form stays, and keeps its car until you close it. Setup or a car form with typed or chosen values, and the tutorial, ignore the tap. Without a car the widget asks you to add one and a tap on it opens the welcome screen, and while the fuel level is unknown it says so instead of showing numbers. “Konum kapalı” (never asked, location services off, or access refused) or “Konum sınırlı” (only “While Using”, or Precise Location off) stands in place of the update time; motion access off doesn't change it. While you keep tracking switched off, “Takip kapalı” stands there instead. iOS doesn't start the app when a permission changes, so the widget can show the change only after the app runs again.
 
 After the first fill-up you type yourself, the app asks whether it may send station questions as notifications. **Evet** opens the iOS permission window. After **Hayır**, or a refusal in iOS, questions appear only as cards and the app doesn't ask again. Tapping a notification opens the fill-up form with the time of the stop.
 
-Entries are saved on the phone. They can't be changed or deleted one by one in the app yet, so check them before you save.
+Entries are saved on the phone. Fill-ups, odometer readings and level readings can be changed or deleted in **Kayıt geçmişi**, and fill-ups also on the fuel page.
 
 ### Share the history
 
@@ -154,11 +154,16 @@ A change in what the app sends must change both pages, the privacy manifest in [
 
 ### Run the checks
 
-From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml).
+From the repository root, after `npm ci`, run the same checks as [GitHub Actions](.github/workflows/ci.yml). They run together and report every failure.
 
 ```sh
-npm run typecheck
-npm run lint
-npm test
-(cd app && npx expo export --platform ios)
+npm run check
+```
+
+Name checks to run only those, such as `npm run check -- typecheck test`.
+
+A change to Swift, a plugin or a native dependency also has to compile. This needs a Mac with Xcode and CocoaPods, takes several minutes and runs on GitHub [for such changes only](.github/workflows/ios.yml).
+
+```sh
+npm run check:ios
 ```

@@ -16,6 +16,7 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -24,9 +25,9 @@ import { fleet, removedCars, restoreCar } from '../db/fleet';
 import { saveFinish, storePhoto } from '../garage/GarageScreen';
 import { refused, saved, selected } from '../haptics';
 import { CAR_MESSAGES, typedCar } from '../screens/carFields';
-import { useColors } from '../screens/colors';
+import { useColors, useDark } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
-import { anyPicture, enginesOf, pictureFor, sameCar, type Engine } from './carFinder';
+import { anyPicture, enginesOf, pictureFor, sameCar, searchModels, type Engine } from './carFinder';
 import { EngineChoices, EngineRow, filtered, type Filters } from './EngineStep';
 import { LastStep } from './LastStep';
 import { LookStep } from './LookStep';
@@ -43,7 +44,9 @@ import {
 } from './setup';
 import { saveSetup, type SaveStorage } from './saveSetup';
 import { Stage } from './Stage';
+import { GLOW, NEUTRAL, toneOf } from './tone';
 import { Link } from './ui';
+import { Wash } from './Wash';
 import { YearStep } from './YearStep';
 import { t } from '../i18n';
 
@@ -88,6 +91,8 @@ export function SetupScreen({
   onTyped?: (typed: boolean) => void;
 }) {
   const c = useColors();
+  const dark = useDark();
+  const window = useWindowDimensions();
   const reduced = useReducedMotion();
   const [state, dispatch] = useReducer(setupReducer, emptySetup);
   const [query, setQuery] = useState('');
@@ -108,6 +113,13 @@ export function SetupScreen({
   const finish = photo ? { id: photo, color } : undefined;
   const [failedPhoto, setFailedPhoto] = useState<string>();
   const drawn = !photo || failedPhoto === photo;
+  /** A photo has been shown. Before that its paint would flash by when it can't be loaded. */
+  const [painted, setPainted] = useState(false);
+  const found = useMemo(() => searchModels(query), [query]);
+  const tone = toneOf(
+    { step, found: found.models.map((m) => m.name), model: manual ? undefined : model, colour: painted && !drawn ? color : undefined },
+    step === 1 ? c.accent : NEUTRAL,
+  );
 
   const engines = useMemo(
     () => (step === 3 && model && year ? enginesOf(model, year) : []),
@@ -242,11 +254,17 @@ export function SetupScreen({
         <Stage
           size={step === 4 ? 'large' : step === 5 ? 'low' : 'small'}
           finish={finish}
-          drawn={drawn}
+          tone={tone}
           bodyType={fields.bodyType}
           name={model ?? t('Araç')}
-          onFailed={() => setFailedPhoto(photo)}
-          onShown={() => setFailedPhoto(undefined)}
+          onFailed={() => {
+            setFailedPhoto(photo);
+            setPainted(false);
+          }}
+          onShown={() => {
+            setFailedPhoto(undefined);
+            setPainted(true);
+          }}
         />
       )}
       <Animated.View style={[{ gap: 14 }, entering]}>
@@ -265,6 +283,7 @@ export function SetupScreen({
               ))}
             <ModelStep
               query={query}
+              search={found}
               onQuery={search}
               onMake={searchByTap}
               onModel={(chosen) => act({ type: 'model', model: chosen })}
@@ -273,7 +292,12 @@ export function SetupScreen({
           </>
         )}
         {step === 2 && model && (
-          <YearStep model={model} year={year} onYear={(y) => act({ type: 'year', year: y })} />
+          <YearStep
+            model={model}
+            year={year}
+            tone={tone}
+            onYear={(y) => act({ type: 'year', year: y })}
+          />
         )}
         {step === 3 && (
           <EngineChoices
@@ -335,77 +359,89 @@ export function SetupScreen({
     </Pressable>
   );
 
+  // The background is outside the safe area, so that the glow reaches the top edge.
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} onAccessibilityEscape={back}>
-      <StatusBar style="auto" />
-      <View style={s.top}>
-        <View style={s.side}>
-          {back && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={step > 1 || searching ? t('Geri') : t('Vazgeç')}
-              onPress={back}
-              style={s.back}
-            >
-              <Text maxFontSizeMultiplier={1.4} style={[s.arrow, { color: c.text }]}>
-                ‹
-              </Text>
-            </Pressable>
-          )}
-        </View>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel={t('Adım {step} / {total}', { step, total: STEPS.length })}
-          style={s.bar}
-        >
-          {STEPS.map((n) => (
-            <View key={n} style={[s.part, { backgroundColor: n <= step ? c.text : c.line }]} />
-          ))}
-        </View>
-        <View style={s.side} />
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={[s.glow, { height: window.height * 0.45 }]}
+      >
+        <Wash colour={tone} from={dark ? GLOW.dark : GLOW.light} till={0} />
       </View>
-      <FlatList
-        ref={page}
-        scrollEnabled={!dragging}
-        data={shown}
-        keyExtractor={(item) => JSON.stringify(item)}
-        ListHeaderComponent={header}
-        ListFooterComponent={
-          step === 3 && !shown.length ? (
-            <Text style={{ color: c.muted }}>{t('Bu seçimle motor kalmadı.')}</Text>
-          ) : undefined
-        }
-        renderItem={({ item, index }) => (
-          <EngineRow
-            engine={item}
-            first={index === 0}
-            last={index === shown.length - 1}
-            onPress={() => act({ type: 'engine', engine: item })}
-          />
-        )}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={s.page}
-      />
-      {(step === 4 || step === 5) && (
-        <View style={s.foot}>
-          {!!error && (
-            <Text accessibilityRole="alert" style={{ color: c.amber }}>
-              {error}
-            </Text>
-          )}
-          {step === 4
-            ? button(t('Devam'), () => act({ type: 'next' }))
-            : button(t('Aracımı kaydet'), () => save(false), ready)}
+      <SafeAreaView style={{ flex: 1 }} onAccessibilityEscape={back}>
+        <StatusBar style="auto" />
+        <View style={s.top}>
+          <View style={s.side}>
+            {back && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={step > 1 || searching ? t('Geri') : t('Vazgeç')}
+                onPress={back}
+                style={s.back}
+              >
+                <Text maxFontSizeMultiplier={1.4} style={[s.arrow, { color: c.text }]}>
+                  ‹
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('Adım {step} / {total}', { step, total: STEPS.length })}
+            style={s.bar}
+          >
+            {STEPS.map((n) => (
+              <View key={n} style={[s.part, { backgroundColor: n <= step ? c.accent : c.line }]} />
+            ))}
+          </View>
+          <View style={s.side} />
         </View>
-      )}
-    </SafeAreaView>
+        <FlatList
+          ref={page}
+          scrollEnabled={!dragging}
+          data={shown}
+          keyExtractor={(item) => JSON.stringify(item)}
+          ListHeaderComponent={header}
+          ListFooterComponent={
+            step === 3 && !shown.length ? (
+              <Text style={{ color: c.muted }}>{t('Bu seçimle motor kalmadı.')}</Text>
+            ) : undefined
+          }
+          renderItem={({ item, index }) => (
+            <EngineRow
+              engine={item}
+              first={index === 0}
+              last={index === shown.length - 1}
+              onPress={() => act({ type: 'engine', engine: item })}
+            />
+          )}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={s.page}
+        />
+        {(step === 4 || step === 5) && (
+          <View style={s.foot}>
+            {!!error && (
+              <Text accessibilityRole="alert" style={{ color: c.amber }}>
+                {error}
+              </Text>
+            )}
+            {step === 4
+              ? button(t('Devam'), () => act({ type: 'next' }))
+              : button(t('Aracımı kaydet'), () => save(false), ready)}
+          </View>
+        )}
+      </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  glow: { position: 'absolute', top: 0, left: 0, right: 0 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, minHeight: 48 },
   side: { width: 44 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
