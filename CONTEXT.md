@@ -108,6 +108,10 @@ _Avoid_: Category, segment, class
 The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so. It is "paused" while the driver keeps it switched off: the main screen says so beside the range, and the widgets in place of the update time.
 _Avoid_: GPS, location service
 
+**Popup**:
+The short coloured card at the top of the screen that tells the driver how something they did ended: success, info, warning or error. It asks nothing and may offer one button. A mistyped value is told beside its field instead.
+_Avoid_: Notification (that comes from iOS, outside the app), alert, dialog (that is a question), toast
+
 **Due date** (Seyrüsefer / Sigorta):
 The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or insurance, as the driver entered it.
 _Avoid_: Expiry, renewal date, deadline
