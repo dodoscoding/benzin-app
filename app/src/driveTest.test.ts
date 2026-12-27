@@ -166,6 +166,11 @@ it('redraws the widgets at once when another road is chosen', async () => {
   expect(sent().redrawn.at(-1)).toMatchObject({ vehicle: '1', scene: 'snow' });
 });
 
+it('has the near drops and flakes for both sizes of the widget', () => {
+  for (const name of ['rain-near-small', 'rain-near-medium', 'snow-near-small', 'snow-near-medium'])
+    expect(existsSync(new URL(`./widget/scenes/widget-${name}.png`, import.meta.url))).toBe(true);
+});
+
 it('has a picture for the widgets of every road, seen from every side', () => {
   const swift = readFileSync(
     new URL('../widget-extension/FuelWidgets.swift', import.meta.url),

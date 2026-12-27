@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Jimp from 'jimp-compact';
+import { paintFar, paintNear, WEATHERS } from './widget-weather.mjs';
 
 /** The part of the scene, in its own pixels. In both, the wheels stand where the Swift puts them. */
 const SIZES = {
@@ -111,7 +112,23 @@ for (const [scene, shades] of Object.entries(SHADES)) {
           shadeAt(shades[size], at).forEach((v, c) => (data[i + c] = Math.round(data[i + c] * v)));
         }
       }
+      paintFar(picture, scene, size);
       await picture.quality(82).writeAsync(path(`widget/scenes/widget-${scene}-${view}-${size}`));
     }
+  }
+}
+
+// What falls in front of the car, on a clear ground.
+for (const weather of WEATHERS) {
+  for (const [size, { w, h, width }] of Object.entries(SIZES)) {
+    const picture = await new Promise((done, fail) => {
+      new Jimp(width, Math.round((width * h) / w), 0, (error, empty) =>
+        error ? fail(error) : done(empty),
+      );
+    });
+    paintNear(picture, weather, size);
+    await picture.writeAsync(
+      path(`widget/scenes/widget-${weather}-near-${size}`).replace(/jpg$/, 'png'),
+    );
   }
 }

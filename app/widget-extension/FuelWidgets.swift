@@ -104,6 +104,11 @@ struct Road {
   func picture(small: Bool) -> UIImage? {
     UIImage(named:"widget-"+scene+"-"+view+"-"+(small ? "small" : "medium")+".jpg")
   }
+  /// The near drops or flakes, for in front of the car. The far ones are in the road's own picture.
+  func falling(small: Bool) -> UIImage? {
+    guard scene == "rain" || scene == "snow" else { return nil }
+    return UIImage(named:"widget-"+scene+"-near-"+(small ? "small" : "medium"))
+  }
 }
 
 /// The texts of an entry from a later time on, such as "dün" from midnight.
@@ -245,61 +250,6 @@ struct Provider: AppIntentTimelineProvider {
   }
 }
 
-/// The rain and snow of the main screen, standing still: iOS doesn't let a widget move all the time.
-/// The same as src/widget/falling.ts, which the tutorial shows: change both.
-private struct FallingLayer: Shape, Identifiable {
-  var count: Int
-  var seed: Int
-  var opacity: Double
-  /// The length of a drop, or nothing for flakes, which have a smallest and a largest radius.
-  var drop: CGFloat = 0
-  var small: CGFloat = 0
-  var large: CGFloat = 0
-  var stroke: CGFloat = 0
-  var id: Int { seed }
-
-  static func of(_ scene: String) -> [FallingLayer] {
-    switch scene {
-    case "rain": return [FallingLayer(count:80,seed:11,opacity:0.4,drop:11,stroke:0.7),
-                         FallingLayer(count:26,seed:29,opacity:0.6,drop:20,stroke:1.1)]
-    case "snow": return [FallingLayer(count:90,seed:5,opacity:0.75,small:0.6,large:1.2),
-                         FallingLayer(count:34,seed:17,opacity:0.9,small:1,large:2.1),
-                         FallingLayer(count:7,seed:41,opacity:0.6,small:2.4,large:3.6)]
-    default: return []
-    }
-  }
-  /// Whether a flake would touch a text. Both are white, so it would look like a part of the letters.
-  /// In the points of a 170 points high widget, as onText in src/widget/falling.ts.
-  private func onText(_ x: CGFloat, _ y: CGFloat, small: Bool) -> Bool {
-    if small { return (x < 155 && y > 8 && y < 68) || y > 145 }
-    return (x < 155 && y > 10 && y < 56) || (x < 170 && y > 66)
-  }
-  /// As scatter in src/screens/scenes.ts, in the points of a 170 points high widget.
-  func path(in rect: CGRect) -> Path {
-    guard rect.height > 0 else { return Path() }
-    let unit = rect.height / 170
-    var state = seed
-    func random() -> CGFloat {
-      state = state * 16807 % 2147483647
-      return CGFloat(state) / 2147483647
-    }
-    var path = Path()
-    for _ in 0..<Int((CGFloat(count) * rect.width / unit / 364).rounded()) {
-      let x = rect.minX + random() * rect.width, y = rect.minY + random() * rect.height, size = random()
-      _ = random() // the opacity, which isn't used here
-      if drop > 0 {
-        let length = drop * (0.6 + size * 0.8) * unit
-        path.move(to:CGPoint(x:x,y:y))
-        path.addLine(to:CGPoint(x:x - length * 0.14,y:y + length))
-      } else if !onText((x - rect.minX) / unit,(y - rect.minY) / unit,small:rect.width / unit < 250) {
-        let radius = (small + (large - small) * size * size) * unit
-        path.addEllipse(in:CGRect(x:x - radius,y:y - radius,width:2 * radius,height:2 * radius))
-      }
-    }
-    return path
-  }
-}
-
 /// How full the tank is, as a thin line.
 private struct LevelLine: View {
   let level: Double
@@ -345,6 +295,16 @@ struct FuelView: View {
       Group {
         if #available(iOS 18.0, *) { picture.widgetAccentedRenderingMode(.accentedDesaturated).scaledToFit() }
         else { picture.scaledToFit() }
+      }
+      .background {
+        // The wet road mirrors the car. The small widget has its fuel line there.
+        if !small, onRoad, mode == .fullColor, entry.road?.scene == "rain" {
+          GeometryReader { box in
+            picture.frame(width:box.size.width,height:box.size.height).scaleEffect(x:1,y:-1)
+              .mask(LinearGradient(colors:[.black,.clear],startPoint:.top,endPoint:.bottom))
+              .opacity(0.3).offset(y:box.size.height * 0.93)
+          }
+        }
       }
       .colorMultiply(mode == .fullColor && onRoad ? entry.road?.tone ?? .white : .white)
       .frame(width:width,height:(small ? 60 : 88) * unit,alignment:.bottom)
@@ -436,14 +396,9 @@ struct FuelView: View {
       ZStack(alignment:.bottomTrailing) {
         car(unit)
         // In front of the car, but behind the texts.
-        if let scene = entry.road?.scene, showsBackground, mode == .fullColor {
-          ForEach(FallingLayer.of(scene)) { layer in
-            if layer.drop > 0 {
-              layer.stroke(Color(red:220/255,green:235/255,blue:250/255),
-                           style:StrokeStyle(lineWidth:layer.stroke * unit,lineCap:.round))
-                .opacity(layer.opacity)
-            } else { layer.fill(.white).opacity(layer.opacity) }
-          }
+        if let near = entry.road?.falling(small:small), showsBackground, mode == .fullColor {
+          Image(uiImage:near).resizable().scaledToFill()
+            .frame(width:box.size.width,height:box.size.height).clipped()
         }
         texts(unit)
       }.frame(width:box.size.width,height:box.size.height,alignment:.bottomTrailing)
