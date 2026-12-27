@@ -45,7 +45,7 @@ function WidgetRange({ content, unit }: { content: WidgetContent; unit: number }
   const c = useColors();
   const onRoad = savedScene() !== 'plain';
   // As in the widget: from 1.000 km the range has a dot and six characters.
-  const size = content.range.length > 5 ? 34 : 40;
+  const size = content.range.length > 5 ? 30 : 40;
   const color = content.low ? c.amber : onRoad ? '#fff' : c.text;
   return (
     <View style={[s.baseline, { gap: 3 * unit }]}>

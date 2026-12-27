@@ -276,8 +276,11 @@ struct FuelView: View {
       .frame(width:width,height:(small ? 60 : 88) * unit,alignment:.bottom)
       .background(alignment:.bottom) {
         if onRoad {
-          EllipticalGradient(colors:[.black.opacity(0.8),.black.opacity(0)])
-            .frame(width:width,height:18 * unit).offset(y:5 * unit)
+          // Dark right under the wheels, or the car seems to float.
+          EllipticalGradient(stops:[.init(color:.black.opacity(0.85),location:0),
+                                    .init(color:.black.opacity(0.7),location:0.6),
+                                    .init(color:.black.opacity(0),location:1)])
+            .frame(width:width,height:14 * unit).offset(y:5 * unit)
         }
       }
       // The wheels stand on the road of the pictures.
@@ -287,7 +290,7 @@ struct FuelView: View {
   private func range(_ unit: CGFloat) -> some View {
     let digits = entry.range.replacingOccurrences(of:" km",with:"")
     // From 1.000 km the range has a dot and six characters.
-    let size: CGFloat = small ? (digits.count > 5 ? 28 : 33) : digits.count > 5 ? 34 : 40
+    let size: CGFloat = small ? (digits.count > 5 ? 28 : 33) : digits.count > 5 ? 30 : 40
     return HStack(alignment:.lastTextBaseline,spacing:3 * unit) {
       Text(digits).font(.system(size:size * unit,weight:.semibold)).monospacedDigit()
       Text("km").font(.system(size:(small ? 14 : 16) * unit,weight:.medium))
