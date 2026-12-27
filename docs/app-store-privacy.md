@@ -27,7 +27,7 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 | GPS points, trips, motion | No. The location library has no upload address set, and its own privacy manifest declares nothing collected | – |
 | Rounded position, for the weather | Yes, to Open-Meteo, only after the driver agreed and with location access | Coarse Location |
 | Address of a car model's photo | Yes, to CarImagery, for the 128 photos that aren't in the app | – It names a model, not the driver. See "Still open" |
-| BMW or Volvo keys, VIN and fuel | Yes, between the phone and the maker, when the driver links an account | – Only while `CAR_ACCOUNTS` is off in the release. See "Before a release" |
+| Car account keys, VIN, fuel and tyre pressures | Yes, between the phone and the maker's service, when the driver links an account, and then on opening the app | – Only while `CAR_ACCOUNTS` is off in the release. See "Before a release" |
 | End of a trip | Only when the driver opens it in Apple Maps | – |
 | Export file | Only where the driver shares it | – |
 | Names of audio systems, Bluetooth adapters, entries, papers | No | – |
@@ -37,7 +37,7 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 
 - [ ] Replace the temporary publisher name and `privacy@example.com` in both policy pages with the real ones, and remove the note below them. The name has to match the App Store account.
 - [ ] Turn on GitHub Pages (**Settings → Pages → Source: GitHub Actions**), and open both addresses on a phone.
-- [ ] Set `CAR_ACCOUNTS` to `false`, unless BMW and Volvo have allowed this use in writing ([car accounts](car-accounts.md)). If it stays on, add the vehicle number and fuel data to the answers above after checking what the makers keep, and to `ios.privacyManifests`. If it goes off, take the account out of both policy pages.
+- [ ] Set `CAR_ACCOUNTS` to `false`, unless every maker in it has allowed this use in writing ([car accounts](car-accounts.md)). If it stays on, add the vehicle number and fuel data to the answers above after checking what the makers keep, and to `ios.privacyManifests`. If it goes off, take the account out of both policy pages.
 - [ ] Leave `EXPO_PUBLIC_GARAGE_URL` unset, or name the host it points to in the policy.
 - [ ] Read Xcode's privacy report for the archive (**Product → Archive → Generate Privacy Report**) and compare it with this page. It can't be made on Linux.
 - [ ] Check that the Open-Meteo free service still fits: it is for non-commercial use only.

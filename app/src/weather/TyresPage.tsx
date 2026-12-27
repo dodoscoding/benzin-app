@@ -284,7 +284,11 @@ export function TyresPage({ carId }: { carId: number }) {
         <Text style={[s.title, { color: advice.alert ? c.amber : c.text }]}>{advice.title}</Text>
         {measured && (
           <Text style={[s.small, { color: c.muted }]}>
-            {t('Son ölçüm: {day}', { day: date(measured.time) })}
+            {measured.fromCar
+              ? t('Araçtan alındı: {day}', { day: date(measured.time) })
+              : measured.fromSensors
+                ? t('Sensörlerden alındı: {day}', { day: date(measured.time) })
+                : t('Son ölçüm: {day}', { day: date(measured.time) })}
           </Text>
         )}
         <View style={s.car}>
@@ -330,7 +334,9 @@ export function TyresPage({ carId }: { carId: number }) {
               ? t(
                   'Bu tür araçlarda yaygın olan değerdir, senin aracınınki farklı olabilir. Kapının içindeki veya depo kapağındaki etiket farklıysa etikete uy ve buraya gir.',
                 )
-              : t('Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.')
+              : label?.fromCar
+                ? t('Aracın bildirdiği hedef basınca göre.')
+                : t('Etiketten girdiğin değere göre. Yük ve kalabalıkta etiketteki yüklü değere uy.')
         }
       >
         {editing === 'label' ? (

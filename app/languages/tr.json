@@ -1,7 +1,7 @@
 {
   "NSLocationWhenInUseUsageDescription": "FueLLog, yolculuk mesafesini ölçmek, istasyonda durduğunuzu anlamak ve bulunduğunuz yerin hava durumuna göre lastik basıncı önermek için konumunuzu kullanır.",
   "NSLocationAlwaysAndWhenInUseUsageDescription": "FueLLog, yolculukları ve istasyonda durduğunuzu uygulama kapalıyken de algılamak için konumunuzu kullanır. Konum kayıtlarınız telefonunuzda kalır. Hava durumu için yalnızca yaklaşık konumunuz gönderilir.",
-  "NSBluetoothAlwaysUsageDescription": "FueLLog, depo seviyesini okumak için OBD adaptörüne Bluetooth ile bağlanır.",
+  "NSBluetoothAlwaysUsageDescription": "FueLLog, depo seviyesini OBD adaptöründen, lastik basıncını sibop sensörlerinden Bluetooth ile okur.",
   "NSMotionUsageDescription": "FueLLog, yolculuğun başladığını ve bittiğini anlamak için hareket verisini kullanır.",
   "ios": {
     "Localizable.strings": {
