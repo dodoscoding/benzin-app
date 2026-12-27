@@ -56,6 +56,18 @@ cd app
 npx expo run:ios --device
 ```
 
+That build loads its JavaScript from the Mac, so it can't be used on the road. For test drives, put the JavaScript inside the app. After `npx expo prebuild --platform ios`, choose the signing team for every target in Xcode, then run this in `app/ios`:
+
+```sh
+xcrun devicectl list devices   # shows the iPhone's identifier
+PHONE=<identifier>
+EMBED_JS=1 SKIP_BUNDLING_METRO_IP=1 xcodebuild -workspace FueLLog.xcworkspace -scheme FueLLog \
+  -configuration Debug -destination "id=$PHONE" -derivedDataPath build -allowProvisioningUpdates build
+xcrun devicectl device install app --device "$PHONE" build/Build/Products/Debug-iphoneos/FueLLog.app
+```
+
+Before driving, turn on airplane mode, swipe the app away and check that it opens again.
+
 To install a test build beside the released app, or over an earlier test build, give it its own identifier and name, and create the iOS project again:
 
 ```sh
@@ -66,7 +78,7 @@ BENZIN_APP_ID=com.example.benzin BENZIN_APP_NAME="Benzin Test" npx expo prebuild
 2. Add the **Aracım** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 
-Do this over three drives of at least 5 km, with the phone locked and the app in the background, and note the battery level before and after each. It passes if all three trips are recorded, each distance is within 5% of the trip meter, and the widget updates by itself within 7 minutes of parking.
+Do this over three drives of at least 5 km, with the phone locked and the app in the background, and note the battery level before and after each. Don't swipe the app away, and leave the phone still for 10 minutes after parking. It passes if all three trips are recorded, each distance is within 5% of the trip meter, and the widget updates by itself within 7 minutes of parking.
 
 ### Use your own car
 
