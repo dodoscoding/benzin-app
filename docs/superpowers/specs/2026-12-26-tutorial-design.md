@@ -1,6 +1,6 @@
 # Tutorial redesign
 
-Status: implemented. The first look, a road drawn from the side, was replaced after feedback: a garage photo looked pasted on it. The look is now A (Yolculuk) of the [second prototype](../../../app/prototype/tutorial-2.html). The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
+Status: implemented. The first look, a road drawn from the side, was replaced after feedback: a garage photo looked pasted on it. The look is now A (Yolculuk), described below. The terms are defined in [CONTEXT.md](../../../CONTEXT.md).
 
 ## Goal
 
@@ -8,7 +8,7 @@ After the tutorial the driver understands why the range changes: driving lowers 
 
 ## When it is shown
 
-- Welcome screen → car form → **tutorial** → location explanation → main screen. Today the tutorial comes before the car form.
+- Welcome screen → car form → **tutorial** → location explanation → main screen.
 - It opens by itself once, after the first car is saved. It doesn't open for a second car, for a removed car that is brought back, or for drivers who already have a car.
 - The location explanation still appears only when access isn't "Always".
 - **Nasıl çalışır?** in Ayarlar opens it again, with the car that is open then.
