@@ -1,7 +1,7 @@
 import { type Text } from '../i18n';
 
-/** The roads behind the car on the main screen. 'plain' is the screen without one. */
-export const SCENES = [
+/** The scenes that the driver can choose. 'plain' is the screen without a road. */
+const CHOSEN = [
   'sunny',
   'sunrise',
   'sunset',
@@ -12,10 +12,12 @@ export const SCENES = [
   'night',
   'plain',
 ] as const;
+/** What is behind the car on the main screen. An overcast night only comes with the weather. */
+export const SCENES = [...CHOSEN, 'overcast'] as const;
 export type Scene = (typeof SCENES)[number];
 
 /** What the driver can choose: one scene, or the one that fits the weather and the time of day. */
-export const CHOICES = ['auto', ...SCENES] as const;
+export const CHOICES = ['auto', ...CHOSEN] as const;
 export type Choice = (typeof CHOICES)[number];
 
 /** A scene with a road. */

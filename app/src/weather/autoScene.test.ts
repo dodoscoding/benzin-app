@@ -29,9 +29,9 @@ const request = vi.fn();
 async function app() {
   vi.resetModules();
   const auto = await import('./autoScene');
-  const { savedScene } = await import('../screens/savedScene');
+  const { savedScene, skyPlace } = await import('../screens/savedScene');
   const { answerWeather } = await import('./consent');
-  return { ...auto, savedScene, answerWeather };
+  return { ...auto, savedScene, skyPlace, answerWeather };
 }
 
 beforeEach(() => {
@@ -112,4 +112,39 @@ it('goes on by the time of day without a place or a network, and waits before it
   vi.setSystemTime(NOW + 12 * 60_000);
   await refreshSky();
   expect(savedScene()).toBe('rain');
+});
+
+it('gives the widgets the rounded place only while they may ask for the weather', async () => {
+  const { chooseScene, agreeToSceneWeather, refreshSky, skyPlace, answerWeather } = await app();
+  chooseScene('auto');
+  await agreeToSceneWeather();
+  expect(skyPlace()).toBe('latitude=41.0&longitude=29.1');
+  chooseScene('snow');
+  expect(skyPlace()).toBe('');
+  chooseScene('auto');
+  expect(skyPlace()).not.toBe('');
+  answerWeather(false);
+  expect(skyPlace()).toBe('');
+  await refreshSky();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('asks again whoever agreed before the widgets asked for the weather', async () => {
+  kept.set('weatherAnswer', 'yes');
+  kept.set('sceneWeather', 'yes');
+  const auto = await app();
+  const { chooseScene, agreeToSceneWeather, followOnlyTheTime, refreshSky } = auto;
+  const { savedScene, sceneNote, skyPlace } = auto;
+  expect(chooseScene('auto')).toBe(true);
+  await refreshSky();
+  // The open app goes on as agreed.
+  expect(savedScene()).toBe('rain');
+  expect(skyPlace()).toBe('');
+  expect(sceneNote()).toMatch(/yeniden dokun/);
+  await agreeToSceneWeather();
+  expect(skyPlace()).not.toBe('');
+  followOnlyTheTime();
+  expect(skyPlace()).toBe('');
+  expect(savedScene()).toBe('sunny');
+  expect(sceneNote()).toMatch(/yalnızca saate göre/);
 });

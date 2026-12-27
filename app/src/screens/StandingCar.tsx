@@ -21,6 +21,15 @@ type Light = {
   /** How strongly the ground mirrors the car. */
   mirror: number;
 };
+const wet: Light = {
+  tone: '#b4bcc3',
+  edge: '#b9c6d0',
+  from: { x: 0, y: -0.9 },
+  shadow: '#02060b',
+  depth: 0.9,
+  cast: { x: 0, y: 2 },
+  mirror: 0.36,
+};
 const lights: Record<Road, Light> = {
   sunny: {
     tone: '#f4f0e6',
@@ -67,15 +76,8 @@ const lights: Record<Road, Light> = {
     cast: { x: 16, y: 15 },
     mirror: 0,
   },
-  rain: {
-    tone: '#b4bcc3',
-    edge: '#b9c6d0',
-    from: { x: 0, y: -0.9 },
-    shadow: '#02060b',
-    depth: 0.9,
-    cast: { x: 0, y: 2 },
-    mirror: 0.36,
-  },
+  rain: wet,
+  overcast: wet,
   snow: {
     tone: '#d9e0e9',
     edge: '#f4f8ff',

@@ -95,6 +95,7 @@ struct Road {
     case "sunset": tone = Color(red:236/255,green:211/255,blue:193/255)
     case "rain": tone = Color(red:180/255,green:188/255,blue:195/255)
     case "snow": tone = Color(red:217/255,green:224/255,blue:233/255)
+    case "overcast": tone = Color(red:180/255,green:188/255,blue:195/255)
     case "night": tone = Color(red:154/255,green:162/255,blue:181/255)
     default: return nil
     }
@@ -148,6 +149,8 @@ struct Entry: TimelineEntry {
   var label = ""
   var later: [LaterTexts] = []
   var laterRoads: [(at: Double, road: Road?)] = []
+  /// The road of a scene, for the car as it is drawn here.
+  var roadOf: (String) -> Road? = { _ in nil }
   /// The id of the car shown, which a tap opens. Without one the app keeps the car it has.
   var vehicle: String?
   /// The garage is empty. The lock screen widgets then ask for a car.
@@ -158,6 +161,16 @@ struct Entry: TimelineEntry {
   /// What the lock screen widgets say in place of the numbers.
   var request: String { noCar ? Words.pick("Aracını ekle","Add your car") : range }
 
+  /// With the road of the widgets' own forecast in place of the app's, which may be hours old.
+  func followingSky() async -> Entry {
+    guard let vehicle, let sky = await SkyLoader.shared.sky(car:vehicle) else { return self }
+    let scenes = sky.scenes(Date().timeIntervalSince1970)
+    guard let now = scenes.first else { return self }
+    var entry = self
+    entry.road = roadOf(now.scene)
+    entry.laterRoads = scenes.dropFirst().map { ($0.at,roadOf($0.scene)) }
+    return entry
+  }
   /// This entry, and one for every later time at which its texts or its road change.
   var timeline: Timeline<Entry> {
     let texts = later.sorted { $0.at < $1.at }
@@ -180,8 +193,13 @@ struct Entry: TimelineEntry {
     var current = changes.last { $0.date <= now } ?? self
     current.date = now
     return Timeline(entries:[current] + changes.filter { $0.date > now },
-                    policy:.after(now.addingTimeInterval(1800)))
+                    policy:.after(now.addingTimeInterval(SkyLoader.fresh)))
   }
+}
+
+extension WidgetFamily {
+  /// The lock screen widgets show no road.
+  var hasRoad: Bool { self == .systemSmall || self == .systemMedium }
 }
 
 struct PickVehicle: WidgetConfigurationIntent {
@@ -200,7 +218,8 @@ struct Provider: AppIntentTimelineProvider {
     return context.isPreview && Vehicle.all().isEmpty ? placeholder(in:context) : entry
   }
   func timeline(for configuration: PickVehicle, in context: Context) async -> Timeline<Entry> {
-    read(configuration).timeline
+    let entry = read(configuration)
+    return await (context.family.hasRoad ? entry.followingSky() : entry).timeline
   }
   /// The id of the car open in the app.
   static func openCar() -> String? {
@@ -243,7 +262,9 @@ struct Provider: AppIntentTimelineProvider {
                  line:d["line"] ?? d["updated"] ?? "",showsName:Vehicle.all().count > 1,
                  label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
     let roads = (d["roads"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterRoad].self,from:$0) } ?? []
-    entry.laterRoads = roads.map { ($0.at, Road(scene:$0.scene,drawn:drawn,mirrored:picture?.mirrored ?? false)) }
+    let mirrored = picture?.mirrored ?? false
+    entry.roadOf = { Road(scene:$0,drawn:drawn,mirrored:mirrored) }
+    entry.laterRoads = roads.map { ($0.at, entry.roadOf($0.scene)) }
     // A car whose level is known has a fraction.
     entry.levelUnknown = !(d["body"] ?? "").isEmpty && (d["fraction"] ?? "").isEmpty
     return entry
@@ -298,7 +319,7 @@ struct FuelView: View {
       }
       .background {
         // The wet road mirrors the car. The small widget has its fuel line there.
-        if !small, onRoad, mode == .fullColor, entry.road?.scene == "rain" {
+        if !small, onRoad, mode == .fullColor, ["rain","overcast"].contains(entry.road?.scene) {
           GeometryReader { box in
             picture.frame(width:box.size.width,height:box.size.height).scaleEffect(x:1,y:-1)
               .mask(LinearGradient(colors:[.black,.clear],startPoint:.top,endPoint:.bottom))
@@ -527,7 +548,8 @@ struct ActiveProvider: TimelineProvider {
   func placeholder(in context:Context) -> Entry { Provider().placeholder(in:context) }
   func getSnapshot(in context:Context,completion:@escaping (Entry)->Void) { completion(entry()) }
   func getTimeline(in context:Context,completion:@escaping (Timeline<Entry>)->Void) {
-    completion(entry().timeline)
+    let entry = entry()
+    Task { completion(await (context.family.hasRoad ? entry.followingSky() : entry).timeline) }
   }
   func entry()->Entry {
     guard let id = Provider.openCar() else { return Entry(range:Words.openApp,noCar:Vehicle.garageIsEmpty) }

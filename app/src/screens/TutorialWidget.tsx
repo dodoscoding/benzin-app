@@ -52,6 +52,11 @@ const roads = {
     mirrored: require('../widget/scenes/widget-night-mirrored-medium.jpg'),
     side: require('../widget/scenes/widget-night-side-medium.jpg'),
   },
+  overcast: {
+    front: require('../widget/scenes/widget-overcast-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-overcast-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-overcast-side-medium.jpg'),
+  },
 };
 
 /** The near drops and flakes, in front of the car. */

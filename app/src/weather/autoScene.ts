@@ -3,14 +3,21 @@ import {
   savedChoice,
   savedScene,
   savedSky,
+  forgetSky,
   saveScene,
   saveSky,
   sceneMayHaveChanged,
+  skyPlace,
 } from '../screens/savedScene';
 import type { Choice } from '../screens/scenes';
 import type { Text } from '../i18n';
-import { allowSceneWeather, sceneWeatherAllowed } from './consent';
-import { skyForecast } from './forecast';
+import {
+  allowSceneWeather,
+  refuseSceneWeather,
+  sceneWeatherAllowed,
+  widgetWeatherAllowed,
+} from './consent';
+import { placeQuery, skyForecast } from './forecast';
 import { weatherPlace } from './place';
 import { weatherAt } from './sky';
 
@@ -29,9 +36,10 @@ async function fetchSky() {
   try {
     const place = await weatherPlace();
     if (!place || !('latitude' in place) || !wanted()) return;
-    const sky = await skyForecast(place.latitude, place.longitude);
+    const query = placeQuery(place.latitude, place.longitude);
+    const sky = await skyForecast(query);
     // Switched off or deleted while it was loading: it isn't kept.
-    if (wanted()) saveSky(sky);
+    if (wanted()) saveSky(sky, widgetWeatherAllowed() ? query : '');
   } catch (error) {
     console.warn('No weather for the scene', error);
   }
@@ -43,7 +51,9 @@ export function refreshSky(): Promise<void> {
   const now = Date.now();
   // A clock that was moved back doesn't count as fresh.
   const since = (time: number, length: number) => now >= time && now - time < length;
-  if (!wanted() || since(savedSky()?.at ?? 0, FRESH_MS) || since(triedAt, RETRY_MS))
+  // The widgets need the place of a forecast that was fetched before they were allowed to ask.
+  const complete = !!skyPlace() || !widgetWeatherAllowed();
+  if (!wanted() || (complete && since(savedSky()?.at ?? 0, FRESH_MS)) || since(triedAt, RETRY_MS))
     return Promise.resolve();
   triedAt = now;
   running = fetchSky().finally(() => (running = undefined));
@@ -70,7 +80,7 @@ export function startAutoScene(): void {
 export function chooseScene(choice: Choice): boolean {
   saveScene(choice);
   void refreshSky();
-  return choice === 'auto' && !sceneWeatherAllowed();
+  return choice === 'auto' && !widgetWeatherAllowed();
 }
 
 export function agreeToSceneWeather(): Promise<void> {
@@ -79,9 +89,17 @@ export function agreeToSceneWeather(): Promise<void> {
   return refreshSky();
 }
 
+/** Also takes back what was agreed to for the open app only. */
+export function followOnlyTheTime(): void {
+  refuseSceneWeather();
+  forgetSky();
+}
+
 /** What is said under the choices while the scene changes by itself. */
 export function sceneNote(): Text | undefined {
   if (savedChoice() !== 'auto') return undefined;
+  if (sceneWeatherAllowed() && !widgetWeatherAllowed())
+    return 'Widget’ın da havayı izlemesi için “Havaya göre”ye yeniden dokun.';
   if (weatherAt(savedSky(), Date.now())) return 'Hava verisi: Open-Meteo.com (CC BY 4.0)';
   return sceneWeatherAllowed()
     ? 'Hava henüz alınamadı. Tema şimdilik saate göre değişiyor.'

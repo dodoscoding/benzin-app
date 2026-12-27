@@ -256,8 +256,7 @@ export const en = {
   Seyrüsefer: 'Road licence',
   Sigorta: 'Insurance',
   'Bildirimler kapalı': 'Notifications are off',
-  'Tarih kaydedildi ama hatırlatma gelmez.':
-    'The date is saved, but you won’t get a reminder.',
+  'Tarih kaydedildi ama hatırlatma gelmez.': 'The date is saved, but you won’t get a reminder.',
   '+ {kind} tarihi ekle': '+ {kind}: add date',
   'Tarihi değiştirir': 'Changes the date',
   '{kind} son günü': '{kind}: last valid day',
@@ -441,12 +440,14 @@ export const en = {
   Bitti: 'Done',
   'Tema bulunduğun yerin havasına göre değişsin mi?':
     'Change the scene by the weather where you are?',
-  'Bunun için uygulama açıkken en çok saatte bir, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.':
-    'For this, where you are, rounded to about 10 km, is sent to Open-Meteo at most once an hour while the app is open. The tyre page uses this weather too, and you can turn it off there. If you don’t send it, the scene only follows the time of day.',
+  'Bunun için bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir: uygulama açıkken en çok saatte bir. Ana ekranındaki widget da, uygulama kapalıyken bile, en çok yarım saatte bir son gönderilen yerin havasını sorar. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.':
+    'For this, where you are, rounded to about 10 km, is sent to Open-Meteo: at most once an hour while the app is open. The widget on your Home Screen also asks for the weather at the place last sent, at most every half hour, even while the app is closed. The tyre page uses this weather too, and you can turn it off there. If you don’t send it, the scene only follows the time of day.',
   'Yalnızca saate göre': 'Only by the time',
   'Hava verisi: Open-Meteo.com (CC BY 4.0)': 'Weather data: Open-Meteo.com (CC BY 4.0)',
   'Hava henüz alınamadı. Tema şimdilik saate göre değişiyor.':
     'There is no weather yet. For now the scene follows the time of day.',
+  'Widget’ın da havayı izlemesi için “Havaya göre”ye yeniden dokun.':
+    'Tap “By the weather” again to let the widget follow the weather too.',
   'Tema yalnızca saate göre değişiyor.': 'The scene only follows the time of day.',
 
   // Entries

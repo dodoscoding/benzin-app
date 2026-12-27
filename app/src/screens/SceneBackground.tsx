@@ -13,6 +13,8 @@ export const sceneImages = {
   rain: require('./scenes/rain.jpg'),
   snow: require('./scenes/snow.jpg'),
   night: require('./scenes/night.jpg'),
+  // The road of the rain, with nothing falling.
+  overcast: require('./scenes/rain.jpg'),
 };
 /** The same roads seen straight from the side, for the drawn cars. */
 const sideImages = {
@@ -24,6 +26,7 @@ const sideImages = {
   rain: require('./scenes/rain-side.jpg'),
   snow: require('./scenes/snow-side.jpg'),
   night: require('./scenes/night-side.jpg'),
+  overcast: require('./scenes/rain-side.jpg'),
 };
 /** The colour at the top of each picture, which goes on above it. */
 const skies = {
@@ -35,6 +38,7 @@ const skies = {
   rain: '#1e252d',
   snow: '#384c67',
   night: '#0c0e14',
+  overcast: '#1e252d',
 };
 
 const IMAGE = { width: 402, height: 500 };

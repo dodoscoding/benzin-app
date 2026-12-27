@@ -14,7 +14,7 @@ const SOURCES = '../widget-extension/';
 const PICTURES = ['../src/screens/cars/', '../src/widget/scenes/'];
 
 const APP_FILES = ['FuelSnapshot.swift', 'FuelBridge.m'];
-const WIDGET_FILES = ['FuelSnapshot.swift', 'FuelWidgets.swift'];
+const WIDGET_FILES = ['FuelSnapshot.swift', 'Sky.swift', 'FuelWidgets.swift'];
 /** What iOS itself shows of the widgets, by language. The app gets the same file from Expo. */
 const STRINGS = 'Localizable.strings';
 const FILE_TYPES = {

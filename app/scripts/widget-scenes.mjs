@@ -80,6 +80,7 @@ const SHADES = {
   cloudy: DAY,
   fog: DAY,
   rain: COOL,
+  overcast: COOL,
   snow: SNOW,
   night: COOL,
 };
@@ -98,9 +99,11 @@ const path = (name) => fileURLToPath(new URL(`../src/${name}.jpg`, import.meta.u
 mkdirSync(fileURLToPath(new URL('../src/widget/scenes', import.meta.url)), { recursive: true });
 
 for (const [scene, shades] of Object.entries(SHADES)) {
+  // An overcast night is the road of the rain, with nothing falling.
+  const from = scene === 'overcast' ? 'rain' : scene;
   // The front view also mirrored, for the cars that face the other way in their photo.
   for (const view of ['front', 'mirrored', 'side']) {
-    const road = await Jimp.read(path(`screens/scenes/${scene}${view === 'side' ? '-side' : ''}`));
+    const road = await Jimp.read(path(`screens/scenes/${from}${view === 'side' ? '-side' : ''}`));
     if (view === 'mirrored') road.mirror(true, false);
     for (const [size, { x, y, w, h, width }] of Object.entries(SIZES)) {
       const picture = road.clone().crop(x, y, w, h).resize(width, Jimp.AUTO, Jimp.RESIZE_BEZIER);

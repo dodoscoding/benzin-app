@@ -81,6 +81,8 @@ function publishWidget() {
         { ...history, trips: history?.trips.filter((trip) => trip.id !== null) },
         data.artKey,
         data.scene,
+        data.roads,
+        data.sky,
         warning,
         catalog,
         currentLanguage(),
