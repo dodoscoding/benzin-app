@@ -7,7 +7,7 @@ const drawn = (d: string) => d.split('M').length - 1;
 
 it('draws drops in the rain, flakes in the snow and nothing on the other roads', () => {
   expect(falling('rain', 364, 170).map(({ d }) => drawn(d))).toEqual([80, 26]);
-  expect(falling('snow', 364, 170).map(({ d }) => drawn(d))).toEqual([90, 34, 7]);
+  expect(falling('snow', 364, 170)).toHaveLength(3);
   for (const scene of ['sunset', 'night', 'plain'] as const) {
     expect(falling(scene, 364, 170)).toEqual([]);
   }
@@ -16,6 +16,21 @@ it('draws drops in the rain, flakes in the snow and nothing on the other roads',
 it('draws fewer in the small widget, and the same ones every time', () => {
   expect(drawn(falling('rain', 170, 170)[0]!.d)).toBe(37);
   expect(falling('snow', 170, 170)).toEqual(falling('snow', 170, 170));
+});
+
+it('keeps the flakes off the texts, which are white too', () => {
+  const middles = (width: number) =>
+    falling('snow', width, 170).flatMap(({ d }) =>
+      [...d.matchAll(/M([-\d.]+) ([-\d.]+)a([\d.]+)/g)].map(([, x, y, r]) => [
+        Number(x) + Number(r),
+        Number(y),
+      ]),
+    );
+  expect(middles(364).length).toBeGreaterThan(50);
+  expect(middles(170).length).toBeGreaterThan(15);
+  // The number of the medium widget, and the line above the small one's.
+  expect(middles(364).filter(([x, y]) => x! < 160 && y! > 70)).toEqual([]);
+  expect(middles(170).filter(([x, y]) => x! < 150 && y! > 12 && y! < 64)).toEqual([]);
 });
 
 // Nothing here can run the Swift, so this only sees that it has the same layers.

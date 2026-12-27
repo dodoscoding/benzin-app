@@ -249,6 +249,12 @@ private struct FallingLayer: Shape, Identifiable {
     default: return []
     }
   }
+  /// Whether a flake would touch a text. Both are white, so it would look like a part of the letters.
+  /// In the points of a 170 points high widget, as onText in src/widget/falling.ts.
+  private func onText(_ x: CGFloat, _ y: CGFloat, small: Bool) -> Bool {
+    if small { return (x < 155 && y > 8 && y < 68) || y > 145 }
+    return (x < 155 && y > 10 && y < 56) || (x < 170 && y > 66)
+  }
   /// As scatter in src/screens/scenes.ts, in the points of a 170 points high widget.
   func path(in rect: CGRect) -> Path {
     guard rect.height > 0 else { return Path() }
@@ -266,7 +272,7 @@ private struct FallingLayer: Shape, Identifiable {
         let length = drop * (0.6 + size * 0.8) * unit
         path.move(to:CGPoint(x:x,y:y))
         path.addLine(to:CGPoint(x:x - length * 0.14,y:y + length))
-      } else {
+      } else if !onText((x - rect.minX) / unit,(y - rect.minY) / unit,small:rect.width / unit < 250) {
         let radius = (small + (large - small) * size * size) * unit
         path.addEllipse(in:CGRect(x:x - radius,y:y - radius,width:2 * radius,height:2 * radius))
       }

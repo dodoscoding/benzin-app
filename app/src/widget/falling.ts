@@ -27,12 +27,22 @@ const LAYERS: Partial<Record<Scene, Layer[]>> = {
   ],
 };
 
+/**
+ * Whether a flake would touch a text of the widget. Both are white, so it would look like a dot or an
+ * accent of the letters. Drops are long and thin, and don't.
+ */
+function onText(x: number, y: number, width: number) {
+  if (width < 250) return (x < 155 && y > 8 && y < 68) || y > 145;
+  return (x < 155 && y > 10 && y < 56) || (x < 170 && y > 66);
+}
+
 /** The paths of what falls in a widget of this size, in points. */
 export function falling(scene: Scene, width: number, height: number) {
   return (LAYERS[scene] ?? []).map(({ count, seed, opacity, drop, flake, stroke }) => ({
     opacity,
     stroke,
     d: scatter(Math.round((count * width) / 364), width, height, seed)
+      .filter(({ x, y }) => drop || !onText(x, y, width))
       .map(({ x, y, size }) => {
         if (drop) {
           const length = drop * (0.6 + size * 0.8);
