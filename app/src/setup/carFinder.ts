@@ -70,7 +70,7 @@ export const sameCar = (name: string): string | undefined => SAME_CAR[name];
 
 /** The app only estimates fuel. */
 const ELECTRIC =
-  /^(?:tesla .*|nissan leaf|hyundai ioniq 5|kia ev6|volkswagen id\.\d|byd (?:atto 3|seal|dolphin|seagull))$/i;
+  /^(?:tesla .*|nissan leaf|hyundai ioniq 5|kia ev6|volkswagen id\.\d|byd (?:atto 3|seal|dolphin|seagull)|(?:porsche )?taycan.*)$/i;
 
 /** A catalog name without its body and trim, and both names of a car that has two. */
 function modelNames(catalogName: string): string[] {
@@ -222,10 +222,24 @@ const allWords = () =>
 /** Words that the search passes over. */
 const SKIPPED = ['model', 'modeli'];
 
+/**
+ * Words that are no misspelled model, though one is a letter or two away: of fuel, gearbox and body,
+ * and of makes and models that the list doesn't have.
+ */
+const NEVER_CORRECTED = new Set(
+  (
+    'benzin benzinli dizel diesel petrol hibrit hybrid elektrik elektrikli electric ' +
+    'otomatik automatic manuel manual sedan hatchback estate wagon coupe cabrio kabrio pickup ' +
+    'arrizo austral carry dogan emgrand feroza jaecoo jolion maruti persona porter pride samurai ' +
+    'scania seres starex taliant taycan toros trafic wira yamaha'
+  ).split(' '),
+);
+
 /** A word worth correcting: long enough, without digits, and no model has a word that begins so. */
 const unknown = (word: string) =>
   /^[a-z]{4,}$/.test(word) &&
   !SKIPPED.includes(word) &&
+  !NEVER_CORRECTED.has(word) &&
   !allModels().some((m) => m.starts.some((starts) => starts.some((s) => s.startsWith(word))));
 
 /** How many letters are typed wrong, left out or added, or neighbours swapped. */
@@ -275,9 +289,14 @@ function correction(typed: string[], at: number): string | undefined {
     .sort((a, b) => b.length - a.length || byPlace(a.first, b.first))[0]?.other;
 }
 
-/** The models, and how they were found: by all the words, by a corrected one, or without the last. */
+/**
+ * The models, and how they were found: by all the words, by a corrected one, or without the last.
+ * `words` are the ones left out.
+ */
 export type Search = { models: CarModel[] } & (
-  { how: 'exact' } | { how: 'corrected'; corrected: string } | { how: 'ignored'; words: string }
+  | { how: 'exact' }
+  | { how: 'corrected'; corrected: string; words?: string }
+  | { how: 'ignored'; words: string }
 );
 
 const notYear = (word: string) => !!word && !/^(?:19|20)\d\d$/.test(word);
@@ -314,10 +333,15 @@ export function searchModels(query: string): Search {
   }
   if (!found.length) return none;
   const models = found.sort(byPlace).map(({ name, same }) => (same ? { name, same } : { name }));
-  if (corrected) return { models, how: 'corrected', corrected: shown.slice(0, length).join(' ') };
-  return length < typed.length
-    ? { models, how: 'ignored', words: shown.slice(length).join(' ') }
-    : { models, how: 'exact' };
+  const words = length < typed.length ? shown.slice(length).join(' ') : undefined;
+  if (corrected)
+    return {
+      models,
+      how: 'corrected',
+      corrected: shown.slice(0, length).join(' '),
+      ...(words && { words }),
+    };
+  return words ? { models, how: 'ignored', words } : { models, how: 'exact' };
 }
 
 export const findModels = (query: string): CarModel[] => searchModels(query).models;

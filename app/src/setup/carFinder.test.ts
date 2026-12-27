@@ -198,6 +198,35 @@ describe('how the search found them', () => {
     expect(found(query).names).toEqual([]);
   });
 
+  it.each(['taycan', 'porsche taycan', 'porshe taycan'])('finds no car by "%s"', (query) => {
+    expect(found(query).names).toEqual([]);
+  });
+
+  it.each([
+    'benzin',
+    'petrol',
+    'manual',
+    'estate',
+    'kabrio',
+    'dogan',
+    'dogan slx',
+    'jaecoo',
+    'scania',
+    'trafic',
+    'starex',
+  ])('does not take "%s" for another word', (query) => {
+    expect(found(query)).toEqual({ how: 'exact', names: [] });
+  });
+
+  it('keeps a corrected word and names the ones it ignored after it', () => {
+    expect(found('Toyota Yrais dizel')).toMatchObject({
+      how: 'corrected',
+      corrected: 'Toyota Yaris',
+      words: 'dizel',
+    });
+    expect(found('Toyota Yrais')).not.toHaveProperty('words');
+  });
+
   it('does not take a misspelled electric car for another one', () => {
     expect(found('nissan laef')).toMatchObject({ how: 'ignored', words: 'laef' });
   });

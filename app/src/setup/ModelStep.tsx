@@ -32,7 +32,7 @@ export function ModelStep({
       ? t('“{typed}” yerine “{corrected}” gösteriliyor.', {
           typed: query.trim(),
           corrected: search.corrected,
-        })
+        }) + (search.words ? ' ' + t('“{words}” eşleşmedi.', { words: search.words }) : '')
       : search.how === 'ignored'
         ? t('“{words}” eşleşmedi, geri kalanına göre gösteriliyor.', { words: search.words })
         : '';
