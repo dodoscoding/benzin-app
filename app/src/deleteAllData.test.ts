@@ -294,6 +294,15 @@ it('keeps them while the car could not be deleted', async () => {
   expect([...stored.keys()]).toEqual(expect.arrayContaining(KEPT));
 });
 
+it('forgets the answer about the weather, also when the car could not be deleted', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await launchWithHistory();
+  stored.set('weatherAnswer', 'yes');
+  failing = /DELETE FROM "trip"/;
+  expect(await app.deleteAllData()).toBe('incomplete');
+  expect(stored.has('weatherAnswer')).toBe(false);
+});
+
 it('also empties a table that a later version adds', async () => {
   const app = await launchWithHistory();
   sqlite.exec('CREATE TABLE later (id INTEGER PRIMARY KEY); INSERT INTO later VALUES (1)');
