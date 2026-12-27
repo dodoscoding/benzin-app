@@ -29,9 +29,10 @@ import {
   type Wheel,
 } from './advice';
 import { answerWeather, weatherAnswer } from './consent';
-import { forecast, type Forecast } from './forecast';
+import { forecast } from './forecast';
 import { placeNote, weatherPlace } from './place';
 import { recommend } from './recommend';
+import { latestOnly, shownAfter, type Shown } from './shownWeather';
 import { TopCar } from './TopCar';
 import { addTemperature, readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
@@ -61,8 +62,10 @@ const NO_COLOUR = '#8d99a6';
 export function TyresPage({ carId }: { carId: number }) {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const [weather, setWeather] = useState<Forecast>();
-  const [weatherStatus, setWeatherStatus] = useState(t('Bugünün havası alınıyor…'));
+  const [{ weather, note: weatherStatus }, setShown] = useState<Shown>(() => ({
+    note: t('Bugünün havası alınıyor…'),
+  }));
+  const [startRequest] = useState(latestOnly);
   const [answer, setAnswer] = useState(weatherAnswer);
   const [answerError, setAnswerError] = useState('');
   const asked = useRef(false);
@@ -80,22 +83,30 @@ export function TyresPage({ carId }: { carId: number }) {
 
   const show = useCallback(() => {
     if (weatherAnswer() !== 'yes') return Promise.resolve(null);
+    const isLatest = startRequest();
+    const display = (next: Shown) => {
+      // An older request that ends late says nothing new.
+      if (!isLatest()) return;
+      setShown((shown) => shownAfter(shown, next));
+      setNow(currentTime());
+    };
     return todaysWeather().then(
       ({ place, weather }) => {
         // Switched off while it was loading: it is neither shown nor used.
         if (!place || weatherAnswer() !== 'yes') return null;
-        setWeather(weather ?? undefined);
-        setNow(currentTime());
-        setWeatherStatus(placeNote(place, currentTime()));
+        display({
+          weather: weather ?? undefined,
+          note: placeNote(place, currentTime()),
+          noAccess: place.from === 'noAccess',
+        });
         return weather;
       },
       () => {
-        setWeather(undefined);
-        setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
+        display({ note: t('Hava durumu alınamadı. İnternetini kontrol et.') });
         return null;
       },
     );
-  }, []);
+  }, [startRequest]);
   const allow = useCallback(
     (allowed: boolean) => {
       let kept = true;
@@ -109,9 +120,8 @@ export function TyresPage({ carId }: { carId: number }) {
       setAnswerError(kept ? '' : t('Kaydedilemedi. Tekrar dene.'));
       // An answer that wasn't kept changes nothing here, so that it can be given again.
       if (kept) setAnswer(allowed ? 'yes' : 'no');
-      setWeatherStatus(allowed && kept ? t('Bugünün havası alınıyor…') : '');
+      setShown({ note: allowed && kept ? t('Bugünün havası alınıyor…') : '' });
       if (allowed && kept) return void show();
-      setWeather(undefined);
       setNow(currentTime());
     },
     [show],
