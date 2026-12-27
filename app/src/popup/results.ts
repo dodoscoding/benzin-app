@@ -1,6 +1,7 @@
 // Which popup belongs to which result. Screens only say what happened.
 import type { CarReading } from '../carLink/read';
 import { saved } from '../haptics';
+import type { DeletionResult } from '../deleteAllData';
 import { t } from '../i18n';
 import type { Entry } from '../screens/entries';
 import { showPopup, type PopupButton } from './popup';
@@ -59,4 +60,25 @@ export function carRead({ note, saved: what, failed }: CarReading, retry: PopupB
   else if (what === 'tyres') tyresSaved();
   else return note;
   return '';
+}
+
+export const entryDeleted = () => success(t('Kayıt silindi'));
+export const entryNotDeleted = () => error(t('Kayıt silinemedi'), t('Tekrar dene.'));
+
+export const carRemoved = () => success(t('Araç kaldırıldı'));
+export const carInUse = () =>
+  showPopup({
+    kind: 'warning',
+    title: t('Araç şimdi kaldırılamaz'),
+    detail: t('Bu araçla bir yolculuk sürüyor. Yolculuk bitince tekrar dene.'),
+  });
+export const carNotRemoved = () => error(t('Araç kaldırılamadı'), t('Tekrar dene.'));
+export const trackingNotStopped = () =>
+  error(t('Takip durdurulamadı'), t('Ayarlardan kontrol et.'));
+
+export function allDataDeleted(result: DeletionResult): void {
+  if (result === 'deleted') success(t('Tüm veriler silindi'));
+  else if (result === 'incomplete')
+    error(t('Silme tamamlanmadı'), t('Bazı veriler telefonda kalmış olabilir. Tekrar dene.'));
+  else error(t('Hiçbir şey silinmedi'), t('Takip durdurulamadı. Tekrar dene.'));
 }

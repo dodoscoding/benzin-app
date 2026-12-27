@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
 import { askingToDelete } from '../haptics';
+import { entryDeleted, entryNotDeleted } from '../popup/results';
 import { clock, date } from './trips';
 import { t } from '../i18n';
 
@@ -19,9 +20,11 @@ export function askToDelete(time: number, remove: () => void) {
         onPress: () => {
           try {
             remove();
-          } catch {
-            Alert.alert(t('Kayıt silinemedi'), t('Tekrar dene.'));
+          } catch (e) {
+            console.error('Entry not deleted', e);
+            return void entryNotDeleted();
           }
+          entryDeleted();
         },
       },
     ],

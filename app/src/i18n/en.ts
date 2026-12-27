@@ -387,9 +387,6 @@ export const en = {
   'Araç şimdi kaldırılamaz': 'The car can’t be removed now',
   'Bu araçla bir yolculuk sürüyor. Yolculuk bitince tekrar dene.':
     'A trip with this car is in progress. Try again when it has ended.',
-  'Araç kaldırılamadı. Tekrar dene.': 'The car was not removed. Try again.',
-  'Takip durdurulamadı. Ayarlardan kontrol et.':
-    'Tracking could not be stopped. Check it in the settings.',
 
   // The fuel list
   'Yakıt bilgilerini doldur': 'Fill in the fuel details',
@@ -947,4 +944,10 @@ export const en = {
   'Hesap bağlandı': 'Account linked',
   'Araçtan okunan değer kaydedilmedi.': 'The value read from the car was not saved.',
   'Seçtiğin sensörler duruyor.': 'The sensors you chose are kept.',
+  'Kayıt silindi': 'Entry deleted',
+  'Araç kaldırıldı': 'Car removed',
+  'Araç kaldırılamadı': 'Car not removed',
+  'Takip durdurulamadı': 'Couldn\'t stop tracking',
+  'Ayarlardan kontrol et.': 'Check in Settings.',
+  'Tüm veriler silindi': 'All data deleted',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

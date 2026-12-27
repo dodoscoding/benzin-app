@@ -47,7 +47,8 @@ import {
   pageAfterTutorial,
   type Page,
 } from './src/screens/pages';
-import { reportDeletion, SettingsScreen } from './src/screens/SettingsScreen';
+import { allDataDeleted } from './src/popup/results';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
 import { Tutorial } from './src/screens/Tutorial';
@@ -279,6 +280,8 @@ function Dashboard() {
     void deleteAllData().then((result) => {
       setDeleting(false);
       readStatus();
+      // At the root, so that it is there on the welcome screen too.
+      allDataDeleted(result);
       if (result === 'deleted') {
         setTap(undefined);
         setPreview(undefined);
@@ -286,7 +289,6 @@ function Dashboard() {
         return;
       }
       setPage('settings'); // to try again
-      reportDeletion(result);
     });
   };
   const leave = () => {

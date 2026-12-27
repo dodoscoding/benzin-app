@@ -10,7 +10,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../haptics', () => ({ saved: () => saved(), refused: () => {}, warned: () => {} }));
 const { closePopup, currentPopup } = await import('./popup');
-const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead } =
+const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead, allDataDeleted } =
   await import('./results');
 
 const shown = () => {
@@ -89,4 +89,15 @@ it('tells a reading of the car account in a popup only, and leaves the rest besi
   expect(carRead({ note: 'Kaydedilemedi.', failed: true }, retry)).toBe('');
   expect(shown()).toEqual(['error', 'Kaydedilemedi']);
   expect(currentPopup()?.button).toBe(retry);
+});
+
+it('says how deleting all data ended', () => {
+  allDataDeleted('deleted');
+  expect(shown()).toEqual(['success', 'Tüm veriler silindi']);
+  allDataDeleted('incomplete');
+  expect(shown()).toEqual(['error', 'Silme tamamlanmadı']);
+  expect(currentPopup()?.detail).toBe('Bazı veriler telefonda kalmış olabilir. Tekrar dene.');
+  allDataDeleted('nothingDeleted');
+  expect(shown()).toEqual(['error', 'Hiçbir şey silinmedi']);
+  expect(currentPopup()?.detail).toBe('Takip durdurulamadı. Tekrar dene.');
 });

@@ -17,7 +17,6 @@ import { fleet } from '../db/fleet';
 import { TyresPage } from '../weather/TyresPage';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
-import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { askingToDelete, selected } from '../haptics';
 import { privacyPolicyUrl } from '../privacy';
@@ -75,15 +74,6 @@ function confirmDeletion(onDelete: () => void) {
       { text: t('Sil'), style: 'destructive', onPress: onDelete },
     ],
   );
-}
-
-/** Says that deleting didn't finish. */
-export function reportDeletion(result: Exclude<DeletionResult, 'deleted'>) {
-  if (result === 'incomplete') {
-    Alert.alert(t('Silme tamamlanmadı'), t('Bazı veriler telefonda kalmış olabilir. Tekrar dene.'));
-  } else {
-    Alert.alert(t('Hiçbir şey silinmedi'), t('Takip durdurulamadı. Tekrar dene.'));
-  }
 }
 
 /** Starts afresh for another car: its tyres must neither show up nor be saved for this one. */
