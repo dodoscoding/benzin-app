@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { saved } from '../haptics';
+import { notSaved, sensorsSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { locale, t, type Text as Words } from '../i18n';
 import { useColors } from '../screens/colors';
 import { s } from '../screens/rows';
@@ -56,19 +58,39 @@ export function SensorsCard({ carId }: { carId: number }) {
   const taken = Object.values(chosen ?? {}).map(({ id }) => id);
   const free = Object.values(nearby).filter(({ id }) => !taken.includes(id));
 
+  const retrying = useRetry();
+  const store = (all: Sensors) => {
+    try {
+      saveSensors(carId, all);
+    } catch (error) {
+      console.error('Sensors not saved', error);
+      // Kept, so that all four needn't be found again.
+      setChosen(all);
+      notSaved(retrying.button(), t('Seçtiğin sensörler duruyor.'));
+      return;
+    }
+    sensorsSaved();
+    setChosen(undefined);
+    followSensors();
+  };
+  useEffect(() =>
+    retrying.keep(() => {
+      if (!chosen || WHEELS.some((one) => !chosen[one])) return false;
+      store(chosen as Sensors);
+    }),
+  );
   const choose = (sensor: Sensor) => {
     if (!wheel) return;
     const next = { ...chosen, [wheel]: sensor };
-    saved();
     if (WHEELS.some((one) => !next[one])) {
+      // Felt for each wheel. After the last one the popup does that.
+      saved();
       AccessibilityInfo.announceForAccessibility(
         t('{wheel} kaydedildi', { wheel: t(WHEEL_LABELS[wheel]) }),
       );
       return setChosen(next);
     }
-    saveSensors(carId, next as Sensors);
-    setChosen(undefined);
-    followSensors();
+    store(next as Sensors);
   };
 
   const text = { color: c.muted, fontSize: 15, lineHeight: 21 };
@@ -141,6 +163,8 @@ export function SensorsCard({ carId }: { carId: number }) {
                   () => choose(sensor),
                 ),
               )}
+            {/* All four chosen and still pairing: saving them failed. */}
+            {!wheel && action('save', t('Kaydet'), () => store(chosen as Sensors))}
             {action('cancel', t('Vazgeç'), () => setChosen(undefined))}
           </>
         ) : (

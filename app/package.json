@@ -14,8 +14,7 @@
     "widget-scenes": "node scripts/widget-scenes.mjs",
     "scenes": "node scripts/scenes/draw.mjs",
     "listed-models": "node scripts/listed-models.mjs",
-    "car-photos": "node scripts/car-photos.mjs",
-    "prototype": "python3 -m http.server 4187 --bind 127.0.0.1 --directory prototype"
+    "car-photos": "node scripts/car-photos.mjs"
   },
   "dependencies": {
     "@expo/ui": "~58.2.0",

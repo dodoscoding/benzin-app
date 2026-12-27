@@ -4,6 +4,8 @@ import { obdBluetooth, type Adapter } from '../../modules/obd-bluetooth';
 import { levelReadings, readHistory } from '../db/history';
 import { fleet } from '../db/fleet';
 import { forgetAdapter, lastRead, rememberAdapter, rememberedAdapter } from '../liveFuel/store';
+import { levelSaved, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { number } from '../screens/trips';
 import { ObdError } from './elm';
@@ -81,17 +83,26 @@ export function ObdCard() {
       setStatus('');
     });
 
+  const retrying = useRetry();
   const save = () => {
-    if (!reading) return;
+    if (!reading) return false;
     // The driver may have switched cars since the reading.
-    if (fleet().active !== reading.carId) return setStatus(t('Aktif araç değişti. Tekrar oku.'));
-    if (addReading(reading.level)) return setStatus(t('Kaydedilemedi.'));
+    if (fleet().active !== reading.carId)
+      return void notSaved(undefined, t('Aktif araç değişti. Tekrar oku.'));
+    try {
+      if (addReading(reading.level)) throw Error('Reading refused');
+    } catch (e) {
+      console.error('Level not saved', e);
+      return void notSaved(retrying.button(), t('Araçtan okunan değer kaydedilmedi.'));
+    }
+    levelSaved();
     const next = { id: reading.id, carId: reading.carId };
     rememberAdapter(next);
     setRemembered(next);
     setReading(undefined);
-    setStatus(t('Tahmin bu değere göre düzeltildi. Bundan sonra uygulama açılınca kendisi okur.'));
+    setStatus('');
   };
+  useEffect(() => retrying.keep(save));
 
   const stop = () => {
     forgetAdapter();

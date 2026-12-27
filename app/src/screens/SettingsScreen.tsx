@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Alert,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +16,6 @@ import { fleet } from '../db/fleet';
 import { TyresPage } from '../weather/TyresPage';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
-import type { DeletionResult } from '../deleteAllData';
 import { shareExport } from '../export/exportFile';
 import { askingToDelete, selected } from '../haptics';
 import { privacyPolicyUrl } from '../privacy';
@@ -27,19 +25,21 @@ import {
   chooseAppearance,
   savedAppearance,
 } from './appearance';
-import { MESSAGES } from './entries';
+import { openPage, openSettings } from '../popup/links';
+import { nothingToShare, notShared, startedAgain } from '../popup/results';
 import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
 import { Back, Group, Row, s } from './rows';
 import { t } from '../i18n';
 
 function share(withLocations: boolean) {
+  startedAgain();
   shareExport(withLocations)
     .then((result) => {
-      if (result === 'noCar') Alert.alert(t('Paylaşılacak veri yok'), t(MESSAGES.noCar));
+      if (result === 'noCar') nothingToShare();
     })
     .catch((e) => {
       console.error('History not shared', e);
-      Alert.alert(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
+      notShared();
     });
 }
 
@@ -75,15 +75,6 @@ function confirmDeletion(onDelete: () => void) {
       { text: t('Sil'), style: 'destructive', onPress: onDelete },
     ],
   );
-}
-
-/** Says that deleting didn't finish. */
-export function reportDeletion(result: Exclude<DeletionResult, 'deleted'>) {
-  if (result === 'incomplete') {
-    Alert.alert(t('Silme tamamlanmadı'), t('Bazı veriler telefonda kalmış olabilir. Tekrar dene.'));
-  } else {
-    Alert.alert(t('Hiçbir şey silinmedi'), t('Takip durdurulamadı. Tekrar dene.'));
-  }
 }
 
 /** Starts afresh for another car: its tyres must neither show up nor be saved for this one. */
@@ -259,9 +250,7 @@ export function SettingsScreen({
         )}
         <Row
           label={t('iPhone izinleri')}
-          onPress={() =>
-            void Linking.openSettings().catch(() => Alert.alert(t('Ayarlar açılamadı')))
-          }
+          onPress={openSettings}
         />
       </Group>
       <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
@@ -273,11 +262,7 @@ export function SettingsScreen({
         <Row first label={t('Verileri paylaş')} onPress={chooseWhatToShare} opens={false} />
         <Row
           label={t('Gizlilik politikası')}
-          onPress={() =>
-            void Linking.openURL(privacyPolicyUrl()).catch(() =>
-              Alert.alert(t('Sayfa açılamadı')),
-            )
-          }
+          onPress={() => openPage(privacyPolicyUrl())}
         />
         <Row
           label={t('Tüm verileri sil')}

@@ -33,7 +33,7 @@ A range below 100 km. It is judged by distance, never by tank percentage.
 _Avoid_: Reserve, empty
 
 **Main screen**:
-The first screen follows the [approved combined design](app/prototype/birlesik.html). The car and its tank bar appear above the range.
+The first screen once a car is saved. The car and its tank bar appear above the range.
 _Avoid_: Garage, home, dashboard
 
 **Opening** (Açılış):
@@ -57,7 +57,7 @@ The made-up fuel level in the tutorial, always half a tank at the start. The car
 _Avoid_: Example car, demo data, sample car
 
 **Tank bar**:
-The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level. It looks the same as the tank in the fuel form, which can be pulled.
+The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it makes bubbles rise from its fuel and the surface wave gently, never changing the fuel level. It looks the same as the tank in the fuel form, which can be pulled.
 _Avoid_: Progress bar, slider, fuel gauge (the dial is on the fuel page)
 
 **Fuel page**:
@@ -107,6 +107,10 @@ _Avoid_: Category, segment, class
 **Tracking**:
 The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so. It is "paused" while the driver keeps it switched off: the main screen says so beside the range, and the widgets in place of the update time.
 _Avoid_: GPS, location service
+
+**Popup**:
+The short coloured card at the top of the screen that tells the driver how something they did ended: success, info, warning or error. It asks nothing and may offer one button. A mistyped value is told beside its field instead.
+_Avoid_: Notification (that comes from iOS, outside the app), alert, dialog (that is a question), toast
 
 **Due date** (Seyrüsefer / Sigorta):
 The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or insurance, as the driver entered it.

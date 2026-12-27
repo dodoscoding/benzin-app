@@ -1,5 +1,5 @@
 /** Reads the car's fuel when the app opens, from what the driver has already set up. */
-import { saveCarData } from '../carLink/read';
+import { takeCarData } from '../carLink/read';
 import { readAccount, readAccountData } from '../carLink/accounts';
 import { LinkError } from '../carLink/http';
 import { CAR_ACCOUNTS } from '../carLink/reading';
@@ -53,7 +53,9 @@ async function fromAccount() {
   done(false, t('Okunuyor…'));
   try {
     const data = await readAccountData(carId);
-    if (fleet().active === carId) done(true, saveCarData(data, carId));
+    if (fleet().active !== carId) return;
+    const { note, failed } = takeCarData(data, carId);
+    done(!failed, note);
   } catch (error) {
     done(false, error instanceof LinkError ? error.message : t('Bağlantı kurulamadı.'));
   }

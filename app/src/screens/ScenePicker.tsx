@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PopupHost } from '../popup/PopupHost';
+import { startedAgain, weatherAnswerNotKept } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from './colors';
 import { sceneImages } from './SceneBackground';
 import { savedChoice, onSceneChanged } from './savedScene';
@@ -23,15 +26,19 @@ export function ScenePicker({ close }: { close: () => void }) {
       }),
     [],
   );
+  const agreeing = useRetry();
   const agree = () => {
+    startedAgain();
     try {
       void agreeToSceneWeather().then(() => setNote(sceneNote()));
     } catch (error) {
       console.error('Weather answer not saved', error);
-      Alert.alert(t('Kaydedilemedi. Tekrar dene.'));
+      weatherAnswerNotKept(agreeing.button());
     }
   };
+  useEffect(() => agreeing.keep(agree));
   const choose = (next: Choice) => {
+    startedAgain();
     if (next !== scene) selected();
     if (!chooseScene(next)) return;
     Alert.alert(
@@ -44,7 +51,8 @@ export function ScenePicker({ close }: { close: () => void }) {
   };
   return (
     <Modal transparent animationType="slide" onRequestClose={close}>
-      <View style={s.overlay}>
+      {/* Kept as a view, so that the sheet's VoiceOver modality doesn't hide the popup. */}
+      <View collapsable={false} style={s.overlay}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Kapat')}
@@ -107,6 +115,7 @@ export function ScenePicker({ close }: { close: () => void }) {
           {note && <Text style={[s.note, { color: c.muted }]}>{t(note)}</Text>}
         </View>
       </View>
+      <PopupHost />
     </Modal>
   );
 }

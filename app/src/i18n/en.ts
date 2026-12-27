@@ -30,7 +30,6 @@ export const en = {
   'Tekrar dene.': 'Try again.',
   Kaydedilemedi: 'Not saved',
   'Kaydedilemedi.': 'Not saved.',
-  'Kaydedilemedi. Tekrar dene.': 'Not saved. Try again.',
   'Ana ekran': 'Main screen',
   Yolculuklar: 'Trips',
   Araçlarım: 'My cars',
@@ -57,8 +56,6 @@ export const en = {
     'Tank {tank} L, consumption {average} L/100 km. Is that right?',
   'Doğru, kaydet': 'Yes, save',
   'Araç kaydedildi': 'Car saved',
-  'Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.':
-    'The car was saved, but the fuel level was not. Try again.',
   'Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.':
     'The picture was not saved. You can choose it again in the garage.',
   'Örn. Kara Şimşek': 'E.g. Black Lightning',
@@ -80,8 +77,6 @@ export const en = {
   'Araç adı boş olamaz.': 'The car needs a name.',
   'İsim kaydedilemedi.': 'The name was not saved.',
   'Araç kayıtları okunamadı.': 'Your cars could not be read.',
-  'Takip değiştirilemedi. Konum izinlerini kontrol edip tekrar dene.':
-    'Tracking could not be changed. Check the location access and try again.',
   'Ana ekrana dön': 'Back to the main screen',
   'Sürüş testi': 'Drive test',
   'Takibi başlat': 'Start tracking',
@@ -97,7 +92,6 @@ export const en = {
   'Bekle…': 'Please wait…',
   'Bağlantı kurulamadı. Tekrar dene.': 'Could not connect. Try again.',
   'Client ID biçimini kontrol et.': 'Check the format of the Client ID.',
-  'Hesap bağlandı.': 'Account connected.',
   'Bu hesapta ana kullanıcısı olduğun araç yok.':
     'There is no car in this account that you are the main user of.',
   'Hangi araç?': 'Which car?',
@@ -261,9 +255,9 @@ export const en = {
   // Road licence and insurance
   Seyrüsefer: 'Road licence',
   Sigorta: 'Insurance',
-  'Tarih kaydedildi, bildirimler kapalı': 'Date saved, but notifications are off',
-  'Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.':
-    'To be reminded, allow notifications in the iPhone’s Settings.',
+  'Bildirimler kapalı': 'Notifications are off',
+  'Tarih kaydedildi ama hatırlatma gelmez.':
+    'The date is saved, but you won’t get a reminder.',
   '+ {kind} tarihi ekle': '+ {kind}: add date',
   'Tarihi değiştirir': 'Changes the date',
   '{kind} son günü': '{kind}: last valid day',
@@ -348,8 +342,6 @@ export const en = {
   'Adaptörünü seç.': 'Choose your adapter.',
   'Yakında adaptör bulunamadı.': 'No adapter was found nearby.',
   'Araçtan okunuyor…': 'Reading from the car…',
-  'Tahmin bu değere göre düzeltildi. Bundan sonra uygulama açılınca kendisi okur.':
-    'The estimate has been updated. The app will read the fuel level automatically when it opens.',
   'Aktif araç değişti. Tekrar oku.': 'The active car changed. Read again.',
   'Otomatik okuma açık: uygulama açılınca depo seviyesi adaptörden alınır.':
     'Automatic readings are on. The app reads the fuel level from the adapter when it opens.',
@@ -393,9 +385,6 @@ export const en = {
   'Araç şimdi kaldırılamaz': 'The car can’t be removed now',
   'Bu araçla bir yolculuk sürüyor. Yolculuk bitince tekrar dene.':
     'A trip with this car is in progress. Try again when it has ended.',
-  'Araç kaldırılamadı. Tekrar dene.': 'The car was not removed. Try again.',
-  'Takip durdurulamadı. Ayarlardan kontrol et.':
-    'Tracking could not be stopped. Check it in the settings.',
 
   // The fuel list
   'Yakıt bilgilerini doldur': 'Fill in the fuel details',
@@ -603,8 +592,6 @@ export const en = {
   'Geri getir': 'Bring back',
   'Bildirim izni açık': 'Notifications are allowed',
   'Bildirim izni kapalı': 'Notifications are not allowed',
-  'Canlı Etkinlik başlatılamazsa algılanan araç için yakıt ve menzil bildirimi gösterilir.':
-    'If the Live Activity can’t start, a notification shows the fuel and range of the car that was recognised.',
   'iPhone Ayarları → Bildirimler bölümünden kilit ekranı bildirimlerini açabilirsin.':
     'You can turn on lock screen notifications in the iPhone’s Settings → Notifications.',
 
@@ -952,4 +939,32 @@ export const en = {
   'Seviye gir': 'Enter level',
   'Sürüş {km} km': 'Trip {km} km',
   'Son sürüş {km} km': 'Last trip {km} km',
+  // Popups
+  'Yakıt kaydedildi': 'Fuel saved',
+  'Kilometre kaydedildi': 'Odometer saved',
+  'Yakıt seviyesi kaydedildi': 'Fuel level saved',
+  'Form kapandı. Yeniden açıp kaydet.': 'The form was closed. Open it again and save.',
+  'Yazdıkların formda duruyor.': 'What you typed is still in the form.',
+  'Araç bilgileri kaydedildi': 'Car details saved',
+  'Araç eklendi': 'Car added',
+  'Yakıt seviyesi kaydedilemedi': 'Fuel level not saved',
+  'Araç bilgileri kaydedildi.': 'The car details were saved.',
+  'Araç adı kaydedildi': 'Car name saved',
+  'Lastik basıncı kaydedildi': 'Tyre pressure saved',
+  'Lastik sensörleri kaydedildi': 'Tyre sensors saved',
+  'Hesap bağlandı': 'Account linked',
+  'Araçtan okunan değer kaydedilmedi.': 'The value read from the car was not saved.',
+  'Seçtiğin sensörler duruyor.': 'The sensors you chose are kept.',
+  'Kayıt silindi': 'Entry deleted',
+  'Araç kaldırıldı': 'Car removed',
+  'Araç kaldırılamadı': 'Car not removed',
+  'Takip durdurulamadı': 'Couldn’t stop tracking',
+  'Ayarlardan kontrol et.': 'Check in Settings.',
+  'Tüm veriler silindi': 'All data deleted',
+  'Tarih kaydedildi': 'Date saved',
+  'Tarih silindi': 'Date deleted',
+  'Tarih silinemedi': 'Date not deleted',
+  'Takip değiştirilemedi': 'Couldn’t switch tracking',
+  'Konum izinlerini kontrol edip tekrar dene.': 'Check the location permissions and try again.',
+  'Cevabın kaydedilmedi.': 'Your answer was not saved.',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

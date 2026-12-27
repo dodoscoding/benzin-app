@@ -18,7 +18,9 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { readHistory, saveCarAndLevel } from '../db/history';
 import type { BodyType } from '../db/rules';
-import { askingToDelete, refused, saved } from '../haptics';
+import { askingToDelete, refused } from '../haptics';
+import { carChanged, carSaved, levelNotSavedWithCar, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 
 import { CAR_MESSAGES, carFields, typedCar, type CarFields } from './carFields';
 import { useColors } from './colors';
@@ -80,12 +82,10 @@ export function CarForm({
     select(photo);
     setChosen(photo);
   }
+  const retrying = useRetry();
   function save(confirmed: boolean) {
     // The question about unusual values outlives the form, and a widget may have opened another car.
-    if (fleet().active !== owner) {
-      refused();
-      return Alert.alert(t('Aktif araç değişti. Lütfen tekrar dene.'));
-    }
+    if (fleet().active !== owner) return void carChanged();
     try {
       const problem = saveCarAndLevel(typedCar(fields), level, confirmed);
       if (problem === 'unusualValues') {
@@ -101,29 +101,26 @@ export function CarForm({
           ],
         );
       } else if (problem === 'levelNotSaved') {
-        refused();
-        setError(t('Araç kaydedildi ama yakıt seviyesi kaydedilemedi. Tekrar dene.'));
+        levelNotSavedWithCar(retrying.button());
       } else if (problem) {
         refused();
         setError(t(CAR_MESSAGES[problem]));
       } else {
-        saved();
+        let pictureKept = true;
         try {
           saveFinish(finish);
         } catch {
-          Alert.alert(
-            t('Araç kaydedildi'),
-            t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
-          );
+          pictureKept = false;
         }
+        carSaved('changed', pictureKept);
         onSaved();
       }
     } catch (e) {
       console.error('Car not saved', e);
-      refused();
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retrying.button());
     }
   }
+  useEffect(() => retrying.keep(() => save(false)));
   const model = findCar(finish?.id);
   if (picker)
     return (

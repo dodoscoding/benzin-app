@@ -1,6 +1,8 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { useState } from 'react';
-import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { dueDateDeleted, dueDateNotDeleted, dueDateSaved, notSaved } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { date } from '../screens/trips';
 import { useLocalDay } from '../screens/useLocalDay';
@@ -41,33 +43,35 @@ export function DueDates({ carId }: { carId: number }) {
     </Pressable>
   );
 
-  function change(action: () => void) {
-    try {
-      action();
-    } catch (error) {
-      console.error('Due date not changed', error);
-      Alert.alert(t('Kaydedilemedi'), t('Tekrar dene.'));
-      return false;
-    }
-    setDraft(undefined);
-    return true;
-  }
+  const retrying = useRetry<Kind>();
 
   function save(due: DueDate) {
-    if (!change(() => saveDueDate(due))) return;
-    allowReminders()
-      .then((allowed) => {
-        if (allowed) return;
-        Alert.alert(
-          t('Tarih kaydedildi, bildirimler kapalı'),
-          t('Hatırlatma gelmesi için iPhone Ayarları’ndan bildirimlere izin ver.'),
-          [
-            { text: t('Şimdi değil'), style: 'cancel' },
-            { text: t('Ayarları aç'), onPress: () => void Linking.openSettings().catch(() => {}) },
-          ],
-        );
+    try {
+      saveDueDate(due);
+    } catch (error) {
+      console.error('Due date not saved', error);
+      return void notSaved(retrying.button(due.kind));
+    }
+    setDraft(undefined);
+    // Said once it is known whether the reminder can come.
+    void allowReminders()
+      .catch((error) => {
+        console.error('Reminders not allowed', error);
+        return true;
       })
-      .catch((error) => console.error('Reminders not allowed', error));
+      .then(dueDateSaved);
+  }
+  useEffect(() => retrying.keep((kind) => (draft?.kind === kind ? save(draft) : false)));
+
+  function remove(kind: Kind) {
+    try {
+      deleteDueDate(carId, kind);
+    } catch (error) {
+      console.error('Due date not deleted', error);
+      return void dueDateNotDeleted();
+    }
+    setDraft(undefined);
+    dueDateDeleted();
   }
 
   function open(kind: Kind) {
@@ -156,7 +160,7 @@ export function DueDates({ carId }: { carId: number }) {
             <View style={{ flexDirection: 'row', gap: 22 }}>
               {button(t('Kaydet'), () => save(draft))}
               {button(t('Vazgeç'), () => setDraft(undefined), c.muted)}
-              {due && button(t('Sil'), () => change(() => deleteDueDate(carId, kind)), '#dc4747')}
+              {due && button(t('Sil'), () => remove(kind), '#dc4747')}
             </View>
           </View>
         );

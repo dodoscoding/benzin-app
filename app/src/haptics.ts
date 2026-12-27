@@ -49,6 +49,15 @@ export const saved = () => notify(Haptics.NotificationFeedbackType.Success);
 /** It was refused or couldn't be saved; a message says why. */
 export const refused = () => notify(Haptics.NotificationFeedbackType.Error);
 
+/** The driver swiped a popup away. */
+export const popupClosed = () => tick();
+
+/** A popup that only tells something: one soft tap. */
+export const informed = () => impact(Haptics.ImpactFeedbackStyle.Soft);
+
+/** Something went through only in part, or can't be done just now. */
+export const warned = () => notify(Haptics.NotificationFeedbackType.Warning);
+
 /** A question before deleting opens. */
 export const askingToDelete = () => notify(Haptics.NotificationFeedbackType.Warning);
 

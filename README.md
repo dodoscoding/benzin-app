@@ -56,6 +56,18 @@ cd app
 npx expo run:ios --device
 ```
 
+That build loads its JavaScript from the Mac, so it can't be used on the road. For test drives, put the JavaScript inside the app. After `npx expo prebuild --platform ios`, choose the signing team for every target in Xcode, then run this in `app/ios`:
+
+```sh
+xcrun devicectl list devices   # shows the iPhone's identifier
+PHONE=<identifier>
+EMBED_JS=1 SKIP_BUNDLING_METRO_IP=1 xcodebuild -workspace FueLLog.xcworkspace -scheme FueLLog \
+  -configuration Debug -destination "id=$PHONE" -derivedDataPath build -allowProvisioningUpdates build
+xcrun devicectl device install app --device "$PHONE" build/Build/Products/Debug-iphoneos/FueLLog.app
+```
+
+Before driving, turn on airplane mode, swipe the app away and check that it opens again.
+
 To install a test build beside the released app, or over an earlier test build, give it its own identifier and name, and create the iOS project again:
 
 ```sh
@@ -66,7 +78,7 @@ BENZIN_APP_ID=com.example.benzin BENZIN_APP_NAME="Benzin Test" npx expo prebuild
 2. Add the **Aracım** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
 
-The [drive-test plan](docs/superpowers/plans/2026-12-22-drive-test-app.md) describes how to check distance accuracy, widget timing, and battery use across three drives.
+Do this over three drives of at least 5 km, with the phone locked and the app in the background, and note the battery level before and after each. Don't swipe the app away, and leave the phone still for 10 minutes after parking. It passes if all three trips are recorded, each distance is within 5% of the trip meter, and the widget updates by itself within 7 minutes of parking.
 
 ### Use your own car
 
@@ -104,7 +116,7 @@ The app's own database and the location library's two databases are compacted, a
 
 Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` and `car-paint` modules. Without `car-paint` the cars are still painted, but slowly. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
-Swipe the car or tap the dots to switch views. As in the [approved prototype](app/prototype/birlesik.html), the second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
+Swipe the car or tap the dots to switch views. The second view mirrors the first and the third zooms in. Touching the tank bar makes bubbles rise from the fuel and its surface wave gently, without changing the estimate.
 
 Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The preview's history is a sample kept in memory. Changes last until you leave the preview. No sample entries are written to the drive database.
 

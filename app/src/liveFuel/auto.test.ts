@@ -17,7 +17,8 @@ vi.mock('../db/history', () => ({
 }));
 const readAdapter = vi.fn(async () => 0.5);
 vi.mock('../obd/session', () => ({ readAdapter }));
-vi.mock('../carLink/read', () => ({ saveCarData: () => 'ok' }));
+const takeCarData = vi.fn((): { note: string; failed?: boolean } => ({ note: 'ok' }));
+vi.mock('../carLink/read', () => ({ takeCarData }));
 let account: object | null = null;
 const readAccountData = vi.fn(async () => ({ fuel: null, tyres: null }));
 vi.mock('../carLink/accounts', () => ({ readAccount: async () => account, readAccountData }));
@@ -90,4 +91,11 @@ it('reads the account of the active car, each on its own clock', async () => {
   active = 2;
   await autoRead();
   expect(readAccountData).toHaveBeenLastCalledWith(2);
+});
+
+it('keeps a reading of the account that wasn’t saved as a failed one', async () => {
+  account = {};
+  takeCarData.mockReturnValueOnce({ note: 'Kaydedilemedi.', failed: true });
+  await autoRead();
+  expect(lastRead('account')).toMatchObject({ ok: false, text: 'Kaydedilemedi.' });
 });
