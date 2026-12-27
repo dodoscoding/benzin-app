@@ -30,17 +30,19 @@ import {
 } from './advice';
 import { answerWeather, weatherAnswer } from './consent';
 import { forecast, type Forecast } from './forecast';
-import { weatherPlace } from './place';
+import { placeNote, weatherPlace } from './place';
 import { recommend } from './recommend';
 import { TopCar } from './TopCar';
 import { readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
 import { t } from '../i18n';
 
-/** The weather where the phone is today, or null without any position. */
+/** Today's weather and its place. No weather without a usable place, no place without consent. */
 async function todaysWeather() {
   const place = await weatherPlace();
-  return place ? forecast(place.latitude, place.longitude) : null;
+  const weather =
+    place && 'latitude' in place ? await forecast(place.latitude, place.longitude) : null;
+  return { place, weather };
 }
 
 const currentTime = () => Date.now();
@@ -80,15 +82,16 @@ export function TyresPage({ carId }: { carId: number }) {
   const show = useCallback(() => {
     if (weatherAnswer() !== 'yes') return Promise.resolve(null);
     return todaysWeather().then(
-      (result) => {
+      ({ place, weather }) => {
         // Switched off while it was loading: it is neither shown nor used.
-        if (weatherAnswer() !== 'yes') return null;
-        if (result) setWeather(result);
+        if (!place || weatherAnswer() !== 'yes') return null;
+        setWeather(weather ?? undefined);
         setNow(currentTime());
-        setWeatherStatus(result ? '' : t('Hava için konum izni gerekiyor.'));
-        return result;
+        setWeatherStatus(placeNote(place, currentTime()));
+        return weather;
       },
       () => {
+        setWeather(undefined);
         setWeatherStatus(t('Hava durumu alınamadı. İnternetini kontrol et.'));
         return null;
       },

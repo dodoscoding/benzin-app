@@ -692,6 +692,10 @@ export const en = {
     'Enter all values in the same unit: 2.3 (bar), 33 (psi) or 230 (kPa).',
   'Bugünün havası alınıyor…': 'Loading today’s weather…',
   'Hava için konum izni gerekiyor.': 'The weather needs location access.',
+  'Konumun alınamadı. Hava, son yolculuğunun bittiği yere göre ({when}).':
+    'Your location could not be read. The weather is for where your last trip ended ({when}).',
+  'Konumun şu an alınamadı, bu yüzden hava gösterilmiyor.':
+    'Your location can’t be read right now, so no weather is shown.',
   'Hava durumu alınamadı. İnternetini kontrol et.':
     'The weather could not be loaded. Check your internet connection.',
   'Öneri {pressure}': 'Rec. {pressure}',
