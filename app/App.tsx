@@ -1,4 +1,5 @@
 import { useOpening } from './src/screens/useOpening';
+import { PopupHost } from './src/popup/PopupHost';
 import {
   type ReactNode,
   useCallback,
@@ -78,13 +79,20 @@ const garage = {
 
 export default function App() {
   const [testing, setTesting] = useState(() => __DEV__ && Settings.get('FueLLogTest') === 'local');
+  let screen = <Dashboard />;
   if (__DEV__ && testing) {
     const { ApiPreview } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- exclude local API from release
       require('./src/simulation/ApiPreview') as typeof import('./src/simulation/ApiPreview');
-    return <ApiPreview onExit={() => setTesting(false)} />;
+    screen = <ApiPreview onExit={() => setTesting(false)} />;
   }
-  return <Dashboard />;
+  // Beside the pages, so that a popup stays when they change.
+  return (
+    <>
+      {screen}
+      <PopupHost />
+    </>
+  );
 }
 
 function Dashboard() {

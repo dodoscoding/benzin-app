@@ -936,4 +936,8 @@ export const en = {
   'Seviye gir': 'Enter level',
   'Sürüş {km} km': 'Trip {km} km',
   'Son sürüş {km} km': 'Last trip {km} km',
+  // Popups
+  'Yakıt kaydedildi': 'Fuel saved',
+  'Kilometre kaydedildi': 'Odometer saved',
+  'Yakıt seviyesi kaydedildi': 'Fuel level saved',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

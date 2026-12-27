@@ -29,6 +29,12 @@ export const dark = {
   red: '#ff6961',
 };
 
+/** The popup's solid colours, with white on them. The same in both themes. */
+export const popup = {
+  success: '#1a7f45',
+  on: '#fff',
+};
+
 /** For the tutorial, which ends at night and is dark in both themes. */
 export const DarkOnly = createContext(false);
 

@@ -10,7 +10,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { pumped, refused, saved, selected } from '../haptics';
+import { pumped, refused, selected } from '../haptics';
+import { entrySaved, levelSaved } from '../popup/results';
 import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
@@ -217,7 +218,7 @@ function EntryForm({
     }
     try {
       if (saveLevel!(level, currentTime())) {
-        saved();
+        levelSaved();
         return dismiss();
       }
     } catch (e) {
@@ -246,7 +247,7 @@ function EntryForm({
         refused();
         setError(t(MESSAGES[problem]));
       } else {
-        saved();
+        entrySaved(result.entry);
         close();
       }
     } catch (e) {
