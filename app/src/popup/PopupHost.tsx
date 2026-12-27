@@ -10,14 +10,21 @@ import { PopupCard } from './PopupCard';
 export function PopupHost({ root }: { root?: boolean }) {
   const [host] = useState(() => ({}));
   useEffect(() => mountHost(host, root), [host, root]);
-  const popup = useSyncExternalStore(subscribe, () =>
-    topHost() === host ? currentPopup() : undefined,
-  );
-  if (!popup) return null;
+  const popup = useSyncExternalStore(subscribe, currentPopup);
+  const top = useSyncExternalStore(subscribe, () => topHost() === host);
+  const [last, setLast] = useState(popup);
+  // Kept after it closed, while it slides out. A covered host drops it at once.
+  if (last !== popup && (popup || !top)) setLast(popup);
+  if (!top || !last) return null;
   return (
     // Only the card takes touches.
     <SafeAreaView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <PopupCard key={popup.id} popup={popup} />
+      <PopupCard
+        key={last.id}
+        popup={last}
+        leaving={!popup}
+        onGone={() => setLast(undefined)}
+      />
     </SafeAreaView>
   );
 }

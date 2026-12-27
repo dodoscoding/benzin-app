@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -23,8 +23,17 @@ const ICONS = {
 /** How far above its place the card starts, to be out of sight. */
 const ABOVE = 240;
 
-/** Draws one popup, which springs in from the top. A swipe up closes it. */
-export function PopupCard({ popup }: { popup: Shown }) {
+/** Draws one popup, which springs in from the top and slides back out. A swipe up closes it. */
+export function PopupCard({
+  popup,
+  leaving,
+  onGone,
+}: {
+  popup: Shown;
+  /** It has closed, and only has to get out of sight. */
+  leaving: boolean;
+  onGone: () => void;
+}) {
   const reduced = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   // Another host has brought it in already, as when a modal closes over it.
@@ -45,6 +54,19 @@ export function PopupCard({ popup }: { popup: Shown }) {
     spring.start();
     return () => spring.stop();
   }, [drop, reduced, there]);
+  const gone = useEffectEvent(onGone);
+  useEffect(() => {
+    if (!leaving) return;
+    if (reduced) return gone();
+    const out = Animated.timing(drop, {
+      toValue: 0,
+      duration: 280,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    out.start(({ finished }) => finished && gone());
+    return () => out.stop();
+  }, [drop, reduced, leaving]);
   const [swipe] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, { dx, dy }) => dy < -6 && -dy > Math.abs(dx),
@@ -60,6 +82,8 @@ export function PopupCard({ popup }: { popup: Shown }) {
   return (
     <Animated.View
       {...swipe.panHandlers}
+      pointerEvents={leaving ? 'none' : 'auto'}
+      accessibilityElementsHidden={leaving}
       onAccessibilityEscape={closePopup}
       style={[
         s.card,
