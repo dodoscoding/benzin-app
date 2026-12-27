@@ -33,7 +33,7 @@ A range below 100 km. It is judged by distance, never by tank percentage.
 _Avoid_: Reserve, empty
 
 **Main screen**:
-The first screen follows the [approved combined design](app/prototype/birlesik.html). The car and its tank bar appear above the range.
+The first screen once a car is saved. The car and its tank bar appear above the range.
 _Avoid_: Garage, home, dashboard
 
 **Opening** (Açılış):
