@@ -75,3 +75,9 @@ export function unusualValues(car: Car): (keyof typeof USUAL)[] {
     (key) => car[key] < USUAL[key][0] || car[key] > USUAL[key][1],
   );
 }
+
+/** The level read off the gauge just before a purchase. The engine lets a level win at the same moment. */
+export const readingBefore = (fillUp: { time: number }, level: number) => ({
+  time: fillUp.time - 1,
+  level,
+});

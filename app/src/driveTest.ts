@@ -1,6 +1,7 @@
 import { nearestStation } from './stations/nearestStation';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
+import { onPausedChanged } from './tracking/pause';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
@@ -121,6 +122,7 @@ export const prepareDriveTest = () => {
   onArtwork(publishWidget);
   onSceneChanged(publishWidget);
   onLocationProblemChanged(publishWidget);
+  onPausedChanged(publishWidget);
   onLanguageChanged(publishWidget);
   publishWidget();
   onTrackingWake(checkVehicle);

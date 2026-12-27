@@ -1,10 +1,20 @@
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { selected } from '../haptics';
 import { useColors } from './colors';
 import { LEVEL_STEPS, levelName, stepLevel } from './level';
 import { PullTank } from './PullTank';
 import { number } from './trips';
 import { t } from '../i18n';
+
+/** How far the value in the tank grows with the text size, as the tank's height is fixed. */
+const TANK_TEXT = 1.3;
 
 /** The level as read from the car's own gauge, pulled on a tank as in the fuel form. Null while nothing is chosen. */
 export function LevelGauge({
@@ -27,6 +37,7 @@ export function LevelGauge({
 }) {
   const c = useColors();
   const chosen = level !== null;
+  const tankText = Math.min(useWindowDimensions().fontScale, TANK_TEXT);
   // A pull inside the same step changes nothing, so it isn't felt.
   const choose = (next: number) => {
     if (next === level) return;
@@ -59,7 +70,7 @@ export function LevelGauge({
         level={level ?? 0}
         amount={
           chosen ? (
-            <Text allowFontScaling={false} style={s.value}>
+            <Text maxFontSizeMultiplier={TANK_TEXT} style={s.value}>
               {levelName(level)}
             </Text>
           ) : (
@@ -68,7 +79,7 @@ export function LevelGauge({
             </Text>
           )
         }
-        amountWidth={chosen ? 24 * levelName(level).length + 12 : 230}
+        amountWidth={chosen ? (24 * levelName(level).length + 12) * tankText : 230}
         onPull={(to) => choose(Math.round(to * LEVEL_STEPS) / LEVEL_STEPS)}
         onHold={onHold}
         label={t('Yakıt seviyesi')}

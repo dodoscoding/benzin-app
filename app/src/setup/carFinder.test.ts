@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anyPicture,
   bodyGuess,
   enginesOf,
   findModels,
-  pictureFor,
   readListedModels,
+  searchModels,
   typicalValues,
   yearsOf,
 } from './carFinder';
@@ -136,6 +135,101 @@ describe('search', () => {
   });
 });
 
+describe('how the search found them', () => {
+  const found = (query: string) => {
+    const { models, ...how } = searchModels(query);
+    return { ...how, names: models.map((m) => m.name) };
+  };
+
+  it('corrects a misspelled model', () => {
+    expect(found('Toyota Yrais')).toEqual({
+      how: 'corrected',
+      corrected: 'Toyota Yaris',
+      names: ['Toyota Vitz', 'Toyota Yaris', 'Toyota Yaris Cross', 'Toyota Yaris Verso'],
+    });
+  });
+
+  it.each([
+    ['toyta yaris', 'toyota yaris', 'Toyota Yaris'],
+    ['volkswagn golf', 'volkswagen golf', 'Volkswagen Golf'],
+    ['hyundia tucson', 'hyundai tucson', 'Hyundai Tucson'],
+    // As close to Honda: the model after it decides.
+    ['hunday i20', 'hyundai i20', 'Hyundai i20'],
+    ['toyta yrais 2015', 'toyota yaris', 'Toyota Yaris'],
+    ['Toyota Yrais dizel', 'Toyota Yaris', 'Toyota Yaris'],
+  ])('corrects "%s"', (query, corrected, model) => {
+    expect(found(query)).toMatchObject({ how: 'corrected', corrected });
+    expect(found(query).names).toContain(model);
+  });
+
+  it.each([
+    'golf',
+    'golf gti',
+    'golf 1.6 tdi',
+    'golf highline',
+    'golf manuel',
+    'clio 4',
+    'clio otomatik',
+    'corolla benzinli',
+    'toyota yaris hybrid',
+    'passat comfortline',
+    'bmw 320i',
+    'bmw 3 serisi',
+    'mercedes c serisi',
+    'corolla model 2015',
+  ])('leaves "%s" as it is', (query) => {
+    expect(found(query).how).not.toBe('corrected');
+    expect(found(query).names).not.toEqual([]);
+  });
+
+  it('says which words at the end matched nothing, as they were typed', () => {
+    expect(found('golf GTI')).toMatchObject({ how: 'ignored', words: 'GTI' });
+    expect(found('2015 Passat Comfortline 1.6')).toMatchObject({
+      how: 'ignored',
+      words: 'Comfortline 1.6',
+    });
+    expect(found('golf')).toMatchObject({ how: 'exact' });
+    expect(found('zzzz')).toEqual({ how: 'exact', names: [] });
+  });
+
+  it.each(['tesle', 'tesle model 3', 'nisan leaf'])('finds no electric car by "%s"', (query) => {
+    expect(found(query).names).toEqual([]);
+  });
+
+  it.each(['taycan', 'porsche taycan', 'porshe taycan'])('finds no car by "%s"', (query) => {
+    expect(found(query).names).toEqual([]);
+  });
+
+  it.each([
+    'benzin',
+    'petrol',
+    'manual',
+    'estate',
+    'kabrio',
+    'dogan',
+    'dogan slx',
+    'jaecoo',
+    'scania',
+    'trafic',
+    'starex',
+  ])('does not take "%s" for another word', (query) => {
+    expect(found(query)).toEqual({ how: 'exact', names: [] });
+  });
+
+  it('keeps a corrected word and names the ones it ignored after it', () => {
+    expect(found('Toyota Yrais dizel')).toMatchObject({
+      how: 'corrected',
+      corrected: 'Toyota Yaris',
+      words: 'dizel',
+    });
+    expect(found('Toyota Yrais')).not.toHaveProperty('words');
+  });
+
+  it('does not take a misspelled electric car for another one', () => {
+    expect(found('nissan laef')).toMatchObject({ how: 'ignored', words: 'laef' });
+  });
+});
+
 describe('years', () => {
   it('lists the newest first, back far enough for an old car', () => {
     const golf = yearsOf('Volkswagen Golf', 2026);
@@ -241,39 +335,6 @@ describe('typical values', () => {
   });
 });
 
-describe('picture', () => {
-  it('is a photo from at most three years away', () => {
-    expect(pictureFor('Toyota Vitz', 2018)).toEqual({ use: 'toyota-vitz-2018' });
-    expect(pictureFor('Volkswagen Golf', 2014)).toEqual({ use: 'volkswagen-golf-2017' });
-    expect(pictureFor('BMW 3 Series', 2008)).toEqual({ use: 'bmw-3-series-e90-2008' });
-    expect(pictureFor('Mercedes-Benz C 180 Coupé', 2012)).toEqual({
-      use: 'mercedes-benz-c-180-coup-2012',
-    });
-  });
-
-  it('is otherwise only offered', () => {
-    expect(pictureFor('Toyota Vitz', 2010)).toEqual({
-      older: { id: 'toyota-vitz-2018', year: 2018 },
-    });
-    expect(pictureFor('Volkswagen Golf', 2012)).toEqual({
-      older: { id: 'volkswagen-golf-2017', year: 2017 },
-    });
-  });
-
-  it('can be nearer by the chosen engine’s label, but never another car’s', () => {
-    const e90 = enginesOf('BMW 3 Series', 2008)[0].label;
-    expect(pictureFor('BMW 3 Series', 2011, e90)).toEqual({ use: 'bmw-3-series-e90-2008' });
-    const yaris = enginesOf('Toyota Vitz', 2014)[0].label;
-    expect(pictureFor('Toyota Vitz', 2014, yaris)).toEqual({
-      older: { id: 'toyota-vitz-2018', year: 2018 },
-    });
-  });
-
-  it('is none for a model without a photo', () => {
-    expect(pictureFor('Dacia Logan', 2012)).toEqual({});
-  });
-});
-
 describe('body type', () => {
   it('is guessed from the model and the engine’s body', () => {
     expect(bodyGuess('Toyota Vitz')).toBe('hatchback');
@@ -304,10 +365,4 @@ describe('body type', () => {
     expect(bodyGuess('Nissan Almera', '', 'NISSAN Almera 4 doors 1.5L')).toBe('sedan');
     expect(bodyGuess('Nissan Patrol', '', 'NISSAN Patrol 5 doors 3.0L')).toBe('suv');
   });
-});
-
-it('shows a photo of the model before the year is known', () => {
-  expect(anyPicture('Toyota Vitz')).toBe('toyota-vitz-2018');
-  expect(anyPicture('BMW 3 Series')).toBe('bmw-3-series-sedan-2023');
-  expect(anyPicture('Opel Vectra')).toBeUndefined();
 });

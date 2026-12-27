@@ -105,7 +105,7 @@ The car's general shape. It is guessed from the model, and the driver is asked w
 _Avoid_: Category, segment, class
 
 **Tracking**:
-The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so.
+The automatic recording of trips. It is "off" when it is switched off, iOS never asked, location services are off or access is refused, and "limited" when iOS allows too little for it to be reliable. Precise Location off counts as "limited", although no trip is recorded then: the card says so. It is "paused" while the driver keeps it switched off: the main screen says so beside the range, and the widgets in place of the update time.
 _Avoid_: GPS, location service
 
 **Due date** (Seyrüsefer / Sigorta):

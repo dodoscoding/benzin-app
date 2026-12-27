@@ -29,7 +29,11 @@ function warningText(warning: Warning) {
       );
 }
 
-export function fuelPageData(estimate: Estimate, fillUps: readonly Fill[], now: number) {
+export function fuelPageData<T extends Fill>(
+  estimate: Estimate,
+  fillUps: readonly T[],
+  now: number,
+) {
   const { fuel, consumption, lastCorrection, warnings } = estimate;
   return {
     span: fuel

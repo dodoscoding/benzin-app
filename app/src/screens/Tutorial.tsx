@@ -763,7 +763,6 @@ const s = StyleSheet.create({
   number: {
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-    transform: [{ scaleX: 1.13 }],
     // Keeps it readable before the lit station.
     textShadowColor: '#000000a0',
     textShadowRadius: 18,

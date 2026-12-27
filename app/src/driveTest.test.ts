@@ -73,6 +73,7 @@ async function launch() {
   const history = await import('./db/history');
   const { tripStore } = await import('./tracking/store');
   const { prepareDriveTest } = await import('./driveTest');
+  const { setPaused } = await import('./tracking/pause');
   history.saveCarAndLevel(CAR, 0.8);
   await prepareDriveTest();
   sent();
@@ -90,7 +91,7 @@ async function launch() {
       });
     }
   };
-  return { ...history, tripStore, drive };
+  return { ...history, tripStore, drive, setPaused };
 }
 
 beforeEach(() => {
@@ -99,6 +100,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setInterval'] });
   publish.mockClear();
   activate.mockClear();
+  stored.clear();
 });
 
 it('redraws the widgets every 10 minutes during a trip, and the drive card every minute', async () => {
@@ -126,6 +128,14 @@ it('redraws them at once for an entry and at the end of the trip', async () => {
     averageMovingKmh: 72,
   });
   expect(sent().redrawn).toMatchObject([{ last: expect.stringMatching(/^Son sürüş/) }]);
+});
+
+it('redraws them at once when tracking is switched off and on again', async () => {
+  const app = await launch();
+  app.setPaused(true);
+  expect(sent().redrawn).toMatchObject([{ updated: 'Takip kapalı' }]);
+  app.setPaused(false);
+  expect(sent().redrawn).toMatchObject([{ updated: expect.stringMatching(/^Güncelleme /) }]);
 });
 
 it('gives the widgets a car that was just added as the open one, once they have its content', async () => {

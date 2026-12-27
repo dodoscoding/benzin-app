@@ -9,6 +9,7 @@ import {
   fillUpProblem,
   levelProblem,
   odometerProblem,
+  readingBefore,
   unusualValues,
   type CarProblem,
   type FillUpProblem,
@@ -187,6 +188,23 @@ export const levelReadings = entries<LevelReading, LevelProblem>(
   ['time', 'level'],
   (reading) => levelProblem(reading, Date.now()),
 );
+
+/**
+ * Saves a fill-up and the level the driver corrected while typing it: both or neither. Returns why
+ * one was refused, or null when saved.
+ */
+export function addFillUpWithLevel(fillUp: FillUp, level: number) {
+  const reading = readingBefore(fillUp, level);
+  return (
+    levelProblem(reading, Date.now()) ??
+    fillUps.add(fillUp, () => {
+      db.runSync(
+        'INSERT INTO level_reading (carId, time, level) VALUES ((SELECT active FROM fleet), ?, ?)',
+        [reading.time, reading.level],
+      );
+    })
+  );
+}
 
 /**
  * Saves the car, then a chosen level as a level reading with the time of saving. 'levelNotSaved'
