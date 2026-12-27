@@ -31,4 +31,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check:ios
+      # Compiler results from earlier runs. Xcode looks each one up by a hash of its inputs, so
+      # changed code is compiled again.
+      - id: xcode
+        run: echo "build=$(xcodebuild -version | awk '/Build/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/xcode-compilation-cache
+          key: xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('package-lock.json', 'app/modules/**', 'app/widget-extension/**', 'app/plugins/**', 'app/app.*') }}
+          restore-keys: xcode-${{ steps.xcode.outputs.build }}-
+      - run: >-
+          npm run check:ios --
+          COMPILATION_CACHE_ENABLE_CACHING=YES
+          COMPILATION_CACHE_CAS_PATH="$HOME/xcode-compilation-cache"
+          COMPILATION_CACHE_LIMIT_SIZE=2G
