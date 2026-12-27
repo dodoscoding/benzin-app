@@ -12,7 +12,7 @@ import {
 import { bodyTypeOf } from '../db/fleet';
 import { savedFinish } from '../garage/GarageScreen';
 import { refused } from '../haptics';
-import { notSaved, tyresSaved, weatherAnswerNotKept } from '../popup/results';
+import { notSaved, startedAgain, tyresSaved, weatherAnswerNotKept } from '../popup/results';
 import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { Group } from '../screens/rows';
@@ -111,6 +111,7 @@ export function TyresPage({ carId }: { carId: number }) {
   const answering = useRetry<boolean>();
   const allow = useCallback(
     (allowed: boolean) => {
+      startedAgain();
       let kept = true;
       try {
         answerWeather(allowed);

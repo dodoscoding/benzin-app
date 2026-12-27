@@ -163,6 +163,8 @@ export function SensorsCard({ carId }: { carId: number }) {
                   () => choose(sensor),
                 ),
               )}
+            {/* All four chosen and still pairing: saving them failed. */}
+            {!wheel && action('save', t('Kaydet'), () => store(chosen as Sensors))}
             {action('cancel', t('Vazgeç'), () => setChosen(undefined))}
           </>
         ) : (

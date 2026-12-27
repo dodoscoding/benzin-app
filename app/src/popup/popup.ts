@@ -75,6 +75,11 @@ export function closePopup(): void {
   emit();
 }
 
+/** Takes away an error that no longer holds. Any other popup leaves in its own time. */
+export function closeError(): void {
+  if (shown?.kind === 'error') closePopup();
+}
+
 /** The driver swiped it away. */
 export function swipeAway(): void {
   if (!shown) return;

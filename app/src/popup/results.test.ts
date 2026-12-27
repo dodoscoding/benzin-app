@@ -12,7 +12,19 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../haptics', () => ({ saved: () => saved(), refused: () => {}, warned: () => {}, informed: () => {} }));
 const { closePopup, currentPopup, pressButton } = await import('./popup');
-const { entrySaved, notSaved, carSaved, carChanged, levelNotSavedWithCar, carRead, allDataDeleted, dueDateSaved, notificationsChecked } =
+const {
+  entrySaved,
+  notSaved,
+  carSaved,
+  carChanged,
+  levelNotSavedWithCar,
+  carRead,
+  linkedRead,
+  startedAgain,
+  allDataDeleted,
+  dueDateSaved,
+  notificationsChecked,
+} =
   await import('./results');
 
 const shown = () => {
@@ -80,17 +92,67 @@ it('says that only the level of a saved car was lost', () => {
   expect(currentPopup()?.detail).toBe('Araç bilgileri kaydedildi.');
 });
 
-it('tells a reading of the car account in a popup only, and leaves the rest beside the button', () => {
-  const retry = { label: 'Tekrar dene', onPress: () => {} };
+const retry = { label: 'Tekrar dene', onPress: () => {} };
+
+it('tells a reading of the car account in a popup, and keeps beside the button what says more', () => {
   expect(carRead({ note: 'Yeni veri yok.' }, retry)).toBe('Yeni veri yok.');
   expect(currentPopup()).toBeUndefined();
-  expect(carRead({ note: '30 L kaydedildi.', saved: 'fuel' }, retry)).toBe('');
+  expect(carRead({ note: '30 L kaydedildi.', saved: 'fuel' }, retry)).toBe('30 L kaydedildi.');
   expect(shown()).toEqual(['success', 'Yakıt seviyesi kaydedildi']);
   expect(carRead({ note: 'Lastik basınçları alındı.', saved: 'tyres' }, retry)).toBe('');
   expect(shown()).toEqual(['success', 'Lastik basıncı kaydedildi']);
-  expect(carRead({ note: 'Kaydedilemedi.', failed: true }, retry)).toBe('');
+  const both = 'Yeni veri yok. Lastik basınçları alındı.';
+  expect(carRead({ note: both, saved: 'tyres' }, retry)).toBe(both);
+  expect(carRead({ note: 'Kaydedilemedi.', saved: 'tyres', failed: true }, retry)).toBe('');
   expect(shown()).toEqual(['error', 'Kaydedilemedi']);
   expect(currentPopup()?.button).toBe(retry);
+});
+
+it('says that the car changed while it was read, without a retry', () => {
+  for (const tell of [carRead, linkedRead]) {
+    closePopup();
+    expect(tell({ note: '', otherCar: true }, retry)).toBe('');
+    expect(currentPopup()).toMatchObject({
+      detail: 'Aktif araç değişti. Lütfen tekrar dene.',
+      button: { label: 'Tamam' },
+    });
+  }
+});
+
+it('leaves what came with a new link beside the button, and offers a retry for a failure', () => {
+  expect(linkedRead({ note: 'Lastik basınçları alındı.', saved: 'tyres' }, retry)).toBe(
+    'Lastik basınçları alındı.',
+  );
+  expect(currentPopup()).toBeUndefined();
+  expect(linkedRead({ note: 'Kaydedilemedi.', failed: true }, retry)).toBe('');
+  expect(currentPopup()).toMatchObject({ kind: 'error', button: retry });
+});
+
+it('drops an old failure when the first car is then saved', () => {
+  notSaved(retry);
+  carSaved('first', true);
+  expect(currentPopup()).toBeUndefined();
+});
+
+it('drops an old failure when a reading then has nothing new', () => {
+  notSaved(retry);
+  carRead({ note: 'Yeni veri yok.' }, retry);
+  expect(currentPopup()).toBeUndefined();
+});
+
+it('drops an old failure, and nothing else, when the driver starts again', () => {
+  notSaved(retry);
+  startedAgain();
+  expect(currentPopup()).toBeUndefined();
+  carSaved('added', true);
+  startedAgain();
+  expect(shown()).toEqual(['success', 'Araç eklendi']);
+});
+
+it('leaves a success popup over a reading with nothing new', () => {
+  carSaved('added', true);
+  carRead({ note: 'Yeni veri yok.' }, retry);
+  expect(shown()).toEqual(['success', 'Araç eklendi']);
 });
 
 it('says how deleting all data ended', () => {

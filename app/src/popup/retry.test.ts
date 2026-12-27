@@ -66,3 +66,32 @@ it('holds the save of a form until the form is gone', () => {
   expect(save).toHaveBeenCalledOnce();
   expect(currentPopup()?.detail).toBe('Form kapandı. Yeniden açıp kaydet.');
 });
+
+it('offers no retry when the car can’t be read, and still shows the error', () => {
+  const broken = () => {
+    throw new Error('database');
+  };
+  const button = retryButton(() => () => {}, broken);
+  expect(button).toBeUndefined();
+  expect(retrySlot(broken).button()).toBeUndefined();
+});
+
+it('saves nothing when the car can’t be read at the tap, and says so', () => {
+  const save = vi.fn();
+  let broken = false;
+  showPopup({
+    kind: 'error',
+    title: 'Kaydedilemedi',
+    button: retryButton(
+      () => save,
+      () => {
+        if (broken) throw new Error('database');
+        return 1;
+      },
+    ),
+  });
+  broken = true;
+  pressButton();
+  expect(save).not.toHaveBeenCalled();
+  expect(currentPopup()).toMatchObject({ title: 'Kaydedilemedi', button: { label: 'Tamam' } });
+});

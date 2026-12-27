@@ -1,5 +1,6 @@
 import { t } from '../i18n';
-import { showPopup, type PopupButton } from './popup';
+import { type PopupButton } from './popup';
+import { carChanged, notSaved } from './results';
 
 /**
  * Saves what a form holds now; `what` names what failed, where one component holds several forms.
@@ -7,22 +8,36 @@ import { showPopup, type PopupButton } from './popup';
  */
 export type Save<What = void> = (what: What) => void | false;
 
-const lost = (detail: string) =>
-  showPopup({ kind: 'error', title: t('Kaydedilemedi'), detail });
-const gone = () => lost(t('Form kapandı. Yeniden açıp kaydet.'));
+const gone = () => notSaved(undefined, t('Form kapandı. Yeniden açıp kaydet.'));
+
+/** Nothing when the database can't say: it must not take down the catch block that asks. */
+function carOrNone(activeCar: () => number): number | undefined {
+  try {
+    return activeCar();
+  } catch (e) {
+    console.error('Active car not read', e);
+  }
+}
 
 /**
  * "Tekrar dene" for a failed save. `latest` is asked at the time of the tap, as the driver may have
  * corrected a value meanwhile, or left the form. Nothing is saved for another car than it failed for.
+ * Without a button when that car can't be read, which leaves the error its "Tamam".
  */
-export function retryButton(latest: () => Save | undefined, activeCar: () => number): PopupButton {
-  const car = activeCar();
+export function retryButton(
+  latest: () => Save | undefined,
+  activeCar: () => number,
+): PopupButton | undefined {
+  const car = carOrNone(activeCar);
+  if (car === undefined) return;
   return {
     label: t('Tekrar dene'),
     onPress: () => {
       const save = latest();
       if (!save) return void gone();
-      if (activeCar() !== car) return void lost(t('Aktif araç değişti. Lütfen tekrar dene.'));
+      const now = carOrNone(activeCar);
+      if (now === undefined) return void notSaved();
+      if (now !== car) return void carChanged();
       if (save() === false) gone();
     },
   };

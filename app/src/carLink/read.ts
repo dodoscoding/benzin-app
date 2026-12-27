@@ -1,3 +1,4 @@
+import { fleet } from '../db/fleet';
 import { levelReadings, readHistory } from '../db/history';
 import { locale, t } from '../i18n';
 import { number } from '../screens/trips';
@@ -6,7 +7,13 @@ import type { CarData, CarFuel, CarTyres } from './http';
 import { levelFrom } from './reading';
 
 /** What became of the car's data: what to say, and whether something was saved or couldn't be. */
-export type CarReading = { note: string; saved?: 'fuel' | 'tyres'; failed?: boolean };
+export type CarReading = {
+  note: string;
+  saved?: 'fuel' | 'tyres';
+  failed?: boolean;
+  /** Nothing was saved, as another car is active by now. */
+  otherCar?: boolean;
+};
 
 /** Saves the car's value for the active car and says what happened. */
 function saveCarFuel(value: CarFuel): CarReading {
@@ -38,10 +45,24 @@ function saveCarTyres({ time, pressures, target }: CarTyres, carId: number): Car
     : { note: t('Lastik basınçlarında yeni veri yok.') };
 }
 
+/** A storage problem is one of saving, not of the connection that brought the data. */
+function kept(save: () => CarReading): CarReading {
+  try {
+    return save();
+  } catch (error) {
+    console.error('Car data not saved', error);
+    return { note: t('Kaydedilemedi.'), failed: true };
+  }
+}
+
+/** Saves what the car `carId` sent, unless another car became active while it was read. */
 export function takeCarData({ fuel, tyres }: CarData, carId: number): CarReading {
-  const parts = [fuel && saveCarFuel(fuel), tyres && saveCarTyres(tyres, carId)].filter(
-    (part) => !!part,
-  );
+  if (fleet().active !== carId)
+    return { note: t('Aktif araç değişti. Tekrar oku.'), otherCar: true };
+  const parts = [
+    fuel && kept(() => saveCarFuel(fuel)),
+    tyres && kept(() => saveCarTyres(tyres, carId)),
+  ].filter((part) => !!part);
   return {
     note: parts.map((part) => part.note).join(' '),
     // The fuel comes first, so it names the popup when both are saved.
@@ -49,5 +70,3 @@ export function takeCarData({ fuel, tyres }: CarData, carId: number): CarReading
     failed: parts.some((part) => part.failed),
   };
 }
-
-export const saveCarData = (data: CarData, carId: number) => takeCarData(data, carId).note;

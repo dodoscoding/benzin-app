@@ -4,7 +4,7 @@ import { fleet } from '../db/fleet';
 import { locale, t, type Text as Words } from '../i18n';
 import { lastRead } from '../liveFuel/store';
 import { openPage } from '../popup/links';
-import { accountLinked, carRead, notSaved } from '../popup/results';
+import { accountLinked, carRead, linkedRead } from '../popup/results';
 import { useRetry } from '../popup/useRetry';
 import { useColors } from '../screens/colors';
 import { forgetAccount, readAccount, readAccountData, saveAccount, type Account } from './accounts';
@@ -175,10 +175,8 @@ export function AccountSection({
     for (const clear of [setApiKey, setClientId, setSecret, setVin, setAddress]) clear('');
     accountLinked();
     if (fleet().active !== carId) return say('');
-    const reading = takeCarData(await readAccountData(carId), carId);
-    // The popup says that the account is linked, so what came with it stays beside the button.
-    say(reading.failed ? '' : reading.note);
-    if (reading.failed) notSaved(retrying.button(), t('Araçtan okunan değer kaydedilmedi.'));
+    const data = await readAccountData(carId);
+    say(linkedRead(takeCarData(data, carId), retrying.button()));
   };
 
   const choose = async (cars: Found[]) => {

@@ -47,7 +47,7 @@ import {
   pageAfterTutorial,
   type Page,
 } from './src/screens/pages';
-import { allDataDeleted, trackingNotSwitched } from './src/popup/results';
+import { allDataDeleted, startedAgain, trackingNotSwitched } from './src/popup/results';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
@@ -247,6 +247,7 @@ function Dashboard() {
   /** As the settings toggle and the main screen switch it. */
   const switchTracking = (on: boolean) => {
     if (switching.current) return;
+    startedAgain();
     switching.current = true;
     setBusy(true);
     setError('');

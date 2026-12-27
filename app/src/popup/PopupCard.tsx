@@ -20,8 +20,10 @@ const ICONS = {
   warning: 'M12 6v7M12 17.5v.01',
   error: 'M7.5 7.5l9 9M16.5 7.5l-9 9',
 };
-/** How far above its place the card starts, to be out of sight. */
+/** How far above its place the card starts, to be out of sight. A tall one starts higher. */
 const ABOVE = 240;
+/** What lies over the card's place: the notch and its margin. */
+const OVER = 80;
 
 /** Draws one popup, which springs in from the top and slides back out. A swipe up closes it. */
 export function PopupCard({
@@ -78,10 +80,15 @@ export function PopupCard({
       onPanResponderTerminate: () => drag.setValue(0),
     }),
   );
-  const fallen = drop.interpolate({ inputRange: [0, 1], outputRange: [-ABOVE, 0] });
+  // With large text the card grows past the usual distance.
+  const [above, setAbove] = useState(ABOVE);
+  const fallen = drop.interpolate({ inputRange: [0, 1], outputRange: [-above, 0] });
   return (
     <Animated.View
       {...swipe.panHandlers}
+      onLayout={({ nativeEvent }) =>
+        setAbove(Math.max(ABOVE, nativeEvent.layout.height + OVER))
+      }
       pointerEvents={leaving ? 'none' : 'auto'}
       accessibilityElementsHidden={leaving}
       onAccessibilityEscape={closePopup}

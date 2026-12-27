@@ -5,10 +5,15 @@ import type { DeletionResult } from '../deleteAllData';
 import { t } from '../i18n';
 import { openSettings } from './links';
 import type { Entry } from '../screens/entries';
-import { showPopup, type PopupButton } from './popup';
+import { closeError, showPopup, type PopupButton } from './popup';
 
 const success = (title: string) => showPopup({ kind: 'success', title });
 const info = (title: string) => showPopup({ kind: 'info', title });
+
+/**
+ * The driver starts something again, which may end without a popup: an old failure must not stay.
+ */
+export const startedAgain = () => closeError();
 
 export function entrySaved(entry: Entry): void {
   success(
@@ -44,29 +49,55 @@ export function carSaved(how: 'changed' | 'added' | 'first', pictureKept: boolea
       title: t('Araç kaydedildi'),
       detail: t('Görsel seçimi kaydedilemedi. Garajdan tekrar seçebilirsin.'),
     });
-  else if (how === 'first') saved();
-  else success(how === 'added' ? t('Araç eklendi') : t('Araç bilgileri kaydedildi'));
+  else if (how === 'first') {
+    closeError();
+    saved();
+  } else success(how === 'added' ? t('Araç eklendi') : t('Araç bilgileri kaydedildi'));
 }
 
 export const carChanged = () => notSaved(undefined, t('Aktif araç değişti. Lütfen tekrar dene.'));
 
-export const levelNotSavedWithCar = (retry: PopupButton) =>
+export const levelNotSavedWithCar = (retry?: PopupButton) =>
   error(t('Yakıt seviyesi kaydedilemedi'), t('Araç bilgileri kaydedildi.'), retry);
 
 export const nameSaved = () => success(t('Araç adı kaydedildi'));
 export const nameEmpty = () => error(t('Araç adı boş olamaz.'));
-export const nameNotSaved = (retry: PopupButton) =>
+export const nameNotSaved = (retry?: PopupButton) =>
   error(t('İsim kaydedilemedi.'), undefined, retry);
 
 export const tyresSaved = () => success(t('Lastik basıncı kaydedildi'));
 export const sensorsSaved = () => success(t('Lastik sensörleri kaydedildi'));
 export const accountLinked = () => success(t('Hesap bağlandı'));
 
+const readNotSaved = (retry?: PopupButton) =>
+  notSaved(retry, t('Araçtan okunan değer kaydedilmedi.'));
+
 /** A reading the driver asked the car account for. Returns what is left to say beside the button. */
-export function carRead({ note, saved: what, failed }: CarReading, retry: PopupButton): string {
-  if (failed) notSaved(retry, t('Araçtan okunan değer kaydedilmedi.'));
-  else if (what === 'fuel') levelSaved();
-  else if (what === 'tyres') tyresSaved();
+export function carRead(
+  { note, saved: what, failed, otherCar }: CarReading,
+  retry?: PopupButton,
+): string {
+  if (otherCar) carChanged();
+  else if (failed) readNotSaved(retry);
+  else if (what) {
+    if (what === 'fuel') levelSaved();
+    else tyresSaved();
+    // The popup has said as much as this.
+    return note === t('Lastik basınçları alındı.') ? '' : note;
+  } else {
+    closeError();
+    return note;
+  }
+  return '';
+}
+
+/**
+ * The first reading of a newly linked account. The popup already says that it is linked, so what
+ * came with it stays beside the button.
+ */
+export function linkedRead({ note, failed, otherCar }: CarReading, retry?: PopupButton): string {
+  if (otherCar) carChanged();
+  else if (failed) readNotSaved(retry);
   else return note;
   return '';
 }
@@ -115,7 +146,7 @@ export const nothingToShare = () => info(t('Paylaşılacak veri yok'));
 export const notShared = () => error(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
 export const trackingNotSwitched = () =>
   error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
-export const weatherAnswerNotKept = (retry: PopupButton) =>
+export const weatherAnswerNotKept = (retry?: PopupButton) =>
   notSaved(retry, t('Cevabın kaydedilmedi.'));
 export const connectionChanged = () =>
   error(t('Bağlantı değişti'), t('Araç ses sistemine bağlanıp tekrar dene.'));

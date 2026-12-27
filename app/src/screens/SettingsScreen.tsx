@@ -26,12 +26,13 @@ import {
   savedAppearance,
 } from './appearance';
 import { openPage, openSettings } from '../popup/links';
-import { nothingToShare, notShared } from '../popup/results';
+import { nothingToShare, notShared, startedAgain } from '../popup/results';
 import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
 import { Back, Group, Row, s } from './rows';
 import { t } from '../i18n';
 
 function share(withLocations: boolean) {
+  startedAgain();
   shareExport(withLocations)
     .then((result) => {
       if (result === 'noCar') nothingToShare();

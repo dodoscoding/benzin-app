@@ -208,7 +208,7 @@ function EntryForm({
     setError('');
   }
   const dismiss = draft ? leaveLevel : close;
-  const retrying = useRetry();
+  const retrying = useRetry<'entry' | 'level'>();
   function submitLevel() {
     if (level === null) {
       refused();
@@ -228,10 +228,13 @@ function EntryForm({
     } catch (e) {
       console.error('Level not saved', e);
     }
-    notSaved(retrying.button());
+    notSaved(retrying.button('level'));
   }
   function submit() {
-    if (levelling) return submitLevel();
+    if (levelling) submitLevel();
+    else submitEntry();
+  }
+  function submitEntry() {
     const result = parseEntry(
       fuel
         ? { kind: 'fill', raw: entered, full, fields, start: time, capacity }
@@ -255,10 +258,17 @@ function EntryForm({
       }
     } catch (e) {
       console.error('Entry not saved', e);
-      notSaved(retrying.button());
+      notSaved(retrying.button('entry'));
     }
   }
-  useEffect(() => retrying.keep(submit));
+  useEffect(() =>
+    retrying.keep((what) => {
+      // With the level correction open over it, the purchase goes with the last confirmed level.
+      if (what === 'entry') return submitEntry();
+      if (!levelling || draft) return false;
+      submitLevel();
+    }),
+  );
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
   const total = levelKnown ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');

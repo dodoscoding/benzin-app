@@ -13,10 +13,12 @@ vi.mock('react-native', () => ({
 vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {}, warned: () => {}, informed: () => {} }));
 let garage: { id: number }[];
 let riding: number | null;
+let broken = false;
 vi.mock('../db/fleet', () => ({
   cars: () => garage,
   removeCar: (id: number) => {
     if (riding === id) return false;
+    if (broken) throw new Error('database');
     garage = garage.filter((car) => car.id !== id);
     return true;
   },
@@ -32,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   garage = [{ id: 1 }, { id: 2 }];
   riding = null;
+  broken = false;
   closePopup();
 });
 
@@ -51,6 +54,7 @@ it('stops tracking when the last car goes', () => {
   confirm();
   expect(removed).toHaveBeenCalledWith(false);
   expect(stopTracking).toHaveBeenCalledOnce();
+  expect(currentPopup()).toMatchObject({ kind: 'success', title: 'Araç kaldırıldı' });
 });
 
 it('keeps the car of the trip in progress and says why', () => {
@@ -71,4 +75,13 @@ it('says that tracking could not be stopped after the last car', async () => {
   await vi.waitFor(() =>
     expect(currentPopup()).toMatchObject({ kind: 'error', title: 'Takip durdurulamadı' }),
   );
+});
+
+it('says that the car was not removed when storage fails', () => {
+  broken = true;
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+  askToRemoveCar(1, 'Golf', removed);
+  confirm();
+  expect(removed).not.toHaveBeenCalled();
+  expect(currentPopup()).toMatchObject({ kind: 'error', title: 'Araç kaldırılamadı' });
 });
