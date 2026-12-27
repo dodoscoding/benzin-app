@@ -18,8 +18,8 @@ import { ScenePicker } from './ScenePicker';
 import { PausedNotice } from './PausedNotice';
 import { StandingCar, STANDING_HEIGHT } from './StandingCar';
 import { sideStance } from './stance';
-import { savedScene, saveScene } from './savedScene';
-import { SCENE_NAMES, type Road, type Scene } from './scenes';
+import { onSceneChanged, savedChoice, savedScene } from './savedScene';
+import { SCENE_NAMES, type Road } from './scenes';
 import type { Fuel } from 'fuel-engine';
 import { selected } from '../haptics';
 import { TankBar } from './TankBar';
@@ -311,6 +311,8 @@ export function MainScreen({
   // Room for the sky above the car. A small phone keeps it for the numbers instead.
   const air = Math.max(8, Math.min(76, (height - 740) * 0.5));
   const [scene, setScene] = useState(savedScene);
+  // It also changes by itself, with the weather and the time of day.
+  useEffect(() => onSceneChanged(() => setScene(savedScene())), []);
   const [mirrored, setMirrored] = useState(false);
   // Set when the saved photo can't be loaded. The drawing takes its place until the next time.
   const [noPhoto, setNoPhoto] = useState(false);
@@ -321,11 +323,6 @@ export function MainScreen({
   const top = road
     ? { ...onScene, accent: onScene.text }
     : { text: c.text, muted: c.muted, pill: c.panel, accent: c.accent };
-  const chooseScene = (next: Scene) => {
-    if (next !== scene) selected();
-    setScene(next);
-    saveScene(next);
-  };
   const reduced = useReducedMotion();
   const [expanded, expand] = useState(false);
   const switchable = !!onSwitch && !!vehicles && vehicles.length > 1;
@@ -406,7 +403,7 @@ export function MainScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Tema seç')}
-            accessibilityValue={{ text: t(SCENE_NAMES[scene]) }}
+            accessibilityValue={{ text: t(SCENE_NAMES[savedChoice()]) }}
             onPress={() => setChoosing(true)}
             style={({ pressed }) => [
               s.theme,
@@ -581,9 +578,7 @@ export function MainScreen({
           </Pressable>
         )}
       </View>
-      {choosing && (
-        <ScenePicker scene={scene} onChange={chooseScene} close={() => setChoosing(false)} />
-      )}
+      {choosing && <ScenePicker close={() => setChoosing(false)} />}
     </ScrollView>
   );
 }

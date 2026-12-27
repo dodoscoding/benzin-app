@@ -114,6 +114,24 @@ it('names the road chosen on the main screen, with and without a car', () => {
   expect(snapshot(null).scene).toBe('sunset');
   scene = 'snow';
   expect(snapshot(null).scene).toBe('snow');
-  expect(snapshot(sampleHistory('new')).scene).toBe('snow');
+  expect(snapshot(sampleHistory('new'))).toMatchObject({ scene: 'snow', roads: '[]' });
+  scene = null;
+});
+
+it('sends the coming roads in advance when they follow the time of day', () => {
+  scene = 'auto';
+  vi.useFakeTimers({ now: new Date(2026, 5, 24, 12, 0), toFake: ['Date'] });
+  const data = snapshot(sampleHistory('new'));
+  const roads = JSON.parse(data.roads) as { at: number; scene: string }[];
+  expect(data.scene).toBe('sunny');
+  expect(roads.slice(0, 4).map((road) => road.scene)).toEqual([
+    'sunset',
+    'night',
+    'sunrise',
+    'sunny',
+  ]);
+  // In seconds, as Swift reads them.
+  expect(new Date(roads[0]!.at * 1000).getDate()).toBe(24);
+  vi.useRealTimers();
   scene = null;
 });

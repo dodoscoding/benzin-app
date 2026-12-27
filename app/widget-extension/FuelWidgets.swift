@@ -88,6 +88,10 @@ struct Road {
   /// Nothing for the plain theme, or for a scene that this version doesn't know.
   init?(scene: String?, drawn: Bool, mirrored: Bool) {
     switch scene {
+    case "sunny": tone = Color(red:244/255,green:240/255,blue:230/255)
+    case "sunrise": tone = Color(red:230/255,green:200/255,blue:203/255)
+    case "cloudy": tone = Color(red:204/255,green:211/255,blue:218/255)
+    case "fog": tone = Color(red:198/255,green:204/255,blue:207/255)
     case "sunset": tone = Color(red:236/255,green:211/255,blue:193/255)
     case "rain": tone = Color(red:180/255,green:188/255,blue:195/255)
     case "snow": tone = Color(red:217/255,green:224/255,blue:233/255)
@@ -112,6 +116,12 @@ struct LaterTexts: Decodable {
   let label: String
 }
 
+/// The road from a later time on, where it follows the weather and the time of day.
+struct LaterRoad: Decodable {
+  let at: Double
+  let scene: String
+}
+
 struct Entry: TimelineEntry {
   var date = Date()
   var name = "Benzin"
@@ -132,6 +142,7 @@ struct Entry: TimelineEntry {
   /// The whole widget for VoiceOver, as one sentence.
   var label = ""
   var later: [LaterTexts] = []
+  var laterRoads: [(at: Double, road: Road?)] = []
   /// The id of the car shown, which a tap opens. Without one the app keeps the car it has.
   var vehicle: String?
   /// The garage is empty. The lock screen widgets then ask for a car.
@@ -142,15 +153,21 @@ struct Entry: TimelineEntry {
   /// What the lock screen widgets say in place of the numbers.
   var request: String { noCar ? Words.pick("Aracını ekle","Add your car") : range }
 
-  /// This entry, and one for every later time at which its texts change.
+  /// This entry, and one for every later time at which its texts or its road change.
   var timeline: Timeline<Entry> {
-    let changes = later.sorted { $0.at < $1.at }.map { texts in
+    let texts = later.sorted { $0.at < $1.at }
+    let roads = laterRoads.sorted { $0.at < $1.at }
+    let times = Set(texts.map { $0.at } + roads.map { $0.at }).sorted()
+    let changes = times.map { (at: Double) -> Entry in
       var entry = self
-      entry.date = Date(timeIntervalSince1970:texts.at)
-      entry.stamp = texts.stamp
-      entry.updated = texts.updated
-      entry.line = texts.line ?? texts.updated
-      entry.label = texts.label
+      entry.date = Date(timeIntervalSince1970:at)
+      if let texts = texts.last(where:{ $0.at <= at }) {
+        entry.stamp = texts.stamp
+        entry.updated = texts.updated
+        entry.line = texts.line ?? texts.updated
+        entry.label = texts.label
+      }
+      if let next = roads.last(where:{ $0.at <= at }) { entry.road = next.road }
       return entry
     }
     // The app may not have run since the last of these times.
@@ -220,6 +237,8 @@ struct Provider: AppIntentTimelineProvider {
                  low:d["low"] == "yes",car:picture?.image,road:Road(scene:d["scene"],drawn:drawn,mirrored:picture?.mirrored ?? false),stamp:d["stamp"] ?? "",updated:d["updated"] ?? "",
                  line:d["line"] ?? d["updated"] ?? "",showsName:Vehicle.all().count > 1,
                  label:d["label"] ?? "",later:(d["later"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterTexts].self,from:$0) } ?? [],vehicle:id)
+    let roads = (d["roads"]?.data(using:.utf8)).flatMap { try? JSONDecoder().decode([LaterRoad].self,from:$0) } ?? []
+    entry.laterRoads = roads.map { ($0.at, Road(scene:$0.scene,drawn:drawn,mirrored:picture?.mirrored ?? false)) }
     // A car whose level is known has a fraction.
     entry.levelUnknown = !(d["body"] ?? "").isEmpty && (d["fraction"] ?? "").isEmpty
     return entry

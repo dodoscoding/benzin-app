@@ -439,12 +439,26 @@ export const en = {
   'Depo yaklaşık yüzde {percent} dolu, {litres} litre':
     'Tank about {percent} percent full, {litres} litres',
   'Güncelleme {stamp}': 'Updated {stamp}',
+  'Havaya göre': 'By the weather',
+  'Güneşli yol': 'Sunny road',
+  'Gün doğumu': 'Sunrise',
   'Gün batımı': 'Sunset',
+  'Bulutlu yol': 'Cloudy road',
+  'Sisli yol': 'Foggy road',
   'Yağmurlu yol': 'Rainy road',
   'Karlı yol': 'Snowy road',
   'Yıldızlı gece': 'Starry night',
   Sade: 'Plain',
   Bitti: 'Done',
+  'Tema bulunduğun yerin havasına göre değişsin mi?':
+    'Change the scene by the weather where you are?',
+  'Bunun için uygulama açıkken en çok saatte bir, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.':
+    'For this, where you are, rounded to about 10 km, is sent to Open-Meteo at most once an hour while the app is open. The tyre page uses this weather too, and you can turn it off there. If you don’t send it, the scene only follows the time of day.',
+  'Yalnızca saate göre': 'Only by the time',
+  'Hava verisi: Open-Meteo.com (CC BY 4.0)': 'Weather data: Open-Meteo.com (CC BY 4.0)',
+  'Hava henüz alınamadı. Tema şimdilik saate göre değişiyor.':
+    'There is no weather yet. For now the scene follows the time of day.',
+  'Tema yalnızca saate göre değişiyor.': 'The scene only follows the time of day.',
 
   // Entries
   'Alınan yakıt (L)': 'Fuel added (L)',
@@ -461,7 +475,8 @@ export const en = {
   'Son kayıt {km} km · {when}': 'Last entry {km} km · {when}',
   'Henüz kilometre kaydı yok.': 'No odometer entries yet.',
   'Arabanın göstergesi neyi gösteriyor?': 'What does the car’s gauge show?',
-  'Yakıt almadan önce gösterge neyi gösteriyordu?': 'What did the gauge show before you bought fuel?',
+  'Yakıt almadan önce gösterge neyi gösteriyordu?':
+    'What did the gauge show before you bought fuel?',
   'Alınan yakıt': 'Fuel added',
   '{litres} litre eklendi, depoda {total}': '{litres} litres added, {total} in the tank',
   bilinmiyor: 'unknown',

@@ -22,6 +22,42 @@ type Light = {
   mirror: number;
 };
 const lights: Record<Road, Light> = {
+  sunny: {
+    tone: '#f4f0e6',
+    edge: '#fffdf2',
+    from: { x: -0.9, y: -0.9 },
+    shadow: '#0b0e12',
+    depth: 1,
+    cast: { x: 14, y: 9 },
+    mirror: 0,
+  },
+  sunrise: {
+    tone: '#e6c8cb',
+    edge: '#ffd2b0',
+    from: { x: 1.3, y: -0.8 },
+    shadow: '#140d14',
+    depth: 1,
+    cast: { x: -14, y: 14 },
+    mirror: 0,
+  },
+  cloudy: {
+    tone: '#ccd3da',
+    edge: '#dfe6ec',
+    from: { x: 0, y: -0.8 },
+    shadow: '#0a0e12',
+    depth: 0.85,
+    cast: { x: 0, y: 3 },
+    mirror: 0,
+  },
+  fog: {
+    tone: '#c6cccf',
+    edge: '#dde3e5',
+    from: { x: 0, y: -0.7 },
+    shadow: '#1c2226',
+    depth: 0.8,
+    cast: { x: 0, y: 3 },
+    mirror: 0,
+  },
   sunset: {
     tone: '#ecd3c1',
     edge: '#ffd9ac',

@@ -12,6 +12,7 @@ import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
 import { savedFinish } from './garage/GarageScreen';
 import { onSceneChanged } from './screens/savedScene';
+import { startAutoScene } from './weather/autoScene';
 import { onArtwork } from './widget/artwork';
 import { currentWarning, keepWarning } from './widget/warning';
 import { currentLanguage, type Language, locale, onLanguageChanged } from './i18n';
@@ -127,5 +128,6 @@ export const prepareDriveTest = () => {
   publishWidget();
   onTrackingWake(checkVehicle);
   startVehicleChecks();
+  startAutoScene();
   return prepareTracking(recorder);
 };

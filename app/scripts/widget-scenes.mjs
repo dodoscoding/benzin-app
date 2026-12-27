@@ -56,7 +56,32 @@ const SNOW = {
     [1, 1, 1, 1],
   ],
 };
-const SHADES = { sunset: WARM, rain: COOL, snow: SNOW, night: COOL };
+/** The sky and the fields of the day are not as bright as snow. */
+const DAY = {
+  small: [
+    [0, 0.6, 0.64, 0.7],
+    [0.4, 0.66, 0.7, 0.76],
+    [0.62, 1, 1, 1],
+    [0.8, 0.86, 0.88, 0.9],
+    [1, 0.42, 0.44, 0.48],
+  ],
+  medium: [
+    [0, 0.4, 0.45, 0.52],
+    [0.4, 0.5, 0.55, 0.62],
+    [0.7, 1, 1, 1],
+    [1, 1, 1, 1],
+  ],
+};
+const SHADES = {
+  sunny: DAY,
+  sunrise: WARM,
+  sunset: WARM,
+  cloudy: DAY,
+  fog: DAY,
+  rain: COOL,
+  snow: SNOW,
+  night: COOL,
+};
 
 function shadeAt(stops, at) {
   const next = Math.max(

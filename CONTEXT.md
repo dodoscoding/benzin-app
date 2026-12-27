@@ -85,7 +85,7 @@ The general side view of a body type, which stands where there is no photo.
 _Avoid_: Placeholder, generic photo
 
 **Scene** (Tema):
-The road behind the car on the main screen, chosen by the driver: sunset, rain, snow, night or none ("Sade"). It doesn't follow the real weather.
+The road behind the car on the main screen, chosen by the driver: sunny, sunrise, sunset, cloudy, fog, rain, snow, night or none ("Sade"). With "Havaya göre" it follows the weather where the driver is and the time of day, or only the time of day without weather.
 _Avoid_: Wallpaper, skin, dark mode (that is "Görünüm" in Ayarlar)
 
 **Changing the car** (Araç değiştirme):

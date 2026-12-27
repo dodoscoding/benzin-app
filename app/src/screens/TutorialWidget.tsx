@@ -14,6 +14,26 @@ import { t } from '../i18n';
 
 // The real widget's own roads, by how the car on them is seen.
 const roads = {
+  sunny: {
+    front: require('../widget/scenes/widget-sunny-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-sunny-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-sunny-side-medium.jpg'),
+  },
+  sunrise: {
+    front: require('../widget/scenes/widget-sunrise-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-sunrise-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-sunrise-side-medium.jpg'),
+  },
+  cloudy: {
+    front: require('../widget/scenes/widget-cloudy-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-cloudy-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-cloudy-side-medium.jpg'),
+  },
+  fog: {
+    front: require('../widget/scenes/widget-fog-front-medium.jpg'),
+    mirrored: require('../widget/scenes/widget-fog-mirrored-medium.jpg'),
+    side: require('../widget/scenes/widget-fog-side-medium.jpg'),
+  },
   sunset: {
     front: require('../widget/scenes/widget-sunset-front-medium.jpg'),
     mirrored: require('../widget/scenes/widget-sunset-mirrored-medium.jpg'),
