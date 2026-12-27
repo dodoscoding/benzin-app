@@ -6,6 +6,7 @@ import {
   findModels,
   pictureFor,
   readListedModels,
+  searchModels,
   typicalValues,
   yearsOf,
 } from './carFinder';
@@ -133,6 +134,72 @@ describe('search', () => {
   it('waits for something to search for', () => {
     expect(names('')).toEqual([]);
     expect(names('a')).toEqual([]);
+  });
+});
+
+describe('how the search found them', () => {
+  const found = (query: string) => {
+    const { models, ...how } = searchModels(query);
+    return { ...how, names: models.map((m) => m.name) };
+  };
+
+  it('corrects a misspelled model', () => {
+    expect(found('Toyota Yrais')).toEqual({
+      how: 'corrected',
+      corrected: 'Toyota Yaris',
+      names: ['Toyota Vitz', 'Toyota Yaris', 'Toyota Yaris Cross', 'Toyota Yaris Verso'],
+    });
+  });
+
+  it.each([
+    ['toyta yaris', 'toyota yaris', 'Toyota Yaris'],
+    ['volkswagn golf', 'volkswagen golf', 'Volkswagen Golf'],
+    ['hyundia tucson', 'hyundai tucson', 'Hyundai Tucson'],
+    // As close to Honda: the model after it decides.
+    ['hunday i20', 'hyundai i20', 'Hyundai i20'],
+    ['toyta yrais 2015', 'toyota yaris', 'Toyota Yaris'],
+    ['Toyota Yrais dizel', 'Toyota Yaris', 'Toyota Yaris'],
+  ])('corrects "%s"', (query, corrected, model) => {
+    expect(found(query)).toMatchObject({ how: 'corrected', corrected });
+    expect(found(query).names).toContain(model);
+  });
+
+  it.each([
+    'golf',
+    'golf gti',
+    'golf 1.6 tdi',
+    'golf highline',
+    'golf manuel',
+    'clio 4',
+    'clio otomatik',
+    'corolla benzinli',
+    'toyota yaris hybrid',
+    'passat comfortline',
+    'bmw 320i',
+    'bmw 3 serisi',
+    'mercedes c serisi',
+    'corolla model 2015',
+  ])('leaves "%s" as it is', (query) => {
+    expect(found(query).how).not.toBe('corrected');
+    expect(found(query).names).not.toEqual([]);
+  });
+
+  it('says which words at the end matched nothing, as they were typed', () => {
+    expect(found('golf GTI')).toMatchObject({ how: 'ignored', words: 'GTI' });
+    expect(found('2015 Passat Comfortline 1.6')).toMatchObject({
+      how: 'ignored',
+      words: 'Comfortline 1.6',
+    });
+    expect(found('golf')).toMatchObject({ how: 'exact' });
+    expect(found('zzzz')).toEqual({ how: 'exact', names: [] });
+  });
+
+  it.each(['tesle', 'tesle model 3', 'nisan leaf'])('finds no electric car by "%s"', (query) => {
+    expect(found(query).names).toEqual([]);
+  });
+
+  it('does not take a misspelled electric car for another one', () => {
+    expect(found('nissan laef')).toMatchObject({ how: 'ignored', words: 'laef' });
   });
 });
 

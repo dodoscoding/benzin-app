@@ -190,27 +190,137 @@ function search(query: string): Known[] {
   );
 }
 
-export function findModels(query: string): CarModel[] {
+/** The models that have every one of the words, also read as a badge. */
+function matching(typed: string[]): Known[] {
+  const text = typed.join(' ');
+  return [...new Set([...search(text), ...search(byBadge(text))])];
+}
+
+/** The order in which models are offered. */
+const byPlace = (a: Known, b: Known) =>
+  rank(a.name) - rank(b.name) ||
+  Number(!a.common) - Number(!b.common) ||
+  a.name.localeCompare(b.name);
+
+let vocabulary: string[] | undefined;
+
+/** Every word of the models' names, which a misspelled word may stand for. */
+const allWords = () =>
+  (vocabulary ??= [
+    ...new Set(
+      allModels().flatMap((m) =>
+        m.starts.flatMap((starts) =>
+          // Each start is a word and all that follows it.
+          starts
+            .map((start, i) => start.slice(0, start.length - (starts[i + 1]?.length ?? 0)))
+            .filter((word) => /^[a-z]{3,}$/.test(word)),
+        ),
+      ),
+    ),
+  ]);
+
+/** Words that the search passes over. */
+const SKIPPED = ['model', 'modeli'];
+
+/** A word worth correcting: long enough, without digits, and no model has a word that begins so. */
+const unknown = (word: string) =>
+  /^[a-z]{4,}$/.test(word) &&
+  !SKIPPED.includes(word) &&
+  !allModels().some((m) => m.starts.some((starts) => starts.some((s) => s.startsWith(word))));
+
+/** How many letters are typed wrong, left out or added, or neighbours swapped. */
+function distance(a: string, b: string): number {
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + Number(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = last;
+    last = row;
+  }
+  return last[b.length];
+}
+
+/**
+ * The closest model word to typed[at] that, after the words before it, still finds a model. Of
+ * equally close ones, the one that more of the words after it agree with, then the one whose model
+ * is offered first.
+ */
+function correction(typed: string[], at: number): string | undefined {
+  const word = typed[at];
+  let closest = word.length <= 5 ? 1 : 2;
+  let near: string[] = [];
+  for (const other of allWords()) {
+    if (Math.abs(other.length - word.length) > closest) continue;
+    const off = distance(word, other);
+    if (off > closest) continue;
+    if (off < closest) near = [];
+    closest = off;
+    near.push(other);
+  }
+  return near
+    .flatMap((other) => {
+      const corrected = [...typed];
+      corrected[at] = other;
+      for (let length = typed.length; length > at; length--) {
+        const [first] = matching(corrected.slice(0, length)).sort(byPlace);
+        if (first) return [{ other, length, first }];
+      }
+      return [];
+    })
+    .sort((a, b) => b.length - a.length || byPlace(a.first, b.first))[0]?.other;
+}
+
+/** The models, and how they were found: by all the words, by a corrected one, or without the last. */
+export type Search = { models: CarModel[] } & (
+  { how: 'exact' } | { how: 'corrected'; corrected: string } | { how: 'ignored'; words: string }
+);
+
+const notYear = (word: string) => !!word && !/^(?:19|20)\d\d$/.test(word);
+
+export function searchModels(query: string): Search {
   const typed = normalized(query)
     .replace(/\b([abcegsv])[ -]?(?:serisi|sinifi|class|klasse)\b/g, '$1class')
     .split(/\s+/)
-    .filter((word) => word && !/^(?:19|20)\d\d$/.test(word));
-  if (ELECTRIC.test(typed.join(' '))) return [];
-  let found: Known[] = [];
-  // What the list doesn't know, such as a trim or an engine, stands at the end.
-  for (let length = typed.length; length > 0 && !found.length; length--) {
-    const text = typed.slice(0, length).join(' ');
-    found = [...new Set([...search(text), ...search(byBadge(text))])];
+    .filter(notYear);
+  const none: Search = { models: [], how: 'exact' };
+  if (ELECTRIC.test(typed.join(' '))) return none;
+  // The words as the driver wrote them, unless two of them were read as one.
+  const written = query.split(/\s+/).filter(notYear);
+  const shown = written.length === typed.length ? written : [...typed];
+  let corrected = false;
+  if (!matching(typed).length) {
+    for (const [i, word] of typed.entries()) {
+      if (!unknown(word)) continue;
+      const other = correction(typed, i);
+      if (!other) break;
+      typed[i] = other;
+      const capital = shown[i][0] !== shown[i][0].toLowerCase();
+      shown[i] = capital ? other[0].toUpperCase() + other.slice(1) : other;
+      corrected = true;
+    }
+    if (ELECTRIC.test(typed.join(' '))) return none;
   }
-  return found
-    .sort(
-      (a, b) =>
-        rank(a.name) - rank(b.name) ||
-        Number(!a.common) - Number(!b.common) ||
-        a.name.localeCompare(b.name),
-    )
-    .map(({ name, same }) => (same ? { name, same } : { name }));
+  let found: Known[] = [];
+  let length = typed.length;
+  // What the list doesn't know, such as a trim or an engine, stands at the end.
+  for (; length > 0; length--) {
+    found = matching(typed.slice(0, length));
+    if (found.length) break;
+  }
+  if (!found.length) return none;
+  const models = found.sort(byPlace).map(({ name, same }) => (same ? { name, same } : { name }));
+  if (corrected) return { models, how: 'corrected', corrected: shown.slice(0, length).join(' ') };
+  return length < typed.length
+    ? { models, how: 'ignored', words: shown.slice(length).join(' ') }
+    : { models, how: 'exact' };
 }
+
+export const findModels = (query: string): CarModel[] => searchModels(query).models;
 
 /** Its rows name it by engine, so the fuel list's own search finds them. */
 const SEARCHED = ['Mercedes-Benz C 180 Coupé'];

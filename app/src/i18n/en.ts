@@ -192,6 +192,9 @@ export const en = {
   '{n} araç · Araç görselleri': ['{n} car · Car pictures', '{n} cars · Car pictures'],
   'Araç ara': 'Search for a car',
   'Marka, model veya yıl': 'Make, model or year',
+  '“{typed}” yerine “{corrected}” gösteriliyor.': 'Showing “{corrected}” instead of “{typed}”.',
+  '“{words}” eşleşmedi, geri kalanına göre gösteriliyor.':
+    'No match for “{words}”, showing results for the rest.',
   'Bu aramayla eşleşen araç yok.': 'No car matches this search.',
   'Yıl seç ›': 'Choose the year ›',
   'Diğer modeller · {count}': 'Other models · {count}',
