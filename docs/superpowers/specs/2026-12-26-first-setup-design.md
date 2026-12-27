@@ -31,7 +31,7 @@ One question per screen, with a back arrow and a five-part progress bar. From st
 Each step takes its colour, the tone, from the car. On step 1 it is the colour of the make that all found models share, or the accent colour. Later it is the paint of the photo once it is shown, and the make's colour while the car is drawn. A drawn car of another make has a neutral grey blue.
 
 - A glow in the tone lies behind the screen from the top edge to 45% of its height. It stays while the page scrolls. The stage's band starts clear and deepens towards the floor. The filled parts of the progress bar are in the accent colour.
-- Make tiles and the badges of search results are tinted with the make's colour. In the dark theme its logo is mixed with white.
+- Make tiles and the badges of search results are tinted with the make's colour, which differs for every make. In the dark theme its logo is mixed with white.
 - Year chips are tinted in the tone, the newest most. Engine rows have a drop for their fuel: petrol orange, diesel blue, hybrid green.
 - Muted text and links keep a contrast of 4.5 over the glow with every make colour and any paint, which limits the glow's opacity. The opacities are in `app/src/setup/tone.ts`, and its tests check them.
 

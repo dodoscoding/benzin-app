@@ -54,7 +54,7 @@ export const TEXT_GLOW = 0.78;
 /** The band's opacity at the floor. No text stands on it. */
 export const BAND = 0.5;
 /** A make's colour behind its tile, from the top to the bottom, and behind its badge. */
-export const TILE = { from: 0.1, till: 0.3 };
+export const TILE = { from: 0.14, till: 0.38 };
 export const BADGE = 0.16;
 /** How much of the tone the chips of the newest and the oldest year have. */
 export const CHIP = { newest: 0.3, oldest: 0.06 };

@@ -12,15 +12,15 @@ const tone = (car: Partial<Parameters<typeof toneOf>[0]>) =>
 
 it('takes the make that all the found models share on the first step', () => {
   const names = (query: string) => findModels(query).map((m) => m.name);
-  expect(tone({ found: names('toyota co'), model: 'Mazda Demio' })).toBe('#eb0a1e');
-  expect(tone({ found: names('vw golf') })).toBe('#0b4fc4');
+  expect(tone({ found: names('toyota co'), model: 'Mazda Demio' })).toBe('#e5141f');
+  expect(tone({ found: names('vw golf') })).toBe('#5a42dc');
   expect(tone({ found: ['Mazda 2', 'Toyota Vitz'] })).toBe(neutral);
   expect(tone({ model: 'Mazda Demio', colour: '#145646' })).toBe(neutral);
 });
 
 it('takes the paint, then the make of the model, after that', () => {
   expect(tone({ step: 4, model: 'Mazda Demio', colour: '#145646' })).toBe('#145646');
-  expect(tone({ step: 2, found: ['Toyota Vitz'], model: 'Mazda Demio' })).toBe('#1a5fb4');
+  expect(tone({ step: 2, found: ['Toyota Vitz'], model: 'Mazda Demio' })).toBe('#b02cc8');
   expect(tone({ step: 5, model: 'Mini Cooper' })).toBe(neutral);
 });
 
