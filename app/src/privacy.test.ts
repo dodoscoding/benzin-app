@@ -23,7 +23,13 @@ describe('the privacy policy', () => {
 const SERVICES: Record<string, { tr: string; en: string }> = {
   'customer.bmwgroup.com': { tr: 'BMW', en: 'BMW' },
   'api-cardata.bmwgroup.com': { tr: 'BMW', en: 'BMW' },
+  'auth.volvocars.com': { tr: 'Volvo', en: 'Volvo' },
   'api.volvocars.com': { tr: 'Volvo', en: 'Volvo' },
+  'api.vehicle.ford.com': { tr: 'Ford', en: 'Ford' },
+  'auth.jlr-vcdp.com': { tr: 'Jaguar Land Rover', en: 'Jaguar Land Rover' },
+  'data.jlr-vcdp.com': { tr: 'Jaguar Land Rover', en: 'Jaguar Land Rover' },
+  'api.pleos.ai': { tr: 'Pleos', en: 'Pleos' },
+  'public.api.connect.skoda-auto.cz': { tr: 'Škoda', en: 'Škoda' },
   'api.open-meteo.com': { tr: 'Open-Meteo', en: 'Open-Meteo' },
   'api.carimageryapi.com': { tr: 'CarImagery', en: 'CarImagery' },
   'maps.apple.com': { tr: 'Apple Haritalar', en: 'Apple Maps' },
@@ -36,6 +42,13 @@ const LINKS = [
   'carimage.dev',
   'carimageryapi.com',
   'dodoscoding.github.io',
+  // Where the driver makes the keys for a car account.
+  'data.jlr.com',
+  'developer.ford.com',
+  'developer.volvocars.com',
+  'go.skoda.eu',
+  'pleos.ai',
+  'localhost', // where Ford and Volvo end the sign-in: the phone itself
   'raw.githubusercontent.com', // in app.json, for building the app
 ];
 
