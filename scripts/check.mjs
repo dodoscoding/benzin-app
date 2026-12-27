@@ -46,10 +46,9 @@ const generated = (script, folder) => async () => {
   };
 };
 
-// These write into src, so they finish before anything reads it.
+// This writes into src, so it finishes before anything reads it.
 const first = {
   'widget-cars': generated('widget-cars', 'app/src/widget/cars'),
-  'setup-tiles': generated('setup-tiles', 'app/src/setup/tiles'),
 };
 
 const together = {
