@@ -7,9 +7,9 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => false,
   },
 }));
-vi.mock('../haptics', () => ({ saved: () => {} }));
+vi.mock('../haptics', () => ({ saved: () => {}, refused: () => {} }));
 const { closePopup, currentPopup } = await import('./popup');
-const { entrySaved } = await import('./results');
+const { entrySaved, notSaved } = await import('./results');
 
 const shown = () => {
   const popup = currentPopup();
@@ -24,4 +24,11 @@ it('names the kind of entry that was saved', () => {
   expect(shown()).toEqual(['success', 'Kilometre kaydedildi']);
   entrySaved({ time: 0, level: 0.5 });
   expect(shown()).toEqual(['success', 'Yakıt seviyesi kaydedildi']);
+});
+
+it('says that a save failed, and that nothing typed is lost', () => {
+  const retry = { label: 'Tekrar dene', onPress: () => {} };
+  notSaved(retry);
+  expect(shown()).toEqual(['error', 'Kaydedilemedi']);
+  expect(currentPopup()).toMatchObject({ detail: 'Yazdıkların formda duruyor.', button: retry });
 });

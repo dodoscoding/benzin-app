@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useColors } from '../screens/colors';
+import { PopupHost } from '../popup/PopupHost';
 import { useReducedMotion } from '../screens/useReducedMotion';
 import { hexToHsv, hsvToHex, hueAt, shadeAt, stepHue, stepShade, type Hsv } from './colour';
 import { t } from '../i18n';
@@ -63,84 +64,88 @@ export function ColourPicker({
   );
   return (
     <Modal animationType={reduced === false ? 'slide' : 'none'} onRequestClose={onCancel}>
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: c.bg }}
-        accessibilityViewIsModal
-        onAccessibilityEscape={onCancel}
-      >
-        <View style={s.header}>
-          {link(t('Vazgeç'), onCancel)}
-          <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            {t('Başka ton')}
-          </Text>
-          {link(t('Tamam'), () => onDone(hex))}
-        </View>
-        <ScrollView scrollEnabled={!dragging} contentContainerStyle={s.page}>
-          {car(painted)}
-          <View style={s.pick}>
-            <View style={{ flex: 31, backgroundColor: hex }} />
-            <Area
-              label={t('Parlaklık ve canlılık')}
-              value={shadeText(hsv)}
-              hint={t(
-                'Yukarı veya aşağı kaydırınca parlaklık değişir. Canlılık için eylemleri kullan.',
-              )}
-              actions={[
-                { label: t('Daha canlı'), run: () => vivid(1) },
-                { label: t('Daha soluk'), run: () => vivid(-1) },
-              ]}
-              style={{ flex: 69 }}
-              onStart={() => setDragging(true)}
-              onMove={(x, y) => move(shadeAt(latest.current, x, y))}
-              onEnd={paint}
-              onStep={(by) => step(stepShade(latest.current, 'v', by))}
-            >
-              <Svg width="100%" height="100%">
-                <Defs>
-                  <LinearGradient id="saturation" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor="#ffffff" />
-                    <Stop offset="1" stopColor={hueOnly} />
-                  </LinearGradient>
-                  <LinearGradient id="brightness" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-                    <Stop offset="1" stopColor="#000000" />
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" fill="url(#saturation)" />
-                <Rect width="100%" height="100%" fill="url(#brightness)" />
-              </Svg>
-              <Knob color={hex} left={hsv.s} top={1 - hsv.v} />
-            </Area>
+      {/* Kept as a view, so that the page's VoiceOver modality doesn't hide the popup. */}
+      <View collapsable={false} style={{ flex: 1 }}>
+        <SafeAreaView
+          style={{ flex: 1, backgroundColor: c.bg }}
+          accessibilityViewIsModal
+          onAccessibilityEscape={onCancel}
+        >
+          <View style={s.header}>
+            {link(t('Vazgeç'), onCancel)}
+            <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
+              {t('Başka ton')}
+            </Text>
+            {link(t('Tamam'), () => onDone(hex))}
           </View>
-          <Area
-            label={t('Renk tonu')}
-            value={t('{n} derece', { n: Math.round(hsv.h) })}
-            style={s.hue}
-            onStart={() => setDragging(true)}
-            onMove={(x) => move(hueAt(latest.current, x))}
-            onEnd={paint}
-            onStep={(by) => step(stepHue(latest.current, by))}
-          >
-            <View style={s.track}>
-              <Svg width="100%" height="100%">
-                <Defs>
-                  <LinearGradient id="hues" x1="0" y1="0" x2="1" y2="0">
-                    {Array.from({ length: 7 }, (_, i) => (
-                      <Stop
-                        key={i}
-                        offset={i / 6}
-                        stopColor={hsvToHex({ h: i * 60, s: 1, v: 1 })}
-                      />
-                    ))}
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" rx="6" fill="url(#hues)" />
-              </Svg>
+          <ScrollView scrollEnabled={!dragging} contentContainerStyle={s.page}>
+            {car(painted)}
+            <View style={s.pick}>
+              <View style={{ flex: 31, backgroundColor: hex }} />
+              <Area
+                label={t('Parlaklık ve canlılık')}
+                value={shadeText(hsv)}
+                hint={t(
+                  'Yukarı veya aşağı kaydırınca parlaklık değişir. Canlılık için eylemleri kullan.',
+                )}
+                actions={[
+                  { label: t('Daha canlı'), run: () => vivid(1) },
+                  { label: t('Daha soluk'), run: () => vivid(-1) },
+                ]}
+                style={{ flex: 69 }}
+                onStart={() => setDragging(true)}
+                onMove={(x, y) => move(shadeAt(latest.current, x, y))}
+                onEnd={paint}
+                onStep={(by) => step(stepShade(latest.current, 'v', by))}
+              >
+                <Svg width="100%" height="100%">
+                  <Defs>
+                    <LinearGradient id="saturation" x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor="#ffffff" />
+                      <Stop offset="1" stopColor={hueOnly} />
+                    </LinearGradient>
+                    <LinearGradient id="brightness" x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+                      <Stop offset="1" stopColor="#000000" />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="100%" height="100%" fill="url(#saturation)" />
+                  <Rect width="100%" height="100%" fill="url(#brightness)" />
+                </Svg>
+                <Knob color={hex} left={hsv.s} top={1 - hsv.v} />
+              </Area>
             </View>
-            <Knob color={hueOnly} left={hsv.h / 360} top={0.5} />
-          </Area>
-        </ScrollView>
-      </SafeAreaView>
+            <Area
+              label={t('Renk tonu')}
+              value={t('{n} derece', { n: Math.round(hsv.h) })}
+              style={s.hue}
+              onStart={() => setDragging(true)}
+              onMove={(x) => move(hueAt(latest.current, x))}
+              onEnd={paint}
+              onStep={(by) => step(stepHue(latest.current, by))}
+            >
+              <View style={s.track}>
+                <Svg width="100%" height="100%">
+                  <Defs>
+                    <LinearGradient id="hues" x1="0" y1="0" x2="1" y2="0">
+                      {Array.from({ length: 7 }, (_, i) => (
+                        <Stop
+                          key={i}
+                          offset={i / 6}
+                          stopColor={hsvToHex({ h: i * 60, s: 1, v: 1 })}
+                        />
+                      ))}
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="100%" height="100%" rx="6" fill="url(#hues)" />
+                </Svg>
+              </View>
+              <Knob color={hueOnly} left={hsv.h / 360} top={0.5} />
+            </Area>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+      <PopupHost />
     </Modal>
   );
 }

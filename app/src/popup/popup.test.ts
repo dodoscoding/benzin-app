@@ -9,10 +9,21 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: async () => phone.voiceOver,
   },
 }));
-const haptics = { saved: vi.fn(), popupClosed: vi.fn() };
+const haptics = { saved: vi.fn(), refused: vi.fn(), popupClosed: vi.fn() };
 vi.mock('../haptics', () => haptics);
-const { showPopup, closePopup, currentPopup, swipeAway, subscribe, LANDS_AFTER } =
-  await import('./popup');
+const {
+  showPopup,
+  closePopup,
+  currentPopup,
+  swipeAway,
+  subscribe,
+  pressButton,
+  mountHost,
+  topHost,
+  wasDrawn,
+  markDrawn,
+  LANDS_AFTER,
+} = await import('./popup');
 
 const after = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const title = () => currentPopup()?.title;
@@ -88,4 +99,75 @@ it('tells its followers about a new popup and about its closing', async () => {
   stop();
   success();
   expect(seen).toEqual(['Yakıt kaydedildi', undefined]);
+});
+
+const failure = (button?: { label: string; onPress: () => void }) =>
+  showPopup({ kind: 'error', title: 'Kaydedilemedi', detail: 'Yazdıkların formda duruyor.', button });
+
+it('keeps an error until it is closed, with one error haptic', async () => {
+  failure();
+  await after(60 * 60_000);
+  expect(title()).toBe('Kaydedilemedi');
+  expect(haptics.refused).toHaveBeenCalledOnce();
+  expect(announce.mock.calls).toEqual([['Kaydedilemedi. Yazdıkların formda duruyor.']]);
+});
+
+it('gives an error without a button "Tamam", which only closes it', () => {
+  failure();
+  expect(currentPopup()?.button?.label).toBe('Tamam');
+  pressButton();
+  expect(currentPopup()).toBeUndefined();
+  success();
+  expect(currentPopup()?.button).toBeUndefined();
+});
+
+it('closes before the button acts, so that the action can show a popup of its own', () => {
+  failure({ label: 'Tekrar dene', onPress: () => success() });
+  pressButton();
+  expect(title()).toBe('Yakıt kaydedildi');
+});
+
+const withButton = () =>
+  showPopup({ kind: 'success', title: 'Düğmeli', button: { label: 'Aç', onPress: () => {} } });
+
+it('keeps a popup with a button while VoiceOver is on', async () => {
+  phone.voiceOver = true;
+  withButton();
+  await after(60_000);
+  expect(title()).toBe('Düğmeli');
+  success();
+  await after(3000);
+  expect(currentPopup()).toBeUndefined();
+});
+
+it('lets a popup with a button leave in its time without VoiceOver', async () => {
+  withButton();
+  await after(3000);
+  expect(currentPopup()).toBeUndefined();
+});
+
+it('has only the last mounted host draw, and the root below any other', () => {
+  const root = {},
+    sheet = {},
+    other = {};
+  const leaveSheet = mountHost(sheet);
+  const leaveRoot = mountHost(root, true);
+  expect(topHost()).toBe(sheet);
+  const leaveOther = mountHost(other);
+  expect(topHost()).toBe(other);
+  leaveSheet();
+  expect(topHost()).toBe(other);
+  leaveOther();
+  expect(topHost()).toBe(root);
+  leaveRoot();
+  expect(topHost()).toBeUndefined();
+});
+
+it('remembers that a card was drawn, until the next popup', () => {
+  success();
+  expect(wasDrawn()).toBe(false);
+  markDrawn();
+  expect(wasDrawn()).toBe(true);
+  success();
+  expect(wasDrawn()).toBe(false);
 });

@@ -1,21 +1,37 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { popup as colors } from '../screens/colors';
 import { useReducedMotion } from '../screens/useReducedMotion';
-import { swipeAway, type Shown } from './popup';
+import { closePopup, markDrawn, pressButton, swipeAway, wasDrawn, type Shown } from './popup';
 
-const ICONS = { success: 'M5.5 12.5l4.3 4.3 8.7-9.3' };
+const ICONS = {
+  success: 'M5.5 12.5l4.3 4.3 8.7-9.3',
+  error: 'M7.5 7.5l9 9M16.5 7.5l-9 9',
+};
 /** How far above its place the card starts, to be out of sight. */
 const ABOVE = 240;
 
 /** Draws one popup, which springs in from the top. A swipe up closes it. */
 export function PopupCard({ popup }: { popup: Shown }) {
   const reduced = useReducedMotion();
-  const [drop] = useState(() => new Animated.Value(0));
+  const { fontScale } = useWindowDimensions();
+  // Another host has brought it in already, as when a modal closes over it.
+  const [there] = useState(wasDrawn);
+  const [drop] = useState(() => new Animated.Value(there ? 1 : 0));
   const [drag] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (reduced === undefined) return;
+    if (there || reduced === undefined) return;
+    markDrawn();
     if (reduced) return drop.setValue(1);
     const spring = Animated.timing(drop, {
       toValue: 1,
@@ -26,7 +42,7 @@ export function PopupCard({ popup }: { popup: Shown }) {
     });
     spring.start();
     return () => spring.stop();
-  }, [drop, reduced]);
+  }, [drop, reduced, there]);
   const [swipe] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, { dx, dy }) => dy < -6 && -dy > Math.abs(dx),
@@ -42,6 +58,7 @@ export function PopupCard({ popup }: { popup: Shown }) {
   return (
     <Animated.View
       {...swipe.panHandlers}
+      onAccessibilityEscape={closePopup}
       style={[
         s.card,
         {
@@ -67,7 +84,25 @@ export function PopupCard({ popup }: { popup: Shown }) {
           />
         </Svg>
       </View>
-      <Text style={[s.title, { color: colors.on }]}>{popup.title}</Text>
+      <View style={s.body}>
+        {/* The button goes under the text once large text leaves too little beside it. */}
+        <View style={[s.text, { flexBasis: 150 * fontScale }]}>
+          <Text style={[s.title, { color: colors.on }]}>{popup.title}</Text>
+          {!!popup.detail && <Text style={[s.detail, { color: colors.on }]}>{popup.detail}</Text>}
+        </View>
+        {popup.button && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={pressButton}
+            style={({ pressed }) => [
+              s.button,
+              { backgroundColor: colors.button, opacity: pressed ? 0.65 : 1 },
+            ]}
+          >
+            <Text style={[s.label, { color: colors.onButton }]}>{popup.button.label}</Text>
+          </Pressable>
+        )}
+      </View>
     </Animated.View>
   );
 }
@@ -88,5 +123,18 @@ const s = StyleSheet.create({
     shadowRadius: 15,
     shadowOffset: { width: 0, height: 10 },
   },
-  title: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  body: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  // Takes nearly all of a shared row, and leaves the button the whole of its own.
+  text: { flexGrow: 99, flexShrink: 1 },
+  title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  detail: { fontSize: 14, lineHeight: 19 },
+  button: {
+    flexGrow: 1,
+    minHeight: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  label: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
 });

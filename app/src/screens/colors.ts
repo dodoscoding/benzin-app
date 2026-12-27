@@ -32,7 +32,10 @@ export const dark = {
 /** The popup's solid colours, with white on them. The same in both themes. */
 export const popup = {
   success: '#1a7f45',
+  error: '#c8102e',
   on: '#fff',
+  button: '#fff',
+  onButton: '#121a24',
 };
 
 /** For the tutorial, which ends at night and is dark in both themes. */

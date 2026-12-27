@@ -37,6 +37,7 @@ import {
   tripTimes,
   type Drive,
 } from './trips';
+import { PopupHost } from '../popup/PopupHost';
 import { useColors } from './colors';
 import { t, type Text as Words } from '../i18n';
 
@@ -585,7 +586,8 @@ export function TripDetailsScreen({
   const overnight = date(trip.startedAt) !== date(trip.endedAt);
   return (
     <Modal transparent animationType="fade" onRequestClose={back}>
-      <View style={styles.overlay}>
+      {/* Kept as a view, so that the sheet's VoiceOver modality doesn't hide the popup. */}
+      <View collapsable={false} style={styles.overlay}>
         <Pressable accessible={false} onPress={back} style={StyleSheet.absoluteFill} />
         <View
           accessibilityViewIsModal
@@ -701,6 +703,7 @@ export function TripDetailsScreen({
           </ScrollView>
         </View>
       </View>
+      <PopupHost />
     </Modal>
   );
 }

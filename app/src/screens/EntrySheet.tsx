@@ -11,7 +11,10 @@ import {
   View,
 } from 'react-native';
 import { pumped, refused, selected } from '../haptics';
-import { entrySaved, levelSaved } from '../popup/results';
+import { PopupHost } from '../popup/PopupHost';
+import { entrySaved, levelSaved, notSaved } from '../popup/results';
+import type { Save } from '../popup/retry';
+import { retry, useRetry } from '../popup/useRetry';
 import { useColors } from './colors';
 import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
@@ -93,6 +96,7 @@ export function EntrySheet(props: Props) {
         key={`${props.kind}/${props.initialValue}/${props.time}/${props.full}`}
         {...props}
       />
+      <PopupHost />
     </Modal>
   );
 }
@@ -205,6 +209,7 @@ function EntryForm({
     setError('');
   }
   const dismiss = draft ? leaveLevel : close;
+  const latestRef = useRef<Save>(undefined);
   function submitLevel() {
     if (level === null) {
       refused();
@@ -224,8 +229,7 @@ function EntryForm({
     } catch (e) {
       console.error('Level not saved', e);
     }
-    refused();
-    setError(t('Kaydedilemedi. Tekrar dene.'));
+    notSaved(retry(latestRef));
   }
   function submit() {
     if (levelling) return submitLevel();
@@ -251,11 +255,11 @@ function EntryForm({
         close();
       }
     } catch (e) {
-      refused();
       console.error('Entry not saved', e);
-      setError(t('Kaydedilemedi. Tekrar dene.'));
+      notSaved(retry(latestRef));
     }
   }
+  useRetry(latestRef, submit);
   /** What is in the tank with it. Unknown for an old entry, or while the level is unknown. */
   const total = levelKnown ? decimalSign(Math.round(share * capacity * 10) / 10) : '';
   const hint = fuel ? t('Kaç litre aldın?') : t('Kilometreyi yaz');

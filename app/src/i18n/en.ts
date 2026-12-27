@@ -940,4 +940,6 @@ export const en = {
   'Yakıt kaydedildi': 'Fuel saved',
   'Kilometre kaydedildi': 'Odometer saved',
   'Yakıt seviyesi kaydedildi': 'Fuel level saved',
+  'Form kapandı. Yeniden açıp kaydet.': 'The form was closed. Open it again and save.',
+  'Yazdıkların formda duruyor.': 'What you typed is still in the form.',
 } as const satisfies Record<string, string | readonly [one: string, other: string]>;

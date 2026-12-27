@@ -1,4 +1,5 @@
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PopupHost } from '../popup/PopupHost';
 import { useColors } from './colors';
 import { sceneImages } from './SceneBackground';
 import { SCENE_NAMES, SCENES, type Scene } from './scenes';
@@ -16,7 +17,8 @@ export function ScenePicker({
   const c = useColors();
   return (
     <Modal transparent animationType="slide" onRequestClose={close}>
-      <View style={s.overlay}>
+      {/* Kept as a view, so that the sheet's VoiceOver modality doesn't hide the popup. */}
+      <View collapsable={false} style={s.overlay}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Kapat')}
@@ -68,6 +70,7 @@ export function ScenePicker({
           </ScrollView>
         </View>
       </View>
+      <PopupHost />
     </Modal>
   );
 }

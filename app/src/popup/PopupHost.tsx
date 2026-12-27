@@ -1,11 +1,18 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { SafeAreaView, StyleSheet } from 'react-native';
-import { currentPopup, subscribe } from './popup';
+import { currentPopup, mountHost, subscribe, topHost } from './popup';
 import { PopupCard } from './PopupCard';
 
-/** Where the popup is drawn: under the notch, over everything beside it. */
-export function PopupHost() {
-  const popup = useSyncExternalStore(subscribe, currentPopup);
+/**
+ * Where the popup is drawn: under the notch, over everything beside it. One stands at the root, and
+ * one in every modal, which covers the root. Only the topmost draws.
+ */
+export function PopupHost({ root }: { root?: boolean }) {
+  const [host] = useState(() => ({}));
+  useEffect(() => mountHost(host, root), [host, root]);
+  const popup = useSyncExternalStore(subscribe, () =>
+    topHost() === host ? currentPopup() : undefined,
+  );
   if (!popup) return null;
   return (
     // Only the card takes touches.
