@@ -74,6 +74,7 @@ export function CarScreens({
   onRename,
   onEditCar,
   onAllowLocation,
+  onResumeTracking,
   onExit,
 }: {
   source: HistorySource;
@@ -106,6 +107,8 @@ export function CarScreens({
   onExit?: () => void;
   /** Opens the explanation. Without it, as in the previews, the card about tracking isn't shown. */
   onAllowLocation?: () => void;
+  /** Set while the driver keeps tracking switched off. */
+  onResumeTracking?: () => void;
 }) {
   const c = useColors();
   const finish = useMemo(
@@ -228,6 +231,7 @@ export function CarScreens({
           onTrips={() => setPage('trips')}
           onFuel={() => setPage('fuel')}
           onEnterLevel={() => setEntry({ kind: 'level' })}
+          onResumeTracking={onResumeTracking}
           onExitPreview={onExit}
           tankRef={opening ? tankBar : undefined}
           {...buttons}

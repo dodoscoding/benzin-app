@@ -65,6 +65,9 @@ export const en = {
   // The app around the pages
   'Takip kapalı': 'Tracking is off',
   'Takip açık': 'Tracking is on',
+  'Takip kapalı, yeni yolculuklar menzile yansımıyor.':
+    'Tracking is off, so new trips don’t change the range.',
+  'Takibi aç': 'Turn tracking on',
   'Konum izni “Her Zaman” ve “Kesin Konum” açık olmalı':
     'Location access must be “Always”, with “Precise Location” on',
   'Takip durumu okunamadı.': 'The tracking status could not be read.',

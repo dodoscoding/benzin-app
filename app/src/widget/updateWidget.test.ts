@@ -82,9 +82,10 @@ async function launch() {
   const history = await import('../db/history');
   const tracking = await import('../tracking/store');
   const tracker = await import('../tracking/tracker');
+  const pause = await import('../tracking/pause');
   const { startWidgetUpdates } = await import('./updateWidget');
   await startWidgetUpdates();
-  return { ...history, ...tracking, ...tracker };
+  return { ...history, ...tracking, ...tracker, ...pause };
 }
 type App = Awaited<ReturnType<typeof launch>>;
 
@@ -349,6 +350,27 @@ it('keeps the warning after a new launch, until iOS has answered', async () => {
   updateTimeline.mockReset();
   await launch();
   await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Güncelleme 12:00' }));
+});
+
+it('says at once that tracking is off, over a location warning, and takes it back', async () => {
+  const { app } = await onTheRoad();
+  app.setPaused(true);
+  expect(sent()).toMatchObject({ updated: 'Takip kapalı', stamp: 'Takip kapalı' });
+  await iosSays(app, DENIED);
+  expect(sent()).toMatchObject({ updated: 'Takip kapalı' });
+  app.setPaused(false);
+  expect(sent()).toMatchObject({ updated: 'Konum kapalı' });
+});
+
+it('does not keep the pause as the warning for the next launch', async () => {
+  const app = await launchWithCar();
+  app.setPaused(true);
+  await launch(); // still paused
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Takip kapalı' }));
+  stored.delete('trackingPaused'); // switched on again, with iOS yet to answer after a launch
+  updateTimeline.mockReset();
+  await launch();
+  await vi.waitFor(() => expect(sent()).toMatchObject({ updated: 'Güncelleme dün 12:00' }));
 });
 
 it('only logs a widget that cannot take the warning, and tells the other listeners', async () => {
