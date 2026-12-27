@@ -538,3 +538,18 @@ it('adds no car when its level can’t be saved, so trying again adds only one',
   expect(s.addCar({ ...car, name: 'Golf' }, 0.5)).toBeNull();
   expect(s.cars().map((c) => c.name)).toEqual(['C 200', 'Golf']);
 });
+
+it('changes and removes a level reading, and the estimate follows', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  expect(s.levelReadings.add({ time: now - HOUR, level: 0.8 })).toBeNull();
+  const litresLeft = () => estimate(s.readHistory()!).fuel?.litres;
+  expect(s.levelReadings.change(1, { time: now - 2 * HOUR, level: 0.3 })).toBeNull();
+  expect(s.readHistory()?.levelReadings).toEqual([{ id: 1, time: now - 2 * HOUR, level: 0.3 }]);
+  expect(litresLeft()).toBe(15);
+  expect(s.levelReadings.change(1, { time: now + 1, level: 0.3 })).toBe('futureTime');
+  expect(s.levelReadings.change(2, { time: now, level: 0.3 })).toBe('notFound');
+  s.levelReadings.remove(1);
+  expect(s.readHistory()?.levelReadings).toEqual([]);
+  expect(litresLeft()).toBeUndefined();
+});

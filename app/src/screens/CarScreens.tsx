@@ -249,7 +249,8 @@ export function CarScreens({
           full={answers?.full}
           close={() => setEntry(undefined)}
           save={(record) => {
-            if (!('litres' in record)) return source.addOdometerReading(record);
+            if ('level' in record) return source.addLevelReading(record);
+            if ('km' in record) return source.addOdometerReading(record);
             if (questions && answers) return questions.addFillUp(answers.question.id, record);
             const problem = source.addFillUp(record);
             if (!problem) onFillUpTyped?.();

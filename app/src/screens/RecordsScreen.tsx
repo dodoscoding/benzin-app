@@ -1,17 +1,24 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Alert, FlatList, Pressable, SafeAreaView, Text, View } from 'react-native';
-import { readHistory, subscribe, fillUps, odometerReadings } from '../db/history';
+import {
+  readHistory,
+  subscribe,
+  fillUps,
+  levelReadings,
+  odometerReadings,
+} from '../db/history';
 import { askingToDelete } from '../haptics';
 import { date, clock, number } from './trips';
 import { EntrySheet } from './EntrySheet';
 import { useColors } from './colors';
-import { records, type RecordItem } from './records';
+import { levelName } from './level';
+import { records, type RecordFilter, type RecordItem } from './records';
 import { locale, t } from '../i18n';
 
 export function RecordsScreen({ back }: { back: () => void }) {
   const c = useColors();
   const history = useSyncExternalStore(subscribe, readHistory);
-  const [filter, setFilter] = useState<'all' | 'fill' | 'reading'>('all');
+  const [filter, setFilter] = useState<RecordFilter>('all');
   const [edit, setEdit] = useState<RecordItem>();
   if (!history) return null;
   function remove(item: RecordItem) {
@@ -28,7 +35,7 @@ export function RecordsScreen({ back }: { back: () => void }) {
           style: 'destructive',
           onPress: () => {
             try {
-              ('litres' in item ? fillUps : odometerReadings).remove(item.id);
+              tableOf(item).remove(item.id);
             } catch {
               Alert.alert(t('Kayıt silinemedi'), t('Tekrar dene.'));
             }
@@ -37,6 +44,8 @@ export function RecordsScreen({ back }: { back: () => void }) {
       ],
     );
   }
+  const tableOf = (item: RecordItem) =>
+    'litres' in item ? fillUps : 'level' in item ? levelReadings : odometerReadings;
   const link = (label: string, action: () => void, color = c.accent) => (
     <Pressable
       accessibilityRole="button"
@@ -53,12 +62,13 @@ export function RecordsScreen({ back }: { back: () => void }) {
         <Text accessibilityRole="header" style={{ color: c.text, fontSize: 26, fontWeight: '700' }}>
           {t('Kayıt geçmişi')}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(
             [
               ['all', t('Tümü')],
               ['fill', t('Yakıt')],
               ['reading', t('Kilometre')],
+              ['level', t('Seviye')],
             ] as const
           ).map(([key, label]) => (
             <Pressable
@@ -67,7 +77,9 @@ export function RecordsScreen({ back }: { back: () => void }) {
               accessibilityState={{ selected: filter === key }}
               onPress={() => setFilter(key)}
               style={{
-                flex: 1,
+                // By their words, so that four fit beside each other on a narrow phone.
+                flexGrow: 1,
+                paddingHorizontal: 8,
                 alignItems: 'center',
                 justifyContent: 'center',
                 minHeight: 44,
@@ -81,7 +93,9 @@ export function RecordsScreen({ back }: { back: () => void }) {
         </View>
         <FlatList
           data={records(history, filter)}
-          keyExtractor={(item) => ('litres' in item ? 'f' : 'r') + item.id}
+          keyExtractor={(item) =>
+            ('litres' in item ? 'f' : 'level' in item ? 'l' : 'r') + item.id
+          }
           ListEmptyComponent={
             <Text style={{ color: c.muted, marginTop: 22 }}>
               {t('Henüz kayıt yok. Ana ekrandan yakıt veya kilometre ekleyebilirsin.')}
@@ -107,7 +121,9 @@ export function RecordsScreen({ back }: { back: () => void }) {
                   ? item.litres.toLocaleString(locale(), { maximumFractionDigits: 6 }) +
                     ' L · ' +
                     (item.full ? t('Dolu depo') : t('Kısmi alım'))
-                  : number(item.km) + ' km'}
+                  : 'level' in item
+                    ? t('Seviye') + ' · ' + levelName(item.level)
+                    : number(item.km) + ' km'}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 {link(t('Düzenle'), () => setEdit(item))}
@@ -119,17 +135,19 @@ export function RecordsScreen({ back }: { back: () => void }) {
       </View>
       {edit && (
         <EntrySheet
-          kind={'litres' in edit ? 'fill' : 'reading'}
-          initialValue={'litres' in edit ? edit.litres : edit.km}
+          kind={'litres' in edit ? 'fill' : 'level' in edit ? 'level' : 'reading'}
+          initialValue={'litres' in edit ? edit.litres : 'level' in edit ? edit.level : edit.km}
           time={edit.time}
           full={'litres' in edit ? edit.full : undefined}
           capacity={history.car.tankLitres}
-          history={history.odometerReadings.filter((row) => 'litres' in edit || row.id !== edit.id)}
+          history={history.odometerReadings.filter((row) => !('km' in edit) || row.id !== edit.id)}
           close={() => setEdit(undefined)}
           save={(record) =>
             'litres' in record
               ? fillUps.change(edit.id, record)
-              : odometerReadings.change(edit.id, record)
+              : 'level' in record
+                ? levelReadings.change(edit.id, record)
+                : odometerReadings.change(edit.id, record)
           }
         />
       )}

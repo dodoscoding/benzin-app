@@ -131,3 +131,17 @@ it('adds a kept purchase on top of the corrected level', () => {
   });
   expect(fuel?.litres).toBe(26);
 });
+it('reads an edited level reading, with its date and time', () => {
+  const level: Draft = { kind: 'level', level: 0.45, fields: null };
+  expect(parseEntry(level, now)).toEqual({ entry: { time: now, level: 0.45 } });
+  const fields = { day: '31.12.2025', hour: '10:00' };
+  expect(parseEntry({ ...level, level: 0, fields }, now)).toEqual({
+    entry: { time: new Date(2025, 11, 31, 10).getTime(), level: 0 },
+  });
+  expect(parseEntry({ ...level, level: null }, now)).toEqual({
+    error: 'Önce yakıtı göstergedeki yere kadar çek.',
+  });
+  expect(parseEntry({ ...level, fields: { day: '', hour: '' } }, now)).toEqual({
+    error: 'Geçerli bir tarih (GG.AA.YYYY) ve saat (SS:DD) gir.',
+  });
+});

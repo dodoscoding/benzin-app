@@ -1,4 +1,4 @@
-import type { FillUp, OdometerReading } from 'fuel-engine';
+import type { FillUp, LevelReading, OdometerReading } from 'fuel-engine';
 import { fillUpProblem, levelProblem, odometerProblem, type LevelProblem } from '../db/rules';
 import type { EntryProblem } from '../fuel/historySource';
 import type { AnswerProblem } from '../stations/stationQuestions';
@@ -6,15 +6,16 @@ import { t, type Text } from '../i18n';
 
 export type Reading = OdometerReading;
 export type Fill = FillUp;
-export type Entry = Fill | Reading;
+export type Entry = Fill | Reading | LevelReading;
 export type Fields = { day: string; hour: string };
 /**
  * `start` is the time the form was opened with. The fields show it without its seconds.
  * `full` is null while the driver still has to choose.
  */
-export type Draft = { raw: string; fields: Fields | null; start?: number } & (
-  | { kind: 'fill'; full: boolean | null; capacity: number }
-  | { kind: 'reading'; history: readonly Reading[] }
+export type Draft = { fields: Fields | null; start?: number } & (
+  | { kind: 'fill'; raw: string; full: boolean | null; capacity: number }
+  | { kind: 'reading'; raw: string; history: readonly Reading[] }
+  | { kind: 'level'; level: number | null }
 );
 
 export const MESSAGES: Record<EntryProblem | LevelProblem | AnswerProblem | 'notFound', Text> = {
@@ -83,6 +84,11 @@ export function parseEntry(draft: Draft, now: number): { entry: Entry } | { erro
     const problem = fillUpProblem(entry, draft.capacity, now);
     if (problem) return { error: t(MESSAGES[problem]) };
     return full === null ? { error: t('Depo doldu mu, kısmi alım mı? Birini seç.') } : { entry };
+  }
+  if (draft.kind === 'level') {
+    const entry = { time, level: draft.level ?? NaN };
+    const problem = levelProblem(entry, now);
+    return problem ? { error: t(MESSAGES[problem]) } : { entry };
   }
   const raw = draft.raw.trim();
   const entry = { time, km: /^\d+$/.test(raw) ? Number(raw) : NaN };

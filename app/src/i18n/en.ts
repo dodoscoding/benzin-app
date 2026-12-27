@@ -315,6 +315,8 @@ export const en = {
   'Kilometreyi yaz': 'Type the odometer reading',
   'Kaydı düzenle': 'Edit entry',
   'Depodaki seviye': 'Level in the tank',
+  'Tahmin: {percent}': 'Estimate: {percent}',
+  Seviye: 'Level',
   'Son kayıt {km} km · {when}': 'Last entry {km} km · {when}',
   'Henüz kilometre kaydı yok.': 'No odometer entries yet.',
   'Arabanın göstergesi neyi gösteriyor?': 'What does the car’s gauge show?',

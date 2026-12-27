@@ -15,6 +15,7 @@ import { LEVEL_STEPS } from './level';
 import { LevelGauge } from './LevelGauge';
 import { Icon } from './MainScreen';
 import { PullTank } from './PullTank';
+import { tankPercent } from './fuelPage';
 import { fillTicks } from './tutorialExample';
 import {
   dateFields,
@@ -44,7 +45,8 @@ const currentTime = () => Date.now();
 const litreText = (litres: number) => (litres ? decimalSign(litres) : '');
 
 type Props = {
-  kind: 'fill' | 'reading';
+  /** A level is only edited here. A new one is entered from the fill form. */
+  kind: 'fill' | 'reading' | 'level';
   initialValue?: number;
   history: readonly Reading[];
   capacity: number;
@@ -108,7 +110,7 @@ function EntryForm({
   const startLevel = fuelNow
     ? Math.round(Math.min(1, fuelNow.litres / capacity) * LEVEL_STEPS) / LEVEL_STEPS
     : null;
-  const [level, setLevel] = useState(startLevel);
+  const [level, setLevel] = useState(kind === 'level' ? (initialValue ?? null) : startLevel);
   const label = fuel ? t('Alınan yakıt (L)') : t('Kilometre sayacı');
   /** A finger pulls the fuel, so the form must not scroll. */
   const [pulling, setPulling] = useState(false);
@@ -159,8 +161,6 @@ function EntryForm({
   }
   const dismiss = draft ? leaveLevel : close;
   function submitLevel() {
-    // The estimate was right already, so there is nothing to correct.
-    if (level !== null && level === startLevel) return close();
     if (level === null) {
       refused();
       return setError(t('Önce yakıtı göstergedeki yere kadar çek.'));
@@ -187,7 +187,9 @@ function EntryForm({
     const result = parseEntry(
       fuel
         ? { kind: 'fill', raw: entered, full, fields, start: time, capacity }
-        : { kind: 'reading', raw, history, fields, start: time },
+        : kind === 'level'
+          ? { kind, level, fields, start: time }
+          : { kind, raw, history, fields, start: time },
       currentTime(),
     );
     if ('error' in result) {
@@ -246,6 +248,21 @@ function EntryForm({
       )}
     </View>
   );
+  const gauge = (title: string) => (
+    <View style={{ marginTop: 16 }}>
+      <LevelGauge
+        title={title}
+        clearable={false}
+        level={level}
+        tankLitres={capacity}
+        onHold={setPulling}
+        onChange={(chosen) => {
+          setLevel(chosen);
+          setError('');
+        }}
+      />
+    </View>
+  );
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -277,7 +294,7 @@ function EntryForm({
               <Icon name="close" color={c.text} />
             </Pressable>
           </View>
-          {!fuel && (
+          {kind === 'reading' && (
             <Text style={{ color: c.muted }}>
               {last
                 ? t('Son kayıt {km} km · {when}', {
@@ -288,26 +305,23 @@ function EntryForm({
             </Text>
           )}
           {levelling ? (
-            <View style={{ marginTop: 16 }}>
-              <LevelGauge
-                title={
-                  draft
-                    ? t('Yakıt almadan önce gösterge neyi gösteriyordu?')
-                    : t('Arabanın göstergesi neyi gösteriyor?')
-                }
-                clearable={false}
-                level={level}
-                tankLitres={capacity}
-                onHold={setPulling}
-                onChange={(chosen) => {
-                  setLevel(chosen);
-                  setError('');
-                }}
-              />
-            </View>
+            <>
+              {gauge(
+                draft
+                  ? t('Yakıt almadan önce gösterge neyi gösteriyordu?')
+                  : t('Arabanın göstergesi neyi gösteriyor?'),
+              )}
+              {fuelNow && (
+                <Text style={{ color: c.muted, marginTop: 4 }}>
+                  {t('Tahmin: {percent}', {
+                    percent: percentText(tankPercent(fuelNow.litres, capacity)),
+                  })}
+                </Text>
+              )}
+            </>
           ) : (
             <>
-              {amount}
+              {kind === 'level' ? gauge(t('Arabanın göstergesi neyi gösteriyor?')) : amount}
               {fuel && (
                 <>
                   <View style={{ marginTop: 4 }}>
