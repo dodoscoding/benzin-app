@@ -38,16 +38,15 @@ export function kick(liquid: Liquid, force: number) {
   center(liquid.velocity);
 }
 
-/** A bubble where the fuel is touched, if it makes one. The surface stays as it is. */
+/** A bubble where the fuel is touched, if it makes one. It does not push the surface. */
 export function bubble(liquid: Liquid, width: number, x: number, y: number, force: number) {
   if (x >= width * liquid.fraction || liquid.drops.length >= 26 || Math.abs(force) <= 0.5)
-    return false;
+    return;
   liquid.drops.push({
     x: x + (Math.random() - 0.5) * 26,
     y: y + (Math.random() - 0.5) * 20,
     r: 1.5 + Math.random() * 3.5,
   });
-  return true;
 }
 
 // A splash affects the shape only. The level comes exclusively from the estimate.
@@ -100,11 +99,12 @@ export function settled({ displacement, velocity, drops }: Liquid) {
 const SWAY_SECONDS = 6;
 const FADE_SECONDS = 2;
 /**
- * How much of the idle waves is left, from 1 to 0, this long after the bar began to move. They
- * end, because drawing them for as long as the screen is open warms the phone.
+ * The next size of the idle waves, from 0 to 1, `dt` seconds on, when the bar began to move or was
+ * last touched `since` seconds ago. They grow, then fade from whatever size they reached, and end,
+ * because drawing them for as long as the screen is open warms the phone.
  */
-export const sway = (seconds: number) =>
-  Math.max(0, Math.min(1, (SWAY_SECONDS + FADE_SECONDS - seconds) / FADE_SECONDS));
+export const swell = (size: number, since: number, dt: number) =>
+  since < SWAY_SECONDS ? Math.min(1, size + dt) : Math.max(0, size - dt / FADE_SECONDS);
 
 /**
  * `width` is the way the liquid fills, `across` how wide it is drawn over that way, and `idle` the

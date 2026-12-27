@@ -32,7 +32,7 @@ describe('a finger on the tank bar', () => {
     liquid.fraction = 0.68;
     return liquid;
   };
-  it('makes bubbles without waving the surface or changing the level', () => {
+  it('makes bubbles without pushing the surface or changing the level', () => {
     const liquid = resting();
     const surface = wave(liquid, 346, 0, false, 0);
     bubble(liquid, 346, 70, 60, 5);
@@ -45,11 +45,10 @@ describe('a finger on the tank bar', () => {
     expect(liquid.drops).toHaveLength(0);
     expect(settled(liquid)).toBe(true);
   });
-  it('says whether there is a new bubble to draw, and makes none beyond the fuel', () => {
+  it('makes no bubble beyond the fuel', () => {
     const liquid = resting();
-    expect(bubble(liquid, 346, 300, 60, 5)).toBe(false);
+    bubble(liquid, 346, 300, 60, 5);
     expect(liquid.drops).toHaveLength(0);
     expect(settled(liquid)).toBe(true);
-    expect(bubble(liquid, 346, 70, 60, 5)).toBe(true);
   });
 });
