@@ -116,7 +116,7 @@ The app's own database and the location library's two databases are compacted, a
 
 Rebuild the iOS development app after installing dependencies so it includes `react-native-svg`, `expo-notifications`, `expo-haptics`, `expo-splash-screen` (the black launch screen) and the app's own `location-traces` and `car-paint` modules. Without `car-paint` the cars are still painted, but slowly. Open **Sürüş testi → Ana ekranı dene** (with a saved car, hold the car name first) and select **Normal**, **Az yakıt**, **Dolu depo** or **Yeni araç** (a car with no entries, so its fuel level is unknown). The preview follows the system theme and Reduce Motion setting. Hold the car name to exit.
 
-Swipe the car or tap the dots to switch views. The second view mirrors the first and the third zooms in. Touching the tank moves the liquid without changing the estimate.
+Swipe the car or tap the dots to switch views. The second view mirrors the first and the third zooms in. Touching the tank bar makes bubbles rise from the fuel and its surface wave gently, without changing the estimate.
 
 Tap **Tahmini menzil** for the range span, **Tümü** for trips, or **Yakıt ekle** and **Km gir** to try sample entries. Both forms use the save time by default. Tap **Şimdi · Değiştir** to enter a past local date and time. For a backdated odometer reading the distance must fall between its neighbouring readings. On **Yakıt**, scroll through the fill-ups to reach both entry buttons. Both screens show what the fuel engine calculates from the history, and every entry or excluded trip recalculates it. The preview's history is a sample kept in memory. Changes last until you leave the preview. No sample entries are written to the drive database.
 
