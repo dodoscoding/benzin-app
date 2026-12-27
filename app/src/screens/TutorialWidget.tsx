@@ -1,6 +1,8 @@
 import { type ComponentRef, type Ref, useEffect, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { BodyType } from '../db/rules';
+import { falling } from '../widget/falling';
 import type { WidgetContent } from '../widget/widgetContent';
 import { useColors } from './colors';
 import { savedScene } from './savedScene';
@@ -131,6 +133,19 @@ export function TutorialWidget({
           >
             <Image source={source} onError={photo ? onPhotoError : undefined} style={car} />
           </View>
+          {scene !== 'plain' && (
+            <Svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={s.road}>
+              {falling(scene, WIDTH, HEIGHT).map(({ d, stroke, opacity }) => (
+                <Path
+                  key={d}
+                  d={d}
+                  opacity={opacity}
+                  strokeLinecap="round"
+                  {...(stroke ? { stroke: '#dcebfa', strokeWidth: stroke } : { fill: '#fff' })}
+                />
+              ))}
+            </Svg>
+          )}
           <View style={[s.texts, { paddingHorizontal: 16 * unit, paddingVertical: 14 * unit }]}>
             <Text
               allowFontScaling={false}

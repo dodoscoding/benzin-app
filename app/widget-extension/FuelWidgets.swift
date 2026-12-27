@@ -226,6 +226,55 @@ struct Provider: AppIntentTimelineProvider {
   }
 }
 
+/// The rain and snow of the main screen, standing still: iOS doesn't let a widget move all the time.
+/// The same as src/widget/falling.ts, which the tutorial shows: change both.
+private struct FallingLayer: Shape, Identifiable {
+  var count: Int
+  var seed: Int
+  var opacity: Double
+  /// The length of a drop, or nothing for flakes, which have a smallest and a largest radius.
+  var drop: CGFloat = 0
+  var small: CGFloat = 0
+  var large: CGFloat = 0
+  var stroke: CGFloat = 0
+  var id: Int { seed }
+
+  static func of(_ scene: String) -> [FallingLayer] {
+    switch scene {
+    case "rain": return [FallingLayer(count:80,seed:11,opacity:0.4,drop:11,stroke:0.7),
+                         FallingLayer(count:26,seed:29,opacity:0.6,drop:20,stroke:1.1)]
+    case "snow": return [FallingLayer(count:90,seed:5,opacity:0.75,small:0.6,large:1.2),
+                         FallingLayer(count:34,seed:17,opacity:0.9,small:1,large:2.1),
+                         FallingLayer(count:7,seed:41,opacity:0.6,small:2.4,large:3.6)]
+    default: return []
+    }
+  }
+  /// As scatter in src/screens/scenes.ts, in the points of a 170 points high widget.
+  func path(in rect: CGRect) -> Path {
+    guard rect.height > 0 else { return Path() }
+    let unit = rect.height / 170
+    var state = seed
+    func random() -> CGFloat {
+      state = state * 16807 % 2147483647
+      return CGFloat(state) / 2147483647
+    }
+    var path = Path()
+    for _ in 0..<Int((CGFloat(count) * rect.width / unit / 364).rounded()) {
+      let x = rect.minX + random() * rect.width, y = rect.minY + random() * rect.height, size = random()
+      _ = random() // the opacity, which isn't used here
+      if drop > 0 {
+        let length = drop * (0.6 + size * 0.8) * unit
+        path.move(to:CGPoint(x:x,y:y))
+        path.addLine(to:CGPoint(x:x - length * 0.14,y:y + length))
+      } else {
+        let radius = (small + (large - small) * size * size) * unit
+        path.addEllipse(in:CGRect(x:x - radius,y:y - radius,width:2 * radius,height:2 * radius))
+      }
+    }
+    return path
+  }
+}
+
 /// How full the tank is, as a thin line.
 private struct LevelLine: View {
   let level: Double
@@ -349,6 +398,16 @@ struct FuelView: View {
       let unit = min(box.size.height / 170,box.size.width / (small ? 170 : 364))
       ZStack(alignment:.bottomTrailing) {
         car(unit)
+        // In front of the car, but behind the texts.
+        if let scene = entry.road?.scene, showsBackground, mode == .fullColor {
+          ForEach(FallingLayer.of(scene)) { layer in
+            if layer.drop > 0 {
+              layer.stroke(Color(red:220/255,green:235/255,blue:250/255),
+                           style:StrokeStyle(lineWidth:layer.stroke * unit,lineCap:.round))
+                .opacity(layer.opacity)
+            } else { layer.fill(.white).opacity(layer.opacity) }
+          }
+        }
         texts(unit)
       }.frame(width:box.size.width,height:box.size.height,alignment:.bottomTrailing)
     }.foregroundStyle(ink)
