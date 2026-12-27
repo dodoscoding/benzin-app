@@ -3,6 +3,9 @@ import Storage from 'expo-sqlite/kv-store';
 /** Whether the driver agreed to send their approximate location for the weather. */
 const KEY = 'weatherAnswer';
 
+/** Whether they agreed to send it for the scene of the main screen as well. */
+const SCENE_KEY = 'sceneWeather';
+
 /** Set while the last answer could not be saved: whatever is kept, nothing may be sent then. */
 let unsaved = false;
 
@@ -20,10 +23,28 @@ export function weatherAnswer(): 'yes' | 'no' | undefined {
 export function answerWeather(allowed: boolean): void {
   unsaved = true;
   Storage.setItemSync(KEY, allowed ? 'yes' : 'no');
+  // Weather that is switched on again later is not for the scene until the driver says so again.
+  if (!allowed) Storage.removeItemSync(SCENE_KEY);
   unsaved = false;
+}
+
+/** Whether the weather may be asked for the scene. Without the driver's answer it may not. */
+export function sceneWeatherAllowed(): boolean {
+  try {
+    return weatherAnswer() === 'yes' && Storage.getItemSync(SCENE_KEY) === 'yes';
+  } catch (error) {
+    console.warn('Weather answer for the scene not read', error);
+    return false;
+  }
+}
+
+export function allowSceneWeather(): void {
+  answerWeather(true);
+  Storage.setItemSync(SCENE_KEY, 'yes');
 }
 
 export function forgetWeatherAnswer(): void {
   Storage.removeItemSync(KEY);
+  Storage.removeItemSync(SCENE_KEY);
   unsaved = false;
 }

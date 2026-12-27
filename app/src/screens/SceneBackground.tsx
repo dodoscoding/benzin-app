@@ -5,6 +5,10 @@ import { scatter, type Road, type Scene } from './scenes';
 
 /** Drawn by scripts/scenes, so they are free to use. */
 export const sceneImages = {
+  sunny: require('./scenes/sunny.jpg'),
+  sunrise: require('./scenes/sunrise.jpg'),
+  cloudy: require('./scenes/cloudy.jpg'),
+  fog: require('./scenes/fog.jpg'),
   sunset: require('./scenes/sunset.jpg'),
   rain: require('./scenes/rain.jpg'),
   snow: require('./scenes/snow.jpg'),
@@ -12,13 +16,26 @@ export const sceneImages = {
 };
 /** The same roads seen straight from the side, for the drawn cars. */
 const sideImages = {
+  sunny: require('./scenes/sunny-side.jpg'),
+  sunrise: require('./scenes/sunrise-side.jpg'),
+  cloudy: require('./scenes/cloudy-side.jpg'),
+  fog: require('./scenes/fog-side.jpg'),
   sunset: require('./scenes/sunset-side.jpg'),
   rain: require('./scenes/rain-side.jpg'),
   snow: require('./scenes/snow-side.jpg'),
   night: require('./scenes/night-side.jpg'),
 };
 /** The colour at the top of each picture, which goes on above it. */
-const skies = { sunset: '#2b334f', rain: '#1e252d', snow: '#384c67', night: '#0c0e14' };
+const skies = {
+  sunny: '#1f4170',
+  sunrise: '#52476c',
+  cloudy: '#424e5c',
+  fog: '#525b62',
+  sunset: '#2b334f',
+  rain: '#1e252d',
+  snow: '#384c67',
+  night: '#0c0e14',
+};
 
 const IMAGE = { width: 402, height: 500 };
 /** How far the wheels stand above the picture's lower edge. */

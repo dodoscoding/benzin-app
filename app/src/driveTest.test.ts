@@ -1,7 +1,8 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { SCENES } from './screens/scenes';
 
 // The real storage code on Node's SQLite, through the few calls of expo-sqlite that it uses.
 let sqlite: DatabaseSync;
@@ -95,6 +96,7 @@ async function launch() {
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
+  stored.clear();
   vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setInterval'] });
   publish.mockClear();
   activate.mockClear();
@@ -155,4 +157,31 @@ it('has an Aracım widget without a chosen car follow the open car', () => {
   expect(widgets).toContain('FuelSnapshot.read("active")');
   const switched = source('FuelSnapshot.swift').split('func activate(')[1]!.split('@objc')[0];
   expect(switched).toContain('reloadTimelines(ofKind:"FuelWidget")');
+});
+
+it('redraws the widgets at once when another road is chosen', async () => {
+  await launch();
+  const { saveScene } = await import('./screens/savedScene');
+  saveScene('snow');
+  expect(sent().redrawn.at(-1)).toMatchObject({ vehicle: '1', scene: 'snow' });
+});
+
+it('has the near drops and flakes for both sizes of the widget', () => {
+  for (const name of ['rain-near-small', 'rain-near-medium', 'snow-near-small', 'snow-near-medium'])
+    expect(existsSync(new URL(`./widget/scenes/widget-${name}.png`, import.meta.url))).toBe(true);
+});
+
+it('has a picture for the widgets of every road, seen from every side', () => {
+  const swift = readFileSync(
+    new URL('../widget-extension/FuelWidgets.swift', import.meta.url),
+    'utf8',
+  );
+  for (const scene of SCENES.filter((name) => name !== 'plain')) {
+    expect(swift).toContain(`case "${scene}":`);
+    for (const view of ['front', 'mirrored', 'side'])
+      for (const size of ['small', 'medium']) {
+        const file = `./widget/scenes/widget-${scene}-${view}-${size}.jpg`;
+        expect(existsSync(new URL(file, import.meta.url)), file).toBe(true);
+      }
+  }
 });

@@ -11,7 +11,7 @@ const plist = require('@expo/plist').default;
 const TARGET = 'BenzinWidget';
 /** Paths from the ios folder. The sources stay where they are, so an edit needs no new prebuild. */
 const SOURCES = '../widget-extension/';
-const PICTURES = ['../src/screens/cars/', '../src/widget/cars/'];
+const PICTURES = ['../src/screens/cars/', '../src/widget/scenes/'];
 
 const APP_FILES = ['FuelSnapshot.swift', 'FuelBridge.m'];
 const WIDGET_FILES = ['FuelSnapshot.swift', 'FuelWidgets.swift'];
@@ -21,6 +21,7 @@ const FILE_TYPES = {
   '.swift': 'sourcecode.swift',
   '.m': 'sourcecode.c.objc',
   '.png': 'image.png',
+  '.jpg': 'image.jpeg',
 };
 
 /** The keychain group in which the app leaves what the widgets show. */
@@ -139,7 +140,7 @@ const withWidgetTarget = (config) =>
     for (const file of WIDGET_FILES) add(SOURCES + file, widgets, 'PBXSourcesBuildPhase');
     for (const folder of PICTURES) {
       const pictures = fs.readdirSync(path.join(result.modRequest.platformProjectRoot, folder));
-      for (const picture of pictures.filter((name) => name.endsWith('.png')).sort())
+      for (const picture of pictures.filter((name) => /\.(png|jpg)$/.test(name)).sort())
         add(folder + picture, widgets, 'PBXResourcesBuildPhase');
     }
 

@@ -18,7 +18,7 @@ The app needs no App Tracking Transparency question. `ios.privacyManifests` in `
 
 ## Why not "Data Not Collected"
 
-Apple counts data as collected when it leaves the phone and is kept for longer than it takes to answer the request. The tyre page sends the position, rounded to one decimal of a degree, to Open-Meteo, whose [terms](https://open-meteo.com/en/terms) say that its server logs may contain coordinates and are deleted after 90 days. Fewer than three decimals is Coarse Location. The page asks once (guideline 5.1.2(i)) and then sends it whenever it is opened, so Apple's exception for optional data, which needs a choice each time, doesn't apply. Whether Apple counts a service without code in the app as a "partner" is open to reading. This takes the careful one.
+Apple counts data as collected when it leaves the phone and is kept for longer than it takes to answer the request. The tyre page sends the position, rounded to one decimal of a degree, to Open-Meteo, whose [terms](https://open-meteo.com/en/terms) say that its server logs may contain coordinates and are deleted after 90 days. Fewer than three decimals is Coarse Location. The page asks once (guideline 5.1.2(i)) and then sends it whenever it is opened. The "Havaya göre" scene asks its own question, and then sends it at most once an hour while the app is open. So the driver doesn't choose each time, and Apple's exception for optional data, which needs that, doesn't apply. Whether Apple counts a service without code in the app as a "partner" is open to reading. This takes the careful one.
 
 ## What each part of the app does
 

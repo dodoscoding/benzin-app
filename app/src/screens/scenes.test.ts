@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { scatter, sceneFrom, SCENES } from './scenes';
+import { choiceFrom, scatter } from './scenes';
 
 describe('Scenes', () => {
-  it('keeps a stored choice and falls back to the first scene', () => {
-    expect(sceneFrom('snow')).toBe('snow');
-    expect(sceneFrom('plain')).toBe('plain');
-    expect(sceneFrom(null)).toBe(SCENES[0]);
-    expect(sceneFrom('beach')).toBe(SCENES[0]);
+  it('keeps a stored choice and falls back to the sunset', () => {
+    expect(choiceFrom('snow')).toBe('snow');
+    expect(choiceFrom('plain')).toBe('plain');
+    expect(choiceFrom('auto')).toBe('auto');
+    expect(choiceFrom(null)).toBe('sunset');
+    expect(choiceFrom('beach')).toBe('sunset');
   });
   it('scatters the same drops every time, within the tile', () => {
     const drops = scatter(50, 200, 300, 7);

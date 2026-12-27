@@ -1,20 +1,54 @@
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PopupHost } from '../popup/PopupHost';
+import { startedAgain, weatherAnswerNotKept } from '../popup/results';
+import { useRetry } from '../popup/useRetry';
 import { useColors } from './colors';
 import { sceneImages } from './SceneBackground';
-import { SCENE_NAMES, SCENES, type Scene } from './scenes';
+import { savedChoice, onSceneChanged } from './savedScene';
+import { CHOICES, SCENE_NAMES, type Choice, type Road } from './scenes';
 import { t } from '../i18n';
+import { selected } from '../haptics';
+import { agreeToSceneWeather, chooseScene, sceneNote } from '../weather/autoScene';
 
-export function ScenePicker({
-  scene,
-  onChange,
-  close,
-}: {
-  scene: Scene;
-  onChange: (scene: Scene) => void;
-  close: () => void;
-}) {
+/** What stands for the choice that changes by itself. */
+const CHANGING: Road[] = ['sunny', 'rain', 'night'];
+
+export function ScenePicker({ close }: { close: () => void }) {
   const c = useColors();
+  const [scene, setScene] = useState(savedChoice);
+  const [note, setNote] = useState(sceneNote);
+  useEffect(
+    () =>
+      onSceneChanged(() => {
+        setScene(savedChoice());
+        setNote(sceneNote());
+      }),
+    [],
+  );
+  const agreeing = useRetry();
+  const agree = () => {
+    startedAgain();
+    try {
+      void agreeToSceneWeather().then(() => setNote(sceneNote()));
+    } catch (error) {
+      console.error('Weather answer not saved', error);
+      weatherAnswerNotKept(agreeing.button());
+    }
+  };
+  useEffect(() => agreeing.keep(agree));
+  const choose = (next: Choice) => {
+    startedAgain();
+    if (next !== scene) selected();
+    if (!chooseScene(next)) return;
+    Alert.alert(
+      t('Tema bulunduğun yerin havasına göre değişsin mi?'),
+      t(
+        'Bunun için uygulama açıkken en çok saatte bir, bulunduğun yer 10 km kadar yuvarlanarak Open-Meteo’ya gönderilir. Lastik sayfası da bu havayı kullanır ve oradan kapatabilirsin. Göndermezsen tema yalnızca saate göre değişir.',
+      ),
+      [{ text: t('Yalnızca saate göre') }, { text: t('Gönder'), onPress: agree }],
+    );
+  };
   return (
     <Modal transparent animationType="slide" onRequestClose={close}>
       {/* Kept as a view, so that the sheet's VoiceOver modality doesn't hide the popup. */}
@@ -43,7 +77,7 @@ export function ScenePicker({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={s.cards}
           >
-            {SCENES.map((item) => {
+            {CHOICES.map((item) => {
               const chosen = item === scene;
               return (
                 <Pressable
@@ -51,14 +85,24 @@ export function ScenePicker({
                   accessibilityRole="radio"
                   accessibilityLabel={t(SCENE_NAMES[item])}
                   accessibilityState={{ checked: chosen }}
-                  onPress={() => onChange(item)}
+                  onPress={() => choose(item)}
                   style={{ gap: 8 }}
                 >
                   <View style={[s.ring, { borderColor: chosen ? c.accent : 'transparent' }]}>
                     <View style={[s.picture, { backgroundColor: c.panel }]}>
-                      {item !== 'plain' && (
-                        <Image accessible={false} source={sceneImages[item]} style={s.image} />
-                      )}
+                      {item === 'auto'
+                        ? CHANGING.map((road, i) => (
+                            <View key={road} style={[s.strip, { left: i * STRIP }]}>
+                              <Image
+                                accessible={false}
+                                source={sceneImages[road]}
+                                style={[s.image, { marginLeft: -i * STRIP }]}
+                              />
+                            </View>
+                          ))
+                        : item !== 'plain' && (
+                            <Image accessible={false} source={sceneImages[item]} style={s.image} />
+                          )}
                     </View>
                   </View>
                   <Text style={[s.name, { color: chosen ? c.accent : c.text }]}>
@@ -68,12 +112,15 @@ export function ScenePicker({
               );
             })}
           </ScrollView>
+          {note && <Text style={[s.note, { color: c.muted }]}>{t(note)}</Text>}
         </View>
       </View>
       <PopupHost />
     </Modal>
   );
 }
+
+const STRIP = 116 / CHANGING.length;
 
 const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
@@ -97,6 +144,8 @@ const s = StyleSheet.create({
   cards: { gap: 10, paddingHorizontal: 19, paddingTop: 8 },
   ring: { borderWidth: 3, borderRadius: 23, padding: 3 },
   picture: { width: 116, height: 144, borderRadius: 17, overflow: 'hidden' },
+  strip: { position: 'absolute', top: 0, width: STRIP, height: 144, overflow: 'hidden' },
+  note: { fontSize: 13, lineHeight: 18, paddingHorizontal: 22, paddingTop: 12 },
   image: { width: 116, height: 144 },
   name: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
 });

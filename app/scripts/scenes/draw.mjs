@@ -12,7 +12,8 @@ const browser = await chromium.launch({
 const page = await browser.newPage();
 await page.goto(new URL('scenes.html', import.meta.url).href);
 // The tutorial's roads, on which the car drives, are the bare ones.
-const pictures = ['rain', 'snow', 'sunset', 'night', 'sunset-bare', 'night-bare'];
+const roads = ['sunny', 'sunrise', 'cloudy', 'fog', 'rain', 'snow', 'sunset', 'night'];
+const pictures = [...roads, 'sunset-bare', 'night-bare'];
 for (const picture of process.argv[2]?.split(',') ?? pictures) {
   const [name, bare] = picture.split('-');
   for (const side of [false, true]) {

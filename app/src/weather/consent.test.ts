@@ -1,5 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { answerWeather, forgetWeatherAnswer, weatherAnswer } from './consent';
+import {
+  allowSceneWeather,
+  answerWeather,
+  forgetWeatherAnswer,
+  sceneWeatherAllowed,
+  weatherAnswer,
+} from './consent';
 
 const storage = vi.hoisted(() => {
   const kept = new Map<string, string>();
@@ -50,4 +56,21 @@ it('is no for as long as the app runs when an answer can’t be saved', () => {
   expect(weatherAnswer()).toBe('no');
   answerWeather(true);
   expect(weatherAnswer()).toBe('yes');
+});
+
+it('asks separately before the weather is used for the scene', () => {
+  answerWeather(true);
+  expect(sceneWeatherAllowed()).toBe(false);
+  allowSceneWeather();
+  expect(sceneWeatherAllowed()).toBe(true);
+  expect(weatherAnswer()).toBe('yes');
+  // Switched off on the tyre page, and on again there.
+  answerWeather(false);
+  expect(sceneWeatherAllowed()).toBe(false);
+  answerWeather(true);
+  expect(sceneWeatherAllowed()).toBe(false);
+  allowSceneWeather();
+  forgetWeatherAnswer();
+  answerWeather(true);
+  expect(sceneWeatherAllowed()).toBe(false);
 });

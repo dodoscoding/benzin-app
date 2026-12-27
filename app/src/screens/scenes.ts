@@ -1,23 +1,42 @@
 import { type Text } from '../i18n';
 
 /** The roads behind the car on the main screen. 'plain' is the screen without one. */
-export const SCENES = ['sunset', 'rain', 'snow', 'night', 'plain'] as const;
+export const SCENES = [
+  'sunny',
+  'sunrise',
+  'sunset',
+  'cloudy',
+  'fog',
+  'rain',
+  'snow',
+  'night',
+  'plain',
+] as const;
 export type Scene = (typeof SCENES)[number];
+
+/** What the driver can choose: one scene, or the one that fits the weather and the time of day. */
+export const CHOICES = ['auto', ...SCENES] as const;
+export type Choice = (typeof CHOICES)[number];
 
 /** A scene with a road. */
 export type Road = Exclude<Scene, 'plain'>;
 
-export const SCENE_NAMES: Record<Scene, Text> = {
+export const SCENE_NAMES: Record<Choice, Text> = {
+  auto: 'Havaya göre',
+  sunny: 'Güneşli yol',
+  sunrise: 'Gün doğumu',
   sunset: 'Gün batımı',
+  cloudy: 'Bulutlu yol',
+  fog: 'Sisli yol',
   rain: 'Yağmurlu yol',
   snow: 'Karlı yol',
   night: 'Yıldızlı gece',
   plain: 'Sade',
 };
 
-/** The stored choice. Anything unknown, also nothing, gives the first scene. */
-export const sceneFrom = (stored: string | null): Scene =>
-  SCENES.find((scene) => scene === stored) ?? SCENES[0];
+/** The stored choice. Anything unknown, also nothing, gives the sunset. */
+export const choiceFrom = (stored: string | null): Choice =>
+  CHOICES.find((choice) => choice === stored) ?? 'sunset';
 
 export type Flake = { x: number; y: number; size: number; opacity: number };
 

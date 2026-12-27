@@ -13,6 +13,7 @@ import { setPaused } from './tracking/pause';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
 import { forgetSensors } from './tyreSensors/store';
 import { forgetWeatherAnswer } from './weather/consent';
+import { forgetSky } from './screens/savedScene';
 import { forgetTyreChecks } from './weather/tyreStore';
 import { clearWidget } from './widget/updateWidget';
 
@@ -73,6 +74,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('tyre sensors', forgetSensors);
   await attempt('tyre checks', forgetTyreChecks);
   await attempt('weather answer', forgetWeatherAnswer);
+  await attempt('weather of the scene', forgetSky);
   // While the car is still there, the widget goes on showing it and trips go on being recorded.
   if (emptied) await attempt('widget', clearWidget);
   else await attempt('tracking', goOn);

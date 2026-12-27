@@ -1,5 +1,6 @@
 /** Open-Meteo: free without a key for apps with no ads or payments. Credit is required (CC BY 4.0). */
 import type { Day } from './advice';
+import { readSky, type Sky } from './sky';
 
 export type Forecast = { temperature: number; days: Day[] };
 
@@ -29,4 +30,17 @@ export async function forecast(latitude: number, longitude: number): Promise<For
       gusts: daily.wind_gusts_10m_max[i] ?? 0,
     })),
   };
+}
+
+/** The weather of the coming days hour by hour, for the scene behind the car. */
+export async function skyForecast(latitude: number, longitude: number): Promise<Sky> {
+  const response = await fetch(
+    'https://api.open-meteo.com/v1/forecast' +
+      `?latitude=${coarse(latitude)}&longitude=${coarse(longitude)}` +
+      '&hourly=weather_code&daily=sunrise,sunset' +
+      '&forecast_days=3&timezone=auto&timeformat=unixtime',
+  );
+  const sky = response.ok ? readSky(await response.json(), Date.now()) : null;
+  if (!sky) throw new Error('No forecast');
+  return sky;
 }
