@@ -4,18 +4,19 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import { Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import Svg, { ClipPath, Defs, G, Path } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { liquidRested } from '../haptics';
-import { dark, useColors } from './colors';
+import { dark } from './colors';
 import { tankDisplay } from './main';
 import { barInView, type Box, LIMIT_SECONDS, openingAt, SHRINK_AT } from './opening';
 import { Star } from './Star';
-import { TankMarks } from './TankBar';
+import { backColor, FuelDefs, GLASS, TankMarks, TankRim } from './TankLook';
 import { createLiquid, follow, kick, wave } from './tank';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -62,14 +63,8 @@ class Boundary extends Component<
   }
 }
 
-/** Between two "#rrggbb" colours. */
-function blend(from: string, to: string, p: number) {
-  const channel = (colour: string, i: number) => parseInt(colour.slice(i, i + 2), 16);
-  return `rgb(${[1, 3, 5].map((i) => Math.round(channel(from, i) * (1 - p) + channel(to, i) * p))})`;
-}
-
 function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Props) {
-  const c = useColors();
+  const id = useId();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
   const { target, percent } = tankDisplay(litres, capacity);
@@ -175,18 +170,9 @@ function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Pro
 
   const { pose, front, back } = shown;
   const { frame, star } = pose;
-  // The black screen has the dark blue and amber; the bar it lands on has the theme's.
+  // The black screen has the flat blue and amber; they turn into the bar's fuel as the black goes.
   const themed = 1 - pose.black;
-  const fill = blend(low ? dark.amber : dark.accent, low ? c.amber : c.accent, themed);
-  const marks = (color: string) => (
-    <TankMarks
-      width={frame.width}
-      height={frame.height}
-      level={level ?? 0}
-      percent={percent}
-      color={color}
-    />
-  );
+  const flat = low ? dark.amber : dark.accent;
   // Puts the liquid, which fills along x, into the frame at its turn.
   const turned =
     `translate(${frame.width / 2} ${frame.height / 2}) rotate(${pose.turn - 90}) ` +
@@ -211,7 +197,7 @@ function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Pro
             height: frame.height,
             borderRadius: pose.radius,
             overflow: 'hidden',
-            backgroundColor: c.panel,
+            backgroundColor: GLASS,
           }}
         >
           <View
@@ -220,18 +206,39 @@ function Overlay({ bar, litres, capacity, low, waiting, returning, onDone }: Pro
           {!!front && (
             <Svg width={screen.width} height={screen.height}>
               <Defs>
-                <ClipPath id="opening">
-                  <Path d={front} transform={turned} />
+                <ClipPath id={id + 'c'}>
+                  <Path d={front} />
                 </ClipPath>
+                <FuelDefs id={id} edge={pose.level * pose.along} low={low} />
               </Defs>
-              {pose.marks > 0 && <G opacity={pose.marks}>{marks(c.text)}</G>}
               <G transform={turned}>
-                <Path d={back} fill={fill} opacity={0.4} />
-                <Path d={front} fill={fill} />
+                {pose.black > 0 && <Path d={back} fill={flat} opacity={0.35 * pose.black} />}
+                {themed > 0 && <Path d={back} fill={backColor(low)} opacity={0.35 * themed} />}
+                <G clipPath={`url(#${id}c)`}>
+                  <Rect width={pose.along} height={pose.across} fill={flat} />
+                  {/* Not while it is all black: drawing the whole screen unseen costs time. */}
+                  {themed > 0 &&
+                    ['f', 's'].map((layer) => (
+                      <Rect
+                        key={layer}
+                        width={pose.along}
+                        height={pose.across}
+                        fill={`url(#${id}${layer})`}
+                        opacity={themed}
+                      />
+                    ))}
+                </G>
               </G>
               {pose.marks > 0 && (
-                <G clipPath="url(#opening)" opacity={pose.marks}>
-                  {marks(low ? c.onAmber : c.onAccent)}
+                <G opacity={pose.marks}>
+                  <TankMarks
+                    width={frame.width}
+                    height={frame.height}
+                    quarters
+                    level={level ?? 0}
+                    percent={percent}
+                  />
+                  <TankRim width={frame.width} height={frame.height} radius={pose.radius} />
                 </G>
               )}
             </Svg>

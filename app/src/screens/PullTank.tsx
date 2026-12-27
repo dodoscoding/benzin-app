@@ -1,16 +1,10 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { createLiquid, follow, settled, splash, still, wave } from './tank';
+import { Rect } from 'react-native-svg';
+import { TankGlow, TankLook, TankMarks, tankStyle } from './TankLook';
+import { amountLeft, createLiquid, follow, HEIGHT, settled, splash, still, wave } from './tank';
 import { useReducedMotion } from './useReducedMotion';
 
-const TALL = 96;
-const ROUND = 34;
-/** Dark glass in both themes, so that white reads on the fuel and beside it. */
-const GLASS = '#0f1621';
-/** The fuel, brighter towards its surface. */
-const FUEL = ['#0a5cf0', '#2f8ff5', '#5cc8fa'];
-const AMOUNT_LEFT = 24;
 const HANDLE = 40;
 /** Drawn at one moment, so that the surface is a little uneven at rest without being animated. */
 const STILL_TIME = 1.3;
@@ -47,7 +41,6 @@ export function PullTank({
   onStep: (step: -1 | 1) => void;
 }) {
   const reduced = useReducedMotion();
-  const id = useId();
   const [width, setWidth] = useState(0);
   const [liquid] = useState(() => {
     const made = createLiquid();
@@ -55,8 +48,8 @@ export function PullTank({
     return made;
   });
   const draw = () => ({
-    front: wave(liquid, width, STILL_TIME, false, 1, TALL),
-    back: wave(liquid, width, STILL_TIME, true, 1, TALL),
+    front: wave(liquid, width, STILL_TIME),
+    back: wave(liquid, width, STILL_TIME, true),
     edge: liquid.fraction * width,
     bubbles: liquid.drops.map(({ x, y, r }) => ({ x, y, r })),
   });
@@ -104,15 +97,9 @@ export function PullTank({
   const heldIn = ({ nativeEvent }: GestureResponderEvent) =>
     nativeEvent.changedTouches.find((t) => t.identifier === touch.current?.id);
   const short = frame.edge < 36;
-  // Inside, there is room for the handle too.
-  const amountLeft =
-    frame.edge >= AMOUNT_LEFT + amountWidth + 36
-      ? AMOUNT_LEFT
-      : Math.max(0, Math.min(frame.edge + (short ? 30 : 18), width - amountWidth - 14));
   return (
     <View>
-      {/* The fuel lights what is under it. */}
-      {!short && <View style={[s.glow, { width: frame.edge - 40 }]} />}
+      <TankGlow edge={frame.edge} />
       <View
         accessible
         accessibilityRole="adjustable"
@@ -121,7 +108,7 @@ export function PullTank({
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        style={s.tank}
+        style={tankStyle}
         // Touch events, as on the tank bar of the main screen.
         onTouchStart={({ nativeEvent: e }) => {
           if (touch.current) return;
@@ -149,7 +136,7 @@ export function PullTank({
           }
           if (!reduced) {
             const force = Math.max(-3, Math.min(3, (e.pageX - hold.x) * 0.2));
-            splash(liquid, width, liquid.fraction * width - 30, TALL / 2, force);
+            splash(liquid, width, liquid.fraction * width - 30, HEIGHT / 2, force);
           }
           hold.x = e.pageX;
           pull(hold.level + dx / width);
@@ -167,76 +154,24 @@ export function PullTank({
         onTouchCancel={release}
       >
         {width > 0 && (
-          <Svg width={width} height={TALL} pointerEvents="none">
-            <Defs>
-              <ClipPath id={id + 'c'}>
-                <Path d={frame.front || 'M0 0Z'} />
-              </ClipPath>
-              <LinearGradient
-                id={id + 'f'}
-                gradientUnits="userSpaceOnUse"
-                x1={0}
-                y1={0}
-                x2={Math.max(1, frame.edge)}
-                y2={0}
-              >
-                <Stop offset={0} stopColor={FUEL[0]} />
-                <Stop offset={0.65} stopColor={FUEL[1]} />
-                <Stop offset={1} stopColor={FUEL[2]} />
-              </LinearGradient>
-              <LinearGradient id={id + 's'} x1={0} y1={0} x2={0} y2={1}>
-                <Stop offset={0} stopColor="#fff" stopOpacity={0.3} />
-                <Stop offset={0.45} stopColor="#fff" stopOpacity={0.03} />
-                <Stop offset={1} stopColor="#001a44" stopOpacity={0.3} />
-              </LinearGradient>
-            </Defs>
-            <Path d={frame.back} fill={FUEL[1]} opacity={0.35} />
-            <G clipPath={`url(#${id}c)`}>
-              <Rect width={width} height={TALL} fill={`url(#${id}f)`} />
-              {frame.bubbles.map((b, i) => (
-                <Circle key={i} cx={b.x} cy={b.y} r={b.r} opacity={0.25} fill="#fff" />
-              ))}
-              <Rect width={width} height={TALL} fill={`url(#${id}s)`} />
-            </G>
-            {quarters &&
-              [0.25, 0.5, 0.75].map((q) => {
-                const long = q === 0.5 ? 16 : 10;
-                return (
-                  <Rect
-                    key={q}
-                    x={width * q - 1}
-                    y={TALL - long}
-                    width={2}
-                    height={long}
-                    fill="#fff"
-                    opacity={0.45}
-                  />
-                );
-              })}
+          <TankLook width={width} {...frame}>
+            <TankMarks width={width} quarters={quarters} />
             {/* The handle says that the fuel can be pulled. Beside the liquid when that is short. */}
             <Rect
               x={short ? frame.edge + 12 : frame.edge - 20}
-              y={(TALL - HANDLE) / 2}
+              y={(HEIGHT - HANDLE) / 2}
               width={5}
               height={HANDLE}
               rx={2.5}
               fill="#fff"
             />
-            <Rect
-              x={0.75}
-              y={0.75}
-              width={width - 1.5}
-              height={TALL - 1.5}
-              rx={ROUND - 0.75}
-              fill="none"
-              stroke="#fff"
-              strokeWidth={1.5}
-              strokeOpacity={0.14}
-            />
-          </Svg>
+          </TankLook>
         )}
         {width > 0 && (
-          <View pointerEvents="none" style={[s.amount, { left: amountLeft }]}>
+          <View
+            pointerEvents="none"
+            style={[s.amount, { left: amountLeft(frame.edge, width, amountWidth, true) }]}
+          >
             {amount}
           </View>
         )}
@@ -246,14 +181,5 @@ export function PullTank({
 }
 
 const s = StyleSheet.create({
-  tank: { height: TALL, overflow: 'hidden', backgroundColor: GLASS, borderRadius: ROUND },
-  glow: {
-    position: 'absolute',
-    left: 20,
-    bottom: 6,
-    height: 40,
-    borderRadius: 20,
-    boxShadow: '0 12px 28px #2f8ff599',
-  },
   amount: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
 });

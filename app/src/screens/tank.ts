@@ -1,12 +1,25 @@
 // Spring model from the approved combined prototype, integrated at a fixed 60 Hz.
-export const HEIGHT = 92;
+export const HEIGHT = 96;
+/** The corners of the tank. */
+export const RADIUS = 34;
 // From here up there is no room for idle waves.
 export const FULL = 0.995;
 const COUNT = 30;
+/** How far in from the left the amount stands when it is inside the fuel. */
+const INSET = 24;
 const yAt = (i: number, across = HEIGHT) => (i * across) / (COUNT - 1);
 function center(values: Float32Array) {
   const mean = values.reduce((sum, n) => sum + n, 0) / COUNT;
   for (let i = 0; i < COUNT; i++) values[i] -= mean;
+}
+
+/** Where the amount stands from the left, with the surface at `edge`. */
+export function amountLeft(edge: number, width: number, amountWidth: number, handle: boolean) {
+  // Inside, there is room for the handle, and white stays clear of the palest fuel at the surface.
+  if (edge >= INSET + amountWidth + 36) return INSET;
+  // Short fuel has its handle beside it, which the amount has to clear.
+  const gap = handle && edge < 36 ? 30 : 18;
+  return Math.max(0, Math.min(edge + gap, width - amountWidth - 14));
 }
 
 export function createLiquid() {

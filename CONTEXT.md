@@ -57,7 +57,7 @@ The made-up fuel level in the tutorial, always half a tank at the start. The car
 _Avoid_: Example car, demo data, sample car
 
 **Tank bar**:
-The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level.
+The horizontal bar of liquid that shows how full the tank is, with the litres left and the litres empty. Touching it moves the liquid but never changes the fuel level. It looks the same as the tank in the fuel form, which can be pulled.
 _Avoid_: Progress bar, slider, fuel gauge (the dial is on the fuel page)
 
 **Fuel page**:
