@@ -2,9 +2,8 @@ import { Image, useWindowDimensions, View } from 'react-native';
 import type { BodyType } from '../db/rules';
 import type { Finish } from '../garage/garage';
 import { GarageImage } from '../garage/GarageScreen';
-import { useColors } from '../screens/colors';
 import { DRAWINGS } from '../screens/TutorialRoad';
-import { mix } from './ui';
+import { BAND } from './tone';
 import { Wash } from './Wash';
 import { t } from '../i18n';
 
@@ -53,11 +52,11 @@ export function CarPicture({
   );
 }
 
-/** A band as wide as the screen, tinted with the car's colour, with the floor under its wheels. */
+/** A band as wide as the screen, deepening in the car's colour, with the floor under its wheels. */
 export function Stage({
   size,
   finish,
-  drawn,
+  tone,
   bodyType,
   name,
   onFailed,
@@ -67,17 +66,14 @@ export function Stage({
   onShown?: () => void;
   size: StageSize;
   finish?: Finish;
-  /** The drawing is shown, also when the photo can't be loaded. It has no colour of its own. */
-  drawn: boolean;
+  /** The colour of the car, as the band has it. */
+  tone: string;
   bodyType: BodyType;
   name: string;
 }) {
-  const c = useColors();
-  const colour = (!drawn && finish?.color) || '#8b98a8';
-  const [top, bottom] = !drawn ? [0.2, 0.34] : [0.14, 0.24];
   return (
     <View style={{ marginHorizontal: -22 }}>
-      <Wash top={mix(colour, c.bg, top)} bottom={mix(colour, c.bg, bottom)} to={0.74} />
+      <Wash colour={tone} from={0} till={BAND} to={0.74} />
       <CarPicture
         finish={finish}
         bodyType={bodyType}
