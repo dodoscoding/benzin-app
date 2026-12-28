@@ -128,7 +128,7 @@ The preview uses sample trips and follows the system theme. Pressing the back ar
 
 ### What counts as a drive?
 
-FueLLog uses motion events to start and stop recording. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.
+FueLLog uses motion events to start and stop recording. A position marked as moving also starts it, in case the start event was missed. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.
 
 The app stores GPS points and trip summaries in SQLite. The widget receives the car's name and body type, the fuel level, the range, the update time or the location warning, and copies of the car pictures, never positions.
 

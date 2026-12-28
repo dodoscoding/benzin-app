@@ -93,7 +93,7 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     (location) => {
       if (!location.sample && !dropping) {
         vehicleCheck();
-        tripRecorder.point(toPoint(location));
+        tripRecorder.point(toPoint(location), location.is_moving);
       }
     },
     // Without this, the library passes errors such as "no position" to the handler above.
@@ -301,7 +301,7 @@ export async function forceMoving(isMoving: boolean): Promise<void> {
 }
 
 export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
-  await ready;
+  await prepared(); // without the listeners nothing is recorded, whatever the library says
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();

@@ -12,6 +12,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 export class TripRecorder {
   private moving = false;
+  private stoppedAt = 0;
 
   constructor(
     private readonly store: TripStore,
@@ -30,7 +31,13 @@ export class TripRecorder {
     this.moving = false;
   }
 
-  point(point: TripPoint): void {
+  /**
+   * `isMoving` is the library's motion state when it recorded the point. It starts a trip too,
+   * because the report of the start can be lost when it comes before anyone listens. A point from
+   * before the last stop starts nothing, or it would join the next drive.
+   */
+  point(point: TripPoint, isMoving = false): void {
+    if (isMoving && point.time > this.stoppedAt) this.moving = true;
     if (this.moving) this.store.addPoint(point);
   }
 
@@ -40,6 +47,7 @@ export class TripRecorder {
       this.store.addPoint(point);
     } else {
       this.moving = false;
+      this.stoppedAt = point.time;
       this.close();
     }
   }
