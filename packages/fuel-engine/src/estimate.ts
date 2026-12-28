@@ -10,7 +10,6 @@ import type {
   FuelHistory,
   LevelReading,
   PumpError,
-  Trip,
   Warning,
 } from './types';
 
