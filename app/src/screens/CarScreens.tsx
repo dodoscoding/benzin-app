@@ -19,6 +19,7 @@ import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
+import { PlaceTiles } from '../places/PlaceTiles';
 import { WaitingTrips } from './WaitingTrips';
 import { EntrySheet } from './EntrySheet';
 import type { Fill } from './entries';
@@ -179,6 +180,7 @@ export function CarScreens({
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           waiting={waiting ? <WaitingTrips /> : undefined}
+          places={source.withPlaces && trips.length ? <PlaceTiles trips={trips} /> : undefined}
           trips={placed}
           readRoute={source.readRoute}
           onReading={buttons.onReading}

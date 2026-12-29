@@ -39,8 +39,8 @@ export function TripDetails({
   const width = Math.min(useWindowDimensions().width, 500) - 44;
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
-  const from = trip.from ?? placeName(route[0]);
-  const to = trip.to ?? placeName(route[route.length - 1]);
+  const from = trip.from?.name ?? placeName(route[0]);
+  const to = trip.to?.name ?? placeName(route[route.length - 1]);
   const google = googleMapsUrl(route);
   const color = trip.excluded ? c.muted : c.accent;
   const [day, lastDay] = [date(trip.startedAt), date(trip.endedAt)];

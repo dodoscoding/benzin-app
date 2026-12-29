@@ -11,6 +11,8 @@ const saved: SavedPlace[] = [
   { id: 1, kind: 'home', name: null, ...HOME },
   { id: 2, kind: 'other', name: 'Spor', ...GYM },
 ];
+const home = { kind: 'home', name: 'Ev' };
+const gym = { kind: 'other', name: 'Spor' };
 afterEach(() => setLanguage('tr'));
 
 it('names both ends, also where the recording began on the way', () => {
@@ -18,13 +20,13 @@ it('names both ends, also where the recording began on the way', () => {
     { startedAt: 30, endedAt: 40, first: ON_THE_WAY, last: GYM },
     { startedAt: 10, endedAt: 20, first: GYM, last: HOME },
   ];
-  expect(endNames(trips, saved).get(10)).toEqual({ from: 'Spor', to: 'Ev' });
-  expect(endNames(trips, saved).get(30)).toEqual({ from: 'Ev', to: 'Spor' });
+  expect(endNames(trips, saved).get(10)).toEqual({ from: gym, to: home });
+  expect(endNames(trips, saved).get(30)).toEqual({ from: home, to: gym });
   setLanguage('en');
-  expect(endNames(trips, saved).get(10)).toEqual({ from: 'Spor', to: 'Home' });
+  expect(endNames(trips, saved).get(10)).toEqual({ from: gym, to: { ...home, name: 'Home' } });
 });
 
 it('leaves an unknown end without a name', () => {
   const trip = { startedAt: 1, endedAt: 2, first: ON_THE_WAY, last: HOME };
-  expect(endNames([trip], saved).get(1)).toEqual({ from: undefined, to: 'Ev' });
+  expect(endNames([trip], saved).get(1)).toEqual({ from: undefined, to: home });
 });

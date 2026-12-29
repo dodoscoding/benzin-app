@@ -5,7 +5,8 @@ import { t } from '../i18n';
 import { openMap } from '../popup/links';
 import type { RoutePoint } from '../tracking/trip';
 import { Icon } from './MainScreen';
-import { wayName } from './places';
+import { placeIcon } from '../places/placeIcon';
+import { ARROW, wayName } from './places';
 import { googleMapsUrl } from './route';
 import { pressed, Txt } from './tripParts';
 import { TripMap } from './TripMap';
@@ -67,9 +68,7 @@ export const TripCard = memo(function TripCard({
           />
           <View style={s.head}>
             <View style={s.flex}>
-              <Txt kind="heading" color={WHITE} numberOfLines={1} adjustsFontSizeToFit>
-                {title}
-              </Txt>
+              <WayTitle trip={trip} title={title} />
               {other && (
                 <Txt kind="small" color={WHITE} numberOfLines={1}>
                   {other}
@@ -115,7 +114,41 @@ export const TripCard = memo(function TripCard({
   );
 });
 
+/** With an icon at the driver's own places. The trip's button already reads it out. */
+function WayTitle({ trip: { from, to }, title }: { trip: Drive; title: string }) {
+  const ends = title.split(ARROW);
+  if ((!from && !to) || ends.length > 2)
+    return (
+      <Txt kind="heading" color={WHITE} numberOfLines={1} adjustsFontSizeToFit>
+        {title}
+      </Txt>
+    );
+  const own = ends.length === 2 ? [from, to] : [from ?? to];
+  return (
+    <View style={s.way}>
+      {ends.map((name, i) => {
+        const kind = own[i]?.kind;
+        return (
+          <View key={i} style={s.end}>
+            {i > 0 && (
+              <Txt kind="heading" color={WHITE}>
+                →
+              </Txt>
+            )}
+            {kind && <Icon name={placeIcon(kind)} color={WHITE} size={20} />}
+            <Txt kind="heading" color={WHITE} numberOfLines={1}>
+              {name}
+            </Txt>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  way: { flexDirection: 'row', gap: 7 },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   flex: { flex: 1 },
   card: { borderRadius: 28, overflow: 'hidden' },
   head: {

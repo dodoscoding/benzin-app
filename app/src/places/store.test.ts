@@ -54,7 +54,7 @@ it('names the ends of a trip only once a place is saved', () => {
   expect(store.withPlaces([{ startedAt: 5 }])).toEqual([{ startedAt: 5 }]);
   store.savePlace(SCHOOL, 'school');
   expect(store.withPlaces([{ startedAt: 5 }, { startedAt: 20 }])).toEqual([
-    { startedAt: 5, from: undefined, to: 'Okul' },
+    { startedAt: 5, from: undefined, to: { kind: 'school', name: 'Okul' } },
     { startedAt: 20 },
   ]);
 });
@@ -71,6 +71,9 @@ it('keeps named and refused places apart, and one home', () => {
   ]);
   expect(store.savedPlaces()[0]).toMatchObject(SCHOOL);
   expect(store.refusedPlaces()).toEqual([{ latitude: 35, longitude: 33 }]);
+  const [, gym] = store.savedPlaces();
+  expect(store.savePlace(gym, 'work', undefined, gym.id)).toBe(true);
+  expect(store.savedPlaces().map(({ kind }) => kind)).toEqual(['home', 'work']);
   store.removePlace(store.savedPlaces()[0].id);
   expect(store.savedPlaces()).toHaveLength(1);
 });

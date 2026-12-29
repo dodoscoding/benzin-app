@@ -5,6 +5,8 @@ import { placeList } from './placeList';
 
 const IN_KM = 3.5;
 const NEAR_KM = 10;
+/** Between the two ends of a trip. */
+export const ARROW = ' → ';
 
 /** The place a point is in, or the one it is near. Null far from all of them, as outside Cyprus. */
 export function placeName(point: Position | undefined): string | null {
@@ -26,8 +28,8 @@ export function placeName(point: Position | undefined): string | null {
  */
 export function wayName(route: readonly Position[], own: EndNames = {}): string | null {
   if (route.length < 2) return null;
-  const from = own.from ?? placeName(route[0]);
-  const to = own.to ?? placeName(route[route.length - 1]);
+  const from = own.from?.name ?? placeName(route[0]);
+  const to = own.to?.name ?? placeName(route[route.length - 1]);
   if (!from || !to) return null;
-  return from === to ? from : `${from} → ${to}`;
+  return from === to ? from : from + ARROW + to;
 }

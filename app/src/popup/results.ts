@@ -102,6 +102,10 @@ export function linkedRead({ note, failed, otherCar }: CarReading, retry?: Popup
   return '';
 }
 
+export const placeSaved = () => success(t('Yer kaydedildi'));
+export const placeDeleted = () => success(t('Yer silindi'));
+export const placeNotDeleted = () => error(t('Yer silinemedi'), t('Tekrar dene.'));
+
 export const entryDeleted = () => success(t('Kayıt silindi'));
 export const entryNotDeleted = () => error(t('Kayıt silinemedi'), t('Tekrar dene.'));
 

@@ -25,14 +25,16 @@ describe('placeName', () => {
 });
 
 describe('wayName', () => {
+  const home = { kind: 'home', name: 'Ev' } as const;
+  const school = { kind: 'school', name: 'Okul' } as const;
   const [girne, lefkosa] = [at(35.334, 33.32), at(35.178, 33.36)];
   it('names both ends, or the one town that a trip stayed in', () => {
     expect(wayName([lefkosa, at(35.25, 33.3), girne])).toBe('Lefkoşa → Girne');
     expect(wayName([girne, lefkosa, girne])).toBe('Girne');
   });
   it('prefers the names of the driver’s own places', () => {
-    expect(wayName([lefkosa, girne], { from: 'Ev' })).toBe('Ev → Girne');
-    expect(wayName([lefkosa, girne], { from: 'Ev', to: 'Okul' })).toBe('Ev → Okul');
+    expect(wayName([lefkosa, girne], { from: home })).toBe('Ev → Girne');
+    expect(wayName([lefkosa, girne], { from: home, to: school })).toBe('Ev → Okul');
   });
   it('has no name without a route or with an unknown end', () => {
     expect(wayName([girne])).toBeNull();

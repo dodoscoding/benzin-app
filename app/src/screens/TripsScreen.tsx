@@ -25,6 +25,7 @@ export function TripsScreen({
   back,
   onReading,
   waiting,
+  places,
 }: {
   onSettings?: () => void;
   tracking?: 'on' | 'limited' | 'off';
@@ -37,6 +38,8 @@ export function TripsScreen({
   onReading?: () => void;
   /** Trips that belong to no car yet. With them the page doesn't say that nothing was recorded. */
   waiting?: ReactNode;
+  /** The row of the driver's own places. */
+  places?: ReactNode;
 }) {
   const c = useColors();
   const width = useWindowDimensions().width - 2 * SIDE;
@@ -91,6 +94,7 @@ export function TripsScreen({
             <Txt accessibilityRole="header" color={c.text} style={s.title}>
               {t('Yolculuklar')}
             </Txt>
+            {places}
             {waiting}
           </View>
         }
