@@ -945,6 +945,9 @@ export const en = {
   'İş': 'Work',
   'Okul': 'School',
   'Başka': 'Other',
+  'Benzinlik': 'Petrol station',
+  'Burada durduğunda yakıt alıp almadığın sorulur.':
+    'When you stop here, the app asks whether you bought fuel.',
   'Ev mi?': 'Home?',
   'İş mi?': 'Work?',
   'Okul mu?': 'School?',

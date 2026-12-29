@@ -32,7 +32,7 @@ export type OpenPlace =
   | { how: 'confirm'; place: Suggestion }
   | { how: 'add'; stops: readonly (Position & { at: number })[] };
 
-const KINDS: readonly PlaceKind[] = ['home', 'work', 'school', 'other'];
+const KINDS: readonly PlaceKind[] = ['home', 'work', 'school', 'station', 'other'];
 const MAP = 170;
 const EDGES = { top: 50, right: 40, bottom: 32, left: 40 };
 
@@ -186,6 +186,11 @@ export function PlaceSheet({ open, close }: { open: OpenPlace; close: () => void
                   );
                 })}
               </View>
+              {kind === 'station' && (
+                <Txt kind="small" color={c.muted}>
+                  {t('Burada durduğunda yakıt alıp almadığın sorulur.')}
+                </Txt>
+              )}
               {kind === 'other' && (
                 <View style={{ gap: 6 }}>
                   <TextInput

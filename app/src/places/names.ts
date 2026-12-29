@@ -9,6 +9,7 @@ export function nameOf({ kind, name }: Pick<SavedPlace, 'kind' | 'name'>): strin
   if (kind === 'home') return t('Ev');
   if (kind === 'work') return t('İş');
   if (kind === 'school') return t('Okul');
+  if (kind === 'station') return t('Benzinlik');
   return name ?? '';
 }
 

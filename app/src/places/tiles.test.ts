@@ -41,6 +41,13 @@ describe('recentStops', () => {
       { ...at(7), at: 1500 },
     ]);
   });
+  it('also gives stops during a trip', () => {
+    const halt = { ...at(30), at: 1200 };
+    expect(recentStops([trip(1, 7)], [], [halt, { ...at(7), at: 1100 }])).toEqual([
+      { ...at(7), at: 1500 },
+      halt,
+    ]);
+  });
   it('stops at six', () => {
     expect(recentStops([1, 2, 3, 4, 5, 6, 7, 8].map((n) => trip(n, n)), [])).toHaveLength(6);
   });

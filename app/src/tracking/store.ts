@@ -4,6 +4,7 @@ import { db } from '../db/database';
 import type { TripStore } from './recorder';
 import {
   MAX_ACCURACY_M,
+  type Position,
   type RoutePoint,
   type Trip,
   type TripPoint,
@@ -24,12 +25,16 @@ function drivenCar(): number {
   )!.carId;
 }
 
+/** When the trip in progress began, or null without one. */
+export const openSince = (): number | null =>
+  db.getFirstSync<{ time: number | null }>(
+    'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
+  )?.time ?? null;
+
 export const tripStore = {
-  parked() {
-    const first = db.getFirstSync<{ time: number | null }>(
-      'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
-    )?.time;
-    return first == null ? null : parkedAt(drivenCar(), first);
+  parked(): Position | null {
+    const first = openSince();
+    return first === null ? null : parkedAt(drivenCar(), first);
   },
   addPoint(p) {
     const insert = () =>

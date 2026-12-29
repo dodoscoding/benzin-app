@@ -3,7 +3,7 @@ import { distanceKm, type Position } from '../tracking/trip';
 /** Where and when a trip began and ended, whichever car it was. */
 export type TripEnds = { startedAt: number; endedAt: number; first: Position; last: Position };
 
-export type PlaceKind = 'home' | 'work' | 'school' | 'other';
+export type PlaceKind = 'home' | 'work' | 'school' | 'station' | 'other';
 /** A place the driver has named. Only 'other' has a name of its own. */
 export type SavedPlace = Position & { id: number; kind: PlaceKind; name: string | null };
 

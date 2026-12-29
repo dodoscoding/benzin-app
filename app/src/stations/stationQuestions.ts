@@ -5,8 +5,14 @@ import { db } from '../db/database';
 import { addAnswer, hasTypedFillUp } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
 import type { TripStore } from '../tracking/recorder';
-import { tripStore } from '../tracking/store';
-import { isAccurate, type Position, type TripPoint } from '../tracking/trip';
+import { openSince, tripStore } from '../tracking/store';
+import {
+  hasDriving,
+  isAccurate,
+  isDriving,
+  type Position,
+  type TripPoint,
+} from '../tracking/trip';
 import {
   DUE_AFTER_MS,
   EXPIRES_AFTER_MS,
@@ -14,7 +20,15 @@ import {
   NOTIFY_LATE_MS,
   TYPED_WITHIN_MS,
 } from './limits';
-import { hasLeft, slowAtStation, stopShownBy, type StationLookup, type Stop } from './stationStop';
+import {
+  hasLeft,
+  slowAtStation,
+  stoodAtPump,
+  stopAtStart,
+  stopShownBy,
+  type StationLookup,
+  type Stop,
+} from './stationStop';
 
 /** An open question about one stop at a petrol station. */
 export type StationQuestion = {
@@ -44,6 +58,8 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   let cached: { questions: (StationQuestion & Position)[]; latest: Stop | null } | undefined;
   // The latest notification and when it is shown. Forgotten at a restart: at worst, one comes late.
   let scheduled: { id: number; at: number } | undefined;
+  /** The trip, by its first point, whose beginning was already looked at for a stop. */
+  let begun: number | null = null;
 
   /**
    * Deletes expired questions, then returns all open ones of every car, also those not due yet, and
@@ -117,10 +133,47 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
     if (settled.length > 0) write(() => settled.forEach(({ id }) => remove(id)));
   }
 
+  /** Whether the car stood at the pump from this stop on, for less than the usual 3 minutes. */
+  const wasQuick = ({ stoppedAt, latitude, longitude }: Stop) =>
+    stoodAtPump(
+      tripStore.openPoints().filter(({ time }) => time >= stoppedAt),
+      { latitude, longitude },
+    );
+
+  /** The car being driven, which need not be the one on screen. 0 when it isn't known yet. */
+  function drivenCar(): number | null {
+    const { riding, active } = fleet();
+    const carId = riding ?? active;
+    return cars().some(({ id }) => carId === 0 || id === carId) ? carId : null;
+  }
+
+  const insert = (carId: number, { stoppedAt, latitude, longitude }: Stop) =>
+    db.runSync(
+      `INSERT INTO station_question (carId, stoppedAt, dueAt, latitude, longitude)
+       VALUES (?, ?, ?, ?, ?)`,
+      [carId, stoppedAt, stoppedAt + DUE_AFTER_MS, latitude, longitude],
+    ).lastInsertRowId;
+
+  /** Once a trip shows driving, whether it began at a station that the app was woken too late for. */
+  function noticeStopAtStart(point: TripPoint) {
+    if (!isDriving(point)) return;
+    const since = openSince();
+    if (since === null || since === begun) return;
+    const points = tripStore.openPoints();
+    if (!hasDriving(points)) return;
+    begun = since;
+    const stop = stopAtStart(points, tripStore.parked(), lookup);
+    const carId = drivenCar();
+    if (!stop || carId === null || isSettled(stop.stoppedAt, carId)) return;
+    const asked = expireAndRead().questions.some((q) => q.stoppedAt >= since);
+    if (!asked) write(() => insert(carId, stop));
+  }
+
   function noticeLeaving(point: TripPoint) {
     const { questions, latest } = expireAndRead();
     const early = questions.filter(
-      (q) => point.time > q.stoppedAt && point.time < q.dueAt && hasLeft(point, q),
+      (q) =>
+        point.time > q.stoppedAt && point.time < q.dueAt && hasLeft(point, q) && !wasQuick(q),
     );
     // A stop in the future is from before the phone's clock was corrected. Any point can end it.
     const left =
@@ -141,23 +194,17 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
   function noticeStop(point: TripPoint) {
     // The points of a trip can be thousands, so they are read only when all else fits.
     if (expireAndRead().latest || !slowAtStation(point, lookup)) return;
-    // The car being driven, which need not be the one on screen. 0 when it isn't known yet.
-    const { riding, active } = fleet();
-    const carId = riding ?? active;
-    if (!cars().some(({ id }) => carId === 0 || id === carId)) return;
+    const carId = drivenCar();
+    if (carId === null) return;
     const stop = stopShownBy(point, tripStore.openPoints(), lookup);
     if (!stop) return;
     const { stoppedAt, latitude, longitude, leftAt } = stop;
     const dueAt = stoppedAt + DUE_AFTER_MS;
-    if (leftAt !== undefined && leftAt < dueAt) return;
+    if (leftAt !== undefined && leftAt < dueAt && !wasQuick(stop)) return;
     let id: number | undefined;
     write(() => {
       if (!isSettled(stoppedAt, carId)) {
-        id = db.runSync(
-          `INSERT INTO station_question (carId, stoppedAt, dueAt, latitude, longitude)
-           VALUES (?, ?, ?, ?, ?)`,
-          [carId, stoppedAt, dueAt, latitude, longitude],
-        ).lastInsertRowId;
+        id = insert(carId, stop);
       }
       if (leftAt !== undefined) return;
       db.runSync(
@@ -193,6 +240,7 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
       if (!isAccurate(point)) return;
       noticeLeaving(point);
       noticeStop(point);
+      noticeStopAtStart(point);
     },
     /**
      * The questions that are due, oldest first: those of the car on screen, and those of a drive

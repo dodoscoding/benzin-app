@@ -2,7 +2,8 @@ import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { Position } from '../tracking/trip';
 import { endNames, type EndNames } from './names';
-import { placeTiles, recentStops } from './tiles';
+import { MAX_ACCURACY_M } from '../tracking/trip';
+import { placeTiles, recentStops, type Halt } from './tiles';
 import type { PlaceKind, SavedPlace, TripEnds } from './visits';
 
 /** Older trips say little about where the driver goes now, so suggestions need no more than these. */
@@ -40,13 +41,28 @@ export const savedPlaces = () =>
     'SELECT id, kind, name, latitude, longitude FROM place WHERE kind IS NOT NULL ORDER BY id',
   );
 
+const RECENT_MS = 14 * 24 * 3_600_000;
+/** Longer than a red light, as at a petrol station that is missing from the list. */
+const HALT_MS = 100_000;
+
+/** Where the car stood for a while during a trip. A phone that lies still reports no points. */
+const readHalts = (since: number) =>
+  db.getAllSync<Halt>(
+    `SELECT time AS at, latitude, longitude FROM (
+       SELECT time, latitude, longitude, accuracy,
+              LEAD(time) OVER (PARTITION BY tripId ORDER BY time) - time AS stood
+       FROM trip_point WHERE tripId IN (SELECT id FROM trip WHERE endedAt>?)
+     ) WHERE stood>=? AND accuracy BETWEEN 0 AND ?`,
+    [since, HALT_MS, MAX_ACCURACY_M],
+  );
+
 /** Everything the row of places shows, and where the driver parked last. */
 export function readPlaces(now = Date.now()) {
   const ends = readTripEnds(now - LOOK_BACK_MS);
   const saved = savedPlaces();
   return {
     ...placeTiles(ends, { saved, refused: refusedPlaces() }, now),
-    stops: recentStops(ends, saved),
+    stops: recentStops(ends, saved, readHalts(now - RECENT_MS)),
   };
 }
 

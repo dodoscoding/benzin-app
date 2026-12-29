@@ -1,7 +1,6 @@
 import type { Position } from '../tracking/trip';
 import { t } from '../i18n';
 import {
-  inOrder,
   savedPlaceAt,
   suggestions,
   type PlaceKind,
@@ -24,7 +23,7 @@ export function placeTiles(
     const id = savedPlaceAt(last, known.saved)?.id;
     if (id !== undefined) visits.set(id, (visits.get(id) ?? 0) + 1);
   }
-  const order: PlaceKind[] = ['home', 'work', 'school', 'other'];
+  const order: PlaceKind[] = ['home', 'work', 'school', 'station', 'other'];
   return {
     named: known.saved
       .map((place) => ({ ...place, visits: visits.get(place.id) ?? 0 }))
@@ -35,15 +34,23 @@ export function placeTiles(
 
 const MOST_STOPS = 6;
 
-/** Where the driver parked last, each place once and none that is named: to choose a new one from. */
+/** Where the car stood, and since when. */
+export type Halt = Position & { at: number };
+
+/**
+ * Where the car stood last, at the end of a trip or during one, each place once and none that is
+ * named: to choose a new one from.
+ */
 export function recentStops(
   trips: readonly TripEnds[],
   saved: readonly SavedPlace[],
-): (Position & { at: number })[] {
+  halts: readonly Halt[] = [],
+): Halt[] {
+  const all = [...trips.map(({ last, endedAt }) => ({ ...last, at: endedAt })), ...halts];
   const stops: (SavedPlace & { at: number })[] = [];
-  for (const { last, endedAt } of inOrder(trips).reverse()) {
-    if (savedPlaceAt(last, saved) || savedPlaceAt(last, stops)) continue;
-    stops.push({ ...last, at: endedAt, id: endedAt, kind: 'other', name: null });
+  for (const halt of all.sort((a, b) => b.at - a.at)) {
+    if (savedPlaceAt(halt, saved) || savedPlaceAt(halt, stops)) continue;
+    stops.push({ ...halt, id: halt.at, kind: 'other', name: null });
     if (stops.length === MOST_STOPS) break;
   }
   return stops.map(({ latitude, longitude, at }) => ({ latitude, longitude, at }));

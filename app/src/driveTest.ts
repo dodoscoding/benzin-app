@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { nearestStation } from './stations/nearestStation';
+import { nearestKnownStation } from './places/stationLookup';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { onPausedChanged } from './tracking/pause';
@@ -29,7 +29,7 @@ export function onTripsChanged(listener: () => void): () => void {
 export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
-export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
+export const stationQuestions = createStationQuestions(nearestKnownStation, stationNotifier);
 
 let lastActive: number | undefined;
 let sentLanguage: Language | undefined;

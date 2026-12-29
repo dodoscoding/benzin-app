@@ -41,9 +41,11 @@ export function distanceKm(a: Position, b: Position): number {
 
 export const isAccurate = (p: TripPoint) => p.accuracy >= 0 && p.accuracy <= MAX_ACCURACY_M;
 
+export const isDriving = (p: TripPoint) => p.speed >= DRIVING_MPS;
+
 /** Tells a car trip from a walk. */
 export const hasDriving = (points: TripPoint[]) =>
-  points.filter((p) => p.speed >= DRIVING_MPS).length >= MIN_DRIVING_POINTS;
+  points.filter(isDriving).length >= MIN_DRIVING_POINTS;
 
 /** Longer gaps say more about the phone than about the car, such as a bus ride without it. */
 const MAX_MISSED_KM = 2;

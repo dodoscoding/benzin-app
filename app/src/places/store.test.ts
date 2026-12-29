@@ -59,6 +59,31 @@ it('names the ends of a trip only once a place is saved', () => {
   ]);
 });
 
+it('offers a stop during a recent trip, and none once it is a station', async () => {
+  const { nearestKnownStation } = await import('./stationLookup');
+  const now = 1_000_000_000_000;
+  const PUMP = { latitude: 35.25, longitude: 33.35 };
+  sqlite.exec(`INSERT INTO trip (id, carId, startedAt, endedAt, distanceKm, averageMovingKmh)
+               VALUES (1, 1, ${now - 900_000}, ${now - 300_000}, 9, 40)`);
+  for (const [i, [ago, p]] of (
+    [
+      [900, HOME],
+      [700, PUMP],
+      [500, { latitude: 35.27, longitude: 33.37 }],
+      [450, { latitude: 35.28, longitude: 33.38 }],
+      [300, SCHOOL],
+    ] as const
+  ).entries())
+    sqlite
+      .prepare('INSERT INTO trip_point VALUES (?, 1, ?, ?, ?, 5, 9)')
+      .run(`${i}`, now - ago * 1000, p.latitude, p.longitude);
+  expect(store.readPlaces(now).stops).toContainEqual({ ...PUMP, at: now - 700_000 });
+  expect(nearestKnownStation(PUMP)!.distanceM).toBeGreaterThan(100);
+  store.savePlace(PUMP, 'station');
+  expect(nearestKnownStation(PUMP)!.distanceM).toBeCloseTo(0);
+  expect(store.readPlaces(now).stops).not.toContainEqual({ ...PUMP, at: now - 700_000 });
+});
+
 it('keeps named and refused places apart, and one home', () => {
   expect(store.savePlace(HOME, 'home')).toBe(true);
   expect(store.savePlace(SCHOOL, 'home')).toBe(true);

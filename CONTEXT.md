@@ -135,7 +135,7 @@ Fuel added without filling the tank. It raises the fuel level but does not confi
 _Avoid_: Top-up
 
 **Station stop**:
-A stop of at least 3 minutes at a petrol station in the bundled list, during a car trip. A shorter stop is not one.
+A stop at a petrol station of the bundled list, or one the driver added, during a car trip: at least 3 minutes, or 100 seconds standing right at the pump. A shorter stop is not one.
 _Avoid_: Visit, station visit
 
 **Station question** (Yakıt aldın mı?):
@@ -143,7 +143,7 @@ The open question about one station stop: did the driver buy fuel? It waits as a
 _Avoid_: Reminder, prompt, notification (that is only one way to ask it)
 
 **Own place** (Ev, İş, Okul):
-A place the driver named, such as home, work, school or one with a name of its own. It belongs to the driver, not to a car. The app suggests it from where the car is parked, and only the driver's answer saves it. It stays on the phone.
+A place the driver named, such as home, work, school, a petrol station missing from the list, or one with a name of its own. It belongs to the driver, not to a car. The app suggests it from where the car is parked, and only the driver's answer saves it. It stays on the phone.
 _Avoid_: Town (that names the ends of other trips), geofence, favourite
 
 **Typical values** (Tipik değerler):
