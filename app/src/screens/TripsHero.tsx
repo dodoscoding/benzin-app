@@ -57,30 +57,28 @@ export function TripsHero({
       >
         {road && (
           <>
+            {/* The low sun has to be beside the numbers, not behind them. */}
             <SceneBackground
               scene={road}
               width={width}
               wheels={LOWERED}
               side={false}
-              mirrored={false}
+              mirrored={road === 'sunset'}
             />
             {/* So that white is easy to read on a bright sky too. */}
-            <Svg
-              pointerEvents="none"
-              width={width}
-              height="100%"
-              preserveAspectRatio="none"
-              style={s.shade}
-            >
-              <Defs>
-                <LinearGradient id="tripsShade" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#0b121c" stopOpacity={0.3} />
-                  <Stop offset="0.6" stopColor="#0b121c" stopOpacity={0.34} />
-                  <Stop offset="1" stopColor="#0b121c" stopOpacity={0} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#tripsShade)" />
-            </Svg>
+            <View pointerEvents="none" style={s.shade}>
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id="tripsShade" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#0b121c" stopOpacity={0} />
+                    <Stop offset="0.35" stopColor="#0b121c" stopOpacity={0.32} />
+                    <Stop offset="0.7" stopColor="#0b121c" stopOpacity={0.36} />
+                    <Stop offset="1" stopColor="#0b121c" stopOpacity={0} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#tripsShade)" />
+              </Svg>
+            </View>
           </>
         )}
         <View style={[s.row, back && s.withBack]}>

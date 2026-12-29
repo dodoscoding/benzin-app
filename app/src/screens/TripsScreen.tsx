@@ -189,13 +189,11 @@ function Chart({
               style={s.bar}
             >
               {bar === named && (
-                <Text
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.3}
-                  style={[s.barValue, { bottom: height + 3, color: c.text }]}
-                >
-                  {number(bar.km)}
-                </Text>
+                <View style={[s.barValue, { bottom: height + 3 }]}>
+                  <Text maxFontSizeMultiplier={1.3} style={[s.barText, { color: c.text }]}>
+                    {number(bar.km)}
+                  </Text>
+                </View>
               )}
               <View
                 style={{
@@ -344,7 +342,10 @@ export function TripsScreen({
                 (count ? ' · ' + timeText(elapsed) : ''),
             })}
           >
-            {waiting}
+            {waiting && <View style={{ paddingBottom: 12 }}>{waiting}</View>}
+            {!any && !waiting && (
+              <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
+            )}
             {any && (
               <>
                 <PeriodChoice
@@ -368,9 +369,7 @@ export function TripsScreen({
             <Txt color={c.muted} style={{ textAlign: 'center', marginTop: 22 }}>
               {t('Bu dönemde yolculuk yok.')}
             </Txt>
-          ) : waiting ? undefined : (
-            <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
-          )
+          ) : undefined
         }
         renderSectionHeader={({ section }) => (
           <View style={s.section}>
@@ -434,15 +433,14 @@ const s = StyleSheet.create({
   panel: { borderRadius: 22, padding: 18, paddingTop: 14, gap: 12 },
   chart: { height: CHART + ABOVE, flexDirection: 'row' },
   bar: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  barValue: {
-    position: 'absolute',
-    width: 60,
+  // Wider than its bar, which may be thin.
+  barValue: { position: 'absolute', left: '50%', width: 60, marginLeft: -30, zIndex: 1 },
+  barText: {
     textAlign: 'center',
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    zIndex: 1,
   },
   tick: {
     flex: 1,

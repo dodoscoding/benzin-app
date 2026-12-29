@@ -99,7 +99,7 @@ export function NoTrips({
 }
 
 const s = StyleSheet.create({
-  none: { gap: 12, paddingHorizontal: 22 },
+  none: { gap: 12 },
   head: { gap: 8, paddingBottom: 8 },
   title: { fontSize: 22, lineHeight: 29 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 9 },

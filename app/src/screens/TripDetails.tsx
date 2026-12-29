@@ -9,7 +9,7 @@ import { useColors } from './colors';
 import { Icon } from './MainScreen';
 import { routeLine } from './route';
 import { EndMark, pressed, ROUTE_PAD, RouteDrawing, Txt } from './tripParts';
-import { clock, date, duration, number, road, totals, type Drive } from './trips';
+import { clock, date, duration, number, road, type Drive } from './trips';
 
 const MAP = 230;
 const noRoute: Position[] = [];
@@ -34,7 +34,6 @@ export function TripDetails({
   const end = route[route.length - 1];
   const color = trip.excluded ? c.muted : c.accent;
   const [day, lastDay] = [date(trip.startedAt), date(trip.endedAt)];
-  const { average } = totals([{ ...trip, excluded: false }]);
   const { id } = trip;
   return (
     <Modal transparent animationType="fade" onRequestClose={back}>
@@ -115,12 +114,7 @@ export function TripDetails({
                   ['route', t('Mesafe'), number(trip.distanceKm, 1), 'km'],
                   ['clock', t('Süre'), duration(trip), ''],
                   ['meter', t('Ortalama hız'), number(trip.averageMovingKmh), t('km/sa')],
-                  [
-                    'pump',
-                    t('Tahmini yakıt'),
-                    number(trip.fuelLitres, 2),
-                    average === null ? 'L' : 'L · ' + number(average, 1) + ' L/100 km',
-                  ],
+                  ['pump', t('Tahmini yakıt'), number(trip.fuelLitres, 2), 'L'],
                 ] as const
               ).map(([icon, label, value, unit]) => (
                 <View key={label} accessible style={[s.fact, { backgroundColor: c.panel }]}>
