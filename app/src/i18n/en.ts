@@ -684,6 +684,8 @@ export const en = {
   litre: 'litres',
   'Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.':
     'Your trips are stored on your phone. The map comes from Apple.',
+  'Yolculukların telefonunda kayıtlıdır. Haritayı Google gönderir.':
+    'Your trips are stored on your phone. The map comes from Google.',
   'Gidilen yolun haritası': 'Map of the route',
   'Haritayı büyütür': 'Makes the map larger',
   'Haritayı kapat': 'Close the map',

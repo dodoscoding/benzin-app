@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { googleMap } from './mapProvider';
 import { EndMark, pressed, Txt } from './tripParts';
 
 const steps = [
@@ -92,7 +93,9 @@ export function NoTrips({
         </Pressable>
       )}
       <Txt kind="small" color={c.muted} style={{ textAlign: 'center', marginTop: 4 }}>
-        {t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
+        {googleMap
+          ? t('Yolculukların telefonunda kayıtlıdır. Haritayı Google gönderir.')
+          : t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
       </Txt>
     </View>
   );

@@ -78,7 +78,7 @@ it('names every service the app sends something to, in both languages', () => {
 
   const turkish = readFileSync(repo + 'site/privacy/index.html', 'utf8');
   const english = readFileSync(repo + 'site/privacy/en/index.html', 'utf8');
-  // The map asks Apple for its pictures by itself, without an address in our code.
+  // The map asks for its pictures by itself, without an address in our code. Google is named above.
   const map = { tr: 'Apple Haritalar', en: 'Apple Maps' };
   for (const { tr, en } of [...Object.values(SERVICES), map]) {
     expect(turkish).toContain(tr);

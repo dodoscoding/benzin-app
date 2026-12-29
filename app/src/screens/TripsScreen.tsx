@@ -4,6 +4,7 @@ import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { googleMap } from './mapProvider';
 import { MapPage } from './MapPage';
 import { NoTrips } from './NoTrips';
 import { TripCard } from './TripCard';
@@ -84,7 +85,9 @@ export function TripsScreen({
         ListFooterComponent={
           sorted.length ? (
             <Txt kind="small" color={c.muted} style={s.note}>
-              {t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
+              {googleMap
+                ? t('Yolculukların telefonunda kayıtlıdır. Haritayı Google gönderir.')
+                : t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
             </Txt>
           ) : undefined
         }

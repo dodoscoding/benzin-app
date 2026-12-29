@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
-import type { RoutePoint } from '../tracking/trip';
+import type { Position, RoutePoint } from '../tracking/trip';
 import { useColors, useDark } from './colors';
+import { googleMap } from './mapProvider';
 import { regionFor, thinned, type Edges } from './route';
 import { speedRuns, speeds } from './speed';
 import { EndMark, Pin, PIN_HEIGHT } from './tripParts';
@@ -20,7 +21,44 @@ export type Road = {
   bySpeed?: boolean;
 };
 
-/** The roads that were driven, on Apple's map: it is free and asks for no key. */
+/** An end of a trip. */
+function Mark({
+  at,
+  pin,
+  z,
+  children,
+}: {
+  at: Position;
+  pin: boolean;
+  z: number;
+  children: ReactNode;
+}) {
+  // Google's map takes a picture of the mark, which is empty until the mark was drawn. After that
+  // it has to stop, as it would take a new one for every frame.
+  const [drawing, setDrawing] = useState(googleMap);
+  useEffect(() => {
+    if (!drawing) return;
+    const timer = setTimeout(() => setDrawing(false), 1000);
+    return () => clearTimeout(timer);
+  }, [drawing]);
+  return (
+    <Marker
+      coordinate={at}
+      // The pin stands on its tip. The first is for Google's map, the second for Apple's.
+      anchor={{ x: 0.5, y: pin ? 1 : 0.5 }}
+      centerOffset={{ x: 0, y: pin ? -PIN_HEIGHT / 2 : 0 }}
+      tracksViewChanges={drawing}
+      zIndex={z}
+    >
+      {children}
+    </Marker>
+  );
+}
+
+/**
+ * The roads that were driven, on Google's map or else on Apple's. Never give it a `googleMapId`:
+ * without one Google's map costs nothing, however often it is opened.
+ */
 export function TripMap({
   routes,
   width,
@@ -37,7 +75,7 @@ export function TripMap({
   height: number;
   /** How much of its edges is covered, or should stay free of the roads. */
   edges: Edges;
-  /** How much is covered at the bottom, where Apple's name has to stay in sight. */
+  /** How much is covered at the bottom, where the map's own name has to stay in sight. */
   covered?: number;
   /** It can't be moved, and follows the routes. */
   still?: boolean;
@@ -65,9 +103,16 @@ export function TripMap({
     () =>
       regionFor(
         shown.filter(({ aside }) => !aside).flatMap(({ points }) => points),
-        { width, height, edges: { top, right, bottom, left } },
+        // Google's map fits a region into what its padding leaves free, and Apple's into all of it.
+        googleMap
+          ? {
+              width,
+              height: height - covered,
+              edges: { top, right, bottom: bottom - covered, left },
+            }
+          : { width, height, edges: { top, right, bottom, left } },
       ) ?? ISLAND,
-    [shown, width, height, top, right, bottom, left],
+    [shown, width, height, top, right, bottom, left, covered],
   );
   const placed = useRef(false);
   useEffect(() => {
@@ -100,6 +145,7 @@ export function TripMap({
     <View pointerEvents={still ? 'none' : 'auto'} style={[{ width, height }, style]}>
       <MapView
         ref={map}
+        provider={googleMap ? 'google' : undefined}
         style={{ width, height }}
         {...(still ? { region } : { initialRegion: region })}
         mapType={satellite ? 'hybrid' : 'standard'}
@@ -107,6 +153,8 @@ export function TripMap({
         showsPointsOfInterests={!still}
         rotateEnabled={false}
         pitchEnabled={false}
+        mapPadding={googleMap ? insets : undefined}
+        paddingAdjustmentBehavior="never"
         appleLogoInsets={insets}
         legalLabelInsets={insets}
       >
@@ -127,17 +175,15 @@ export function TripMap({
           aside
             ? []
             : [points[0], points[points.length - 1]].map((point, end) => (
-                <Marker
+                <Mark
                   // A new key draws the mark again, as it doesn't follow changes.
                   key={`${i}:${end}:${muted}:${dark}:${point.latitude}:${point.longitude}`}
-                  coordinate={point}
-                  // Apple's map centres the mark on its point, but the pin stands on its tip.
-                  centerOffset={{ x: 0, y: end ? -PIN_HEIGHT / 2 : 0 }}
-                  tracksViewChanges={false}
-                  zIndex={200 + end}
+                  at={point}
+                  pin={end === 1}
+                  z={200 + end}
                 >
                   {end ? <Pin muted={muted} /> : <EndMark color={muted ? c.muted : c.accent} />}
-                </Marker>
+                </Mark>
               )),
         )}
       </MapView>
