@@ -19,6 +19,7 @@ import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
+import { WaitingTrips } from './WaitingTrips';
 import { EntrySheet } from './EntrySheet';
 import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
@@ -173,6 +174,7 @@ export function CarScreens({
           onSettings={onSettings}
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
+          waiting={waiting || riding === 0 ? <WaitingTrips /> : undefined}
           trips={trips}
           readRoute={source.readRoute}
           onReading={buttons.onReading}

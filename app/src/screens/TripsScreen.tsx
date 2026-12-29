@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -456,6 +456,7 @@ export function TripsScreen({
   onSettings,
   tracking,
   readRoute,
+  waiting,
   trips,
   onSetExcluded,
   back,
@@ -465,6 +466,8 @@ export function TripsScreen({
   tracking?: 'on' | 'limited' | 'off';
   onMove?: (id: number) => void;
   readRoute?: ReadRoute;
+  /** The trips that still need a car. Without it, none do. */
+  waiting?: ReactNode;
   trips: readonly Drive[];
   onSetExcluded: (id: number, excluded: boolean) => void;
   /** Without it there is no arrow, as on a page of the tab bar. */
@@ -509,6 +512,7 @@ export function TripsScreen({
                 {t('Yolculuklar')}
               </Txt>
             </View>
+            {waiting && <View style={styles.waiting}>{waiting}</View>}
             {trips.length > 0 && (
               <Summary
                 period={period}
@@ -529,7 +533,7 @@ export function TripsScreen({
             <Txt color={c.muted} style={{ textAlign: 'center', marginTop: 22 }}>
               {t('Bu dönemde yolculuk yok.')}
             </Txt>
-          ) : (
+          ) : waiting ? undefined : (
             <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
           )
         }
@@ -747,6 +751,7 @@ const styles = StyleSheet.create({
   legend: { fontSize: 12, textAlign: 'center', paddingBottom: 10 },
   map: { borderRadius: 22, overflow: 'hidden' },
   item: { padding: 10, paddingRight: 14, gap: 12, borderRadius: 20, marginBottom: 8 },
+  waiting: { marginTop: 12, marginBottom: 12 },
   none: { gap: 20, marginTop: 12 },
   example: { borderRadius: 22, padding: 18, gap: 10 },
   status: { gap: 9 },
