@@ -23,7 +23,10 @@ export function search(query: string, kktcOnly = false) {
   return catalog.filter(({ name, year, kktc }) => {
     if (kktcOnly && !kktc) return false;
     if (q.year && q.year !== year) return false;
-    const alias = name.replace('A-Class', 'A Serisi').replace('Mercedes-Benz', 'Mercedes');
+    const alias = name
+      .replace('A-Class', 'A Serisi')
+      .replace('Mercedes-Benz', 'Mercedes')
+      .replace('Mazda Demio', 'Mazda Demio 2');
     return q.matches(indexLabel(name)) || q.matches(indexLabel(alias));
   });
 }
