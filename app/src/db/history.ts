@@ -1,6 +1,6 @@
 import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
-import { parkedAt, tripStore } from '../tracking/store';
-import { summariseTrip, withMissedStart } from '../tracking/trip';
+import { tripStore } from '../tracking/store';
+import { summariseTrip } from '../tracking/trip';
 import { changed, subscribe } from './changes';
 import { fleet } from './fleet';
 import { db } from './database';
@@ -43,12 +43,6 @@ export function readHistory(): SavedHistory | null {
   return cached;
 }
 
-function tripInProgress(carId: number) {
-  const points = tripStore.openPoints();
-  const trip = summariseTrip(points);
-  return trip && withMissedStart(trip, points, parkedAt(carId, trip.startedAt));
-}
-
 /** A removed car's history is only read when asked for. */
 export function loadHistory(id = fleet().active, removedToo = false): SavedHistory | null {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -64,7 +58,9 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
     .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
   const { riding, active } = fleet();
   // An unrecognised drive counts for the car on the main screen, as it will once it is saved.
-  const current = (riding === 0 ? active : riding) === id ? tripInProgress(id) : null;
+  const current = (riding === 0 ? active : riding) === id 
+    ? summariseTrip(tripStore.openPoints(), tripStore.parked())
+    : null;
   return {
     car,
     trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,

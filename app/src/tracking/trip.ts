@@ -49,32 +49,28 @@ export const hasDriving = (points: TripPoint[]) =>
 const MAX_MISSED_KM = 2;
 
 /**
- * Adds the way from where the car was parked to the first point. iOS wakes the app only some hundred
+ * The way from where the car was parked to the first point. iOS wakes the app only some hundred
  * metres into a drive. It is a straight line, so it is never too long for the way that was driven.
- * Nothing is added when the points begin before the driving, as with a walk to the car: then the
+ * Nothing is missing when the points begin before the driving, as with a walk to the car: then the
  * start was recorded.
  */
-export function withMissedStart(trip: Trip, points: TripPoint[], parked: Position | null): Trip {
-  const first = points.filter(isAccurate).reduce<TripPoint | null>(
-    (earliest, p) => (earliest && earliest.time <= p.time ? earliest : p),
-    null,
-  );
-  if (!parked || !first || first.time !== trip.startedAt) return trip;
-  const missedKm = distanceKm(parked, first);
-  if (missedKm > MAX_MISSED_KM) return trip;
-  return { ...trip, distanceKm: trip.distanceKm + missedKm, missedKm };
+function missedStart(usable: TripPoint[], driven: TripPoint[], parked: Position | null): number {
+  if (!parked || usable[0] !== driven[0]) return 0;
+  const km = distanceKm(parked, driven[0]);
+  return km > MAX_MISSED_KM ? 0 : km;
 }
 
 /** Why points make no trip: too inaccurate, never at driving speed, or too short. */
 export type TripProblem = 'inaccurate' | 'slow' | 'short';
 
 /** Turns recorded points into a car trip, or null when they are not one. */
-export function summariseTrip(points: TripPoint[]): Trip | null {
-  const result = judgeTrip(points);
+export function summariseTrip(points: TripPoint[], parked: Position | null = null): Trip | null {
+  const result = judgeTrip(points, parked);
   return typeof result === 'string' ? null : result;
 }
 
-export function judgeTrip(points: TripPoint[]): Trip | TripProblem {
+/** `parked` is where the car stood before, when that is known. */
+export function judgeTrip(points: TripPoint[], parked: Position | null = null): Trip | TripProblem {
   const usable = points.filter(isAccurate).sort((a, b) => a.time - b.time);
 
   if (usable.length < MIN_DRIVING_POINTS) return 'inaccurate';
@@ -96,12 +92,15 @@ export function judgeTrip(points: TripPoint[]): Trip | TripProblem {
       movingHours += hours;
     }
   }
-  if (totalKm < MIN_TRIP_KM) return 'short';
+  const missedKm = missedStart(usable, driven, parked);
+  // Of a short drive, most can be missing.
+  if (totalKm + missedKm < MIN_TRIP_KM) return 'short';
 
   return {
     startedAt: driven[0].time,
     endedAt: driven[driven.length - 1].time,
-    distanceKm: totalKm,
+    distanceKm: totalKm + missedKm,
     averageMovingKmh: movingHours > 0 ? movingKm / movingHours : 0,
+    ...(missedKm && { missedKm }),
   };
 }

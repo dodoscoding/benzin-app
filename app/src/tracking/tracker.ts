@@ -279,8 +279,10 @@ async function startIfAllowed(): Promise<void> {
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
   const { enabled } = await BackgroundGeolocation.getState();
-  if (enabled) dropping = false;
-  else await start();
+  if (enabled) {
+    dropping = false;
+    note('on');
+  } else await start();
 }
 
 /**

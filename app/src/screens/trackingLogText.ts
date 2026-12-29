@@ -7,6 +7,7 @@ const TEXT: Record<Exclude<TrackingStep, 'saved'>, Text> = {
   woken: 'iPhone uygulamayı arka planda uyandırdı',
   setupFailed: 'Takip hazırlanamadı',
   started: 'Takip başladı',
+  on: 'Takip açık',
   switchedOff: 'Takip durdu',
   moving: 'Hareket algılandı, kayıt başladı',
   movingByPosition: 'Hareket konumdan anlaşıldı, kayıt başladı',

@@ -8,6 +8,7 @@ export type TrackingStep =
   | 'woken' // iOS launched the app without a screen
   | 'setupFailed'
   | 'started'
+  | 'on' // it was running already
   | 'switchedOff'
   | 'moving'
   | 'movingByPosition' // the report of the start was missed

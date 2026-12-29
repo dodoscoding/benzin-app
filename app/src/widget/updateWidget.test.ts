@@ -8,7 +8,7 @@ let sqlite: DatabaseSync;
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
       sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {

@@ -1,10 +1,12 @@
 import { note } from './trackingLog';
-import { judgeTrip, type Trip, type TripPoint, type TripProblem } from './trip';
+import { judgeTrip, type Position, type Trip, type TripPoint, type TripProblem } from './trip';
 
 export interface TripStore {
   addPoint(point: TripPoint): void;
   /** Points not yet assigned to a finished trip. */
   openPoints(): TripPoint[];
+  /** Where the car of the open points stood before them, when that is known. */
+  parked?(): Position | null;
   /** Files the open points under the trip, or drops them when it is null. */
   closeOpenPoints(trip: Trip | null): void;
 }
@@ -62,7 +64,7 @@ export class TripRecorder {
   close(): void {
     const points = this.store.openPoints();
     if (points.length === 0) return;
-    const result = judgeTrip(points);
+    const result = judgeTrip(points, this.store.parked?.() ?? null);
     const trip = typeof result === 'string' ? null : result;
     this.store.closeOpenPoints(trip);
     if (trip) note('saved', { km: trip.distanceKm, points: points.length });
