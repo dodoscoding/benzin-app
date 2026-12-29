@@ -403,7 +403,7 @@ it('keeps existing records separate when adding vehicles and changing the active
 });
 
 const finished = { startedAt: now - HOUR, endedAt: now, distanceKm: 10, averageMovingKmh: 40 };
-it('does not charge unknown drives to either car until assigned, and allows correction', async () => {
+it('gives an unknown drive to the car on the main screen, and allows correction', async () => {
   const s = await launch();
   s.saveCar(car);
   s.addCar({ ...car, name: 'Golf' }, null);
@@ -413,15 +413,33 @@ it('does not charge unknown drives to either car until assigned, and allows corr
   drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
   expect(s.fleet().riding).toBe(0);
   s.tripStore.closeOpenPoints(finished);
-  expect(s.pending()).toHaveLength(1);
-  expect(s.loadHistory(1)?.trips).toHaveLength(0);
-  expect(s.loadHistory(2)?.trips).toHaveLength(0);
-  s.assignTrip(1, 2);
-  expect(s.readHistory()?.trips).toHaveLength(1);
   expect(s.pending()).toHaveLength(0);
+  expect(s.loadHistory(1)?.trips).toHaveLength(0);
+  expect(s.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
   s.assignTrip(1, 1);
   expect(s.readHistory()?.trips).toHaveLength(0);
   expect(s.loadHistory(1)?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+});
+it('counts an unknown drive in progress for the car on the main screen', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  drive(now - HOUR, 100).forEach(s.tripStore.addPoint);
+  expect(s.loadHistory(2)?.trips).toMatchObject([{ id: null }]);
+  expect(s.loadHistory(1)?.trips).toHaveLength(0);
+});
+it('keeps drives that an earlier version left without a car until one is chosen', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
+  s.tripStore.closeOpenPoints(finished);
+  sqlite.exec('UPDATE trip SET carId=0');
+  const again = await launch();
+  expect(again.pending()).toHaveLength(1);
+  again.assignTrip(1, 1);
+  expect(again.pending()).toHaveLength(0);
+  expect(again.loadHistory(1)?.trips).toHaveLength(1);
 });
 it('pins the audio route at the first point even if disconnected or relaunched', async () => {
   const s = await launch();

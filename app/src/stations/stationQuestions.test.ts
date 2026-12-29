@@ -922,7 +922,8 @@ describe('with two cars', () => {
       expect(app.asked()).toEqual([0]);
     }
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    app.assignTrip(app.pending()[0].id, 2);
+    expect(carOf(app)).toBe(1); // the car on the main screen
+    app.assignTrip(app.readHistory()!.trips[0].id!, 2);
     expect(app.asked()).toEqual([]);
     app.selectCar(2);
     expect(app.asked()).toEqual([0]);
@@ -940,7 +941,7 @@ describe('with two cars', () => {
     const app = await twoCars(null);
     app.play(...ARRIVE, PARK);
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    app.assignTrip(app.pending()[0].id, 2, true);
+    app.assignTrip(app.readHistory()!.trips[0].id!, 2, true);
     expect(carOf(app)).toBeUndefined();
   });
 

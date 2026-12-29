@@ -56,7 +56,9 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
        FROM trip WHERE carId=${id} ORDER BY startedAt`,
     )
     .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
-  const current = fleet().riding === id ? summariseTrip(tripStore.openPoints()) : null;
+  const { riding, active } = fleet();
+  // An unrecognised drive counts for the car on the main screen, as it will once it is saved.
+  const current = (riding === 0 ? active : riding) === id ? summariseTrip(tripStore.openPoints()) : null;
   return {
     car,
     trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,

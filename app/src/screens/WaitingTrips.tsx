@@ -6,22 +6,20 @@ import { clock, date, number } from './trips';
 import { t } from '../i18n';
 
 /**
- * The trips whose car isn't known, each with the cars to choose from, and a word about a drive that
- * will need one. Whoever shows it draws it again when the history changes.
+ * The trips whose car isn't known, each with the cars to choose from. Whoever
+ * shows it draws it again when the history changes.
  */
 export function WaitingTrips() {
   const c = useColors();
-  const { active, riding } = fleet();
+  const { active } = fleet();
   const all = cars();
   const waiting = pending();
-  if (!waiting.length && riding !== 0) return null;
+  if (!waiting.length) return null;
   return (
     <View style={s.all}>
-      {waiting.length > 0 && (
-        <Text style={[s.text, { color: c.text }]}>
-          {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
-        </Text>
-      )}
+      <Text style={[s.text, { color: c.text }]}>
+        {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
+      </Text>
       {waiting.map((trip) => (
         <Group
           key={trip.id}
@@ -43,11 +41,6 @@ export function WaitingTrips() {
           />
         </Group>
       ))}
-      {riding === 0 && (
-        <Text style={[s.text, { color: c.text }]}>
-          {t('Sürüş sürüyor. Park edince araç seç.')}
-        </Text>
-      )}
     </View>
   );
 }

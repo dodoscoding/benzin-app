@@ -58,7 +58,8 @@ export function unpair(uid: string) {
   db.runSync('DELETE FROM paired_route WHERE uid=?', [uid]);
   changed();
 }
-// 0 is unassigned. Set the owner once per drive, including across a relaunch.
+// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, unless
+// a paired one connects first. Set the owner once per drive, including across a relaunch.
 export function beginDrive() {
   const state = fleet();
   if (state.riding !== null) return;

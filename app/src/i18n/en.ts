@@ -404,7 +404,6 @@ export const en = {
   // The car's screens
   '{n} sürüş için araç seç': ['Choose the car for {n} trip', 'Choose the car for {n} trips'],
   'Sürüş · {car}': 'Driving · {car}',
-  'Park edince araç seç': 'Choose the car once parked',
   'Soldan görünüm': 'From the left',
   'Sağdan görünüm': 'From the right',
   'Yakından görünüm': 'Close-up',
@@ -571,8 +570,8 @@ export const en = {
   '{device} ile eşleştir': 'Pair with {device}',
   'Aracı otomatik tanı': 'Recognise the car automatically',
   'Şimdi bağlı olan': 'Connected now',
-  'Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz.':
-    'To pair it, open the car’s page. With more than one car, trips that aren’t recognised stay out of the fuel estimate until you choose a car.',
+  'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.':
+    'To pair it, open the car’s page. Trips that aren’t recognised go to the car on the main screen. Open a trip to move it to another car.',
   'Bağlı cihaz yok': 'No device connected',
   'Araç ses sistemini iPhone’da ses çıkışı olarak seç':
     'Choose the car’s sound system as the iPhone’s audio output',
@@ -587,7 +586,6 @@ export const en = {
   'Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.':
     'Which car were you in on these trips? They stay out of the fuel estimate until you choose.',
   'Başka araç, hesaba katma': 'Another car, leave it out',
-  'Sürüş sürüyor. Park edince araç seç.': 'Trip in progress. Choose the car once parked.',
   '+ Araç ekle': '+ Add car',
   'Kaldırılan araçlar': 'Removed cars',
   'Geri getir': 'Bring back',

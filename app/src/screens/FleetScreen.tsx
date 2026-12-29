@@ -128,7 +128,7 @@ export function FleetScreen({
     </Text>
   );
   const stateOf = (id: number) =>
-    riding === id
+    (riding === 0 ? active : riding) === id
       ? t('Sürüş sürüyor')
       : riding === null && nextCar === id
         ? t('Sıradaki sürüş için seçili')
@@ -330,7 +330,7 @@ export function FleetScreen({
         <Group
           title={t('Şimdi bağlı olan')}
           note={t(
-            'Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz.',
+            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.',
           )}
         >
           <View style={s.row}>

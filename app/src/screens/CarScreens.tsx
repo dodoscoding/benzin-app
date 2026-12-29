@@ -174,7 +174,7 @@ export function CarScreens({
           onSettings={onSettings}
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
-          waiting={waiting || riding === 0 ? <WaitingTrips /> : undefined}
+          waiting={waiting ? <WaitingTrips /> : undefined}
           trips={trips}
           readRoute={source.readRoute}
           onReading={buttons.onReading}
@@ -222,7 +222,7 @@ export function CarScreens({
               ? t('{n} sürüş için araç seç', { n: waiting })
               : riding != null && vehicles && vehicles.length > 1
                 ? t('Sürüş · {car}', {
-                    car: vehicles.find((v) => v.id === riding)?.name ?? t('Park edince araç seç'),
+                    car: vehicles.find((v) => v.id === (riding || activeId))?.name ?? name,
                   })
                 : undefined
           }

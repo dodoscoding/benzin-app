@@ -92,7 +92,7 @@ Once a car is saved, the app opens on the main screen, after a two-second openin
 
 **Ayarlar → Dil** sets the app's language: **Türkçe**, **English**, or the same as the phone (the default), which means Turkish on a Turkish phone and English on any other. The screens, the notifications, the widgets and the drive card follow it. What iOS shows itself, such as the permission questions and the names in the widget gallery, follows the phone.
 
-The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it.
+The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it. With several cars, a drive in one that isn't recognised goes to the car on the main screen, and can be moved from its details. **Ayarlar → Takip günlüğü** tells what tracking did and why a drive was not kept.
 
 With more than one car, swipe the car image to open the next or previous one, or tap the car's name for the list. Each change you make is felt as a tick, and a drawn car's views then change with the dots only.
 

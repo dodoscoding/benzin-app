@@ -35,6 +35,7 @@ export const tripStore: TripStore = {
        FROM trip_point WHERE tripId IS NULL ORDER BY time`,
     );
   },
+  /** A car that wasn't recognised by now is taken to be the one on the main screen. */
   closeOpenPoints(trip) {
     db.withTransactionSync(() => {
       if (!trip) {
@@ -44,11 +45,19 @@ export const tripStore: TripStore = {
       }
       const { lastInsertRowId } = db.runSync(
         `INSERT INTO trip (carId,startedAt, endedAt, distanceKm, averageMovingKmh)
-         VALUES ((SELECT COALESCE(riding,active) FROM fleet), ?, ?, ?, ?)`,
+         VALUES ((SELECT CASE WHEN riding=0
+           THEN COALESCE((SELECT id FROM car WHERE id=active AND archived=0),0)
+           ELSE COALESCE(riding,active) END FROM fleet), ?, ?, ?, ?)`,
         [trip.startedAt, trip.endedAt, trip.distanceKm, trip.averageMovingKmh],
       );
       db.runSync('UPDATE fleet SET riding=NULL,nextCar=NULL');
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);
+      // A stop at a station belongs to the same car.
+      db.runSync(
+        `UPDATE station_question SET carId=(SELECT carId FROM trip WHERE id=?)
+         WHERE carId=0 AND stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)`,
+        [lastInsertRowId, lastInsertRowId],
+      );
     });
     changed();
   },
