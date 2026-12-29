@@ -8,7 +8,8 @@ vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     getAllSync: (sql: string) => sqlite.prepare(sql).all(),
-    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
       const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
       return { changes, lastInsertRowId: lastInsertRowid };
@@ -125,8 +126,8 @@ it('adds the dates to an existing phone without touching its records', async () 
   let app = await launch();
   app.saveCar(CAR);
   app.fillUps.add({ time: Date.now() - 1000, litres: 30, full: true });
-  // As the version before this one left it.
-  sqlite.exec('DROP TABLE due_date; PRAGMA user_version = 5');
+  // As the version before the dates left it.
+  sqlite.exec('DROP TABLE due_date; ALTER TABLE trip DROP COLUMN missedKm; PRAGMA user_version = 5');
   const before = ['car', 'fill_up', 'fleet'].map((t) => sqlite.prepare(`SELECT * FROM ${t}`).all());
   app = await launch();
   expect(app.dueDates()).toEqual([]);

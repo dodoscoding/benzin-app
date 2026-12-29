@@ -133,6 +133,13 @@ export function TripDetails({
                 </View>
               ))}
             </View>
+            {(trip.missedKm ?? 0) >= 0.1 && (
+              <Txt color={c.muted}>
+                {t('İlk {km} km tahmini. iPhone uygulamayı yola çıktıktan sonra uyandırdı.', {
+                  km: number(trip.missedKm!, 1),
+                })}
+              </Txt>
+            )}
             {trip.excluded && (
               <Txt color={c.muted} accessibilityRole="alert">
                 {t('Bu yolculuk yakıt hesabına dahil edilmiyor.')}

@@ -967,6 +967,8 @@ export const en = {
   'Cevabın kaydedilmedi.': 'Your answer was not saved.',
 
   // The tracking log
+  'İlk {km} km tahmini. iPhone uygulamayı yola çıktıktan sonra uyandırdı.':
+    'The first {km} km is an estimate. iPhone woke the app after you had set off.',
   'Uygulama açıldı': 'The app was opened',
   'iPhone uygulamayı arka planda uyandırdı': 'iPhone woke the app in the background',
   'Takip hazırlanamadı': 'Tracking could not be set up',

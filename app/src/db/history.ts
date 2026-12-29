@@ -1,6 +1,6 @@
 import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
-import { tripStore } from '../tracking/store';
-import { summariseTrip } from '../tracking/trip';
+import { parkedAt, tripStore } from '../tracking/store';
+import { summariseTrip, withMissedStart } from '../tracking/trip';
 import { changed, subscribe } from './changes';
 import { fleet } from './fleet';
 import { db } from './database';
@@ -25,7 +25,7 @@ type Saved<T> = T & { id: number };
 /** Everything stored about the car. It can be passed to the fuel engine as it is. */
 export type SavedHistory = {
   car: SavedCar;
-  trips: readonly (Trip & { id: number | null })[]; // null for the trip in progress
+  trips: readonly (Trip & { id: number | null; missedKm?: number })[]; // null for the trip in progress
   fillUps: readonly Saved<FillUp>[];
   odometerReadings: readonly Saved<OdometerReading>[];
   levelReadings: readonly Saved<LevelReading>[];
@@ -43,6 +43,12 @@ export function readHistory(): SavedHistory | null {
   return cached;
 }
 
+function tripInProgress(carId: number) {
+  const points = tripStore.openPoints();
+  const trip = summariseTrip(points);
+  return trip && withMissedStart(trip, points, parkedAt(carId, trip.startedAt));
+}
+
 /** A removed car's history is only read when asked for. */
 export function loadHistory(id = fleet().active, removedToo = false): SavedHistory | null {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -51,14 +57,14 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
   );
   if (!car) return null;
   const trips = db
-    .getAllSync<Saved<Trip>>(
-      `SELECT id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar
+    .getAllSync<Saved<Trip> & { missedKm: number }>(
+      `SELECT id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar, missedKm
        FROM trip WHERE carId=${id} ORDER BY startedAt`,
     )
     .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
   const { riding, active } = fleet();
   // An unrecognised drive counts for the car on the main screen, as it will once it is saved.
-  const current = (riding === 0 ? active : riding) === id ? summariseTrip(tripStore.openPoints()) : null;
+  const current = (riding === 0 ? active : riding) === id ? tripInProgress(id) : null;
   return {
     car,
     trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,

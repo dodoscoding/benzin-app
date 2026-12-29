@@ -2,7 +2,13 @@ import { beginDrive } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
-import { MAX_ACCURACY_M, type Position, type Trip, type TripPoint } from './trip';
+import {
+  MAX_ACCURACY_M,
+  type Position,
+  type Trip,
+  type TripPoint,
+  withMissedStart,
+} from './trip';
 
 export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 
@@ -43,12 +49,23 @@ export const tripStore: TripStore = {
         db.runSync('DELETE FROM trip_point WHERE tripId IS NULL');
         return;
       }
-      const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (carId,startedAt, endedAt, distanceKm, averageMovingKmh)
-         VALUES ((SELECT CASE WHEN riding=0
+      const { carId } = db.getFirstSync<{ carId: number }>(
+        `SELECT CASE WHEN riding=0
            THEN COALESCE((SELECT id FROM car WHERE id=active AND archived=0),0)
-           ELSE COALESCE(riding,active) END FROM fleet), ?, ?, ?, ?)`,
-        [trip.startedAt, trip.endedAt, trip.distanceKm, trip.averageMovingKmh],
+           ELSE COALESCE(riding,active) END AS carId FROM fleet`,
+      )!;
+      const whole = withMissedStart(trip, tripStore.openPoints(), parkedAt(carId, trip.startedAt));
+      const { lastInsertRowId } = db.runSync(
+        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          carId,
+          whole.startedAt,
+          whole.endedAt,
+          whole.distanceKm,
+          whole.averageMovingKmh,
+          whole.missedKm ?? 0,
+        ],
       );
       db.runSync('UPDATE fleet SET riding=NULL,nextCar=NULL');
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);
@@ -62,6 +79,21 @@ export const tripStore: TripStore = {
     changed();
   },
 };
+
+/** Where the car was left before this time, or null when the latest trip was with another car. */
+export function parkedAt(carId: number, before: number): Position | null {
+  if (!carId) return null;
+  const last = db.getFirstSync<{ id: number; endedAt: number; carId: number; notMyCar: number }>(
+    'SELECT id, endedAt, carId, notMyCar FROM trip WHERE endedAt <= ? ORDER BY endedAt DESC LIMIT 1',
+    [before],
+  );
+  if (!last || last.carId !== carId || last.notMyCar) return null;
+  return db.getFirstSync<Position>(
+    `SELECT latitude, longitude FROM trip_point
+     WHERE tripId = ? AND time = ? AND accuracy BETWEEN 0 AND ? LIMIT 1`,
+    [last.id, last.endedAt, MAX_ACCURACY_M],
+  );
+}
 
 /** The accurate points of a trip, without the walk to and from the car. */
 export function readRoute(trip: { id: number | null; startedAt: number; endedAt: number }) {

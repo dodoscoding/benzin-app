@@ -13,7 +13,8 @@ vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     getAllSync: (sql: string) => sqlite.prepare(sql).all(),
-    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
       const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
       return { changes, lastInsertRowId: lastInsertRowid };
@@ -94,8 +95,8 @@ it('keeps the trips and points of the drive test app, as trips in your car', asy
   expect(first.saveCar(car)).toBeNull();
   const trip = { id: 7, startedAt: 1000, endedAt: 2000, distanceKm: 12.5, averageMovingKmh: 48 };
   expect(first.readHistory()?.trips).toEqual([
-    { id: 8, startedAt: 500, endedAt: 600, distanceKm: 3, averageMovingKmh: 30, notMyCar: false },
-    { ...trip, notMyCar: false },
+    { id: 8, startedAt: 500, endedAt: 600, distanceKm: 3, averageMovingKmh: 30, notMyCar: false, missedKm: 0 },
+    { ...trip, notMyCar: false, missedKm: 0 },
   ]);
   expect(first.listTrips()).toMatchObject([{ id: 8 }, { ...trip, widgetSentAt: 2500 }]);
   expect(first.tripStore.openPoints().map((p) => p.id)).toEqual(['open']);
@@ -419,6 +420,34 @@ it('gives an unknown drive to the car on the main screen, and allows correction'
   s.assignTrip(1, 1);
   expect(s.readHistory()?.trips).toHaveLength(0);
   expect(s.loadHistory(1)?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+});
+it('adds the start that was missed since the same car was parked, live and once saved', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const { summariseTrip } = await import('../tracking/trip');
+  const save = (points: TripPoint[]) => {
+    points.forEach(s.tripStore.addPoint);
+    s.tripStore.closeOpenPoints(summariseTrip(points));
+  };
+  const further = (points: TripPoint[], km: number) =>
+    points.map((p) => ({ ...p, latitude: p.latitude + km / 111.195 }));
+  save(drive(now - 5 * HOUR, 21)); // 4 km
+  const second = further(drive(now - 3 * HOUR, 21), 5); // begins 1 km after that end
+  second.forEach(s.tripStore.addPoint);
+  expect(s.readHistory()?.trips[1].distanceKm).toBeCloseTo(5, 1);
+  s.tripStore.closeOpenPoints(summariseTrip(second));
+  expect(s.readHistory()?.trips[1].distanceKm).toBeCloseTo(5, 1);
+  expect(s.readHistory()?.trips[1].missedKm).toBeCloseTo(1, 1);
+
+  // Given to another car, it no longer began where the first one stood.
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.assignTrip(2, 2);
+  expect(s.loadHistory(2)?.trips[0]).toMatchObject({ missedKm: 0 });
+  expect(s.loadHistory(2)?.trips[0].distanceKm).toBeCloseTo(4, 1);
+  // The other car wasn't left there either.
+  s.selectCar(1);
+  save(further(drive(now - HOUR, 21), 10));
+  expect(s.loadHistory(1)?.trips[1]).toMatchObject({ missedKm: 0 });
 });
 it('counts an unknown drive in progress for the car on the main screen', async () => {
   const s = await launch();

@@ -12,6 +12,8 @@ export type Trip = {
   endedAt: number;
   distanceKm: number;
   averageMovingKmh: number;
+  /** The part of the distance that was driven before the recording began: an estimate. */
+  missedKm?: number;
 };
 
 export const MAX_ACCURACY_M = 50;
@@ -40,6 +42,26 @@ export const isAccurate = (p: TripPoint) => p.accuracy >= 0 && p.accuracy <= MAX
 /** Tells a car trip from a walk. */
 export const hasDriving = (points: TripPoint[]) =>
   points.filter((p) => p.speed >= DRIVING_MPS).length >= MIN_DRIVING_POINTS;
+
+/** Longer gaps say more about the phone than about the car, such as a bus ride without it. */
+const MAX_MISSED_KM = 2;
+
+/**
+ * Adds the way from where the car was parked to the first point. iOS wakes the app only some hundred
+ * metres into a drive. It is a straight line, so it is never too long for the way that was driven.
+ * Nothing is added when the points begin before the driving, as with a walk to the car: then the
+ * start was recorded.
+ */
+export function withMissedStart(trip: Trip, points: TripPoint[], parked: Position | null): Trip {
+  const first = points.filter(isAccurate).reduce<TripPoint | null>(
+    (earliest, p) => (earliest && earliest.time <= p.time ? earliest : p),
+    null,
+  );
+  if (!parked || !first || first.time !== trip.startedAt) return trip;
+  const missedKm = distanceKm(parked, first);
+  if (missedKm > MAX_MISSED_KM) return trip;
+  return { ...trip, distanceKm: trip.distanceKm + missedKm, missedKm };
+}
 
 /** Why points make no trip: too inaccurate, never at driving speed, or too short. */
 export type TripProblem = 'inaccurate' | 'slow' | 'short';

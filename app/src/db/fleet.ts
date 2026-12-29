@@ -78,6 +78,11 @@ export function pending() {
 export function assignTrip(trip: number, owner: number, excluded = false) {
   if (!cars().some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
+    // The missed start was measured from where the earlier car stood.
+    db.runSync(
+      'UPDATE trip SET distanceKm=distanceKm-missedKm, missedKm=0 WHERE id=? AND (carId<>? OR ?)',
+      [trip, owner, Number(excluded)],
+    );
     db.runSync('UPDATE trip SET carId=?,notMyCar=? WHERE id=?', [owner, Number(excluded), trip]);
     db.runSync(
       'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',
