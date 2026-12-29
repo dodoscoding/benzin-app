@@ -40,7 +40,7 @@ The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md)
 
 ## License
 
-FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The instructions below are for authorized developers and testers.
+FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The [list of places](app/src/screens/placeList.ts) contains data from [GeoNames](https://www.geonames.org), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The instructions below are for authorized developers and testers.
 
 ## Development and testing
 

@@ -32,12 +32,13 @@ const SERVICES: Record<string, { tr: string; en: string }> = {
   'public.api.connect.skoda-auto.cz': { tr: 'Škoda', en: 'Škoda' },
   'api.open-meteo.com': { tr: 'Open-Meteo', en: 'Open-Meteo' },
   'api.carimageryapi.com': { tr: 'CarImagery', en: 'CarImagery' },
-  'maps.apple.com': { tr: 'Apple Haritalar', en: 'Apple Maps' },
+  'www.google.com': { tr: 'Google Maps', en: 'Google Maps' },
 };
 
 /** Only named for credit, or opened as a web page: the app sends them nothing of the driver's. */
 const LINKS = [
   'www.openstreetmap.org',
+  'www.geonames.org',
   'opendatacommons.org',
   'carimage.dev',
   'carimageryapi.com',
@@ -55,7 +56,12 @@ const LINKS = [
 it('names every service the app sends something to, in both languages', () => {
   const root = repo + 'app/';
   const files = globSync(
-    ['App.tsx', 'app.json', 'src/**/*.{ts,tsx,json}', '{modules,widget-extension}/**/*.{ts,swift,m}'],
+    [
+      'App.tsx',
+      'app.json',
+      'src/**/*.{ts,tsx,json}',
+      '{modules,widget-extension}/**/*.{ts,swift,m}',
+    ],
     { cwd: root },
   ).filter((path) => !/\.test\.|^src\/simulation/.test(path));
   // Whatever follows https:// and the like, so that a host put together from parts is not missed either.
@@ -72,7 +78,9 @@ it('names every service the app sends something to, in both languages', () => {
 
   const turkish = readFileSync(repo + 'site/privacy/index.html', 'utf8');
   const english = readFileSync(repo + 'site/privacy/en/index.html', 'utf8');
-  for (const { tr, en } of Object.values(SERVICES)) {
+  // The map asks Apple for its pictures by itself, without an address in our code.
+  const map = { tr: 'Apple Haritalar', en: 'Apple Maps' };
+  for (const { tr, en } of [...Object.values(SERVICES), map]) {
     expect(turkish).toContain(tr);
     expect(english).toContain(en);
   }

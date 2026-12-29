@@ -1,4 +1,4 @@
-import type { Trip } from '../tracking/trip';
+import { distanceKm, type Position, type Trip } from '../tracking/trip';
 import { locale, t } from '../i18n';
 
 /** The trip in progress has no id until it finishes. */
@@ -19,33 +19,6 @@ export function dayBefore(now: number) {
 export const isHighway = (trip: Drive) => trip.averageMovingKmh >= 60;
 export const road = (trip: Drive) => (isHighway(trip) ? t('Şehir dışı') : t('Şehir içi'));
 
-export function tripTimes(trip: Drive) {
-  const start = new Date(trip.startedAt);
-  const end = new Date(trip.endedAt);
-  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
-  const days = (day(end) - day(start)) / 86400000;
-  return (
-    clock(trip.startedAt) + '–' + clock(trip.endedAt) + (days ? t(' (+{n} gün)', { n: days }) : '')
-  );
-}
-
-export function groupTrips(trips: readonly Drive[], now = Date.now()) {
-  const todayKey = date(now);
-  const yesterdayKey = date(dayBefore(now));
-  const groups = new Map<string, Drive[]>();
-  for (const trip of [...trips].sort((a, b) => b.startedAt - a.startedAt)) {
-    const key = date(trip.startedAt);
-    const group = groups.get(key);
-    if (group) group.push(trip);
-    else groups.set(key, [trip]);
-  }
-  return Array.from(groups, ([key, data]) => ({
-    key,
-    data,
-    title: key === todayKey ? t('Bugün') : key === yesterdayKey ? t('Dün') : key,
-  }));
-}
-
 export const duration = (trip: Drive) => timeText(trip.endedAt - trip.startedAt);
 
 export function timeText(elapsed: number) {
@@ -62,72 +35,89 @@ export function setTripExcluded(trips: readonly Drive[], id: number, excluded: b
   return trips.map((trip) => (trip.id === id ? { ...trip, excluded } : trip));
 }
 
-export type Period = 'week' | 'month' | 'all';
-export type Bar = {
-  key: string;
-  label: string;
-  title: string;
-  from: number;
-  to: number;
-  km: number;
-};
-
 export const counted = (trips: readonly Drive[]) => trips.filter((trip) => !trip.excluded);
 
-/**
- * The bars of a period: a day each for the last 7 or 30 days, and a month each for everything. A trip
- * belongs to the day it started, and one from another car isn't in any bar.
- */
-export function periodBars(trips: readonly Drive[], period: Period, now: number): Bar[] {
+export type Day = {
+  key: string;
+  title: string;
+  weekday: string;
+  number: string;
+  /** The car's own distance. */
+  km: number;
+  /** In the order they were driven, also those from another car. */
+  trips: Drive[];
+};
+
+/** Every day from today back to the first trip, but at least a week. A trip belongs to the day it started. */
+export function tripDays(trips: readonly Drive[], now: number): Day[] {
+  const keyOf = (day: Date) => `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
+  const byDay = new Map<string, Drive[]>();
+  for (const trip of [...trips].sort((a, b) => a.startedAt - b.startedAt)) {
+    const key = keyOf(new Date(trip.startedAt));
+    byDay.set(key, [...(byDay.get(key) ?? []), trip]);
+  }
   const today = new Date(now);
-  const [y, m, d] = [today.getFullYear(), today.getMonth(), today.getDate()];
-  const bars: Bar[] = [];
-  const add = (from: Date, to: Date, label: string, title: string) =>
-    bars.push({ key: String(from.getTime()), label, title, from: +from, to: +to, km: 0 });
-  if (period === 'all') {
-    const first = new Date(Math.min(now, ...trips.map((trip) => trip.startedAt)));
-    const months = (y - first.getFullYear()) * 12 + m - first.getMonth() + 1;
-    for (let i = Math.max(6, months) - 1; i >= 0; i--) {
-      const from = new Date(y, m - i, 1);
-      const long = from.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
-      const short = from.toLocaleDateString(locale(), { month: 'short' });
-      add(from, new Date(y, m - i + 1, 1), short, long);
-    }
-  } else {
-    for (let i = (period === 'week' ? 7 : 30) - 1; i >= 0; i--) {
-      const from = new Date(y, m, d - i);
-      const label =
-        period === 'week'
-          ? from.toLocaleDateString(locale(), { weekday: 'short' })
-          : String(from.getDate());
-      const title = i === 0 ? t('Bugün') : i === 1 ? t('Dün') : date(+from);
-      add(from, new Date(y, m, d - i + 1), label, title);
-    }
+  const first = new Date(Math.min(now, ...trips.map((trip) => trip.startedAt)));
+  first.setHours(0, 0, 0, 0);
+  const days: Day[] = [];
+  for (let i = 0; ; i++) {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    if (i >= 7 && day < first) return days;
+    const own = byDay.get(keyOf(day)) ?? [];
+    days.push({
+      key: keyOf(day),
+      title: i === 0 ? t('Bugün') : i === 1 ? t('Dün') : date(+day),
+      weekday: day.toLocaleDateString(locale(), { weekday: 'short' }),
+      number: String(day.getDate()),
+      km: totals(own).km,
+      trips: own,
+    });
   }
-  for (const trip of counted(trips)) {
-    const bar = bars.find(({ from, to }) => trip.startedAt >= from && trip.startedAt < to);
-    if (bar) bar.km += trip.distanceKm;
-  }
-  return bars;
 }
 
-/** The bar whose distance is written above it until the driver picks one: the longest, newest first. */
-export const labelledBar = (bars: readonly Bar[]) =>
-  bars.reduce<Bar | undefined>(
-    (longest, bar) => (bar.km > 0 && bar.km >= (longest?.km ?? 0) ? bar : longest),
-    undefined,
-  );
+export type Stop = {
+  /** Where the car stood. Undefined where no point was recorded. */
+  place?: Position;
+  /** Missing before the first drive. */
+  arrived?: number;
+  /** Missing after the last drive. */
+  left?: number;
+};
+/** A day as it happened: where the car stood and what it drove, by turns. */
+export type Moment = { stop: Stop } | { drive: Drive };
 
-/** The trips that started within the bars, also those from another car. */
-export const tripsWithin = (trips: readonly Drive[], from: number, to: number) =>
-  trips.filter((trip) => trip.startedAt >= from && trip.startedAt < to);
+/** A car that is parked and driven off again is within this distance both times. */
+const SAME_PLACE_KM = 1;
 
-/** The shortest period that has a trip, so that the page never opens empty. */
-export function firstPeriod(trips: readonly Drive[], now: number): Period {
-  for (const period of ['week', 'month'] as const) {
-    if (tripsWithin(trips, periodBars([], period, now)[0].from, Infinity).length) return period;
-  }
-  return trips.length ? 'all' : 'week';
+export function timeline(
+  trips: readonly Drive[],
+  ends: (trip: Drive) => { start?: Position; end?: Position },
+): Moment[] {
+  const moments: Moment[] = [];
+  trips.forEach((trip, i) => {
+    const { start, end } = ends(trip);
+    const before = trips[i - 1];
+    const last = moments[moments.length - 1];
+    const parked = last && 'stop' in last ? last.stop : undefined;
+    const same =
+      parked &&
+      before.excluded === trip.excluded &&
+      (!parked.place || !start || distanceKm(parked.place, start) < SAME_PLACE_KM);
+    if (same) parked.left = trip.startedAt;
+    else moments.push({ stop: { place: start, left: trip.startedAt } });
+    moments.push({ drive: trip });
+    // The drive in progress has no end yet.
+    if (trip.id !== null) moments.push({ stop: { place: end, arrived: trip.endedAt } });
+  });
+  return moments;
+}
+
+/** The trips of today and the days before it, `days` in all. */
+export function lastDays(trips: readonly Drive[], days: number, now: number) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - days + 1);
+  return trips.filter((trip) => trip.startedAt >= +from);
 }
 
 /** What the trips add up to, without those from another car. */

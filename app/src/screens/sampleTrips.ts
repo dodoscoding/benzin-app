@@ -36,18 +36,38 @@ export function sampleTrips(): Drive[] {
   ];
 }
 
-/** A made-up road for a sample trip, about as long as the trip. */
+const towns = {
+  lefkosa: [35.178, 33.36],
+  girne: [35.334, 33.318],
+  magusa: [35.124, 33.938],
+  gecitkale: [35.234, 33.728],
+  gonyeli: [35.214, 33.306],
+  guzelyurt: [35.199, 32.992],
+  lefke: [35.113, 32.85],
+};
+const between: Record<number, [keyof typeof towns, keyof typeof towns]> = {
+  1: ['lefkosa', 'girne'],
+  2: ['girne', 'magusa'],
+  3: ['gecitkale', 'gonyeli'],
+  4: ['magusa', 'gecitkale'],
+  5: ['guzelyurt', 'lefkosa'],
+  6: ['lefke', 'guzelyurt'],
+};
+
+/** A made-up road for a sample trip, between two real towns. */
 export function sampleRoute({ id }: { id: number | null }) {
-  const trip = sampleTrips().find((sample) => sample.id === id);
-  if (!trip) return [];
-  const turn = trip.id! * 1.7;
-  let latitude = 35.18,
-    longitude = 33.36;
+  const ends = between[id ?? 0];
+  if (!ends) return [];
+  const [[south, west], [north, east]] = ends.map((town) => towns[town]);
   return Array.from({ length: 90 }, (_, i) => {
-    const heading = turn + 1.1 * Math.sin(i / 11 + turn) + 0.7 * Math.sin(i / 4.3 + 2 * turn);
-    const step = trip.distanceKm / 90 / 111;
-    latitude += step * Math.sin(heading);
-    longitude += (step * Math.cos(heading)) / 0.82;
-    return { latitude, longitude };
+    const done = i / 89;
+    // Winding on the way, and at the towns on both ends.
+    const aside =
+      0.13 * Math.sin(Math.PI * done) * Math.sin(5 * done + id!) +
+      0.02 * Math.sin(23 * done) * Math.sin(Math.PI * done);
+    return {
+      latitude: south + (north - south) * done + (east - west) * aside,
+      longitude: west + (east - west) * done - (north - south) * aside,
+    };
   });
 }

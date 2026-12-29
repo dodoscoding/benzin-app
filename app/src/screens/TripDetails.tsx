@@ -7,11 +7,15 @@ import { PopupHost } from '../popup/PopupHost';
 import type { Position } from '../tracking/trip';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
-import { routeLine } from './route';
-import { EndMark, pressed, ROUTE_PAD, RouteDrawing, Txt } from './tripParts';
+import { placeName } from './places';
+import { googleMapsUrl } from './route';
+import { TripMap } from './TripMap';
+import { EndMark, pressed, Txt } from './tripParts';
 import { clock, date, duration, number, road, type Drive } from './trips';
 
-const MAP = 230;
+const MAP = 250;
+/** Keeps the road off the map's edges. */
+const EDGES = { top: 30, right: 34, bottom: 30, left: 34 };
 const noRoute: Position[] = [];
 
 /** One trip: its road, when it was, what it took, and what can be done with it. */
@@ -31,7 +35,9 @@ export function TripDetails({
   const c = useColors();
   const width = Math.min(useWindowDimensions().width, 500) - 44;
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
-  const end = route[route.length - 1];
+  const [from, to] = [placeName(route[0]), placeName(route[route.length - 1])];
+  const google = googleMapsUrl(route);
+  const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
   const color = trip.excluded ? c.muted : c.accent;
   const [day, lastDay] = [date(trip.startedAt), date(trip.endedAt)];
   const { id } = trip;
@@ -63,24 +69,18 @@ export function TripDetails({
               <Icon name="close" color={c.text} size={20} />
             </Pressable>
           </View>
+          {google && (
+            <View
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t('Gidilen yolun haritası')}
+              style={s.map}
+            >
+              <TripMap routes={roads} width={width} height={MAP} edges={EDGES} />
+            </View>
+          )}
           <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
             <View style={[s.card, { backgroundColor: c.panel }]}>
-              {routeLine(route, width, MAP, ROUTE_PAD.large) && (
-                <View
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={t('Gidilen yolun çizimi')}
-                >
-                  <RouteDrawing
-                    points={route}
-                    width={width}
-                    height={MAP}
-                    color={color}
-                    ground={c.panel}
-                    large
-                  />
-                </View>
-              )}
               <View style={s.way}>
                 <View accessible style={s.end}>
                   <EndMark color={color} />
@@ -89,7 +89,7 @@ export function TripDetails({
                       {clock(trip.startedAt)}
                     </Txt>
                     <Txt kind="small" color={c.muted}>
-                      {t('Başlangıç')}
+                      {from ?? t('Başlangıç')}
                     </Txt>
                   </View>
                 </View>
@@ -101,7 +101,7 @@ export function TripDetails({
                       {id === null ? '–' : clock(trip.endedAt)}
                     </Txt>
                     <Txt kind="small" color={c.muted}>
-                      {t('Varış')}
+                      {to ?? t('Varış')}
                       {day !== lastDay && ', ' + lastDay}
                     </Txt>
                   </View>
@@ -151,19 +151,16 @@ export function TripDetails({
               </Txt>
             ) : (
               <>
-                {end && (
+                {google && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityHint={t('Bitiş konumunu Apple Haritalar’da gösterir')}
+                    accessibilityHint={t('Bu yolu Google Maps’e gönderir')}
                     style={(p) => [s.action, { backgroundColor: c.accent }, pressed(p)]}
-                    onPress={() =>
-                      openMap(
-                        `https://maps.apple.com/?ll=${end.latitude},${end.longitude}&q=${encodeURIComponent(t('Yolculuğun bitişi'))}`,
-                      )
-                    }
+                    onPress={() => openMap(google)}
                   >
-                    <Txt color={c.onAccent} kind="button" style={s.centred}>
-                      {t('Vardığın yeri haritada aç')}
+                    <Icon name="route" color={c.onAccent} />
+                    <Txt color={c.onAccent} kind="button">
+                      {t('Google Maps’te aç')}
                     </Txt>
                   </Pressable>
                 )}
@@ -259,12 +256,15 @@ const s = StyleSheet.create({
   factLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   value: { fontVariant: ['tabular-nums'] },
   action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
     borderRadius: 26,
     minHeight: 52,
-    justifyContent: 'center',
     padding: 12,
   },
-  centred: { textAlign: 'center' },
+  map: { borderRadius: 22, overflow: 'hidden', marginBottom: 12 },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',

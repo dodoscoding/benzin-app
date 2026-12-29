@@ -92,7 +92,7 @@ export function NoTrips({
         </Pressable>
       )}
       <Txt kind="small" color={c.muted} style={{ textAlign: 'center', marginTop: 4 }}>
-        {t('Gittiğin yollar telefonunda kalır.')}
+        {t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
       </Txt>
     </View>
   );
