@@ -12,7 +12,7 @@ let sqlite: DatabaseSync;
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
       sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
@@ -427,7 +427,7 @@ it('adds the start that was missed since the same car was parked, live and once 
   const { summariseTrip } = await import('../tracking/trip');
   const save = (points: TripPoint[]) => {
     points.forEach(s.tripStore.addPoint);
-    s.tripStore.closeOpenPoints(summariseTrip(points));
+    s.tripStore.closeOpenPoints(summariseTrip(points, s.tripStore.parked()));
   };
   const further = (points: TripPoint[], km: number) =>
     points.map((p) => ({ ...p, latitude: p.latitude + km / 111.195 }));
@@ -435,7 +435,7 @@ it('adds the start that was missed since the same car was parked, live and once 
   const second = further(drive(now - 3 * HOUR, 21), 5); // begins 1 km after that end
   second.forEach(s.tripStore.addPoint);
   expect(s.readHistory()?.trips[1].distanceKm).toBeCloseTo(5, 1);
-  s.tripStore.closeOpenPoints(summariseTrip(second));
+  s.tripStore.closeOpenPoints(summariseTrip(second, s.tripStore.parked()));
   expect(s.readHistory()?.trips[1].distanceKm).toBeCloseTo(5, 1);
   expect(s.readHistory()?.trips[1].missedKm).toBeCloseTo(1, 1);
 
@@ -444,10 +444,14 @@ it('adds the start that was missed since the same car was parked, live and once 
   s.assignTrip(2, 2);
   expect(s.loadHistory(2)?.trips[0]).toMatchObject({ missedKm: 0 });
   expect(s.loadHistory(2)?.trips[0].distanceKm).toBeCloseTo(4, 1);
-  // The other car wasn't left there either.
+  // The first car still stands where its own last trip ended, 4 km from the first start.
   s.selectCar(1);
-  save(further(drive(now - HOUR, 21), 10));
-  expect(s.loadHistory(1)?.trips[1]).toMatchObject({ missedKm: 0 });
+  save(further(drive(now - HOUR, 21), 5.5));
+  expect(s.loadHistory(1)?.trips[1].missedKm).toBeCloseTo(1.5, 1);
+  // Given back, also as a trip of another car first, the second trip is measured as before.
+  s.assignTrip(2, 1, true);
+  s.setNotMyCar(2, false);
+  expect(s.loadHistory(1)?.trips[1].distanceKm).toBeCloseTo(5, 1);
 });
 it('counts an unknown drive in progress for the car on the main screen', async () => {
   const s = await launch();

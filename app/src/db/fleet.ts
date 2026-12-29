@@ -1,5 +1,11 @@
 import { db } from './database';
 import { changed } from './changes';
+import {
+  MAX_ACCURACY_M,
+  type Position,
+  summariseTrip,
+  type TripPoint,
+} from '../tracking/trip';
 import type { BodyType } from './rules';
 
 export function fleet() {
@@ -75,14 +81,38 @@ export function pending() {
     'SELECT id,startedAt,distanceKm FROM trip WHERE carId=0 ORDER BY startedAt DESC',
   );
 }
+/** Where this car's last trip before then ended, whatever was driven since. */
+export function parkedAt(carId: number, before: number): Position | null {
+  return db.getFirstSync<Position>(
+    `SELECT latitude, longitude FROM trip_point
+     JOIN (SELECT id, endedAt FROM trip WHERE carId=? AND notMyCar=0 AND endedAt<=?
+           ORDER BY endedAt DESC LIMIT 1) AS last ON tripId=last.id AND time=last.endedAt
+     WHERE accuracy BETWEEN 0 AND ? LIMIT 1`,
+    [carId, before, MAX_ACCURACY_M],
+  );
+}
+
+/** Another car stood somewhere else, so the start that was missed differs too. */
+function measureMissedStart(trip: number, owner: number) {
+  const points = db.getAllSync<TripPoint>(
+    `SELECT id, time, latitude, longitude, accuracy, speed
+     FROM trip_point WHERE tripId=? ORDER BY time`,
+    [trip],
+  );
+  const missedKm = points.length
+    ? (summariseTrip(points, parkedAt(owner, points[0].time))?.missedKm ?? 0)
+    : 0;
+  db.runSync('UPDATE trip SET distanceKm=distanceKm-missedKm+?, missedKm=? WHERE id=?', [
+    missedKm,
+    missedKm,
+    trip,
+  ]);
+}
+
 export function assignTrip(trip: number, owner: number, excluded = false) {
   if (!cars().some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
-    // The missed start was measured from where the earlier car stood.
-    db.runSync(
-      'UPDATE trip SET distanceKm=distanceKm-missedKm, missedKm=0 WHERE id=? AND (carId<>? OR ?)',
-      [trip, owner, Number(excluded)],
-    );
+    measureMissedStart(trip, owner);
     db.runSync('UPDATE trip SET carId=?,notMyCar=? WHERE id=?', [owner, Number(excluded), trip]);
     db.runSync(
       'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',

@@ -20,7 +20,7 @@ vi.mock('expo-sqlite', () => ({
       check(sql);
       sqlite.exec(sql);
     },
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync(sql: string, params: SQLInputValue[] = []) {
       check(sql);
       return sqlite.prepare(sql).get(...params) ?? null;
