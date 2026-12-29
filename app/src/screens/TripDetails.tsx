@@ -7,7 +7,7 @@ import { PopupHost } from '../popup/PopupHost';
 import type { Position } from '../tracking/trip';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
-import { placeName } from './places';
+import { placeName, wayName } from './places';
 import { googleMapsUrl } from './route';
 import { TripMap } from './TripMap';
 import { EndMark, pressed, Txt } from './tripParts';
@@ -15,7 +15,7 @@ import { clock, date, duration, number, road, type Drive } from './trips';
 
 const MAP = 250;
 /** Keeps the road off the map's edges. */
-const EDGES = { top: 30, right: 34, bottom: 30, left: 34 };
+const EDGES = { top: 52, right: 34, bottom: 30, left: 34 };
 const noRoute: Position[] = [];
 
 /** One trip: its road, when it was, what it took, and what can be done with it. */
@@ -54,10 +54,10 @@ export function TripDetails({
           <View style={s.head}>
             <View style={s.flex}>
               <Txt kind="heading" color={c.text} accessibilityRole="header">
-                {trip.excluded ? t('Başka araç') : road(trip)}
+                {wayName(route) ?? road(trip)}
               </Txt>
               <Txt kind="small" color={c.muted}>
-                {day}
+                {trip.excluded ? `${day}, ${t('Başka araç')}` : day}
               </Txt>
             </View>
             <Pressable
@@ -158,7 +158,7 @@ export function TripDetails({
                     style={(p) => [s.action, { backgroundColor: c.accent }, pressed(p)]}
                     onPress={() => openMap(google)}
                   >
-                    <Icon name="route" color={c.onAccent} />
+                    <Icon name="navigate" color={c.onAccent} />
                     <Txt color={c.onAccent} kind="button">
                       {t('Google Maps’te aç')}
                     </Txt>

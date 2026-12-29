@@ -4,7 +4,7 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { Position } from '../tracking/trip';
 import { useColors, useDark } from './colors';
 import { regionFor, thinned, type Edges } from './route';
-import { EndMark } from './tripParts';
+import { EndMark, Pin, PIN_HEIGHT } from './tripParts';
 
 /** Cyprus, where no trip says better. */
 const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitudeDelta: 2.2 };
@@ -87,11 +87,12 @@ export function TripMap({
             <Marker
               key={`${i}:${end}:${muted}:${dark}`}
               coordinate={point}
-              anchor={{ x: 0.5, y: 0.5 }}
+              // Apple's map centres the mark on its point, but the pin stands on its tip.
+              centerOffset={{ x: 0, y: end ? -PIN_HEIGHT / 2 : 0 }}
               tracksViewChanges={false}
               zIndex={end}
             >
-              <EndMark arrival={end === 1} color={muted ? c.muted : c.accent} />
+              {end ? <Pin muted={muted} /> : <EndMark color={muted ? c.muted : c.accent} />}
             </Marker>
           )),
         )}

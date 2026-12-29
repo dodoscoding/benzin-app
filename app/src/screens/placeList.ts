@@ -34,7 +34,6 @@ export const placeList: (readonly [
   [35.1833, 33.25, 'Alayköy'],
   [35.179, 32.686, 'Kato Pyrgos'],
   [35.176, 33.2043, 'Mammari'],
-  [35.1735, 33.3404, 'Agios Dometios'],
   [35.1728, 33.354, 'Lefkoşa', 'Nicosia'],
   [35.1627, 33.8832, 'Tuzla'],
   [35.1604, 32.5457, 'Pomos'],

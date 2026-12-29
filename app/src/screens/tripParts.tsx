@@ -1,5 +1,5 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from './colors';
 
 type TripTextProps = TextProps & {
@@ -14,7 +14,7 @@ export function Txt({ kind = 'body', color, style, ...props }: TripTextProps) {
 
 export const pressed = ({ pressed }: { pressed: boolean }) => pressed && { opacity: 0.6 };
 
-/** Where a trip began, as a ring, or where it ended. The same on the map and beside it. */
+/** Where a trip began, as a ring, or where it ended. */
 export function EndMark({ arrival = false, color }: { arrival?: boolean; color: string }) {
   const c = useColors();
   return (
@@ -28,6 +28,24 @@ export function EndMark({ arrival = false, color }: { arrival?: boolean; color: 
         stroke={color}
         strokeWidth={arrival ? 0 : 3.5}
       />
+    </Svg>
+  );
+}
+
+export const PIN_HEIGHT = 38;
+
+/** The pin on the map where a trip ended. Its tip is at the bottom. */
+export function Pin({ muted = false }: { muted?: boolean }) {
+  const c = useColors();
+  return (
+    <Svg width={30} height={PIN_HEIGHT} viewBox="0 0 30 38">
+      <Path
+        d="M15 37C13 29 3.5 24 3.5 13.5a11.5 11.5 0 0 1 23 0C26.5 24 17 29 15 37Z"
+        fill={muted ? c.muted : '#ea4335'}
+        stroke="#ffffff"
+        strokeWidth={1.5}
+      />
+      <Circle cx={15} cy={13.5} r={4.2} fill="#ffffff" />
     </Svg>
   );
 }
