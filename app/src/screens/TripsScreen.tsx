@@ -72,8 +72,10 @@ export function TripsScreen({
         keyExtractor={({ id }) => String(id)}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.list}
-        initialNumToRender={4}
-        windowSize={7}
+        // Each card holds a map, so only the ones around the screen exist.
+        initialNumToRender={3}
+        maxToRenderPerBatch={2}
+        windowSize={3}
         ListHeaderComponent={
           <View style={s.top}>
             {back && (
@@ -103,7 +105,9 @@ export function TripsScreen({
           trips.length ? (
             <Txt kind="small" color={c.muted} style={s.note}>
               {googleMap
-                ? t('Yolculukların telefonunda kayıtlıdır. Haritayı Google gönderir.')
+                ? t(
+                    'Yolculukların telefonunda kayıtlıdır. Küçük haritaları Apple, büyüğünü Google gönderir.',
+                  )
                 : t('Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.')}
             </Txt>
           ) : undefined

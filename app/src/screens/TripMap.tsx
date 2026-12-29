@@ -26,11 +26,13 @@ export type Road = {
 
 /** An end of a trip. */
 function Mark({
+  google,
   at,
   pin,
   z,
   children,
 }: {
+  google: boolean;
   at: Position;
   pin: boolean;
   z: number;
@@ -38,7 +40,7 @@ function Mark({
 }) {
   // Google's map takes a picture of the mark, which is empty until the mark was drawn. After that
   // it has to stop, as it would take a new one for every frame.
-  const [drawing, setDrawing] = useState(googleMap);
+  const [drawing, setDrawing] = useState(google);
   useEffect(() => {
     if (!drawing) return;
     const timer = setTimeout(() => setDrawing(false), 1000);
@@ -61,6 +63,9 @@ function Mark({
 /**
  * The roads that were driven, on Google's map or else on Apple's. Never give it a `googleMapId`:
  * without one Google's map costs nothing, however often it is opened.
+ *
+ * A small one is always Apple's, in quiet colours: its name is smaller than Google's, which may
+ * not be made smaller or covered.
  */
 export function TripMap({
   routes,
@@ -68,6 +73,7 @@ export function TripMap({
   height,
   edges,
   covered = 0,
+  small = false,
   satellite = false,
   focus = 0,
   style,
@@ -79,12 +85,15 @@ export function TripMap({
   edges: Edges;
   /** How much is covered at the bottom, where the map's own name has to stay in sight. */
   covered?: number;
+  /** It can't be moved, and follows the routes. */
+  small?: boolean;
   satellite?: boolean;
   /** Another number brings a map that was moved back to its roads. */
   focus?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
+  const google = googleMap && !small;
   const dark = useDark() || satellite;
   const map = useRef<MapView>(null);
   const { top, right, bottom, left } = edges;
@@ -104,7 +113,7 @@ export function TripMap({
       regionFor(
         shown.filter(({ aside }) => !aside).flatMap(({ points }) => points),
         // Google's map fits a region into what its padding leaves free, and Apple's into all of it.
-        googleMap
+        google
           ? {
               width: width - NAME_LEFT,
               height: height - covered,
@@ -112,13 +121,13 @@ export function TripMap({
             }
           : { width, height, edges: { top, right, bottom, left } },
       ) ?? ISLAND,
-    [shown, width, height, top, right, bottom, left, covered],
+    [shown, width, height, top, right, bottom, left, covered, google],
   );
   const placed = useRef(false);
   useEffect(() => {
-    if (placed.current) map.current?.animateToRegion(region, 450);
+    if (placed.current && !small) map.current?.animateToRegion(region, 450);
     placed.current = true;
-  }, [region, focus]);
+  }, [region, focus, small]);
   // Apple's map puts a new line over the others, whatever its place here. So when another road comes to
   // the front, new keys add all of them again in order.
   const order = shown.map(({ points: [p], aside }) => `${p.latitude}${aside}`).join();
@@ -142,17 +151,18 @@ export function TripMap({
     />
   );
   return (
-    <View style={[{ width, height }, style]}>
+    <View pointerEvents={small ? 'none' : 'auto'} style={[{ width, height }, style]}>
       <MapView
         ref={map}
-        provider={googleMap ? 'google' : undefined}
+        provider={google ? 'google' : undefined}
         style={{ width, height }}
-        initialRegion={region}
-        mapType={satellite ? 'hybrid' : 'standard'}
+        {...(small ? { region } : { initialRegion: region })}
+        mapType={satellite ? 'hybrid' : small ? 'mutedStandard' : 'standard'}
         userInterfaceStyle={dark ? 'dark' : 'light'}
+        showsPointsOfInterests={!small}
         rotateEnabled={false}
         pitchEnabled={false}
-        mapPadding={googleMap ? insets : undefined}
+        mapPadding={google ? insets : undefined}
         paddingAdjustmentBehavior="never"
         appleLogoInsets={insets}
         legalLabelInsets={insets}
@@ -177,6 +187,7 @@ export function TripMap({
                 <Mark
                   // A new key draws the mark again, as it doesn't follow changes.
                   key={`${i}:${end}:${muted}:${dark}:${point.latitude}:${point.longitude}`}
+                  google={google}
                   at={point}
                   pin={end === 1}
                   z={200 + end}

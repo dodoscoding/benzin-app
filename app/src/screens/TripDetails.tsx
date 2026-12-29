@@ -10,10 +10,12 @@ import { Icon } from './MainScreen';
 import { placeName, wayName } from './places';
 import { googleMapsUrl } from './route';
 import { EndMark, Expand, pressed, Txt } from './tripParts';
-import { TripSky } from './TripSky';
+import { TripMap } from './TripMap';
 import { clock, date, duration, number, road, type Drive } from './trips';
 
-const PICTURE = 220;
+const MAP = 220;
+/** Keeps the road off the map's edges. */
+const EDGES = { top: 52, right: 40, bottom: 32, left: 40 };
 const noRoute: Position[] = [];
 
 /** One trip: its road, when it was, what it took, and what can be done with it. */
@@ -36,6 +38,7 @@ export function TripDetails({
   const c = useColors();
   const width = Math.min(useWindowDimensions().width, 500) - 44;
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
+  const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
   const [from, to] = [placeName(route[0]), placeName(route[route.length - 1])];
   const google = googleMapsUrl(route);
   const color = trip.excluded ? c.muted : c.accent;
@@ -77,15 +80,7 @@ export function TripDetails({
               onPress={onMap}
               style={(p) => [s.map, pressed(p)]}
             >
-              <TripSky
-                points={route}
-                startedAt={trip.startedAt}
-                muted={trip.excluded}
-                width={width}
-                height={PICTURE}
-                top={14}
-                bottom={24}
-              />
+              <TripMap small routes={roads} width={width} height={MAP} edges={EDGES} />
               <Expand />
             </Pressable>
           )}

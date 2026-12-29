@@ -47,20 +47,6 @@ export const skies: Record<Light | 'muted', readonly [string, string, string]> =
   muted: ['#343c48', '#434c5a', '#525c6a'],
 };
 
-/** Where the sun or the moon stands on a card, from 0 to 1 of its width and of its sky. */
-export function discAt(light: Light) {
-  const places = {
-    sunrise: [0.16, 0.86],
-    morning: [0.28, 0.5],
-    day: [0.5, 0.2],
-    afternoon: [0.74, 0.5],
-    sunset: [0.86, 0.86],
-    night: [0.84, 0.3],
-  } as const;
-  const [x, y] = places[light];
-  return { x, y };
-}
-
 /** Stars that stay where they are for one trip: x and y from 0 to 1, and their size. */
 export function starsFor(seed: number, count = 26) {
   let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
