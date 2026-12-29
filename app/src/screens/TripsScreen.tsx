@@ -4,6 +4,7 @@ import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { MapPage } from './MapPage';
 import { NoTrips } from './NoTrips';
 import { TripCard } from './TripCard';
 import { TripDetails } from './TripDetails';
@@ -42,6 +43,8 @@ export function TripsScreen({
   const sorted = useMemo(() => newestFirst(trips), [trips]);
   const [openId, open] = useState<number | null>();
   const opened = openId === undefined ? undefined : trips.find(({ id }) => id === openId);
+  const [mapId, openMap] = useState<number | null>();
+  const onMap = mapId === undefined ? undefined : trips.find(({ id }) => id === mapId);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <FlatList
@@ -86,12 +89,23 @@ export function TripsScreen({
           ) : undefined
         }
         renderItem={({ item }) => (
-          <TripCard trip={item} now={now} width={width} readRoute={readRoute} onOpen={open} />
+          <TripCard
+            trip={item}
+            now={now}
+            width={width}
+            readRoute={readRoute}
+            onOpen={open}
+            onMap={openMap}
+          />
         )}
       />
+      {onMap && (
+        <MapPage trip={onMap} trips={trips} readRoute={readRoute} back={() => openMap(undefined)} />
+      )}
       {opened && (
         <TripDetails
           trip={opened}
+          trips={trips}
           readRoute={readRoute}
           onMove={onMove}
           back={() => open(undefined)}

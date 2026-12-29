@@ -1,14 +1,12 @@
-import { distanceKm, type Position } from '../tracking/trip';
+import { distanceKm, type Position, type RoutePoint } from '../tracking/trip';
 
 /** More than this can't be told apart on a phone's map. */
 const MOST_POINTS = 400;
 
 /** The route with fewer points, always with its first and last. */
-export function thinned(points: readonly Position[], most = MOST_POINTS): Position[] {
+export function thinned(points: readonly RoutePoint[], most = MOST_POINTS): RoutePoint[] {
   const every = Math.max(1, Math.ceil(points.length / most));
-  return points
-    .filter((_, i) => i % every === 0 || i === points.length - 1)
-    .map(({ latitude, longitude }) => ({ latitude, longitude }));
+  return points.filter((_, i) => i % every === 0 || i === points.length - 1);
 }
 
 /** What covers the edges of a map, in points of the screen. */

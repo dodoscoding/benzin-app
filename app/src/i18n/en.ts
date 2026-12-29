@@ -685,6 +685,11 @@ export const en = {
   'Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.':
     'Your trips are stored on your phone. The map comes from Apple.',
   'Gidilen yolun haritası': 'Map of the route',
+  'Haritayı büyütür': 'Makes the map larger',
+  'Haritayı kapat': 'Close the map',
+  'Uydu görünümü': 'Satellite view',
+  'Yolu ortala': 'Centre the route',
+  'Bütün gün': 'Whole day',
   'Google Maps’te aç': 'Open in Google Maps',
   'Bu yolu Google Maps’e gönderir': 'Sends this route to Google Maps',
   'Yola çık': 'Drive off',

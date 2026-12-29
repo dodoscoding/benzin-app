@@ -9,7 +9,7 @@ import { Icon } from './MainScreen';
 import { wayName } from './places';
 import { googleMapsUrl } from './route';
 import { TripMap } from './TripMap';
-import { pressed, Txt } from './tripParts';
+import { Expand, pressed, Txt } from './tripParts';
 import { duration, number, road, started, type Drive } from './trips';
 
 const MAP = 178;
@@ -24,12 +24,14 @@ export const TripCard = memo(function TripCard({
   width,
   readRoute,
   onOpen,
+  onMap,
 }: {
   trip: Drive;
   now: number;
   width: number;
   readRoute?: ReadRoute;
   onOpen: (id: number | null) => void;
+  onMap: (id: number | null) => void;
 }) {
   const c = useColors();
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
@@ -46,6 +48,18 @@ export const TripCard = memo(function TripCard({
   ];
   return (
     <View style={[s.card, { backgroundColor: c.panel }]}>
+      {route.length > 1 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${title}, ${t('Gidilen yolun haritası')}`}
+          accessibilityHint={t('Haritayı büyütür')}
+          onPress={() => onMap(trip.id)}
+          style={pressed}
+        >
+          <TripMap still routes={roads} width={width} height={MAP} edges={EDGES} />
+          <Expand />
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
@@ -58,9 +72,6 @@ export const TripCard = memo(function TripCard({
         onPress={() => onOpen(trip.id)}
         style={pressed}
       >
-        {route.length > 1 && (
-          <TripMap still routes={roads} width={width} height={MAP} edges={EDGES} />
-        )}
         <View style={s.body}>
           <View style={s.head}>
             <Txt kind="heading" color={color} style={s.flex}>

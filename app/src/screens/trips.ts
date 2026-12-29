@@ -41,13 +41,33 @@ export const newestFirst = (trips: readonly Drive[]) =>
 
 /** When a trip started, in as few words as the day allows. */
 export function started({ startedAt }: Drive, now: number) {
-  const day = date(startedAt);
-  if (day === date(now)) return `${t('Bugün')} ${clock(startedAt)}`;
-  if (day === date(dayBefore(now))) return `${t('Dün')} ${clock(startedAt)}`;
+  const day = dayName({ startedAt }, now);
+  if (day !== date(startedAt)) return `${day} ${clock(startedAt)}`;
   if (new Date(startedAt).getFullYear() !== new Date(now).getFullYear()) return day;
   const short = new Date(startedAt).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'short',
   });
   return `${short} ${clock(startedAt)}`;
+}
+
+/** “Bugün”, “Dün” or the date that a trip started on. */
+export function dayName({ startedAt }: Pick<Drive, 'startedAt'>, now = Date.now()) {
+  const day = date(startedAt);
+  return day === date(now) ? t('Bugün') : day === date(dayBefore(now)) ? t('Dün') : day;
+}
+
+/** The trips that started on the same day as this one, in the order they were driven. */
+export const sameDay = (trips: readonly Drive[], { startedAt }: Drive) =>
+  newestFirst(trips.filter((trip) => date(trip.startedAt) === date(startedAt))).reverse();
+
+/** What the trips add up to, without those from another car. */
+export function totals(trips: readonly Drive[]) {
+  const own = trips.filter((trip) => !trip.excluded);
+  const sum = (value: (trip: Drive) => number) => own.reduce((all, trip) => all + value(trip), 0);
+  return {
+    km: sum((trip) => trip.distanceKm),
+    litres: sum((trip) => trip.fuelLitres),
+    elapsed: sum((trip) => trip.endedAt - trip.startedAt),
+  };
 }

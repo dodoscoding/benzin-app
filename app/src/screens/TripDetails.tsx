@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
@@ -7,10 +7,11 @@ import { PopupHost } from '../popup/PopupHost';
 import type { Position } from '../tracking/trip';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { MapPage } from './MapPage';
 import { placeName, wayName } from './places';
 import { googleMapsUrl } from './route';
 import { TripMap } from './TripMap';
-import { EndMark, pressed, Txt } from './tripParts';
+import { EndMark, Expand, pressed, Txt } from './tripParts';
 import { clock, date, duration, number, road, type Drive } from './trips';
 
 const MAP = 250;
@@ -23,10 +24,13 @@ export function TripDetails({
   onMove,
   readRoute,
   trip,
+  trips,
   back,
   onExclude,
 }: {
   trip: Drive;
+  /** All of them, for the other roads of the day on the large map. */
+  trips: readonly Drive[];
   back: () => void;
   onMove?: (id: number) => void;
   readRoute?: ReadRoute;
@@ -41,6 +45,7 @@ export function TripDetails({
   const color = trip.excluded ? c.muted : c.accent;
   const [day, lastDay] = [date(trip.startedAt), date(trip.endedAt)];
   const { id } = trip;
+  const [large, setLarge] = useState(false);
   return (
     <Modal transparent animationType="fade" onRequestClose={back}>
       {/* Kept as a view, so that the sheet's VoiceOver modality doesn't hide the popup. */}
@@ -70,14 +75,16 @@ export function TripDetails({
             </Pressable>
           </View>
           {google && (
-            <View
-              accessible
-              accessibilityRole="image"
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={t('Gidilen yolun haritası')}
-              style={s.map}
+              accessibilityHint={t('Haritayı büyütür')}
+              onPress={() => setLarge(true)}
+              style={(p) => [s.map, pressed(p)]}
             >
-              <TripMap routes={roads} width={width} height={MAP} edges={EDGES} />
-            </View>
+              <TripMap still routes={roads} width={width} height={MAP} edges={EDGES} />
+              <Expand />
+            </Pressable>
           )}
           <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
             <View style={[s.card, { backgroundColor: c.panel }]}>
@@ -195,6 +202,9 @@ export function TripDetails({
           </ScrollView>
         </View>
       </View>
+      {large && (
+        <MapPage trip={trip} trips={trips} readRoute={readRoute} back={() => setLarge(false)} />
+      )}
       <PopupHost />
     </Modal>
   );

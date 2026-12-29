@@ -1,5 +1,5 @@
 import type { FillUp, FuelHistory, LevelReading, OdometerReading, Trip } from 'fuel-engine';
-import type { Position } from '../tracking/trip';
+import type { RoutePoint } from '../tracking/trip';
 import {
   readingBefore,
   type FillUpProblem,
@@ -52,7 +52,7 @@ export type ReadRoute = (trip: {
   id: number | null;
   startedAt: number;
   endedAt: number;
-}) => Position[];
+}) => RoutePoint[];
 
 /** For the previews: keeps the history in memory only, and leaves checking entries to the form. */
 export function memorySource(initial: CarHistory, readRoute?: ReadRoute): HistorySource {

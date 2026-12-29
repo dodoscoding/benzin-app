@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { duration, newestFirst, number, road, setTripExcluded, started, type Drive } from './trips';
+import {
+  duration,
+  newestFirst,
+  number,
+  road,
+  sameDay,
+  setTripExcluded,
+  started,
+  totals,
+  type Drive,
+} from './trips';
 
 const today = new Date(2026, 0, 1, 12).getTime();
 const trip: Drive = {
@@ -52,5 +62,13 @@ describe('Trips', () => {
     expect(at(2026, 4, 9, 18, 5)).toBe('Dün 18:05');
     expect(at(2026, 3, 27, 9, 0)).toBe('27 Nis 09:00');
     expect(at(2025, 11, 31, 9, 0)).toBe('31 Aralık 2025');
+  });
+  it('finds the trips of one day in the order of driving, and adds up the own ones', () => {
+    const morning = { ...trip, id: 2, startedAt: today - 3600000, distanceKm: 12, fuelLitres: 1 };
+    const other = { ...trip, id: 3, startedAt: today + 3600000, excluded: true };
+    const before = { ...trip, id: 4, startedAt: today - 24 * 3600000 };
+    const day = sameDay([other, before, trip, morning], trip);
+    expect(day).toEqual([morning, trip, other]);
+    expect(totals(day)).toMatchObject({ km: 100, litres: 6 });
   });
 });

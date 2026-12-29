@@ -68,6 +68,8 @@ export function sampleRoute({ id }: { id: number | null }) {
     return {
       latitude: south + (north - south) * done + (east - west) * aside,
       longitude: west + (east - west) * done - (north - south) * aside,
+      // Slow in the towns, fast between them.
+      speed: 6 + 22 * Math.sin(Math.PI * done) ** 0.7,
     };
   });
 }

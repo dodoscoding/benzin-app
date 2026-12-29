@@ -1,6 +1,7 @@
-import { StyleSheet, Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from './colors';
+import { Icon } from './MainScreen';
 
 type TripTextProps = TextProps & {
   kind?: 'heading' | 'button' | 'body' | 'small';
@@ -32,6 +33,16 @@ export function EndMark({ arrival = false, color }: { arrival?: boolean; color: 
   );
 }
 
+/** On a small map, to say that it opens. */
+export function Expand() {
+  const c = useColors();
+  return (
+    <View pointerEvents="none" style={[s.expand, { backgroundColor: c.panel }]}>
+      <Icon name="expand" color={c.text} size={17} />
+    </View>
+  );
+}
+
 export const PIN_HEIGHT = 38;
 
 /** The pin on the map where a trip ended. Its tip is at the bottom. */
@@ -51,6 +62,16 @@ export function Pin({ muted = false }: { muted?: boolean }) {
 }
 
 const s = StyleSheet.create({
+  expand: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 20 },
   heading: { fontSize: 20, lineHeight: 26, fontWeight: '700', flexShrink: 1 },

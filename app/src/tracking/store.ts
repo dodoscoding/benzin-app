@@ -5,6 +5,7 @@ import type { TripStore } from './recorder';
 import {
   MAX_ACCURACY_M,
   type Position,
+  type RoutePoint,
   type Trip,
   type TripPoint,
   withMissedStart,
@@ -97,8 +98,8 @@ export function parkedAt(carId: number, before: number): Position | null {
 
 /** The accurate points of a trip, without the walk to and from the car. */
 export function readRoute(trip: { id: number | null; startedAt: number; endedAt: number }) {
-  return db.getAllSync<Position>(
-    `SELECT latitude, longitude FROM trip_point
+  return db.getAllSync<RoutePoint>(
+    `SELECT latitude, longitude, speed FROM trip_point
      WHERE tripId IS ? AND accuracy BETWEEN 0 AND ? AND time BETWEEN ? AND ? ORDER BY time`,
     [trip.id, MAX_ACCURACY_M, trip.startedAt, trip.endedAt],
   );
