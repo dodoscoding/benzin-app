@@ -48,3 +48,7 @@ export function vehicleQuery(text: string) {
       (!series || item.series === series) && tokens.every((word) => item.key.includes(word)),
   };
 }
+
+/** Whether a photo shows the car as it was that year, as far as its generation was looked up. */
+export const sameGeneration = ({ from, to }: { from?: number; to?: number }, year: number) =>
+  !!from && !!to && from <= year && year <= to;

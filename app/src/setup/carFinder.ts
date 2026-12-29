@@ -3,7 +3,7 @@ import type { BodyType } from '../db/rules';
 import { autoPhoto, isOtherCar } from '../garage/autoPhoto';
 import { localOrder } from '../garage/browse';
 import catalog from '../garage/catalog.json';
-import { indexLabel, normalized, vehicleQuery } from '../garage/match';
+import { indexLabel, normalized, sameGeneration, vehicleQuery } from '../garage/match';
 import popular from '../garage/popular.json';
 import listedModels from './listedModels.json';
 import { allSpecs, findSpecs, queryFor, type Spec } from '../screens/specs';
@@ -425,10 +425,6 @@ export const NEAR_YEARS = 3;
 
 /** A photo; `from` and `to` are the years its generation was sold, where that has been looked up. */
 type Photo = { id: string; name: string; year: number; from?: number; to?: number };
-
-/** Whether the car looked like this that year, as far as its generation has been looked up. */
-const sameGeneration = ({ from, to }: Photo, year: number) =>
-  !!from && !!to && from <= year && year <= to;
 
 const photosOf = (name: string): Photo[] =>
   catalog.filter((car) => modelNames(car.name).includes(name));

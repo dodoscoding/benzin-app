@@ -1,5 +1,5 @@
 import catalog from './catalog.json';
-import { indexLabel, normalized, vehicleQuery } from './match';
+import { indexLabel, normalized, sameGeneration, vehicleQuery } from './match';
 
 const spelledOut = (text: string) => text.replace(/\bvw\b/i, 'Volkswagen')
   .replace(/mercedes(?:[ -]benz)?/i, 'Mercedes')
@@ -46,10 +46,14 @@ const photos = catalog.map(car => ({
   car, full: key(car.name), model: key(car.name.slice(car.name.indexOf(' ') + 1)),
 }));
 
+type Dated = { year: number; from?: number; to?: number };
+
 export function autoPhoto(label: string, year?: number) {
   const target = year ?? vehicleQuery(label).year;
   const distance = (y: number) => target ? Math.abs(y - target) : -y;
-  const nearest = (a: { year: number }, b: { year: number }) => distance(a.year) - distance(b.year);
+  const nearest = (a: Dated, b: Dated) =>
+    (target ? Number(sameGeneration(b, target)) - Number(sameGeneration(a, target)) : 0) ||
+    distance(a.year) - distance(b.year);
   const exact = photos.filter(p => p.full === key(label)).map(p => p.car).sort(nearest)[0];
   if (exact) return exact;
   const name = label.replace(/peugeot 2008/i, 'Peugeot2008').replace(/\b(?:19|20)\d{2}\b/g, '');

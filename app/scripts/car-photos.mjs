@@ -34,6 +34,22 @@ try {
 } finally {
   await server.close();
 }
+// First the generations of the cars most seen in Cyprus: name, the year to ask for, and the years
+// that generation was sold. What isn't in that list follows, by year alone.
+const wanted = JSON.parse(await readFile(new URL('wanted-photos.json', import.meta.url), 'utf8')).map(
+  ([name, year, from, to]) => ({ name, year, from, to, kktc: true }),
+);
+const catalog = JSON.parse(await readFile(file, 'utf8'));
+const idOf = ({ name, year }) =>
+  `${name} ${year}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+missing = [
+  ...wanted,
+  ...missing.filter(({ name }) => !wanted.some((car) => car.name === name)),
+].filter((car) => !catalog.some(({ id }) => id === idOf(car)));
 if (!count) {
   for (const { name, year } of missing) console.log(name, year);
   console.log(`${missing.length} photos missing`);
@@ -85,7 +101,6 @@ const usage = await get('usage');
 const free = Math.max(0, usage.images_included - usage.images_delivered);
 const credit = paid ? Math.floor((usage.balance_eur ?? 0) / EURO_PER_PHOTO + 1e-6) : 0;
 console.log(`${free} free photos left in ${usage.month}` + (paid ? `, ${credit} on credit` : ''));
-const catalog = JSON.parse(await readFile(file, 'utf8'));
 await mkdir(folder, { recursive: true });
 const added = [];
 let delivered = 0;
@@ -94,12 +109,8 @@ for (const car of missing) {
   if (added.length >= count || delivered >= free + credit) break;
   const png = await photo(car);
   if (png) delivered++;
-  const id = `${car.name} ${car.year}`
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-');
-  if (!png || catalog.some((c) => c.id === id || c.png === png)) {
+  const id = idOf(car);
+  if (!png || catalog.some((c) => c.png === png)) {
     console.log('no photo:', car.name, car.year);
     continue;
   }
@@ -109,8 +120,9 @@ for (const car of missing) {
     continue;
   }
   await writeFile(new URL(id + '.png', folder), bytes);
-  catalog.push({ id, name: car.name, year: car.year, png, ...(car.kktc && { kktc: true }) });
-  added.push({ id, title: `${car.name} ${car.year}` });
+  const { name, year, from, to, kktc } = car;
+  catalog.push({ id, name, year, png, ...(kktc && { kktc }), ...(from && { from, to }) });
+  added.push({ id, title: `${name} ${from ? `${from}-${to}` : year}` });
   // Saved one by one, so that nothing paid for is lost.
   await writeFile(file, JSON.stringify(catalog, null, 2) + '\n');
   await writeFile(
