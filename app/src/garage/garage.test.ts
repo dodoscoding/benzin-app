@@ -44,10 +44,9 @@ describe('Garaj', () => {
     });
   });
   it('loads the selected CDN image without a key or a server setting', async () => {
-    const urls = new Set(catalog.map((car) => car.png));
-    expect(urls.size).toBe(catalog.length);
+    const urls = catalog.map((car) => car.png).filter((png) => !png.startsWith('bundle:'));
+    expect(new Set(urls).size).toBe(urls.length);
     for (const url of urls) {
-      if (url.startsWith('bundle:')) continue;
       expect(url).toMatch(/^https:\/\/api\.carimageryapi\.com\/img\/[a-f0-9]{2}\/[a-f0-9]+\.png$/);
     }
     const car = search('C180 2012')[0];

@@ -16,7 +16,7 @@ it('opens each popular reference offline, recolors bodywork and retains transpar
     const unique = new Set<string>();
     for (const { make, model, kktc } of popular) {
       const name = make + ' ' + model;
-      const rows = catalog.filter((c) => c.name === name && c.png.startsWith('bundle:'));
+      const rows = catalog.filter((c) => c.name === name && c.png === 'bundle:' + c.id);
       expect(rows, name).toHaveLength(1);
       const car = rows[0];
       expect(!!car.kktc).toBe(kktc);
@@ -50,6 +50,6 @@ it('bundles every picture in the folder under its own name, for the catalog', ()
   const ids = bundled.map(([, id]) => id).sort();
   const files = readdirSync(new URL('./references', import.meta.url));
   expect(files.map((file) => file.replace('.png', '')).sort()).toEqual(ids);
-  const wanted = catalog.filter(({ png }) => png.startsWith('bundle:')).map(({ id }) => id);
-  expect(wanted.sort()).toEqual(ids);
+  const wanted = catalog.flatMap(({ png }) => png.match(/^bundle:(.+)$/)?.[1] ?? []);
+  expect([...new Set(wanted)].sort()).toEqual(ids);
 });

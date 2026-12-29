@@ -2,10 +2,13 @@ import { fromByteArray } from 'base64-js';
 import { findCar } from './garage';
 import { bundledPhoto } from './references';
 
+const BUNDLED = 'bundle:';
+
 export async function loadBase(id: string, root: string, signal: AbortSignal) {
   const car = findCar(id);
   if (!car) throw Error('Unknown vehicle');
-  if ('png' in car && car.png === 'bundle:' + car.id) return bundledPhoto(car.id);
+  // One bundled photo may serve two names of the same car.
+  if (car.png.startsWith(BUNDLED)) return bundledPhoto(car.png.slice(BUNDLED.length));
   const url = root ? root.replace(/\/$/, '') + '/' + id + '.png' : car.png;
   const response = await fetch(url, { signal });
   if (!response.ok) throw Error('Missing PNG');

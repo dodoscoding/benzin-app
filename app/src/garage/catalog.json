@@ -303,8 +303,28 @@
     "png": "bundle:mazda-2-2021",
     "provider": "CarImagery",
     "kktc": true,
-    "from": 2015,
+    "from": 2020,
     "to": 2022
+  },
+  {
+    "id": "mazda-demio-2021",
+    "name": "Mazda Demio",
+    "year": 2021,
+    "png": "bundle:mazda-2-2021",
+    "provider": "CarImagery",
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
+  },
+  {
+    "id": "mazda-2-2017",
+    "name": "Mazda 2",
+    "year": 2017,
+    "png": "bundle:mazda-demio-2017",
+    "provider": "CarImagery",
+    "kktc": true,
+    "from": 2015,
+    "to": 2019
   },
   {
     "id": "mazda-cx-3-2020",
