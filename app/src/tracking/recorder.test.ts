@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TripRecorder, type TripStore } from './recorder';
 import type { Trip, TripPoint } from './trip';
+
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
+}));
 
 class MemoryStore implements TripStore {
   open: TripPoint[] = [];
@@ -48,6 +52,33 @@ describe('TripRecorder', () => {
   it('ignores points while parked', () => {
     recorder.resume(false, 0);
     recorder.point(point(1));
+    expect(store.open).toEqual([]);
+  });
+
+  // The start of a drive can be reported before anyone listens. The positions still tell.
+  it('starts a trip from a position recorded while moving', () => {
+    recorder.resume(false, 0);
+    for (let i = 1; i <= 20; i++) recorder.point(point(i), true);
+    recorder.motion(false, point(20));
+    expect(trips).toHaveLength(1);
+    expect(trips[0].distanceKm).toBeCloseTo(3.8, 1);
+  });
+
+  it('does not start a trip from a moving position that arrives after the stop', () => {
+    recorder.resume(false, 0);
+    recorder.motion(true, point(0));
+    for (let i = 1; i <= 20; i++) recorder.point(point(i), true);
+    recorder.motion(false, point(20));
+    recorder.point(point(19), true);
+    recorder.point(point(20), true);
+    expect(store.open).toEqual([]);
+    recorder.point(point(21), true); // the next drive
+    expect(store.open).toEqual([point(21)]);
+  });
+
+  it('does not start a trip from a position recorded while parked', () => {
+    recorder.resume(false, 0);
+    recorder.point(point(1), false);
     expect(store.open).toEqual([]);
   });
 

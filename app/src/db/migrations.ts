@@ -94,6 +94,8 @@ const STEPS = [
      daysBefore INTEGER NOT NULL,
      PRIMARY KEY (carId, kind)
    );`,
+  // How much of the distance was driven before iOS woke the app. An estimate, 0 when nothing is missing.
+  `ALTER TABLE trip ADD COLUMN missedKm REAL NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

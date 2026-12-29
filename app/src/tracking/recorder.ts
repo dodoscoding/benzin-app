@@ -1,4 +1,5 @@
-import { summariseTrip, type Trip, type TripPoint } from './trip';
+import { note } from './trackingLog';
+import { judgeTrip, type Trip, type TripPoint, type TripProblem } from './trip';
 
 export interface TripStore {
   addPoint(point: TripPoint): void;
@@ -12,6 +13,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 export class TripRecorder {
   private moving = false;
+  private stoppedAt = 0;
 
   constructor(
     private readonly store: TripStore,
@@ -30,16 +32,28 @@ export class TripRecorder {
     this.moving = false;
   }
 
-  point(point: TripPoint): void {
+  /**
+   * `isMoving` is the library's motion state when it recorded the point. It starts a trip too,
+   * because the report of the start can be lost when it comes before anyone listens. A point from
+   * before the last stop starts nothing, or it would join the next drive.
+   */
+  point(point: TripPoint, isMoving = false): void {
+    if (isMoving && !this.moving && point.time > this.stoppedAt) {
+      this.moving = true;
+      note('movingByPosition');
+    }
     if (this.moving) this.store.addPoint(point);
   }
 
   motion(isMoving: boolean, point: TripPoint): void {
     if (isMoving) {
+      if (!this.moving) note('moving');
       this.moving = true;
       this.store.addPoint(point);
     } else {
+      if (this.moving && !this.store.openPoints().length) note('parkedWithoutPositions');
       this.moving = false;
+      this.stoppedAt = point.time;
       this.close();
     }
   }
@@ -48,8 +62,11 @@ export class TripRecorder {
   close(): void {
     const points = this.store.openPoints();
     if (points.length === 0) return;
-    const trip = summariseTrip(points);
+    const result = judgeTrip(points);
+    const trip = typeof result === 'string' ? null : result;
     this.store.closeOpenPoints(trip);
+    if (trip) note('saved', { km: trip.distanceKm, points: points.length });
+    else note(`dropped:${result as TripProblem}`, { points: points.length });
     if (trip) this.onTrip(trip);
   }
 }

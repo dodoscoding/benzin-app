@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import type { Position, RoutePoint } from '../tracking/trip';
+import { useColors, useDark } from './colors';
+import { googleMap } from './mapProvider';
+import { regionFor, thinned, type Edges } from './route';
+import { speedRuns, speeds } from './speed';
+import { EndMark, Pin, PIN_HEIGHT } from './tripParts';
+
+/** Cyprus, where no trip says better. */
+const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitudeDelta: 2.2 };
+
+/** Brings the map's own name in line with the texts below it. */
+const NAME_LEFT = 12;
+
+export type Road = {
+  points: readonly RoutePoint[];
+  /** From another car. */
+  muted?: boolean;
+  /** Thin and without its ends, behind the road that is looked at. The map doesn't make room for it. */
+  aside?: boolean;
+  /** In the colours of its speeds, where they are known. */
+  bySpeed?: boolean;
+};
+
+/** An end of a trip. */
+function Mark({
+  google,
+  at,
+  pin,
+  z,
+  children,
+}: {
+  google: boolean;
+  at: Position;
+  pin: boolean;
+  z: number;
+  children: ReactNode;
+}) {
+  // Google's map takes a picture of the mark, which is empty until the mark was drawn. After that
+  // it has to stop, as it would take a new one for every frame.
+  const [drawing, setDrawing] = useState(google);
+  useEffect(() => {
+    if (!drawing) return;
+    const timer = setTimeout(() => setDrawing(false), 1000);
+    return () => clearTimeout(timer);
+  }, [drawing]);
+  return (
+    <Marker
+      coordinate={at}
+      // The pin stands on its tip. The first is for Google's map, the second for Apple's.
+      anchor={{ x: 0.5, y: pin ? 1 : 0.5 }}
+      centerOffset={{ x: 0, y: pin ? -PIN_HEIGHT / 2 : 0 }}
+      tracksViewChanges={drawing}
+      zIndex={z}
+    >
+      {children}
+    </Marker>
+  );
+}
+
+/**
+ * The roads that were driven, on Google's map or else on Apple's. Never give it a `googleMapId`:
+ * without one Google's map costs nothing, however often it is opened.
+ *
+ * A small one is always Apple's, in quiet colours: its name is smaller than Google's, which may
+ * not be made smaller or covered.
+ */
+export function TripMap({
+  routes,
+  width,
+  height,
+  edges,
+  covered = 0,
+  small = false,
+  satellite = false,
+  focus = 0,
+  style,
+}: {
+  routes: readonly Road[];
+  width: number;
+  height: number;
+  /** How much of its edges is covered, or should stay free of the roads. */
+  edges: Edges;
+  /** How much is covered at the bottom, where the map's own name has to stay in sight. */
+  covered?: number;
+  /** It can't be moved, and follows the routes. */
+  small?: boolean;
+  satellite?: boolean;
+  /** Another number brings a map that was moved back to its roads. */
+  focus?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const google = googleMap && !small;
+  const dark = useDark() || satellite;
+  const map = useRef<MapView>(null);
+  const { top, right, bottom, left } = edges;
+  const shown = useMemo(
+    () =>
+      routes
+        .filter(({ points }) => points.length > 1)
+        .sort((a, b) => Number(b.aside ?? false) - Number(a.aside ?? false))
+        .map((road) => {
+          const points = thinned(road.points);
+          return { ...road, points, runs: road.bySpeed ? speedRuns(points) : null };
+        }),
+    [routes],
+  );
+  const region = useMemo(
+    () =>
+      regionFor(
+        shown.filter(({ aside }) => !aside).flatMap(({ points }) => points),
+        // Google's map fits a region into what its padding leaves free, and Apple's into all of it.
+        google
+          ? {
+              width: width - NAME_LEFT,
+              height: height - covered,
+              edges: { top, right, bottom: bottom - covered, left: left - NAME_LEFT },
+            }
+          : { width, height, edges: { top, right, bottom, left } },
+      ) ?? ISLAND,
+    [shown, width, height, top, right, bottom, left, covered, google],
+  );
+  const placed = useRef(false);
+  useEffect(() => {
+    if (placed.current && !small) map.current?.animateToRegion(region, 450);
+    placed.current = true;
+  }, [region, focus, small]);
+  // Apple's map puts a new line over the others, whatever its place here. So when another road comes to
+  // the front, new keys add all of them again in order.
+  const order = shown.map(({ points: [p], aside }) => `${p.latitude}${aside}`).join();
+  const insets = { top: 0, right: 0, bottom: covered, left: NAME_LEFT };
+  const edge = dark ? '#0b1a30' : '#ffffff';
+  const line = (
+    key: string,
+    points: readonly RoutePoint[],
+    color: string,
+    w: number,
+    z: number,
+  ) => (
+    <Polyline
+      key={order + key}
+      coordinates={points as RoutePoint[]}
+      strokeColor={color}
+      strokeWidth={w}
+      lineCap="round"
+      lineJoin="round"
+      zIndex={z}
+    />
+  );
+  return (
+    <View pointerEvents={small ? 'none' : 'auto'} style={[{ width, height }, style]}>
+      <MapView
+        ref={map}
+        provider={google ? 'google' : undefined}
+        style={{ width, height }}
+        {...(small ? { region } : { initialRegion: region })}
+        mapType={satellite ? 'hybrid' : small ? 'mutedStandard' : 'standard'}
+        userInterfaceStyle={dark ? 'dark' : 'light'}
+        showsPointsOfInterests={!small}
+        rotateEnabled={false}
+        pitchEnabled={false}
+        mapPadding={google ? insets : undefined}
+        paddingAdjustmentBehavior="never"
+        appleLogoInsets={insets}
+        legalLabelInsets={insets}
+      >
+        {shown.map(({ points, muted, aside, runs }, i) => {
+          const z = (aside ? 0 : 100) + 2 * i;
+          if (aside)
+            return line('road' + i, points, satellite ? '#ffffffb0' : c.muted + 'b0', 3, z);
+          return [
+            line('edge' + i, points, edge, 9, z),
+            ...(runs
+              ? runs.map((run, j) =>
+                  line(`run${i}:${j}`, run.points, speeds[run.band].color, 5, z + 1),
+                )
+              : [line('road' + i, points, muted ? c.muted : c.accent, 5, z + 1)]),
+          ];
+        })}
+        {shown.flatMap(({ points, muted, aside }, i) =>
+          aside
+            ? []
+            : [points[0], points[points.length - 1]].map((point, end) => (
+                <Mark
+                  // A new key draws the mark again, as it doesn't follow changes.
+                  key={`${i}:${end}:${muted}:${dark}:${point.latitude}:${point.longitude}`}
+                  google={google}
+                  at={point}
+                  pin={end === 1}
+                  z={200 + end}
+                >
+                  {end ? <Pin muted={muted} /> : <EndMark color={muted ? c.muted : c.accent} />}
+                </Mark>
+              )),
+        )}
+      </MapView>
+    </View>
+  );
+}

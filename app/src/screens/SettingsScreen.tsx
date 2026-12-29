@@ -28,6 +28,7 @@ import {
 import { openPage, openSettings } from '../popup/links';
 import { nothingToShare, notShared, startedAgain } from '../popup/results';
 import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
+import { TrackingLogPage } from './TrackingLogPage';
 import { Back, Group, Row, s } from './rows';
 import { t } from '../i18n';
 
@@ -87,6 +88,7 @@ function ActiveCarTyres() {
 const extras = {
   weather: { label: 'Lastik basıncı ve hava', page: <ActiveCarTyres /> },
   obd: { label: 'OBD-II adaptörü', page: <ObdCard /> },
+  log: { label: 'Takip günlüğü', page: <TrackingLogPage /> },
 } as const;
 /** These have pages of their own inside. */
 const accounts = {
@@ -252,6 +254,7 @@ export function SettingsScreen({
           label={t('iPhone izinleri')}
           onPress={openSettings}
         />
+        <Row label={t(extras.log.label)} onPress={() => open('log')} />
       </Group>
       <Group title={t('Yakıtı araçtan oku')} note={t('İsteğe bağlı. Her araç bu bilgiyi vermez.')}>
         <Row first label={t(extras.obd.label)} onPress={() => open('obd')} />

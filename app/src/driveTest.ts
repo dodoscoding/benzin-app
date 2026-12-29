@@ -1,9 +1,11 @@
+import { AppState } from 'react-native';
 import { nearestStation } from './stations/nearestStation';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { onPausedChanged } from './tracking/pause';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
+import { note } from './tracking/trackingLog';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
 import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
 import { bridge, currentRoute } from './tracking/routeSource';
@@ -120,6 +122,7 @@ const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestio
 });
 
 export const prepareDriveTest = () => {
+  note(AppState.currentState === 'background' ? 'woken' : 'opened');
   setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);

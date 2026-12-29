@@ -11,7 +11,8 @@ vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     getAllSync: (sql: string) => sqlite.prepare(sql).all(),
-    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
       const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
       return { changes, lastInsertRowId: lastInsertRowid };

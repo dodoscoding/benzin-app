@@ -20,7 +20,6 @@ import {
   chooseNext,
   fleet,
   pairRoute,
-  pending,
   removedCars,
   restoreCar,
   selectCar,
@@ -39,8 +38,8 @@ import { connectionChanged, notificationsChecked } from '../popup/results';
 import { useColors } from './colors';
 import { askToRemoveCar } from './removeCarDialog';
 import { Back, Group, Row, s } from './rows';
-import { clock, date, number } from './trips';
 import { useLocalDay } from './useLocalDay';
+import { WaitingTrips } from './WaitingTrips';
 import { t } from '../i18n';
 
 /** The page of one car, or of its tyres. */
@@ -82,7 +81,6 @@ export function FleetScreen({
   const all = cars(),
     routes = bindings(),
     route = audioRoute(),
-    waiting = pending(),
     removed = removedCars();
   const label = (id: number) => all.find((v) => v.id === id)?.name ?? t('Araç seçilmedi');
   function link(id: number) {
@@ -130,7 +128,7 @@ export function FleetScreen({
     </Text>
   );
   const stateOf = (id: number) =>
-    riding === id
+    (riding === 0 ? active : riding) === id
       ? t('Sürüş sürüyor')
       : riding === null && nextCar === id
         ? t('Sıradaki sürüş için seçili')
@@ -332,7 +330,7 @@ export function FleetScreen({
         <Group
           title={t('Şimdi bağlı olan')}
           note={t(
-            'Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz.',
+            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.',
           )}
         >
           <View style={s.row}>
@@ -377,37 +375,7 @@ export function FleetScreen({
     back,
     <>
       {title(t('Araçlarım'))}
-      {waiting.length > 0 && (
-        <Text style={[own.text, { color: c.text }]}>
-          {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
-        </Text>
-      )}
-      {waiting.map((trip) => (
-        <Group
-          key={trip.id}
-          title={`${date(trip.startedAt)}, ${clock(trip.startedAt)} · ${number(trip.distanceKm, 1)} km`}
-        >
-          {all.map((v, i) => (
-            <Row
-              key={v.id}
-              first={i === 0}
-              label={v.name}
-              opens={false}
-              onPress={() => assignTrip(trip.id, v.id)}
-            />
-          ))}
-          <Row
-            label={t('Başka araç, hesaba katma')}
-            opens={false}
-            onPress={() => assignTrip(trip.id, active, true)}
-          />
-        </Group>
-      ))}
-      {riding === 0 && (
-        <Text style={[own.text, { color: c.text }]}>
-          {t('Sürüş sürüyor. Park edince araç seç.')}
-        </Text>
-      )}
+      <WaitingTrips />
       <View style={own.cars}>
         {all.map((v) => carRow(v.id, v.name, () => onCar({ id: v.id })))}
         <Pressable

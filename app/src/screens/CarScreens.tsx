@@ -19,6 +19,7 @@ import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
 import { TripsScreen } from './TripsScreen';
+import { WaitingTrips } from './WaitingTrips';
 import { EntrySheet } from './EntrySheet';
 import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
@@ -173,6 +174,7 @@ export function CarScreens({
           onSettings={onSettings}
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
+          waiting={waiting ? <WaitingTrips /> : undefined}
           trips={trips}
           readRoute={source.readRoute}
           onReading={buttons.onReading}
@@ -220,7 +222,7 @@ export function CarScreens({
               ? t('{n} sürüş için araç seç', { n: waiting })
               : riding != null && vehicles && vehicles.length > 1
                 ? t('Sürüş · {car}', {
-                    car: vehicles.find((v) => v.id === riding)?.name ?? t('Park edince araç seç'),
+                    car: vehicles.find((v) => v.id === (riding || activeId))?.name ?? name,
                   })
                 : undefined
           }

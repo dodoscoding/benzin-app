@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summariseTrip, type TripPoint } from './trip';
+import { summariseTrip, type TripPoint, withMissedStart } from './trip';
 
 const KM_PER_DEGREE = 111.195;
 
@@ -58,5 +58,28 @@ describe('summariseTrip', () => {
 
   it('returns null without points', () => {
     expect(summariseTrip([])).toBeNull();
+  });
+});
+
+describe('withMissedStart', () => {
+  const north = (km: number) => ({ latitude: 35 + km / KM_PER_DEGREE, longitude: 33 });
+  const points = drive(61, 20);
+  const trip = summariseTrip(points)!;
+
+  it('adds the way from where the car was parked, and says how much that is', () => {
+    const whole = withMissedStart(trip, points, north(-1.5));
+    expect(whole.missedKm).toBeCloseTo(1.5, 2);
+    expect(whole.distanceKm).toBeCloseTo(trip.distanceKm + 1.5, 2);
+    expect(whole.averageMovingKmh).toBe(trip.averageMovingKmh);
+  });
+
+  it('adds nothing without a parked car, or when it stood too far away', () => {
+    expect(withMissedStart(trip, points, null)).toBe(trip);
+    expect(withMissedStart(trip, points, north(-2.1))).toBe(trip);
+  });
+
+  it('adds nothing after a walk to the car, as the start was recorded', () => {
+    const all = [...drive(10, 1, { time: -200_000, km: -0.1 }), ...points];
+    expect(withMissedStart(summariseTrip(all)!, all, north(-1))).toEqual(trip);
   });
 });

@@ -8,7 +8,8 @@ vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     getAllSync: (sql: string) => sqlite.prepare(sql).all(),
-    getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
+    getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
+      sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
       const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...params);
       return { changes, lastInsertRowId: lastInsertRowid };
@@ -319,6 +320,17 @@ it('tries a failed setup again on the next return to the front', async () => {
   expect(library.onMotionChange).toHaveBeenCalledOnce();
 });
 
+it('does not say tracking is on while the setup keeps failing, as nothing is recorded then', async () => {
+  const app = await launch();
+  library.getState.mockResolvedValue({ enabled: true });
+  library.ready.mockRejectedValue(new Error('broken'));
+  await app.prepare().catch(() => {});
+  await expect(app.trackingStatus()).rejects.toThrow('broken');
+  library.ready.mockResolvedValue({ isMoving: false });
+  expect(await app.trackingStatus()).toBe('on');
+  expect(library.onLocation).toHaveBeenCalledOnce();
+});
+
 it('names the location problem although the setup fails', async () => {
   const app = await launch();
   library.ready.mockRejectedValue(new Error('broken'));
@@ -375,7 +387,7 @@ it('stays off after the driver paused it, also at the next launch, until it is s
   await next.startTracking();
   await next.startTrackingIfAllowed();
   expect(library.start).toHaveBeenCalled();
-  expect(stored.size).toBe(0);
+  expect(stored.has('trackingPaused')).toBe(false);
 });
 
 it('reads the position for the weather only when iOS allows it, and stores none', async () => {

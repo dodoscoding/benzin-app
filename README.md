@@ -40,7 +40,7 @@ The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md)
 
 ## License
 
-FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The instructions below are for authorized developers and testers.
+FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The [list of places](app/src/screens/placeList.ts) contains data from [GeoNames](https://www.geonames.org), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The instructions below are for authorized developers and testers.
 
 ## Development and testing
 
@@ -74,6 +74,8 @@ To install a test build beside the released app, or over an earlier test build, 
 BENZIN_APP_ID=com.example.benzin BENZIN_APP_NAME="Benzin Test" npx expo prebuild --platform ios --clean
 ```
 
+The small maps of the trips are always Apple's. The large one is Apple's too, unless there is a key for Google's. To build with Google's map, make an API key that is restricted to the **Maps SDK for iOS** and to the app's bundle identifier, and save it as the only text in `~/.fuellog/google-maps.key`. Then create the iOS project again with `npx expo prebuild --platform ios --clean`. The key becomes part of the app, so the restriction is what protects it. Don't commit it or paste it anywhere. `npx expo config` prints it. Google bills nothing for maps in an iOS app [as long as they have no map ID](https://developers.google.com/maps/billing-and-pricing/sku-details/maps), but it does ask for a billing account.
+
 1. Open FueLLog. The first time, it opens on the welcome screen. Tap **Başla** and [save your car](#use-your-own-car). The tutorial follows; go through it, or tap **Geç**. The page after it explains why the app needs your location. Tap **Devam**, allow motion access and set location access to **Always**. **Şimdi değil** skips this: fill-ups and km entries still work, but no trips are recorded. If your car was saved before this page existed, tap **İzin ver** on the card on the main screen instead: it opens that page. Hold the car name to reach **Sürüş testi**, where **Takip açık** means tracking is on. Once a car is saved and access is **Always**, tracking also starts by itself when the app opens.
 2. Add the **Aracım** widget to your Home Screen. Note your car’s trip meter reading before you leave.
 3. After parking, give the tracker about five minutes to detect the stop. Check the widget's update time and range before opening FueLLog (both need a saved car and a known fuel level), then compare the saved distance with the change on your trip meter.
@@ -92,7 +94,7 @@ Once a car is saved, the app opens on the main screen, after a two-second openin
 
 **Ayarlar → Dil** sets the app's language: **Türkçe**, **English**, or the same as the phone (the default), which means Turkish on a Turkish phone and English on any other. The screens, the notifications, the widgets and the drive card follow it. What iOS shows itself, such as the permission questions and the names in the widget gallery, follows the phone.
 
-The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it.
+The bar at the bottom leads to the main screen, **Yolculuklar**, **Araçlarım** and **Ayarlar**. **Araçlarım** lists the cars with their photos; a tap on one opens its page, with its form, tyre pressures, papers and the audio system it is recognised by. Tapping the car's name also offers to rename or edit it. With several cars, a drive in one that isn't recognised goes to the car on the main screen, and can be moved from its details. **Ayarlar → Takip günlüğü** tells what tracking did and why a drive was not kept.
 
 With more than one car, swipe the car image to open the next or previous one, or tap the car's name for the list. Each change you make is felt as a tick, and a drawn car's views then change with the dots only.
 
@@ -128,7 +130,7 @@ The preview uses sample trips and follows the system theme. Pressing the back ar
 
 ### What counts as a drive?
 
-FueLLog uses motion events to start and stop recording. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds.
+FueLLog uses motion events to start and stop recording. A position marked as moving also starts it, in case the start event was missed. It ignores GPS readings with more than 50 metres of reported uncertainty and trims slow movement at either end of the trip. A drive must cover at least **500 metres** and include **three readings at 7 m/s** (about 25 km/h) **or faster**. Very short drives and slow traffic can fall below those thresholds. iOS wakes the app only some hundred metres into a drive, so the straight line from where the same car was parked, up to 2 km, is added as an estimated start; the trip's details say so.
 
 The app stores GPS points and trip summaries in SQLite. The widget receives the car's name and body type, the fuel level, the range, the update time or the location warning, and copies of the car pictures, never positions.
 

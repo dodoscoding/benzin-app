@@ -6,6 +6,7 @@ import { readHistory } from '../db/history';
 import { locationProblem, trackingLevel, type LocationProblem } from './locationProblem';
 import { isPaused, setPaused } from './pause';
 import type { TripRecorder } from './recorder';
+import { note } from './trackingLog';
 import type { TripPoint } from './trip';
 
 function toPoint(location: Location): TripPoint {
@@ -59,6 +60,7 @@ export function prepareTracking(tripRecorder: TripRecorder): Promise<unknown> {
   recorder = tripRecorder;
   ready ??= setUp(tripRecorder).catch((error) => {
     ready = undefined;
+    note('setupFailed');
     throw error;
   });
   return ready;
@@ -93,11 +95,14 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     (location) => {
       if (!location.sample && !dropping) {
         vehicleCheck();
-        tripRecorder.point(toPoint(location));
+        tripRecorder.point(toPoint(location), location.is_moving);
       }
     },
     // Without this, the library passes errors such as "no position" to the handler above.
-    (error) => console.warn('Location error', error),
+    (error) => {
+      note('locationError');
+      console.warn('Location error', error);
+    },
   );
   BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
     if (!dropping) {
@@ -157,6 +162,7 @@ export async function refreshLocationProblem(): Promise<void> {
     // Answers can arrive out of order: a later read is already under way.
     if (read !== reads || next === problem) return;
     problem = next;
+    note(`problem:${next ?? 'none'}`);
     // One that fails must not keep the others from hearing it.
     problemListeners.forEach((listener) => {
       try {
@@ -173,6 +179,7 @@ export async function refreshLocationProblem(): Promise<void> {
 async function start(): Promise<void> {
   dropping = false;
   await BackgroundGeolocation.start();
+  note('started');
 }
 
 /**
@@ -301,7 +308,7 @@ export async function forceMoving(isMoving: boolean): Promise<void> {
 }
 
 export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
-  await ready;
+  await prepared(); // without the listeners nothing is recorded, whatever the library says
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
@@ -325,6 +332,7 @@ export async function stopTracking(): Promise<void> {
   await inTurn(async () => {
     await ready;
     await BackgroundGeolocation.stop();
+    note('switchedOff');
     dropping = true;
     recorder?.resume(false, Date.now());
   });
