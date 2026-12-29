@@ -4,7 +4,6 @@ import { db } from '../db/database';
 import type { TripStore } from './recorder';
 import {
   MAX_ACCURACY_M,
-  type Position,
   type RoutePoint,
   type Trip,
   type TripPoint,
