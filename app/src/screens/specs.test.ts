@@ -40,3 +40,36 @@ it('finds a car still on sale by its year, although the list has no end year for
   expect(findSpecs('Acua TLX 2024')).toEqual([]);
   expect(findSpecs('Acua TLX 2014')).toEqual([]);
 });
+
+it('takes 2008 after Peugeot for the model, and any other year for the year', () => {
+  const labels = (query: string) => findSpecs(query).map((s) => s.label);
+  expect(labels('Peugeot 2008').length).toBeGreaterThan(10);
+  expect(labels('Peugeot 2008').every((label) => / 2008 /.test(label))).toBe(true);
+  const dated = findSpecs('Peugeot 2008 2015');
+  expect(dated.length).toBeGreaterThan(0);
+  expect(dated.every((s) => / 2008 /.test(s.label) && s.from <= 2015)).toBe(true);
+  expect(labels('Peugeot 207 2008').length).toBeGreaterThan(0);
+  expect(labels('Peugeot 207 2008').every((label) => / 207/.test(label))).toBe(true);
+});
+
+it('finds a car by its Japanese name, with the rows of that model only', () => {
+  for (const [query, model] of [
+    ['Mazda Demio', /^MAZDA (Mazda )?2 /],
+    ['demio 2015', /^MAZDA (Mazda )?2 /],
+    ['DEMİO', /^MAZDA (Mazda )?2 /],
+    ['Toyota Vitz 2010', /Yaris/],
+    ['Nissan March', /Micra/],
+    ['Honda Vezel', /HR-V/],
+  ] as const) {
+    const labels = findSpecs(query).map((s) => s.label);
+    expect(labels.length, query).toBeGreaterThan(0);
+    expect(labels.filter((label) => !model.test(label)), query).toEqual([]);
+  }
+});
+
+it('offers the model that was typed before others with the same number', () => {
+  const labels = findSpecs('Mazda 2 2021').map((s) => s.label);
+  const last = labels.findLastIndex((label) => /^MAZDA (Mazda )?2 /.test(label));
+  expect(last).toBeGreaterThanOrEqual(0);
+  expect(labels.slice(0, last + 1).every((label) => /^MAZDA (Mazda )?2 /.test(label))).toBe(true);
+});

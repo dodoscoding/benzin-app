@@ -1,4 +1,4 @@
-import { indexLabel, soldIn, vehicleQuery } from '../garage/match';
+import { indexLabel, normalized, soldIn, vehicleQuery } from '../garage/match';
 import rows from './fuelSpecs.json';
 export type Spec = {
   label: string;
@@ -8,7 +8,18 @@ export type Spec = {
   average: number;
   range?: string;
 };
-let index: (Spec & ReturnType<typeof indexLabel>)[] | undefined;
+
+/** Japanese names, until there is real data for these models. */
+export const SAME_CAR: Record<string, string> = {
+  'Toyota Vitz': 'Toyota Yaris',
+  'Nissan March': 'Nissan Micra',
+  'Mazda Demio': 'Mazda 2',
+  'Honda Fit': 'Honda Jazz',
+  'Honda Vezel': 'Honda HR-V',
+};
+
+type Row = Spec & ReturnType<typeof indexLabel>;
+let index: Row[] | undefined;
 function buildIndex() {
   const specs: Spec[] = rows
     .filter(([label, from]) => !(String(label).includes('1 Series (F20) 118i') && from === 2020))
@@ -62,8 +73,33 @@ function buildIndex() {
   );
   return specs.map((s) => ({ ...s, ...indexLabel(s.label) }));
 }
+
+/** The query with the name that the list uses for the car, or nothing when that is no other one. */
+function listedName(query: string): string | undefined {
+  const typed = normalized(query);
+  for (const [name, same] of Object.entries(SAME_CAR)) {
+    const [make, model] = normalized(name).split(' ');
+    const listed = typed.replace(new RegExp(`(?:\\b${make}\\s+)?\\b${model}\\b`), same);
+    if (listed !== typed) return listed;
+  }
+}
+
+/** The rows of a search. "Demio" finds those of the Mazda 2, and only those. */
 export function findSpecs(query: string): Spec[] {
+  const hits = modelRows(query);
+  const listed = hits.model.length || hits.other.length ? undefined : listedName(query);
+  return listed ? modelRows(listed).model : [...hits.model, ...hits.other];
+}
+
+/** The rows of the very model apart from others with its words: "Mazda 2" also finds a CX-50 2.5L. */
+function modelRows(query: string) {
   const q = vehicleQuery(query);
+  const isModel = (row: Row) => row.key.includes(q.phrase);
+  const rows = rowsFor(q);
+  return { model: rows.filter(isModel), other: rows.filter((row) => !isModel(row)) };
+}
+
+function rowsFor(q: ReturnType<typeof vehicleQuery>): Row[] {
   if (!q.searchable) return [];
   index ??= buildIndex();
   const { year } = q;

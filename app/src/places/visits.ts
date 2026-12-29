@@ -25,7 +25,7 @@ const SCHOOL_ENDS = 16; // o'clock
 /** `until` is null when it isn't known, because a drive is missing. */
 type Stay = Position & { since: number; until: number | null };
 
-const isAt = (a: Position, b: Position) => distanceKm(a, b) * 1000 <= AT_PLACE_M;
+export const isAt = (a: Position, b: Position) => distanceKm(a, b) * 1000 <= AT_PLACE_M;
 
 /** The trips in order of time. */
 export const inOrder = (trips: readonly TripEnds[]) =>

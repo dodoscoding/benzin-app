@@ -102,3 +102,12 @@ it('keeps named and refused places apart, and one home', () => {
   store.removePlace(store.savedPlaces()[0].id);
   expect(store.savedPlaces()).toHaveLength(1);
 });
+
+it('may ask again about a place that was refused, then named and removed', () => {
+  const near = { latitude: HOME.latitude + 0.0005, longitude: HOME.longitude };
+  store.refusePlace(near);
+  store.refusePlace(SCHOOL);
+  store.savePlace(HOME, 'home');
+  store.removePlace(store.savedPlaces()[0].id);
+  expect(store.refusedPlaces()).toEqual([SCHOOL]);
+});

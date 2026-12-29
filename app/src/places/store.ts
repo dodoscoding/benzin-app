@@ -4,7 +4,7 @@ import type { Position } from '../tracking/trip';
 import { endNames, type EndNames } from './names';
 import { MAX_ACCURACY_M } from '../tracking/trip';
 import { placeTiles, recentStops, type Halt } from './tiles';
-import type { PlaceKind, SavedPlace, TripEnds } from './visits';
+import { isAt, type PlaceKind, type SavedPlace, type TripEnds } from './visits';
 
 /** Older trips say little about where the driver goes now, so suggestions need no more than these. */
 const LOOK_BACK_MS = 90 * 24 * 3_600_000;
@@ -91,6 +91,11 @@ export function savePlace(
   if (own === '' || own === undefined) return false;
   db.withTransactionSync(() => {
     if (replaces !== undefined) db.runSync('DELETE FROM place WHERE id=?', [replaces]);
+    // It is wanted now. A refusal left behind would outlive the place, unseen.
+    for (const { id, ...at } of db.getAllSync<Position & { id: number }>(
+      'SELECT id, latitude, longitude FROM place WHERE kind IS NULL',
+    ))
+      if (isAt(at, { latitude, longitude })) db.runSync('DELETE FROM place WHERE id=?', [id]);
     if (kind === 'home') db.runSync("DELETE FROM place WHERE kind='home'");
     db.runSync('INSERT INTO place (kind, name, latitude, longitude) VALUES (?, ?, ?, ?)', [
       kind,

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { selected as ticked } from '../haptics';
-import { t } from '../i18n';
+import { percentText, t } from '../i18n';
 import { openMap } from '../popup/links';
 import { PopupHost } from '../popup/PopupHost';
 import { useColors } from './colors';
@@ -42,7 +42,7 @@ function SpeedBar({ shares }: { shares: readonly number[] }) {
           <View
             key={from}
             accessible
-            accessibilityLabel={`${from}${i < speeds.length - 1 ? '–' + speeds[i + 1].from : '+'} ${t('km/sa')}, %${number(shares[i] * 100)}`}
+            accessibilityLabel={`${from}${i < speeds.length - 1 ? '–' + speeds[i + 1].from : '+'} ${t('km/sa')}, ${percentText(Math.round(shares[i] * 100))}`}
             style={s.speed}
           >
             <View style={[s.dot, { backgroundColor: color }]} />

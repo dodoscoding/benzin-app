@@ -24,6 +24,12 @@ describe('search', () => {
     expect(names('Golf')).toContain('Volkswagen Golf');
   });
 
+  it('takes 2008 after Peugeot for the model, and any other year for the year', () => {
+    expect(findModels('Peugeot 2008')).toEqual([{ name: 'Peugeot 2008' }]);
+    expect(findModels('peugeot 2008 2015')).toEqual([{ name: 'Peugeot 2008' }]);
+    expect(findModels('Peugeot 207 2008')).toEqual([{ name: 'Peugeot 207' }]);
+  });
+
   it('takes Turkish letters', () => {
     expect(names('TOYOTA VİTZ')).toEqual(['Toyota Vitz']);
     expect(names('toyota vıtz')).toEqual(['Toyota Vitz']);

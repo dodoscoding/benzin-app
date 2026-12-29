@@ -80,7 +80,7 @@ export function SpecPicker({
                 {s.range ? t(' · Karma {range} L/100 km', { range: decimalSign(s.range) }) : ''}
               </Text>
               <Text style={{ color: c.accent, fontWeight: '600' }}>
-                {s.tank} L · ~{decimalSign(s.average)} L/100 km ›
+                {decimalSign(s.tank)} L · ~{decimalSign(s.average)} L/100 km ›
               </Text>
             </Pressable>
           )}

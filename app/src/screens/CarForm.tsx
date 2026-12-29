@@ -129,7 +129,7 @@ export function CarForm({
         close={() => setPicker(false)}
         choose={(item) => {
           change({
-            tank: String(item.tank),
+            tank: decimalSign(item.tank),
             average: decimalSign(item.average),
             name: fields.name.trim() ? fields.name : item.label,
           });

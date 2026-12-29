@@ -1,5 +1,6 @@
 import popular from './popular.json';
 import { search } from './garage';
+import { isYear } from './match';
 
 export type ModelChoice = { make: string; model: string; year?: string };
 const globalOrder = [
@@ -52,11 +53,9 @@ export function browse(query: string, kktc: boolean) {
     year: c.year,
     choice: undefined,
   }));
-  const year = query.match(/\b(?:19|20)\d{2}\b/)?.[0];
-  const words = query
-    .replace(year ?? '', '')
-    .split(/\s+/)
-    .map(fold);
+  const typed = query.split(/\s+/).map(fold);
+  const year = typed.find((w, i) => isYear(w, typed[i - 1]));
+  const words = typed.filter((w, i) => w !== year || !isYear(w, typed[i - 1]));
   const choices = popular
     .filter((m) => !kktc || m.kktc)
     .filter((m) => !ready.some((car) => car.name === m.make + ' ' + m.model))
