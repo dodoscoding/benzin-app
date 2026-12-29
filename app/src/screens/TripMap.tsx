@@ -3,6 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { Position, RoutePoint } from '../tracking/trip';
 import { useColors, useDark } from './colors';
+import { keepRegion } from './keepRegion';
 import { googleMap } from './mapProvider';
 import { regionFor, thinned, type Edges } from './route';
 import { speedRuns, speeds } from './speed';
@@ -13,6 +14,8 @@ const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitude
 
 /** Brings the map's own name in line with the texts below it. */
 const NAME_LEFT = 12;
+/** Apple's name and a gap, so that its “Legal” stands beside it and not on it. */
+const NAME_WIDTH = 62;
 
 export type Road = {
   points: readonly RoutePoint[];
@@ -64,8 +67,8 @@ function Mark({
  * The roads that were driven, on Google's map or else on Apple's. Never give it a `googleMapId`:
  * without one Google's map costs nothing, however often it is opened.
  *
- * A small one is always Apple's, in quiet colours: its name is smaller than Google's, which may
- * not be made smaller or covered.
+ * A small one is always Apple's: its name is smaller than Google's, which may not be made smaller
+ * or covered.
  */
 export function TripMap({
   routes,
@@ -123,16 +126,18 @@ export function TripMap({
       ) ?? ISLAND,
     [shown, width, height, top, right, bottom, left, covered, google],
   );
+  const keep = useMemo(() => keepRegion(region), [region]);
   const placed = useRef(false);
   useEffect(() => {
-    if (placed.current && !small) map.current?.animateToRegion(region, 450);
+    if (placed.current) map.current?.animateToRegion(region, small ? 0 : 450);
     placed.current = true;
   }, [region, focus, small]);
   // Apple's map puts a new line over the others, whatever its place here. So when another road comes to
   // the front, new keys add all of them again in order.
   const order = shown.map(({ points: [p], aside }) => `${p.latitude}${aside}`).join();
   const insets = { top: 0, right: 0, bottom: covered, left: NAME_LEFT };
-  const edge = dark ? '#0b1a30' : '#ffffff';
+  // White around the road makes it stand out on a small dark map.
+  const edge = dark && !small ? '#0b1a30' : '#ffffff';
   const line = (
     key: string,
     points: readonly RoutePoint[],
@@ -156,16 +161,26 @@ export function TripMap({
         ref={map}
         provider={google ? 'google' : undefined}
         style={{ width, height }}
-        {...(small ? { region } : { initialRegion: region })}
-        mapType={satellite ? 'hybrid' : small ? 'mutedStandard' : 'standard'}
+        initialRegion={region}
+        onMapReady={small ? () => map.current?.animateToRegion(region, 0) : undefined}
+        onRegionChangeComplete={
+          small
+            ? (seen) => {
+                const to = keep(seen);
+                if (to) map.current?.animateToRegion(to, 0);
+              }
+            : undefined
+        }
+        mapType={satellite ? 'hybrid' : 'standard'}
         userInterfaceStyle={dark ? 'dark' : 'light'}
         showsPointsOfInterests={!small}
         rotateEnabled={false}
         pitchEnabled={false}
         mapPadding={google ? insets : undefined}
         paddingAdjustmentBehavior="never"
-        appleLogoInsets={insets}
-        legalLabelInsets={insets}
+        // A small map is not covered, and keeps the places that Apple gives them.
+        appleLogoInsets={small ? undefined : insets}
+        legalLabelInsets={small ? undefined : { ...insets, left: NAME_LEFT + NAME_WIDTH }}
       >
         {shown.map(({ points, muted, aside, runs }, i) => {
           const z = (aside ? 0 : 100) + 2 * i;
