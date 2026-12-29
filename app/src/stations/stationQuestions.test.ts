@@ -29,6 +29,10 @@ vi.mock('expo-sqlite', () => ({
   }),
 }));
 
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
+}));
+
 /** The moment of the first stop in every drive. Drives give their times in seconds from here. */
 const STOP = new Date(2026, 11, 23, 14, 20).getTime();
 const MINUTE = 60;

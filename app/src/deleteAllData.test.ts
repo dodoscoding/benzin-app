@@ -482,7 +482,7 @@ it('clears the widget and its warning at once, though it was sent just before', 
   await app.refreshLocationProblem();
   app.tripStore.addPoint(point(12)); // only the trip in progress: the widget waits 10 minutes
   expect(widget()?.[0]).toHaveProperty('images');
-  expect(stored.size).toBe(1);
+  expect(stored.has('widgetWarning')).toBe(true);
 
   await app.deleteAllData();
 

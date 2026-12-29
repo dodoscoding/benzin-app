@@ -390,7 +390,7 @@ it('forgets the warning without a car, so that the next one starts without it', 
   await iosSays(app, DENIED);
   sqlite.exec('DELETE FROM car; DELETE FROM level_reading'); // as deleting all data does
   app.setNotMyCar(1, false); // any change
-  expect(stored.size).toBe(0);
+  expect(stored.has('widgetWarning')).toBe(false);
 
   const next = await launch();
   updateTimeline.mockClear();

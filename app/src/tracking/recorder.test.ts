@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TripRecorder, type TripStore } from './recorder';
 import type { Trip, TripPoint } from './trip';
+
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
+}));
 
 class MemoryStore implements TripStore {
   open: TripPoint[] = [];

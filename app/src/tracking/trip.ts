@@ -41,11 +41,20 @@ export const isAccurate = (p: TripPoint) => p.accuracy >= 0 && p.accuracy <= MAX
 export const hasDriving = (points: TripPoint[]) =>
   points.filter((p) => p.speed >= DRIVING_MPS).length >= MIN_DRIVING_POINTS;
 
+/** Why points make no trip: too inaccurate, never at driving speed, or too short. */
+export type TripProblem = 'inaccurate' | 'slow' | 'short';
+
 /** Turns recorded points into a car trip, or null when they are not one. */
 export function summariseTrip(points: TripPoint[]): Trip | null {
+  const result = judgeTrip(points);
+  return typeof result === 'string' ? null : result;
+}
+
+export function judgeTrip(points: TripPoint[]): Trip | TripProblem {
   const usable = points.filter(isAccurate).sort((a, b) => a.time - b.time);
 
-  if (!hasDriving(usable)) return null;
+  if (usable.length < MIN_DRIVING_POINTS) return 'inaccurate';
+  if (!hasDriving(usable)) return 'slow';
 
   const first = usable.findIndex((p) => p.speed >= ROLLING_MPS);
   const last = usable.findLastIndex((p) => p.speed >= ROLLING_MPS);
@@ -63,7 +72,7 @@ export function summariseTrip(points: TripPoint[]): Trip | null {
       movingHours += hours;
     }
   }
-  if (totalKm < MIN_TRIP_KM) return null;
+  if (totalKm < MIN_TRIP_KM) return 'short';
 
   return {
     startedAt: driven[0].time,

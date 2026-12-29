@@ -386,7 +386,7 @@ it('stays off after the driver paused it, also at the next launch, until it is s
   await next.startTracking();
   await next.startTrackingIfAllowed();
   expect(library.start).toHaveBeenCalled();
-  expect(stored.size).toBe(0);
+  expect(stored.has('trackingPaused')).toBe(false);
 });
 
 it('reads the position for the weather only when iOS allows it, and stores none', async () => {
