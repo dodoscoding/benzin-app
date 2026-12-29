@@ -77,6 +77,15 @@ describe('a start that was missed', () => {
     expect(summariseTrip(points, north(-2.1))).toEqual(trip);
   });
 
+  // As on real drives: the speed came 2 and 12 seconds after the first position.
+  it.each([
+    ['unknown', -1, 2_000],
+    ['too low', 2.1, 12_000],
+  ])('counts also when the first speed is %s', (_, speed, before) => {
+    const first = { ...points[0], id: 'first', time: -before, speed };
+    expect(summariseTrip([first, ...points], north(-1.5))?.missedKm).toBeCloseTo(1.5, 2);
+  });
+
   it('is not added after a walk to the car, as the start was recorded', () => {
     const all = [...drive(10, 1, { time: -200_000, km: -0.1 }), ...points];
     expect(summariseTrip(all, north(-1))).toEqual(trip);

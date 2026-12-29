@@ -47,15 +47,17 @@ export const hasDriving = (points: TripPoint[]) =>
 
 /** Longer gaps say more about the phone than about the car, such as a bus ride without it. */
 const MAX_MISSED_KM = 2;
+/** The first positions of a woken app can have no speed yet, or one that is too low. */
+const SETTLING_MS = 20_000;
 
 /**
  * The way from where the car was parked to the first point. iOS wakes the app only some hundred
  * metres into a drive. It is a straight line, so it is never too long for the way that was driven.
- * Nothing is missing when the points begin before the driving, as with a walk to the car: then the
+ * Nothing is missing when the points begin well before the driving, as with a walk to the car: then the
  * start was recorded.
  */
 function missedStart(usable: TripPoint[], driven: TripPoint[], parked: Position | null): number {
-  if (!parked || usable[0] !== driven[0]) return 0;
+  if (!parked || driven[0].time - usable[0].time > SETTLING_MS) return 0;
   const km = distanceKm(parked, driven[0]);
   return km > MAX_MISSED_KM ? 0 : km;
 }
