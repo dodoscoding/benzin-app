@@ -293,8 +293,18 @@
     "year": 2025,
     "png": "https://api.carimageryapi.com/img/bd/bd5ce2c735b89abd8b306e697eb5c9f82a982301.png",
     "kktc": true,
-    "from": 2015,
+    "from": 2023,
     "to": 2026
+  },
+  {
+    "id": "mazda-2-2021",
+    "name": "Mazda 2",
+    "year": 2021,
+    "png": "bundle:mazda-2-2021",
+    "provider": "CarImagery",
+    "kktc": true,
+    "from": 2015,
+    "to": 2022
   },
   {
     "id": "mazda-cx-3-2020",
