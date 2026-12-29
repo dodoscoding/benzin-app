@@ -11,6 +11,9 @@ import { EndMark, Pin, PIN_HEIGHT } from './tripParts';
 /** Cyprus, where no trip says better. */
 const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitudeDelta: 2.2 };
 
+/** Brings the map's own name in line with the texts below it. */
+const NAME_LEFT = 12;
+
 export type Road = {
   points: readonly RoutePoint[];
   /** From another car. */
@@ -65,7 +68,6 @@ export function TripMap({
   height,
   edges,
   covered = 0,
-  still = false,
   satellite = false,
   focus = 0,
   style,
@@ -77,8 +79,6 @@ export function TripMap({
   edges: Edges;
   /** How much is covered at the bottom, where the map's own name has to stay in sight. */
   covered?: number;
-  /** It can't be moved, and follows the routes. */
-  still?: boolean;
   satellite?: boolean;
   /** Another number brings a map that was moved back to its roads. */
   focus?: number;
@@ -106,9 +106,9 @@ export function TripMap({
         // Google's map fits a region into what its padding leaves free, and Apple's into all of it.
         googleMap
           ? {
-              width,
+              width: width - NAME_LEFT,
               height: height - covered,
-              edges: { top, right, bottom: bottom - covered, left },
+              edges: { top, right, bottom: bottom - covered, left: left - NAME_LEFT },
             }
           : { width, height, edges: { top, right, bottom, left } },
       ) ?? ISLAND,
@@ -116,13 +116,13 @@ export function TripMap({
   );
   const placed = useRef(false);
   useEffect(() => {
-    if (placed.current && !still) map.current?.animateToRegion(region, 450);
+    if (placed.current) map.current?.animateToRegion(region, 450);
     placed.current = true;
-  }, [region, focus, still]);
+  }, [region, focus]);
   // Apple's map puts a new line over the others, whatever its place here. So when another road comes to
   // the front, new keys add all of them again in order.
   const order = shown.map(({ points: [p], aside }) => `${p.latitude}${aside}`).join();
-  const insets = { top: 0, right: 0, bottom: covered, left: 0 };
+  const insets = { top: 0, right: 0, bottom: covered, left: NAME_LEFT };
   const edge = dark ? '#0b1a30' : '#ffffff';
   const line = (
     key: string,
@@ -142,15 +142,14 @@ export function TripMap({
     />
   );
   return (
-    <View pointerEvents={still ? 'none' : 'auto'} style={[{ width, height }, style]}>
+    <View style={[{ width, height }, style]}>
       <MapView
         ref={map}
         provider={googleMap ? 'google' : undefined}
         style={{ width, height }}
-        {...(still ? { region } : { initialRegion: region })}
+        initialRegion={region}
         mapType={satellite ? 'hybrid' : 'standard'}
         userInterfaceStyle={dark ? 'dark' : 'light'}
-        showsPointsOfInterests={!still}
         rotateEnabled={false}
         pitchEnabled={false}
         mapPadding={googleMap ? insets : undefined}

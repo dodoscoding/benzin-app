@@ -39,22 +39,28 @@ export function setTripExcluded(trips: readonly Drive[], id: number, excluded: b
 export const newestFirst = (trips: readonly Drive[]) =>
   [...trips].sort((a, b) => b.startedAt - a.startedAt);
 
-/** When a trip started, in as few words as the day allows. */
-export function started({ startedAt }: Drive, now: number) {
-  const day = dayName({ startedAt }, now);
-  if (day !== date(startedAt)) return `${day} ${clock(startedAt)}`;
-  if (new Date(startedAt).getFullYear() !== new Date(now).getFullYear()) return day;
-  const short = new Date(startedAt).toLocaleDateString(locale(), {
-    day: 'numeric',
-    month: 'short',
-  });
-  return `${short} ${clock(startedAt)}`;
-}
-
-/** “Bugün”, “Dün” or the date that a trip started on. */
+/** “Bugün”, “Dün” or the day that a trip started on, with the year only where it is another one. */
 export function dayName({ startedAt }: Pick<Drive, 'startedAt'>, now = Date.now()) {
   const day = date(startedAt);
-  return day === date(now) ? t('Bugün') : day === date(dayBefore(now)) ? t('Dün') : day;
+  if (day === date(now)) return t('Bugün');
+  if (day === date(dayBefore(now))) return t('Dün');
+  if (new Date(startedAt).getFullYear() !== new Date(now).getFullYear()) return day;
+  return new Date(startedAt).toLocaleDateString(locale(), {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  });
+}
+
+/** The days with trips, the last first, and in each the last trip first. */
+export function byDay(trips: readonly Drive[]) {
+  const days: { key: string; data: Drive[] }[] = [];
+  for (const trip of newestFirst(trips)) {
+    const key = date(trip.startedAt);
+    if (days[days.length - 1]?.key === key) days[days.length - 1].data.push(trip);
+    else days.push({ key, data: [trip] });
+  }
+  return days;
 }
 
 /** The trips that started on the same day as this one, in the order they were driven. */

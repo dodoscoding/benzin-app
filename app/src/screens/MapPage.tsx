@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Modal,
   Pressable,
@@ -65,11 +65,14 @@ export function MapPage({
   trips,
   readRoute,
   back,
+  details,
 }: {
   trip: Drive;
   trips: readonly Drive[];
   readRoute?: ReadRoute;
   back: () => void;
+  /** The details of a trip, over the map. */
+  details: (trip: Drive, close: () => void) => ReactNode;
 }) {
   const c = useColors();
   const { width, height } = useWindowDimensions();
@@ -82,6 +85,7 @@ export function MapPage({
   );
   /** Null is the whole day. The trip in progress has no id, so trips are told apart by their start. */
   const [chosen, choose] = useState<number | null>(trip.startedAt);
+  const [reading, setReading] = useState(false);
   const [satellite, setSatellite] = useState(false);
   const [focus, setFocus] = useState(0);
   const chipRow = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -199,16 +203,29 @@ export function MapPage({
               })}
             </ScrollView>
           )}
-          <View>
-            <Txt kind="heading" color={c.text} accessibilityRole="header">
-              {one ? (wayName(one.points) ?? road(one.drive)) : t('Bütün gün')}
-            </Txt>
-            <Txt kind="small" color={c.muted}>
-              {dayName(trip)}
-              {one &&
-                `, ${clock(one.drive.startedAt)}${one.drive.id === null ? '' : ' – ' + clock(one.drive.endedAt)}`}
-              {one?.drive.excluded && `, ${t('Başka araç')}`}
-            </Txt>
+          <View style={s.heading}>
+            <View style={{ flex: 1 }}>
+              <Txt kind="heading" color={c.text} accessibilityRole="header">
+                {one ? (wayName(one.points) ?? road(one.drive)) : t('Bütün gün')}
+              </Txt>
+              <Txt kind="small" color={c.muted}>
+                {dayName(trip)}
+                {one &&
+                  `, ${clock(one.drive.startedAt)}${one.drive.id === null ? '' : ' – ' + clock(one.drive.endedAt)}`}
+                {one?.drive.excluded && `, ${t('Başka araç')}`}
+              </Txt>
+            </View>
+            {one && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setReading(true)}
+                style={(p) => [s.chip, { backgroundColor: c.panel }, pressed(p)]}
+              >
+                <Txt kind="button" color={c.accent} style={s.small}>
+                  {t('Ayrıntılar')}
+                </Txt>
+              </Pressable>
+            )}
           </View>
           <View style={s.facts}>
             {[
@@ -246,6 +263,7 @@ export function MapPage({
           {shares && <SpeedBar shares={shares} />}
         </View>
       </View>
+      {reading && one && details(one.drive, () => setReading(false))}
       <PopupHost />
     </Modal>
   );
@@ -272,6 +290,7 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
   },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   chips: { marginHorizontal: -20, flexGrow: 0 },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 8 },

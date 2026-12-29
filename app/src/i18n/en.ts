@@ -680,6 +680,8 @@ export const en = {
   'yakıt hesabı dışında': 'not in the fuel estimate',
   'Yolculuk ayrıntılarını açar': 'Opens the trip’s details',
   '{place} yakını': 'Near {place}',
+  Ayrıntılar: 'Details',
+  'Yolculuğu haritada açar': 'Opens the trip on the map',
   süre: 'time',
   litre: 'litres',
   'Yolculukların telefonunda kayıtlıdır. Haritayı Apple gönderir.':

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  byDay,
+  dayName,
   duration,
   newestFirst,
   number,
   road,
   sameDay,
   setTripExcluded,
-  started,
   totals,
   type Drive,
 } from './trips';
@@ -55,13 +56,19 @@ describe('Trips', () => {
     expect(newestFirst(data).map(({ id }) => id)).toEqual([1, 2]);
     expect(data[0]).toBe(night);
   });
-  it('says when a trip started, shorter the closer it is', () => {
-    const at = (...when: [number, number, number, number, number]) =>
-      started({ ...trip, startedAt: new Date(...when).getTime() }, new Date(2026, 4, 10).getTime());
-    expect(at(2026, 4, 10, 8, 12)).toBe('Bugün 08:12');
-    expect(at(2026, 4, 9, 18, 5)).toBe('Dün 18:05');
-    expect(at(2026, 3, 27, 9, 0)).toBe('27 Nis 09:00');
-    expect(at(2025, 11, 31, 9, 0)).toBe('31 Aralık 2025');
+  it('names the day of a trip, with the year only where it is another one', () => {
+    const on = (...when: [number, number, number]) =>
+      dayName({ startedAt: +new Date(...when, 9) }, +new Date(2026, 4, 10, 8));
+    expect(on(2026, 4, 10)).toBe('Bugün');
+    expect(on(2026, 4, 9)).toBe('Dün');
+    expect(on(2026, 3, 27)).toBe('27 Nisan Pazartesi');
+    expect(on(2025, 11, 31)).toBe('31 Aralık 2025');
+  });
+  it('puts the trips under their departure day, the last first', () => {
+    const later = { ...trip, id: 2, startedAt: today + 3600000 };
+    const before = { ...trip, id: 3, startedAt: new Date(2025, 11, 31, 23, 55).getTime() };
+    expect(byDay([before, later, trip]).map(({ data }) => data)).toEqual([[later, trip], [before]]);
+    expect(byDay([])).toEqual([]);
   });
   it('finds the trips of one day in the order of driving, and adds up the own ones', () => {
     const morning = { ...trip, id: 2, startedAt: today - 3600000, distanceKm: 12, fuelLitres: 1 };
