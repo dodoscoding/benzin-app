@@ -39,7 +39,8 @@ export function TripDetails({
   const width = Math.min(useWindowDimensions().width, 500) - 44;
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
-  const [from, to] = [placeName(route[0]), placeName(route[route.length - 1])];
+  const from = trip.from ?? placeName(route[0]);
+  const to = trip.to ?? placeName(route[route.length - 1]);
   const google = googleMapsUrl(route);
   const color = trip.excluded ? c.muted : c.accent;
   const [day, lastDay] = [date(trip.startedAt), date(trip.endedAt)];
@@ -57,7 +58,7 @@ export function TripDetails({
           <View style={s.head}>
             <View style={s.flex}>
               <Txt kind="heading" color={c.text} accessibilityRole="header">
-                {wayName(route) ?? road(trip)}
+                {wayName(route, trip) ?? road(trip)}
               </Txt>
               <Txt kind="small" color={c.muted}>
                 {trip.excluded ? `${day}, ${t('Başka araç')}` : day}

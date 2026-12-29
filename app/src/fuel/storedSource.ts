@@ -7,6 +7,7 @@ import {
   setNotMyCar,
   subscribe,
 } from '../db/history';
+import { withPlaces } from '../places/store';
 import { readRoute } from '../tracking/store';
 import type { HistorySource } from './historySource';
 
@@ -26,4 +27,5 @@ export const storedSource: HistorySource = {
   addOdometerReading: odometerReadings.add,
   setNotMyCar,
   readRoute,
+  withPlaces,
 };

@@ -205,6 +205,7 @@ async function launchWithHistory() {
     INSERT INTO paired_route (uid,name,carId) VALUES ('test-route','Test Car',1);
     INSERT INTO notification_offer (id) VALUES (1);
     INSERT INTO due_date (carId, kind, day, daysBefore) VALUES (1, 'sigorta', '2027-03-01', 15);
+    INSERT INTO place (kind, latitude, longitude) VALUES ('home', 35.1, 33.3);
   `);
   app.questions.forget(); // written past them
   calls = [];

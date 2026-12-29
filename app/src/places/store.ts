@@ -1,0 +1,79 @@
+import { changed } from '../db/changes';
+import { db } from '../db/database';
+import type { Position } from '../tracking/trip';
+import { endNames, type EndNames } from './names';
+import type { PlaceKind, SavedPlace, TripEnds } from './visits';
+
+/** Older trips say little about where the driver goes now, so suggestions need no more than these. */
+export const LOOK_BACK_MS = 90 * 24 * 3_600_000;
+
+/** Of every car: a place belongs to the driver. */
+export function readTripEnds(since = 0): TripEnds[] {
+  return db
+    .getAllSync<{
+      startedAt: number;
+      endedAt: number;
+      lat1: number;
+      lon1: number;
+      lat2: number;
+      lon2: number;
+    }>(
+      `SELECT startedAt, endedAt, a.latitude AS lat1, a.longitude AS lon1,
+              b.latitude AS lat2, b.longitude AS lon2
+       FROM trip
+       JOIN trip_point a ON a.tripId=trip.id AND a.time=startedAt
+       JOIN trip_point b ON b.tripId=trip.id AND b.time=endedAt
+       WHERE endedAt>? GROUP BY trip.id ORDER BY startedAt`,
+      [since],
+    )
+    .map(({ startedAt, endedAt, lat1, lon1, lat2, lon2 }) => ({
+      startedAt,
+      endedAt,
+      first: { latitude: lat1, longitude: lon1 },
+      last: { latitude: lat2, longitude: lon2 },
+    }));
+}
+
+export const savedPlaces = () =>
+  db.getAllSync<SavedPlace>(
+    'SELECT id, kind, name, latitude, longitude FROM place WHERE kind IS NOT NULL ORDER BY id',
+  );
+
+/** The trips with the names of the driver's own places at their ends. */
+export function withPlaces<T extends { startedAt: number }>(trips: readonly T[]): (T & EndNames)[] {
+  const saved = savedPlaces();
+  const names = endNames(saved.length ? readTripEnds() : [], saved);
+  return trips.map((trip) => ({ ...trip, ...names.get(trip.startedAt) }));
+}
+
+/** Places the driver doesn't want to name. */
+export const refusedPlaces = () =>
+  db.getAllSync<Position>('SELECT latitude, longitude FROM place WHERE kind IS NULL');
+
+/** There is one home, so naming another moves it. */
+export function savePlace({ latitude, longitude }: Position, kind: PlaceKind, name?: string) {
+  const own = kind === 'other' ? name?.trim() : null;
+  if (own === '' || own === undefined) return false;
+  db.withTransactionSync(() => {
+    if (kind === 'home') db.runSync("DELETE FROM place WHERE kind='home'");
+    db.runSync('INSERT INTO place (kind, name, latitude, longitude) VALUES (?, ?, ?, ?)', [
+      kind,
+      own,
+      latitude,
+      longitude,
+    ]);
+  });
+  changed();
+  return true;
+}
+
+export function refusePlace({ latitude, longitude }: Position) {
+  db.runSync('INSERT INTO place (latitude, longitude) VALUES (?, ?)', [latitude, longitude]);
+  changed();
+}
+
+/** The app may ask about it again. */
+export function removePlace(id: number) {
+  db.runSync('DELETE FROM place WHERE id=?', [id]);
+  changed();
+}

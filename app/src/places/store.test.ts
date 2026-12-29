@@ -1,0 +1,76 @@
+/// <reference types="node" />
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+let sqlite: DatabaseSync;
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync: (sql: string) => sqlite.exec(sql),
+    getAllSync: (sql: string, p: SQLInputValue[] = []) => sqlite.prepare(sql).all(...p),
+    getFirstSync: (sql: string, p: SQLInputValue[] = []) => sqlite.prepare(sql).get(...p) ?? null,
+    runSync: (sql: string, p: SQLInputValue[] = []) => sqlite.prepare(sql).run(...p),
+    withTransactionSync: (task: () => void) => task(),
+  }),
+}));
+
+let store: typeof import('./store');
+beforeEach(async () => {
+  sqlite = new DatabaseSync(':memory:');
+  vi.resetModules();
+  store = await import('./store');
+});
+
+const HOME = { latitude: 35.2, longitude: 33.3 };
+const SCHOOL = { latitude: 35.3, longitude: 33.4 };
+
+it('reads where recent trips of every car began and ended', () => {
+  const day = 24 * 3_600_000;
+  const trip = (id: number, carId: number, start: number) => {
+    sqlite
+      .prepare(
+        'INSERT INTO trip (id, carId, startedAt, endedAt, distanceKm, averageMovingKmh) VALUES (?, ?, ?, ?, 9, 40)',
+      )
+      .run(id, carId, start, start + 100);
+    [HOME, { latitude: 35.25, longitude: 33.35 }, SCHOOL].forEach((p, i) =>
+      sqlite
+        .prepare('INSERT INTO trip_point VALUES (?, ?, ?, ?, ?, 5, 9)')
+        .run(`${id}/${i}`, id, start + i * 50, p.latitude, p.longitude),
+    );
+  };
+  trip(1, 1, day);
+  trip(2, 1, 100 * day);
+  trip(3, 2, 101 * day);
+  expect(store.readTripEnds(50 * day)).toEqual([
+    { startedAt: 100 * day, endedAt: 100 * day + 100, first: HOME, last: SCHOOL },
+    { startedAt: 101 * day, endedAt: 101 * day + 100, first: HOME, last: SCHOOL },
+  ]);
+});
+
+it('names the ends of a trip only once a place is saved', () => {
+  sqlite.exec(`
+    INSERT INTO trip (id, carId, startedAt, endedAt, distanceKm, averageMovingKmh) VALUES (1, 1, 5, 9, 9, 40);
+    INSERT INTO trip_point VALUES ('a', 1, 5, 35.2, 33.3, 5, 9), ('b', 1, 9, 35.3, 33.4, 5, 9);
+  `);
+  expect(store.withPlaces([{ startedAt: 5 }])).toEqual([{ startedAt: 5 }]);
+  store.savePlace(SCHOOL, 'school');
+  expect(store.withPlaces([{ startedAt: 5 }, { startedAt: 20 }])).toEqual([
+    { startedAt: 5, from: undefined, to: 'Okul' },
+    { startedAt: 20 },
+  ]);
+});
+
+it('keeps named and refused places apart, and one home', () => {
+  expect(store.savePlace(HOME, 'home')).toBe(true);
+  expect(store.savePlace(SCHOOL, 'home')).toBe(true);
+  expect(store.savePlace(HOME, 'other', ' Spor ')).toBe(true);
+  expect(store.savePlace(HOME, 'other', ' ')).toBe(false);
+  store.refusePlace({ latitude: 35, longitude: 33 });
+  expect(store.savedPlaces().map(({ kind, name }) => [kind, name])).toEqual([
+    ['home', null],
+    ['other', 'Spor'],
+  ]);
+  expect(store.savedPlaces()[0]).toMatchObject(SCHOOL);
+  expect(store.refusedPlaces()).toEqual([{ latitude: 35, longitude: 33 }]);
+  store.removePlace(store.savedPlaces()[0].id);
+  expect(store.savedPlaces()).toHaveLength(1);
+});

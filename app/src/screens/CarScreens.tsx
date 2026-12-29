@@ -132,6 +132,10 @@ export function CarScreens({
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
+  const placed = useMemo(
+    () => (page === 'trips' && source.withPlaces?.(trips)) || trips,
+    [page, source, trips],
+  );
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
   const preview = useCallback(
@@ -175,7 +179,7 @@ export function CarScreens({
           tracking={tracking}
           onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
           waiting={waiting ? <WaitingTrips /> : undefined}
-          trips={trips}
+          trips={placed}
           readRoute={source.readRoute}
           onReading={buttons.onReading}
           onSetExcluded={source.setNotMyCar}

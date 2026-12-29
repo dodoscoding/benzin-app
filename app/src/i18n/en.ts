@@ -940,6 +940,10 @@ export const en = {
   'Seviye gir': 'Enter level',
   'Sürüş {km} km': 'Trip {km} km',
   'Son sürüş {km} km': 'Last trip {km} km',
+  // The driver's own places
+  'Ev': 'Home',
+  'İş': 'Work',
+  'Okul': 'School',
   // Popups
   'Yakıt kaydedildi': 'Fuel saved',
   'Kilometre kaydedildi': 'Odometer saved',

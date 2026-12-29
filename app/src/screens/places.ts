@@ -1,4 +1,5 @@
 import { currentLanguage, t } from '../i18n';
+import type { EndNames } from '../places/names';
 import { distanceKm, type Position } from '../tracking/trip';
 import { placeList } from './placeList';
 
@@ -19,10 +20,14 @@ export function placeName(point: Position | undefined): string | null {
   return km <= IN_KM ? name : t('{place} yakını', { place: name });
 }
 
-/** The way of a trip by its towns, such as “Lefkoşa → Girne”. Null where an end has no name. */
-export function wayName(route: readonly Position[]): string | null {
+/**
+ * The way of a trip by the driver's own places and else its towns, such as “Ev → Girne”. Null where an
+ * end has no name.
+ */
+export function wayName(route: readonly Position[], own: EndNames = {}): string | null {
   if (route.length < 2) return null;
-  const [from, to] = [placeName(route[0]), placeName(route[route.length - 1])];
+  const from = own.from ?? placeName(route[0]);
+  const to = own.to ?? placeName(route[route.length - 1]);
   if (!from || !to) return null;
   return from === to ? from : `${from} → ${to}`;
 }

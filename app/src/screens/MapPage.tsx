@@ -112,7 +112,7 @@ export function MapPage({
     { key: null, label: t('Bütün gün') },
     ...day.map(({ drive, points }) => ({
       key: drive.startedAt,
-      label: `${clock(drive.startedAt)} ${wayName(points) ?? road(drive)}`,
+      label: `${clock(drive.startedAt)} ${wayName(points, drive) ?? road(drive)}`,
     })),
   ];
   return (
@@ -206,7 +206,7 @@ export function MapPage({
           <View style={s.heading}>
             <View style={{ flex: 1 }}>
               <Txt kind="heading" color={c.text} accessibilityRole="header">
-                {one ? (wayName(one.points) ?? road(one.drive)) : t('Bütün gün')}
+                {one ? (wayName(one.points, one.drive) ?? road(one.drive)) : t('Bütün gün')}
               </Txt>
               <Txt kind="small" color={c.muted}>
                 {dayName(trip)}

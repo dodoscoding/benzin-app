@@ -30,6 +30,10 @@ describe('wayName', () => {
     expect(wayName([lefkosa, at(35.25, 33.3), girne])).toBe('Lefkoşa → Girne');
     expect(wayName([girne, lefkosa, girne])).toBe('Girne');
   });
+  it('prefers the names of the driver’s own places', () => {
+    expect(wayName([lefkosa, girne], { from: 'Ev' })).toBe('Ev → Girne');
+    expect(wayName([lefkosa, girne], { from: 'Ev', to: 'Okul' })).toBe('Ev → Okul');
+  });
   it('has no name without a route or with an unknown end', () => {
     expect(wayName([girne])).toBeNull();
     expect(wayName([girne, at(41.01, 28.98)])).toBeNull();

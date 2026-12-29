@@ -142,6 +142,10 @@ _Avoid_: Visit, station visit
 The open question about one station stop: did the driver buy fuel? It waits as a card and is deleted when it closes.
 _Avoid_: Reminder, prompt, notification (that is only one way to ask it)
 
+**Own place** (Ev, İş, Okul):
+A place the driver named, such as home, work, school or one with a name of its own. It belongs to the driver, not to a car. The app suggests it from where the car is parked, and only the driver's answer saves it. It stays on the phone.
+_Avoid_: Town (that names the ends of other trips), geofence, favourite
+
 **Typical values** (Tipik değerler):
 The middle tank size and consumption of a model's engines in one year, for a driver who doesn't know the engine.
 _Avoid_: Average (that is the entered average), default values

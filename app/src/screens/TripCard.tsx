@@ -37,7 +37,7 @@ export const TripCard = memo(function TripCard({
   const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
   const running = trip.id === null;
   const google = running ? null : googleMapsUrl(route);
-  const title = wayName(route) ?? road(trip);
+  const title = wayName(route, trip) ?? road(trip);
   const when = running ? t('Sürüş sürüyor') : clock(trip.startedAt);
   const other = trip.excluded ? `${t('Başka araç')}, ${t('yakıt hesabı dışında')}` : null;
   const facts = [

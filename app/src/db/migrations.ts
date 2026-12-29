@@ -96,6 +96,17 @@ const STEPS = [
    );`,
   // How much of the distance was driven before iOS woke the app. An estimate, 0 when nothing is missing.
   `ALTER TABLE trip ADD COLUMN missedKm REAL NOT NULL DEFAULT 0;`,
+  // The driver's own places, such as home. Without a kind, the driver didn't want to name it.
+  `CREATE TABLE place (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT,
+     name TEXT,
+     latitude REAL NOT NULL,
+     longitude REAL NOT NULL
+   );
+   -- Finds where a trip began and ended without reading its whole route.
+   DROP INDEX points_by_trip;
+   CREATE INDEX points_by_trip ON trip_point(tripId, time);`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {
