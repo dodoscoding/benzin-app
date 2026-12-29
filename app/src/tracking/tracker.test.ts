@@ -319,6 +319,17 @@ it('tries a failed setup again on the next return to the front', async () => {
   expect(library.onMotionChange).toHaveBeenCalledOnce();
 });
 
+it('does not say tracking is on while the setup keeps failing, as nothing is recorded then', async () => {
+  const app = await launch();
+  library.getState.mockResolvedValue({ enabled: true });
+  library.ready.mockRejectedValue(new Error('broken'));
+  await app.prepare().catch(() => {});
+  await expect(app.trackingStatus()).rejects.toThrow('broken');
+  library.ready.mockResolvedValue({ isMoving: false });
+  expect(await app.trackingStatus()).toBe('on');
+  expect(library.onLocation).toHaveBeenCalledOnce();
+});
+
 it('names the location problem although the setup fails', async () => {
   const app = await launch();
   library.ready.mockRejectedValue(new Error('broken'));
