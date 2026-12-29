@@ -1046,7 +1046,7 @@
     "name": "MG ZS",
     "year": 2026,
     "png": "https://api.carimageryapi.com/img/ec/ec9b3fe8ceb005d292ec88970541685032fbc9ae.png",
-    "from": 2018,
+    "from": 2020,
     "to": 2024
   },
   {
@@ -1269,7 +1269,7 @@
     "provider": "CarImagery",
     "kktc": true,
     "from": 2007,
-    "to": 2026
+    "to": 2025
   },
   {
     "id": "honda-freed-2018",
