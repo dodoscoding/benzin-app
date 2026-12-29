@@ -689,8 +689,7 @@ export const en = {
   'Hepsini göster': 'Show all',
   yolculuk: 'trips',
   'yolculuk|tek': 'trip',
-  süre: 'time',
-  yakıt: 'fuel',
+  'Ortalama|yakıt': 'Average',
   'Yola çık': 'Drive off',
   'Kayıt sürüşle birlikte kendiliğinden başlar, uygulamayı açman gerekmez.':
     'Recording starts by itself when you drive. You don’t need to open the app.',
@@ -724,7 +723,7 @@ export const en = {
   'Yolculuğun bitişi': 'End of the trip',
   'Harita açılamadı': 'The map could not be opened',
   'Vardığın yeri haritada aç': 'Open where you arrived on the map',
-  'Başka aracıma taşı ›': 'Move to another of my cars ›',
+  'Başka aracıma taşı': 'Move to another of my cars',
   'Yolculuk sürüyor. Başka araçtaysan bittiğinde buradan işaretleyebilirsin.':
     'The trip is in progress. If you are in another car, you can mark that here once it has ended.',
   'Bu benim aracım': 'This is my car',

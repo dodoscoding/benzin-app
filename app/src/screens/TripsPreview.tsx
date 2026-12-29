@@ -13,7 +13,7 @@ export function TripsPreview({ onExit }: { onExit: () => void }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
-      <View style={styles.toolbar}>
+      <View style={[styles.toolbar, { backgroundColor: c.bg }]}>
         <Text style={{ color: c.muted }}>Örnek veriler</Text>
         <Pressable
           accessibilityRole="button"
@@ -37,6 +37,8 @@ export function TripsPreview({ onExit }: { onExit: () => void }) {
 
 const styles = StyleSheet.create({
   toolbar: {
+    // Over the sky, which goes on above the page.
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',

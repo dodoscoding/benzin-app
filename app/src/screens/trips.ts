@@ -111,6 +111,13 @@ export function periodBars(trips: readonly Drive[], period: Period, now: number)
   return bars;
 }
 
+/** The bar whose distance is written above it until the driver picks one: the longest, newest first. */
+export const labelledBar = (bars: readonly Bar[]) =>
+  bars.reduce<Bar | undefined>(
+    (longest, bar) => (bar.km > 0 && bar.km >= (longest?.km ?? 0) ? bar : longest),
+    undefined,
+  );
+
 /** The trips that started within the bars, also those from another car. */
 export const tripsWithin = (trips: readonly Drive[], from: number, to: number) =>
   trips.filter((trip) => trip.startedAt >= from && trip.startedAt < to);

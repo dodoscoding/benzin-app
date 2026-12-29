@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   firstPeriod,
+  labelledBar,
   periodBars,
   setTripExcluded,
   totals,
@@ -90,6 +91,13 @@ describe('Trips', () => {
     expect(bars.map((b) => b.km)).toEqual([0, 0, 0, 0, 88, 0, 176]);
     expect(bars[6].title).toBe('Bugün');
     expect(periodBars(data, 'month', today)).toHaveLength(30);
+  });
+  it('names the longest bar, the newest of two equal ones, and none without a trip', () => {
+    const before = { ...trip, startedAt: new Date(2025, 11, 30, 8).getTime() };
+    const longest = (trips: Drive[]) => labelledBar(periodBars(trips, 'week', today))?.title;
+    expect(longest([trip, { ...before, distanceKm: 90 }])).toBe('30 Aralık 2025');
+    expect(longest([trip, before])).toBe('Bugün');
+    expect(longest([])).toBeUndefined();
   });
   it('gives every month since the first trip a bar', () => {
     const first = { ...trip, startedAt: new Date(2025, 1, 14).getTime() };
