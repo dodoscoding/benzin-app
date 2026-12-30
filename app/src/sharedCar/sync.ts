@@ -12,6 +12,7 @@ import {
   doorsToCheck,
   forgetAnswers,
   stayQuiet,
+  stillAsked,
   type Answer,
   type Ask,
 } from './doors';
@@ -89,6 +90,8 @@ export async function accept(carId: number, { share, code, key }: Invitation) {
 /** Lets in the person who asked at the car's door. The records go first, so that they find them. */
 export async function allow(question: Ask) {
   const { carId } = question;
+  await stillAsked(config(), question);
+  const shared = shareOf(carId);
   const invitation = await invite(carId, question.name);
   await sync();
   const file = carFile(carId);
@@ -96,12 +99,16 @@ export async function allow(question: Ask) {
     if (!file) throw Error('The car is gone');
     await answer(config(), question, { invitation, uid: file.uid, car: file.car.name });
   } catch (error) {
-    await removePerson(carId, { code: invitation.code }).catch(() => {}); // it ends by itself too
+    if (shared) await removePerson(carId, { code: invitation.code }).catch(() => {}); // it ends by itself too
+    else await leave(carId); // nobody else is in it
     throw error;
   }
 }
 
-export const refuse = (question: Ask) => answer(config(), question);
+export async function refuse(question: Ask) {
+  await stillAsked(config(), question);
+  await answer(config(), question);
+}
 
 /** Goes on with the car of the person who said yes. The next sync also leaves the door. */
 export async function join({ carId, uid, invitation }: Answer) {

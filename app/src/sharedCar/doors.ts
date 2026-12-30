@@ -11,7 +11,7 @@ import nacl from 'tweetnacl';
 import { bindings, cars } from '../db/fleet';
 import { isBluetoothAddress } from '../tracking/soundSystem';
 import type { Invitation } from './carFile';
-import { changeDoor, readDoor, signIn } from './cloud';
+import { changeDoor, Denied, readDoor, signIn } from './cloud';
 import type { SharingConfig } from './config';
 import { shareOf } from './shares';
 
@@ -36,6 +36,9 @@ export type Question =
   | ({ kind: 'asked' } & Ask)
   | ({ kind: 'allowed' } & Answer)
   | { kind: 'refused'; carId: number; tag: string };
+
+/** The person has taken the question back, or asked anew with another key, since it was shown. */
+export class Withdrawn extends Error {}
 
 const DOORS = 'sharedCar.doors';
 const secretPlace = (tag: string) => 'sharedCar.ask.' + tag;
@@ -90,11 +93,16 @@ export async function askOf(carId: number): Promise<{ tag: string; code: string 
   return null;
 }
 
-/** Whether someone was here before whom the driver chose not to ask. */
+/**
+ * Where the driver can ask by themselves: someone was here before whom they chose not to ask, or the
+ * sharing ended, perhaps by mistake.
+ */
 export async function canAsk(carId: number): Promise<string | null> {
-  if (shareOf(carId)) return null;
+  const share = shareOf(carId);
+  if (share && !share.ended) return null;
   for (const { uid } of systems().filter((each) => each.carId === carId)) {
     const tag = await tagOf(uid);
+    if (share) return tag;
     const door = readDoors()[tag];
     if (door?.quiet && !door.first && !door.asked) return tag;
   }
@@ -113,9 +121,20 @@ export async function stayQuiet(carId: number) {
     stayQuietAt(await tagOf(uid));
 }
 
+/** Lets the others know that a phone is here, once. Returns its account. */
+async function enter(cloud: SharingConfig, tag: string): Promise<string> {
+  const { uid } = await signIn(cloud);
+  if (readDoors()[tag]?.here) return uid;
+  const before = await readDoor<Record<string, number>>(cloud, `${tag}/here`);
+  // Perhaps only the answer got lost the last time.
+  if (!before?.[uid]) await changeDoor(cloud, tag, { [`here/${uid}`]: { '.sv': 'timestamp' } });
+  update(tag, { here: true });
+  return uid;
+}
+
 /** Asks whoever was here before. They see the name and the four digits. */
 export async function ask(cloud: SharingConfig, tag: string, name: string) {
-  const { uid } = await signIn(cloud);
+  const uid = await enter(cloud, tag);
   const secret = fromByteArray(getRandomBytes(nacl.box.secretKeyLength));
   await SecureStore.setItemAsync(secretPlace(tag), secret, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
@@ -137,6 +156,12 @@ export async function stopAsking(cloud: SharingConfig, tag: string) {
 
 const askId = ({ uid, at }: Ask) => uid + ':' + at;
 
+/** Throws `Withdrawn` unless the question still stands as the driver saw it. */
+export async function stillAsked(cloud: SharingConfig, { tag, uid, key }: Ask) {
+  const asks = await readDoor<Record<string, Ask>>(cloud, `${tag}/asks`);
+  if (asks?.[uid]?.key !== key) throw new Withdrawn();
+}
+
 /** Without an invitation the answer is no. `car` is its permanent id and its name here. */
 export async function answer(
   cloud: SharingConfig,
@@ -152,7 +177,9 @@ export async function answer(
     const box = nacl.box(bytes, nonce, toByteArray(question.key), mine.secretKey);
     text = [mine.publicKey, nonce, box].map(fromByteArray).join('.');
   }
-  await changeDoor(cloud, question.tag, { [`answers/${question.uid}/${uid}`]: text });
+  await changeDoor(cloud, question.tag, { [`answers/${question.uid}/${uid}`]: text }).catch((e) => {
+    throw e instanceof Denied ? new Withdrawn() : e; // only a question can be answered
+  });
   const answered = readDoors()[question.tag]?.answered ?? [];
   update(question.tag, { answered: [...answered, askId(question)] });
 }
@@ -215,13 +242,7 @@ export async function checkDoors(cloud: SharingConfig) {
 }
 
 async function checkDoor(cloud: SharingConfig, tag: string, carId: number) {
-  const { uid: me } = await signIn(cloud);
-  if (!readDoors()[tag]?.here) {
-    const before = await readDoor<Record<string, number>>(cloud, `${tag}/here`);
-    // Perhaps only the answer got lost the last time.
-    if (!before?.[me]) await changeDoor(cloud, tag, { [`here/${me}`]: { '.sv': 'timestamp' } });
-    update(tag, { here: true });
-  }
+  const me = await enter(cloud, tag);
   const door = readDoors()[tag];
 
   if (door.asked) {

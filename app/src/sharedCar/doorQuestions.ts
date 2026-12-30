@@ -1,17 +1,28 @@
 import { Alert, AppState } from 'react-native';
 import { cars, fleet } from '../db/fleet';
 import { t } from '../i18n';
-import { invitationRefused, joinedCar, notAllowed, sharingFailed } from '../popup/results';
+import { askWithdrawn, invitationRefused, joinedCar, notAllowed, sharingFailed } from '../popup/results';
 import { sharingConfig } from './config';
-import { ask, askCode, MOST_NAME, setQuestionListener, stayQuietAt, stopAsking, type Question } from './doors';
-import { shareOf } from './shares';
+import {
+  ask,
+  askCode,
+  MOST_NAME,
+  setQuestionListener,
+  stayQuietAt,
+  stopAsking,
+  type Question,
+  Withdrawn,
+} from './doors';
+import { dropShare, shareOf } from './shares';
 import { allow, join, refuse, tell } from './sync';
 
 /** One at a time. The others come again with a later check. */
 let open = false;
+export const isAsking = () => open;
 const done = (work?: Promise<unknown>) =>
   void Promise.resolve(work)
     .catch((e) => {
+      if (e instanceof Withdrawn) return askWithdrawn();
       console.error('Question not answered', e);
       sharingFailed();
     })
@@ -22,7 +33,8 @@ const done = (work?: Promise<unknown>) =>
 
 const nameOf = (carId: number) => cars().find((car) => car.id === carId)?.name;
 
-export function askForCar(tag: string) {
+/** `ended` is a car whose sharing is over, which starts anew with the question. */
+export function askForCar(tag: string, ended?: number) {
   const cloud = sharingConfig();
   if (!cloud) return;
   open = true;
@@ -36,14 +48,18 @@ export function askForCar(tag: string) {
         text: t('Şimdi değil'),
         style: 'cancel',
         onPress: () => {
-          stayQuietAt(tag);
+          if (ended === undefined) stayQuietAt(tag);
           done();
         },
       },
       {
         text: t('İzin iste'),
         onPress: (name?: string) =>
-          done(ask(cloud, tag, name?.trim().slice(0, MOST_NAME) || t('İsimsiz'))),
+          done(
+            ask(cloud, tag, name?.trim().slice(0, MOST_NAME) || t('İsimsiz')).then(() =>
+              ended === undefined ? undefined : dropShare(ended),
+            ),
+          ),
       },
     ],
   );

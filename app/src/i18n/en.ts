@@ -698,6 +698,8 @@ export const en = {
   'Bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür, rotaları ve kayıtlı yerleri görmez. Onun telefonunda {code} yazmalı. Tanımıyorsan izin verme.':
     'They will see this car’s fuel, km and the times and distances of its trips, but not routes or saved places. Their phone should show {code}. Say no if you don’t know them.',
   'İzin verme': 'Say no',
+  'Bu istek artık geçerli değil. Yeniden isterse sorarız.':
+    'This request no longer stands. If they ask again, you will be asked.',
   'Kayıtlar artık eşitleniyor': 'Records now sync',
   'Arabayı kullanan kişi izin vermedi': 'The other driver said no',
   Çıkar: 'Remove',
