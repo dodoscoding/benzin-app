@@ -79,6 +79,17 @@ export function afterWidgetTap(
   return page === 'car' && Number.isSafeInteger(car) && car > 0 ? { page, car } : { page };
 }
 
+/** Where a tap on a due date's notification leads, and the car whose dates to show there. */
+export function afterDueTap(
+  current: Page,
+  opening: Page,
+  typed: boolean,
+  car: number,
+): { page: Page; papers?: number } {
+  const page = pageAfterWidgetTap(current, opening, typed);
+  return page === 'car' ? { page, papers: car } : { page };
+}
+
 /** The words on the tutorial's two buttons in its step 0, 1 or 2. */
 export function tutorialButtons(step: number, reopened: boolean) {
   return {
@@ -115,7 +126,7 @@ export function openingNow({
   seen: boolean;
   /** How long it was in the background, once it was seen. */
   awayMs: number;
-  /** A station question's notification was tapped, which opens its form. */
+  /** A notification was tapped, which opens its form or page. */
   tapped: boolean;
   /** A form or another page is open in front of the main screen. */
   busy: boolean;

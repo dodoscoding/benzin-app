@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  afterDueTap,
   afterWidgetTap,
   openingAfter,
   openingNow,
@@ -214,6 +215,26 @@ describe('where a tap on the widget leads', () => {
 
   it('takes no car when the app opens on another page than the main screen', () => {
     expect(afterWidgetTap('car', 'failed', false, MERCEDES)).toEqual({ page: 'failed' });
+  });
+});
+
+describe('where a tap on a due date’s notification leads', () => {
+  it('opens the dates of its car', () => {
+    for (const page of ['car', 'settings', 'fleet', 'editForm'] as const) {
+      expect(afterDueTap(page, 'car', false, 2)).toEqual({ page: 'car', papers: 2 });
+    }
+  });
+
+  it('leaves a form with typed values and the tutorial as they are', () => {
+    for (const page of ['setup', 'addCar', 'editForm', 'settingsEdit'] as const) {
+      expect(afterDueTap(page, 'car', true, 2)).toEqual({ page });
+    }
+    expect(afterDueTap('tutorial', 'car', false, 2)).toEqual({ page: 'tutorial' });
+  });
+
+  it('opens where the app opens without a car', () => {
+    expect(afterDueTap('welcome', 'welcome', false, 2)).toEqual({ page: 'welcome' });
+    expect(afterDueTap('settings', 'setup', false, 2)).toEqual({ page: 'setup' });
   });
 });
 

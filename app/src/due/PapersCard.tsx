@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../screens/colors';
 import { useLocalDay } from '../screens/useLocalDay';
-import { daysLeft, dueSoon, KIND_NAMES, KINDS, leftText } from './due';
+import { daysLeft, dueSoon, isDueSoon, KIND_NAMES, KINDS, leftText } from './due';
 import { activeDueDates } from './store';
 import { t } from '../i18n';
 
@@ -25,7 +25,7 @@ export function PapersCard({ carId, onOpen }: { carId: number; onOpen: () => voi
         {KINDS.map((kind) => {
           const due = dues.find((d) => d.carId === carId && d.kind === kind);
           const left = due && daysLeft(due.day, now);
-          const soon = due && left !== undefined && left <= due.daysBefore;
+          const soon = due && isDueSoon(due, now);
           return (
             <View key={kind} style={s.half}>
               <Text style={[s.small, { color: c.muted }]}>{t(KIND_NAMES[kind])}</Text>
