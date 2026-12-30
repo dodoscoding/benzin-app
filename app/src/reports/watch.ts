@@ -1,6 +1,6 @@
 /** The reports as this phone knows them: read while someone looks or drives, and told in time. */
 import storage from 'expo-sqlite/kv-store';
-import { distanceText } from '../driverMap/driverMap';
+import { distanceText } from '../driverMap/around';
 import { t } from '../i18n';
 import { reportNotSent, reportTooSoon } from '../popup/results';
 import { AccountLost, Denied } from '../sharedCar/cloud';

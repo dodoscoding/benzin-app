@@ -16,7 +16,7 @@ import { Icon } from '../screens/MainScreen';
 import { placeName } from '../screens/places';
 import { pressed, Txt } from '../screens/tripParts';
 import { distanceKm, type Position } from '../tracking/trip';
-import { distanceText, findSpots } from './driverMap';
+import { distanceText, findSpots } from './around';
 import type { Spot } from './spots';
 
 type Asked = { state: 'no' | 'busy' | 'failed' } | { state: 'done'; found: FoundPlace[] };

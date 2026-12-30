@@ -63,7 +63,7 @@ import {
   reach,
   shortName,
   zoomFor,
-} from './driverMap';
+} from './around';
 import {
   cameraFor,
   carUnder,

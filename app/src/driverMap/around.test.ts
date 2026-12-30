@@ -13,7 +13,7 @@ import {
   reach,
   shortName,
   zoomFor,
-} from './driverMap';
+} from './around';
 import type { Spot, SpotKind } from './spots';
 
 const GIRNE = { latitude: 35.34, longitude: 33.32 };

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { distanceText } from '../driverMap/driverMap';
+import { distanceText } from '../driverMap/around';
 import { t } from '../i18n';
 import { useColors } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
