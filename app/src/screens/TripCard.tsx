@@ -27,6 +27,7 @@ export const TripCard = memo(function TripCard({
   width,
   readRoute,
   onOpen,
+  onMove,
 }: {
   trip: Drive;
   look: TripLook;
@@ -34,6 +35,8 @@ export const TripCard = memo(function TripCard({
   readRoute?: ReadRoute;
   /** On the large map, or without one to show, in the details. */
   onOpen: (id: number | null, hasRoute: boolean) => void;
+  /** Asks which other car it was. Not while the trip goes on. */
+  onMove?: (id: number) => void;
 }) {
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const drawn = route.length > 1;
@@ -44,6 +47,7 @@ export const TripCard = memo(function TripCard({
   const fuel = `${number(trip.fuelLitres, 1)} L`;
   const average = consumption(trip);
   const other = trip.excluded ? `${t('Başka araç')}, ${t('yakıt hesabı dışında')}` : null;
+  const move = onMove && trip.id !== null ? () => onMove(trip.id!) : undefined;
   const height = HEIGHTS[look];
   const colour = look === 'colour';
   const light = trip.excluded ? 'muted' : lightAt(trip.startedAt, route[0]);
@@ -54,6 +58,9 @@ export const TripCard = memo(function TripCard({
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={drawn ? t('Yolculuğu haritada açar') : t('Yolculuk ayrıntılarını açar')}
+      // VoiceOver doesn't find a button inside another one.
+      accessibilityActions={move && [{ name: 'move', label: t('Başka aracıma taşı') }]}
+      onAccessibilityAction={move}
       onPress={() => onOpen(trip.id, drawn)}
       style={(p) => [s.card, { height }, pressed(p)]}
     >
@@ -70,12 +77,19 @@ export const TripCard = memo(function TripCard({
       />
       <View style={s.texts}>
         <WayTitle trip={trip} title={title} below={colour} />
-        <Txt color={WHITE} numberOfLines={1} maxFontSizeMultiplier={1.15} style={s.km}>
-          {number(trip.distanceKm, 1)}
-          <Txt color={WHITE} style={s.unit}>
-            {' km'}
+        <View style={s.distance}>
+          <Txt color={WHITE} numberOfLines={1} maxFontSizeMultiplier={1.15} style={s.km}>
+            {number(trip.distanceKm, 1)}
+            <Txt color={WHITE} style={s.unit}>
+              {' km'}
+            </Txt>
           </Txt>
-        </Txt>
+          {move && (
+            <Pressable hitSlop={10} onPress={move} style={(p) => [s.move, pressed(p)]}>
+              <Icon name="car" color={WHITE} size={18} />
+            </Pressable>
+          )}
+        </View>
         <View style={s.facts}>
           {other ? (
             <>
@@ -186,6 +200,16 @@ const s = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
+  },
+  distance: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Small enough to stay off a pin at the left end of the map, also after 100 km.
+  move: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff2e',
   },
   unit: { fontSize: 17, fontWeight: '700', letterSpacing: 0 },
   facts: { flex: 1, justifyContent: 'flex-end', gap: 4 },

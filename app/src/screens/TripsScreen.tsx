@@ -193,19 +193,14 @@ export function TripsScreen({
         }}
         renderItem={({ item }) => (
           <View style={s.item}>
-            <TripCard trip={item} look={look} width={width} readRoute={readRoute} onOpen={onOpen} />
-            {onMove && item.id !== null && (
-              // Beside the card and not in it, so that VoiceOver finds it too.
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Başka aracıma taşı')}
-                hitSlop={6}
-                onPress={() => onMove(item.id!)}
-                style={(p) => [s.move, pressed(p)]}
-              >
-                <Icon name="car" color="#ffffff" size={19} />
-              </Pressable>
-            )}
+            <TripCard
+              trip={item}
+              look={look}
+              width={width}
+              readRoute={readRoute}
+              onOpen={onOpen}
+              onMove={onMove}
+            />
           </View>
         )}
       />
@@ -236,17 +231,6 @@ const s = StyleSheet.create({
     paddingBottom: 10,
   },
   item: { paddingBottom: 12 },
-  move: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0b1119b8',
-  },
   // To the edges of the screen, past the list's own.
   cars: { marginHorizontal: -SIDE, flexGrow: 0 },
   carRow: { paddingHorizontal: SIDE, gap: 8 },

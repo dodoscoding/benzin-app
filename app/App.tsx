@@ -103,6 +103,9 @@ export default function App() {
   );
 }
 
+/** The same one each time, so that the cards of the trips aren't drawn again. */
+const moveTrip = (trip: number) => askTripCar(trip, fleet().active);
+
 function Dashboard() {
   const c = useColors();
   const [page, setPage] = useState<Page>(() => openingPage(garage));
@@ -375,7 +378,7 @@ function Dashboard() {
         waiting={pending().length}
         riding={fleet().riding}
         vehicles={cars()}
-        onMove={(trip) => askTripCar(trip, fleet().active)}
+        onMove={moveTrip}
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
