@@ -143,7 +143,7 @@ The open question about one station stop: did the driver buy fuel? It waits as a
 _Avoid_: Reminder, prompt, notification (that is only one way to ask it)
 
 **Own place** (Ev, İş, Okul):
-A place the driver named, such as home, work, school, a petrol station missing from the list, or one with a name of its own. It belongs to the driver, not to a car. The app saves home, work and school by itself where the trips leave no doubt, and otherwise asks. What the driver named or deleted always stands. It stays on the phone.
+A place the driver named, such as home, work, school, a petrol station missing from the list, or one with a name of its own. It belongs to the driver, not to a car. The app saves home, work and school by itself where the trips leave no doubt, and otherwise asks. The driver can put one anywhere: where they are now, where they stopped, found by address, or under the pin of a map. What the driver named or deleted always stands. It stays on the phone, and only the text of a search goes to Apple.
 _Avoid_: Town (that names the ends of other trips), geofence, favourite
 
 **Typical values** (Tipik değerler):

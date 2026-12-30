@@ -130,7 +130,7 @@ function WayTitle({ trip: { from, to }, title }: { trip: Drive; title: string })
   return (
     <View style={s.way}>
       {ends.map((name, i) => {
-        const kind = own[i]?.kind;
+        const place = own[i];
         return (
           <View key={i} style={s.end}>
             {i > 0 && (
@@ -138,7 +138,7 @@ function WayTitle({ trip: { from, to }, title }: { trip: Drive; title: string })
                 →
               </Txt>
             )}
-            {kind && <Icon name={placeIcon(kind)} color={WHITE} size={20} />}
+            {place && <Icon name={placeIcon(place.kind, place.icon)} color={WHITE} size={20} />}
             <Txt kind="heading" color={WHITE} numberOfLines={1}>
               {name}
             </Txt>

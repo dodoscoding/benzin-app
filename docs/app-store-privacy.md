@@ -28,6 +28,8 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 | Rounded position, for the weather | Yes, to Open-Meteo, only after the driver agreed and with location access | Coarse Location |
 | Address of a car model's photo | Yes, to CarImagery, for the 128 photos that aren't in the app | – It names a model, not the driver. See "Still open" |
 | Car account keys, VIN, fuel and tyre pressures | Yes, between the phone and the maker's service, when the driver links an account, and then on opening the app | – Only while `CAR_ACCOUNTS` is off in the release. See "Before a release" |
+| Text of a search for a place, with the area rounded to a whole degree | Yes, to Apple's own search (MapKit), only when the driver searches | – Apple asks to declare what we collect, not what Apple does |
+| The driver's own places | No. Apple's map is told which area it shows, not what is there | – |
 | End of a trip | Only when the driver opens it in Apple Maps | – |
 | Export file | Only where the driver shares it | – |
 | Names of audio systems, Bluetooth adapters, entries, papers | No | – |

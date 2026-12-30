@@ -402,4 +402,11 @@ it('reads the position for the weather only when iOS allows it, and stores none'
   library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS.WhenInUse }));
   expect(await currentPlace()).toEqual({ latitude: 35.1, longitude: 33.9 });
   expect(getCurrentPosition).toHaveBeenCalledWith(expect.objectContaining({ persist: false }));
+  // Naming a place needs the spot itself, and not one from minutes ago.
+  const { exactPlace } = await import('./tracker');
+  library.getProviderState.mockResolvedValueOnce(provider({ status: STATUS.WhenInUse }));
+  await exactPlace();
+  expect(getCurrentPosition).toHaveBeenLastCalledWith(
+    expect.objectContaining({ persist: false, desiredAccuracy: 10, maximumAge: 10_000 }),
+  );
 });

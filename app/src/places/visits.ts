@@ -9,6 +9,8 @@ export type SavedPlace = Position & {
   id: number;
   kind: PlaceKind;
   name: string | null;
+  /** What the driver chose for a name of their own, see placeIcon.ts. */
+  icon?: string | null;
   /** 1 for one that the app saved by itself. */
   auto?: number;
 };
@@ -167,11 +169,7 @@ export function certainPlaces(
     };
   });
   const slept = groups.filter(({ nights }) => nights > 0).length;
-  const home = clearWinner(
-    groups,
-    ({ nights }) => nights,
-    slept === 1 ? FEW_NIGHTS : SURE_NIGHTS,
-  );
+  const home = clearWinner(groups, ({ nights }) => nights, slept === 1 ? FEW_NIGHTS : SURE_NIGHTS);
   const others = groups.filter((group) => group !== home && !group.nights);
   const work = clearWinner(others, (group) => group.work, SURE_WORKDAYS);
   const school = clearWinner(others, (group) => group.school, SURE_WORKDAYS);

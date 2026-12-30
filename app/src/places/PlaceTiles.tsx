@@ -6,7 +6,9 @@ import { Icon } from '../screens/MainScreen';
 import { pressed, Txt } from '../screens/tripParts';
 import { nameOf } from './names';
 import { placeIcon } from './placeIcon';
-import { PlaceSheet, type OpenPlace } from './PlaceSheet';
+import type { OpenPlace } from './editor';
+import { MyPlaces } from './MyPlaces';
+import { PlaceEditor } from './PlaceEditor';
 import { readPlaces } from './store';
 import { shortQuestion } from './tiles';
 
@@ -19,6 +21,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
   const c = useColors();
   const width = Math.floor((useWindowDimensions().width - 2 * SIDE - 2 * GAP) / 3);
   const [open, setOpen] = useState<OpenPlace>();
+  const [all, showAll] = useState(false);
   const { named, suggested, stops } = useMemo(() => {
     void trips; // read again whenever these change
     return readPlaces();
@@ -26,7 +29,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
   const tiles = [
     ...named.map((place) => ({
       key: `${place.id}`,
-      icon: placeIcon(place.kind),
+      icon: placeIcon(place.kind, place.icon),
       title: nameOf(place),
       below: place.auto ? t('Otomatik') : t('{n} kez', { n: place.visits }),
       asks: false,
@@ -51,6 +54,21 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
   ];
   return (
     <>
+      {named.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Yerlerim')}
+          onPress={() => showAll(true)}
+          style={(p) => [s.heading, pressed(p)]}
+        >
+          <Txt kind="heading" color={c.text} style={s.flex}>
+            {t('Yerlerim')}
+          </Txt>
+          <Txt kind="button" color={c.accent}>
+            {t('Tümü')}
+          </Txt>
+        </Pressable>
+      )}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -91,12 +109,15 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
           </Pressable>
         ))}
       </ScrollView>
-      {open && <PlaceSheet open={open} close={() => setOpen(undefined)} />}
+      {all && <MyPlaces places={named} stops={stops} close={() => showAll(false)} />}
+      {open && <PlaceEditor open={open} close={() => setOpen(undefined)} />}
     </>
   );
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  heading: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
   // To the edges of the screen, so that tiles leave under them.
   row: { marginHorizontal: -SIDE, flexGrow: 0 },
   tiles: { paddingHorizontal: SIDE, gap: GAP },
