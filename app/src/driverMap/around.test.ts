@@ -13,7 +13,7 @@ import {
   zoomFor,
 } from './around';
 import type { Spot, SpotKind } from './spots';
-import { cameraOver } from './tilted';
+import { cameraOver, onScreen } from './tilted';
 
 const GIRNE = { latitude: 35.34, longitude: 33.32 };
 const spot = (id: string, north: number, kind: SpotKind = 'station', name = id): Spot => ({
@@ -26,10 +26,10 @@ const spot = (id: string, north: number, kind: SpotKind = 'station', name = id):
 const ids = (spots: readonly Spot[]) => spots.map(({ id }) => id);
 const size = { width: 400, height: 800 };
 /** From straight above, which makes the points easy to count. */
-const camera = (shown: number) => ({
-  ...cameraOver(GIRNE, { ...size, top: 0, bottom: 0 }, shown),
-  pitch: 0,
-});
+const camera = (shown: number) => {
+  const { altitude } = cameraOver(GIRNE, { ...size, top: 0, bottom: 0 }, shown);
+  return { altitude, place: onScreen({ center: GIRNE, heading: 0, pitch: 0, altitude }, size) };
+};
 
 afterEach(() => setLanguage('tr'));
 

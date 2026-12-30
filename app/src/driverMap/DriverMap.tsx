@@ -83,7 +83,7 @@ import {
 } from './Marks';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
-import { cameraOver, inView, onScreen, shownBy, type Free } from './tilted';
+import { cameraOver, inView, onScreen, placeFrom, shownBy, type Free, type Place } from './tilted';
 
 /** The whole island, until something better is known. */
 const ISLAND = { latitude: 35.0, longitude: 33.3 };
@@ -262,7 +262,10 @@ export function DriverMap({
     return known ? cameraOver(known, free, 0.03) : cameraOver(ISLAND, free, ISLAND_SHOWN);
   });
   /** What the map shows. */
-  const [seen, setSeen] = useState(first);
+  const [seen, setSeen] = useState<Camera & { place: Place }>(() => ({
+    ...first,
+    place: onScreen(first, free),
+  }));
 
   const here = useMemo(() => (me && isCovered(me, spots.station) ? me : null), [me, spots]);
   const from = here ?? seen.center;
@@ -279,9 +282,9 @@ export function DriverMap({
   const chosen = opened ?? cards[driving ? 0 : at]?.spot;
   // Its pin would stand under the clock.
   const pinned = useMemo(() => {
-    const point = driving && chosen ? onScreen(seen, free)(chosen) : undefined;
+    const point = driving && chosen ? seen.place(chosen) : undefined;
     return point === undefined || (point && point.y > CLOCK + PIN_ABOVE) ? chosen : undefined;
-  }, [chosen, driving, seen, free]);
+  }, [chosen, driving, seen]);
   const far = shownBy(seen) >= LABELS_BELOW;
   const labelled = !!here && !driving && !far;
   const pins = useMemo(
@@ -347,12 +350,12 @@ export function DriverMap({
   function show(spot: Spot) {
     setView('cards');
     open(spot);
-    if (!inView(spot, seen, free)) go(spot);
+    if (!inView(spot, seen.place, free)) go(spot);
   }
   function bringForward(spot: Spot) {
     ticked();
     setFront(spot.id);
-    if (!inView(spot, seen, free)) go(spot, shownBy(seen));
+    if (!inView(spot, seen.place, free)) go(spot, shownBy(seen));
   }
 
   const round = (p: { pressed: boolean }) => [s.round, { backgroundColor: c.panel }, pressed(p)];
@@ -422,6 +425,26 @@ export function DriverMap({
     way.since = Date.now();
     way.waits = false;
   }
+  /** Where the map is, and where on the screen it draws what. */
+  async function readMap() {
+    const points = [0.1, 0.9].flatMap((x) =>
+      [0.25, 0.9].map((y) => ({ x: width * x, y: height * y })),
+    );
+    try {
+      const view = map.current;
+      if (!view) return;
+      const [{ altitude, ...camera }, ...places] = await Promise.all([
+        view.getCamera(),
+        ...points.map((point) => view.coordinateForPoint(point)),
+      ]);
+      if (!altitude) return;
+      const now = { ...camera, altitude };
+      const place = placeFrom(points.map((point, i) => ({ point, at: places[i] })));
+      setSeen({ ...now, place: place ?? onScreen(now, free) });
+    } catch (error) {
+      console.warn('Map not read', error);
+    }
+  }
   /** Back to the map that has north up, after a drive. */
   const flatten = (place: Position) =>
     map.current?.animateCamera(cameraOver(place, free), { duration: 500 });
@@ -475,10 +498,7 @@ export function DriverMap({
           if (driving && time - marksAt.current < MARKS_MS) return;
           marksAt.current = time;
           // The region of a tilted map says little about where things are on the screen.
-          map.current
-            ?.getCamera()
-            .then(({ altitude, ...camera }) => altitude && setSeen({ ...camera, altitude }))
-            .catch((error: unknown) => console.warn('Map not read', error));
+          void readMap();
         }}
         onPress={() => {
           if (Date.now() - markTapped.current < SAME_TAP_MS) return;

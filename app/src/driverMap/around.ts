@@ -2,7 +2,7 @@ import { number } from '../screens/trips';
 import { distanceKm, type Position } from '../tracking/trip';
 import type { Camera } from './driving';
 import type { Spot, SpotKind } from './spots';
-import { onScreen, shownBy } from './tilted';
+import { shownBy, type Place } from './tilted';
 
 /** No list of this map reaches further than Cyprus. */
 const COVERED_KM = 60;
@@ -42,7 +42,7 @@ const MOST = 70;
  */
 export function pinsFor(
   spots: readonly Spot[],
-  camera: Camera,
+  { place, altitude }: { place: Place; altitude: number },
   size: { width: number; height: number },
   first?: Spot,
   {
@@ -55,8 +55,7 @@ export function pinsFor(
     hidden?: (point: { x: number; y: number }) => boolean;
   } = {},
 ): Spot[] {
-  const place = onScreen(camera, size);
-  const seen = shownBy(camera);
+  const seen = shownBy({ altitude });
   const boxOf = ({ kind }: Spot) =>
     kind === 'car' ? CAR : kind === 'station' && labelled ? LABELLED : ROUND;
   const shown: { spot: Spot; x: number; y: number; box: Box }[] = [];

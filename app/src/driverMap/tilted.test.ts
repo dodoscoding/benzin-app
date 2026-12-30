@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cameraOver, inView, onScreen, shownBy } from './tilted';
+import { cameraOver, inView, onScreen, placeFrom, shownBy } from './tilted';
 
 const GIRNE = { latitude: 35.334, longitude: 33.32 };
 const free = { width: 400, height: 800, top: 180, bottom: 240 };
@@ -16,7 +16,7 @@ it('puts a place in the middle of what the buttons and the panel leave free', ()
 });
 
 it('leans back over a town, and lies flat over the island', () => {
-  expect(cameraOver(GIRNE, free).pitch).toBe(45);
+  expect(cameraOver(GIRNE, free).pitch).toBe(35);
   expect(cameraOver(GIRNE, free, 1).pitch).toBe(0);
 });
 
@@ -35,9 +35,26 @@ it('turns with the map, and has no point for what is behind the camera', () => {
 });
 
 it('knows what is hidden under the buttons or the panel', () => {
-  const camera = cameraOver(GIRNE, free);
-  expect(inView(GIRNE, camera, free)).toBe(true);
-  expect(inView(north(0.02), camera, free)).toBe(false);
-  expect(inView(north(-0.006), camera, free)).toBe(false);
-  expect(inView({ ...GIRNE, longitude: GIRNE.longitude + 0.01 }, camera, free)).toBe(false);
+  const place = onScreen(cameraOver(GIRNE, free), free);
+  expect(inView(GIRNE, place, free)).toBe(true);
+  expect(inView(north(0.02), place, free)).toBe(false);
+  expect(inView(north(-0.006), place, free)).toBe(false);
+  expect(inView({ ...GIRNE, longitude: GIRNE.longitude + 0.01 }, place, free)).toBe(false);
+});
+
+it('learns from four points of the map where everything is', () => {
+  const truth = onScreen({ ...cameraOver(GIRNE, free), heading: 40 }, free);
+  const known = [
+    GIRNE,
+    north(0.004),
+    { ...north(0.002), longitude: GIRNE.longitude + 0.003 },
+    { ...north(-0.001), longitude: GIRNE.longitude - 0.004 },
+  ].map((at) => ({ at, point: truth(at)! }));
+  const place = placeFrom(known)!;
+  for (const at of [north(-0.002), { ...north(0.006), longitude: 33.327 }]) {
+    expect(place(at)?.x).toBeCloseTo(truth(at)!.x, 1);
+    expect(place(at)?.y).toBeCloseTo(truth(at)!.y, 1);
+  }
+  expect(place(north(-1))).toBeNull();
+  expect(placeFrom([known[0], known[0], known[1], known[2]])).toBeNull();
 });
