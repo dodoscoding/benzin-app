@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -36,7 +37,8 @@ export const NIGHT = {
   own: '#3fd6b8',
   car: '#35b6ff',
   ink: '#06121f',
-  bar: '#0d1725f5',
+  ground: '#1f2b3d',
+  bar: '#0d1725',
   edge: '#4cc3ff66',
   ring: '#4cc3ff80',
   haze: '#2aa8ff1c',
@@ -63,7 +65,7 @@ const pillWidth = (label: string) => PILL + 14 + label.length * 8;
 const PIN = { width: 64, height: 94, tip: 78 };
 const CAR = 150;
 /** What a distance beside a light takes, with its gap. */
-const besideWidth = (label: string, chosen: boolean) => 7 + label.length * (chosen ? 11.5 : 8.5);
+const besideWidth = (label: string, chosen: boolean) => 7 + label.length * (chosen ? 14 : 10.5);
 
 /** From the middle of a mark to the place it stands for. */
 export function markOffset(spot: Spot, chosen: boolean, night: boolean, label?: string) {
@@ -254,6 +256,27 @@ export function Dial({ speed }: { speed: number }) {
         {t('km/sa')}
       </Txt>
     </View>
+  );
+}
+
+/** Covers the moment in which the map changes between dark and light. */
+export function Veil() {
+  const [shade] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const fade = Animated.timing(shade, {
+      toValue: 0,
+      delay: 200,
+      duration: 350,
+      useNativeDriver: true,
+    });
+    fade.start();
+    return () => fade.stop();
+  }, [shade]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: NIGHT.ground, opacity: shade }]}
+    />
   );
 }
 

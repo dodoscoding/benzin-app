@@ -72,6 +72,7 @@ import {
   markOffset,
   NIGHT,
   Night,
+  Veil,
   ON_COLOR,
   SpotMark,
   type CarLook,
@@ -97,6 +98,7 @@ const LABELS_BELOW = 0.06;
 /** The buttons and the clock over the top of the map. */
 const TOP = 120;
 const CLOCK = 62;
+const CAR_LENGTH = 84;
 /** The buttons above the panel, at the right. */
 const BUTTONS = { width: 92, height: 222 };
 /** How high the pin of the chosen station is. */
@@ -231,6 +233,9 @@ export function DriverMap({
   const driving = following.on && !!motion;
   /** The map is always dark, and the driving view follows the theme. */
   const night = !driving;
+  /** Whether the driving view was open since the map was. */
+  const [changed, setChanged] = useState(false);
+  if (driving && !changed) setChanged(true);
   const dark = night || darkTheme;
   const c = night ? darkColors : themed;
   const [arrow, setArrow] = useState<{ x: number; y: number }>();
@@ -375,11 +380,26 @@ export function DriverMap({
     else if (isCovered(found, spots.station)) goHere(found);
     else go(ISLAND, ISLAND_SHOWN);
   }
-  const reveal = (spot: Spot) => (here ? goHere(here, spot) : go(spot, shownBy(seen)));
+  /** Until its panel has its height, which can cover the car. */
+  const toShow = useRef<Spot>(undefined);
+  useEffect(() => {
+    const spot = toShow.current;
+    if (driving || !spot) return;
+    const timer = setTimeout(() => {
+      toShow.current = undefined;
+      const car = here && seen.place(here);
+      const top = height - panel;
+      const covered = !!car && car.y > top - CAR_LENGTH / 2 && car.y < height;
+      if (!covered && inView(spot, seen.place, free)) return;
+      if (here) goHere(here, spot);
+      else go(spot, shownBy(seen));
+    }, PANEL_MS);
+    return () => clearTimeout(timer);
+  }, [opened, driving, here, seen, free, height, panel, goHere, go]);
   function show(spot: Spot) {
     setView('cards');
     open(spot);
-    if (!inView(spot, seen.place, free)) reveal(spot);
+    toShow.current = spot;
   }
   const round = (p: { pressed: boolean }) => [s.round, { backgroundColor: c.panel }, pressed(p)];
   function answerQuestion(wanted: boolean) {
@@ -637,6 +657,7 @@ export function DriverMap({
         </MapView>
 
         {night && <Night width={width} height={height} />}
+        {changed && !darkTheme && <Veil key={String(driving)} />}
         <StatusBar style={dark ? 'light' : 'dark'} />
         {driving && arrow && <DrivenCar {...arrow} look={look} />}
 

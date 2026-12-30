@@ -63,7 +63,7 @@ describe('the marks', () => {
       ...spot(id, 0),
       longitude: GIRNE.longitude + (points * 0.1) / 800 / narrow,
     });
-    const spots = [east('one', 0), east('two', 60), east('three', 100)];
+    const spots = [east('one', 0), east('two', 60), east('three', 115)];
     expect(ids(pinsFor(spots, camera(0.1), size))).toEqual(['one', 'two', 'three']);
     expect(ids(pinsFor(spots, camera(0.1), size, undefined, { labelled: true }))).toEqual([
       'one',

@@ -29,11 +29,11 @@ const SEEN_BELOW: Partial<Record<SpotKind, number>> = {
 /** What a mark covers around its place, in points of the screen, with a little room beside it. */
 type Box = { left: number; right: number; up: number; down: number };
 const ROUND: Box = { left: 17, right: 17, up: 17, down: 17 };
-const LABELLED: Box = { left: 19, right: 74, up: 19, down: 19 };
+const LABELLED: Box = { left: 19, right: 90, up: 19, down: 19 };
 /** The large pin of the chosen one, which stands on its place. */
 const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
 /** The glowing disc of the chosen one, with its distance beside it. */
-const LIT: Box = { left: 27, right: 100, up: 27, down: 27 };
+const LIT: Box = { left: 27, right: 118, up: 27, down: 27 };
 const CAR: Box = { left: 26, right: 26, up: 48, down: 48 };
 /** More would make the map slow to move. */
 const MOST = 70;

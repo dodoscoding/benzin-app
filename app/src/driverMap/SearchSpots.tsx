@@ -11,7 +11,7 @@ import {
 import type { FoundPlace } from '../../modules/place-search';
 import { t } from '../i18n';
 import { canSearch, searchPlaces } from '../places/search';
-import { useColors } from '../screens/colors';
+import { useColors, useDark } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
 import { placeName } from '../screens/places';
 import { pressed, Txt } from '../screens/tripParts';
@@ -41,6 +41,7 @@ export function SearchSpots({
   close: () => void;
 }) {
   const c = useColors();
+  const dark = useDark();
   const [text, setText] = useState('');
   const [asked, setAsked] = useState<Asked>({ state: 'no' });
   const asks = useRef(0);
@@ -84,6 +85,7 @@ export function SearchSpots({
             <Icon name="search" color={c.muted} size={20} />
             <TextInput
               autoFocus
+              keyboardAppearance={dark ? 'dark' : 'light'}
               accessibilityLabel={t('Benzinlik, tamirci veya yer ara')}
               value={text}
               onChangeText={(typed) => {
