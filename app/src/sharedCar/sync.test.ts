@@ -182,7 +182,10 @@ describe.skipIf(!HOST)('a shared car', () => {
     app.fillUps.add({ time: Date.now() - HOUR, litres: 12, full: false });
     await app.sync();
     app = await on(mine);
+    const joined = vi.fn();
+    app.onShareChanged(joined);
     await app.sync();
+    expect(joined).toHaveBeenCalledOnce();
     expect(litres(app)).toEqual([40, 12]);
     expect(await app.people(1)).toMatchObject([{ uid: 'ayse', name: 'Ayşe' }]);
     app.fillUps.remove(app.readHistory()!.fillUps[0].id);

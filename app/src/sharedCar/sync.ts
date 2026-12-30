@@ -179,6 +179,8 @@ async function syncCar(cloud: SharingConfig, carId: number) {
       if (!file || file === 'newer') continue;
       mergeCar(file, carId, now);
       updateShare(carId, share.id, { seen: { ...shareOf(carId)?.seen, [phone]: stamp } });
+      // Someone who has just joined still shows as invited on the owner's open page.
+      if (!(phone in share.seen)) tell();
     }
     const file = carFile(carId);
     if (!file) return;
