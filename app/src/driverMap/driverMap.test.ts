@@ -3,6 +3,7 @@ import { setLanguage } from '../i18n';
 import {
   aroundSpot,
   directionsUrl,
+  googleMapUrl,
   distanceText,
   findSpots,
   inView,
@@ -152,4 +153,12 @@ it('leaves out of a name what every station is', () => {
   expect(shortName('Halil Hamza Benzin İstasyonu')).toBe('Halil Hamza');
   expect(shortName('Kahraman 2 Petrol')).toBe('Kahraman 2');
   expect(shortName('Petrol İstasyonu')).toBe('Petrol İstasyonu');
+});
+
+it('opens what the map shows in Google Maps, as near as it is here', () => {
+  const at = { latitude: 35.33301, longitude: 33.3205, longitudeDelta: 0.02 };
+  const { searchParams } = new URL(googleMapUrl({ ...at, latitudeDelta: 0.035 }));
+  expect(searchParams.get('center')).toBe('35.33301,33.32050');
+  expect(searchParams.get('zoom')).toBe('15');
+  expect(googleMapUrl({ ...at, latitudeDelta: 50 })).toContain('zoom=7');
 });

@@ -20,6 +20,7 @@ const told = vi.hoisted(() => ({
 vi.mock('../popup/results', () => told);
 vi.mock('../stations/notifications', () => told);
 vi.mock('../sharedCar/sync', () => told);
+vi.mock('./open', () => ({ REPORTS_OPEN: true }));
 vi.mock('../sharedCar/config', () => ({
   sharingConfig: () => ({ url: `http://${HOST}/?ns=${SPACE}`, key: 'key' }),
 }));

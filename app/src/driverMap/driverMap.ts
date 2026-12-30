@@ -125,6 +125,12 @@ export const directionsUrl = ({ latitude, longitude }: Position) =>
   'https://www.google.com/maps/dir/?api=1&travelmode=driving' +
   `&destination=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 
+/** What the map shows, in Google Maps with its traffic. Its own marks can only be seen there. */
+export const googleMapUrl = ({ latitude, longitude, latitudeDelta }: Region) =>
+  'https://www.google.com/maps/@?api=1&map_action=map&layer=traffic' +
+  `&center=${latitude.toFixed(5)},${longitude.toFixed(5)}` +
+  `&zoom=${Math.min(20, Math.max(7, Math.round(Math.log2(1000 / latitudeDelta))))}`;
+
 /** Around a place, with it in the middle of what the panel leaves free. */
 export function aroundSpot(
   { latitude, longitude }: Position,

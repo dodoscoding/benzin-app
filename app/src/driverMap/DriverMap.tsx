@@ -55,6 +55,7 @@ import {
   aroundSpot,
   directionsUrl,
   distanceText,
+  googleMapUrl,
   inView,
   isCovered,
   nearestSpots,
@@ -725,6 +726,16 @@ export function DriverMap({
             <Txt kind="small" color={c.muted}>
               {t('Tamirciler ve otoparklar haritayı yakınlaştırınca görünür.')}
             </Txt>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openMap(googleMapUrl(region))}
+              style={(p) => [s.google, { backgroundColor: c.bg }, pressed(p)]}
+            >
+              <Icon name="map" color={c.text} size={18} />
+              <Txt kind="button" color={c.text}>
+                {t('Google Maps’te aç')}
+              </Txt>
+            </Pressable>
           </View>
         ) : opened ? (
           <View style={[s.sheet, { backgroundColor: c.panel }]}>
@@ -1041,6 +1052,14 @@ const s = StyleSheet.create({
   // It asks for the top by itself.
   switch: { alignSelf: 'center' },
   layer: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
+  google: {
+    minHeight: 48,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   actions: { flexDirection: 'row', gap: 10 },
   action: {
     flex: 1,

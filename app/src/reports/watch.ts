@@ -9,6 +9,7 @@ import { accountLost } from '../sharedCar/sync';
 import { warnAhead } from '../stations/notifications';
 import { distanceKm, isDriving, type Position, type TripPoint } from '../tracking/trip';
 import { eraseReporter, fetchReports, sendReport, sendVote } from './cloud';
+import { REPORTS_OPEN } from './open';
 import {
   inCyprus,
   isStanding,
@@ -77,7 +78,7 @@ export function answerReports(wanted: boolean) {
   change({ reports: [], question: undefined, ahead: undefined });
 }
 /** A build without the Firebase project has no reports. */
-export const canReport = () => sharingConfig() !== null;
+export const canReport = () => REPORTS_OPEN && sharingConfig() !== null;
 const cloudIfWanted = () => (reportsAnswer() === 'yes' ? sharingConfig() : null);
 
 function failed(error: unknown) {
