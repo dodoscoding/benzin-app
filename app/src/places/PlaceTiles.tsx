@@ -28,7 +28,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
       key: `${place.id}`,
       icon: placeIcon(place.kind),
       title: nameOf(place),
-      below: t('{n} kez', { n: place.visits }),
+      below: place.auto ? t('Otomatik') : t('{n} kez', { n: place.visits }),
       asks: false,
       opens: { how: 'change', place } as OpenPlace,
     })),

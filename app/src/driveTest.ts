@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { detectPlaces } from './places/store';
 import { nearestKnownStation } from './places/stationLookup';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
@@ -117,6 +118,7 @@ function publishWidget() {
   }
 }
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
+  detectPlaces();
   if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
 });
@@ -134,5 +136,6 @@ export const prepareDriveTest = () => {
   onTrackingWake(checkVehicle);
   startVehicleChecks();
   startAutoScene();
+  detectPlaces();
   return prepareTracking(recorder);
 };

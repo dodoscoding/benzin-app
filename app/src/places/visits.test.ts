@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Position } from '../tracking/trip';
-import { beginning, savedPlaceAt, suggestions, type SavedPlace, type TripEnds } from './visits';
+import { autoChanges, beginning, certainPlaces, savedPlaceAt, suggestions, type SavedPlace, type TripEnds } from './visits';
 
 const M = 1 / 111_195;
 /** Metres to the north of a made-up origin. */
@@ -75,6 +75,70 @@ describe('suggestions', () => {
     const lost = [7, 8, 9].map((date) => drive(GYM, HOME, at(date, 21)));
     // Each next drive begins 20 km away, so nobody knows how long the car stood at home.
     expect(suggestions(lost, nothing, at(9, 22))).toEqual([]);
+  });
+});
+
+describe('certainPlaces', () => {
+  const kinds = (trips: TripEnds[]) => certainPlaces(trips, at(28, 12)).map(({ kind }) => kind);
+  const days = (dates: number[], to: Position, leave: number) =>
+    dates.flatMap((date) => day(date, to, leave));
+
+  it('is sure of home after two nights when the car slept nowhere else', () => {
+    // The third trip out shows that the car was still there on both mornings.
+    const trips = [...days([7, 8], GYM, 12), drive(HOME, GYM, at(9, 8))];
+    const [home, ...rest] = certainPlaces(trips, at(9, 12));
+    expect([home.kind, rest]).toEqual(['home', []]);
+    expect(home.latitude).toBeCloseTo(HOME.latitude, 5);
+  });
+  it('is not sure after one night, nor of a night that no later drive confirms', () => {
+    expect(kinds([...day(7, GYM), drive(HOME, GYM, at(8, 8))])).toEqual([]);
+    expect(kinds(days([7, 8], GYM, 12))).toEqual([]);
+  });
+  it('does not take one long stay, as at an airport, for home', () => {
+    expect(kinds([drive(HOME, GYM, at(7, 8)), drive(GYM, HOME, at(14, 8))])).toEqual([]);
+  });
+  it('is not sure between two places the car sleeps at', () => {
+    const night = (date: number, to: Position) => [
+      drive(CAMPUS, to, at(date, 20)),
+      drive(to, CAMPUS, at(date + 1, 7)),
+    ];
+    const two = [night(7, HOME), night(8, HOME), night(9, GYM), night(10, GYM), night(11, HOME)];
+    expect(kinds(two.flat())).toEqual([]);
+    const oneTrip = [night(7, HOME), night(8, HOME), night(9, HOME), night(10, GYM)];
+    expect(certainPlaces(oneTrip.flat(), at(28, 12))).toEqual([
+      expect.objectContaining({ kind: 'home', latitude: HOME.latitude }),
+    ]);
+    // Two nights at home and one away are too few.
+    expect(kinds([night(7, HOME), night(8, HOME), night(9, GYM)].flat())).toEqual([]);
+  });
+  it('tells school from work by when the car leaves, and is unsure in between', () => {
+    const week = [7, 8, 9, 10, 11];
+    expect(kinds(days(week, CAMPUS, 13))).toEqual(['home', 'school']);
+    expect(kinds(days(week, CAMPUS, 18))).toEqual(['home', 'work']);
+    expect(kinds(days(week, CAMPUS, 16))).toEqual(['home']);
+    expect(kinds(days(week.slice(1), CAMPUS, 13))).toEqual(['home']);
+  });
+});
+
+describe('autoChanges', () => {
+  const found = [{ ...HOME, kind: 'home' as const }];
+  const auto = (place: Position) => ({ ...saved(place, 'home', 7), auto: 1 });
+  it('adds what is certain', () => {
+    expect(autoChanges(found, nothing)).toEqual({ add: found, remove: [] });
+  });
+  it.each([
+    ['the driver named a home elsewhere', { saved: [saved(GYM, 'home')], refused: [] }],
+    ['the driver named this place otherwise', { saved: [saved(HOME, 'work')], refused: [] }],
+    ['the driver deleted or refused it', { saved: [], refused: [north(100)] }],
+    ['it is saved already', { saved: [auto(north(100))], refused: [] }],
+  ])('changes nothing when %s', (_, known) => {
+    expect(autoChanges(found, known)).toEqual({ add: [], remove: [] });
+  });
+  it('moves a home that the app itself had saved', () => {
+    expect(autoChanges(found, { saved: [auto(GYM)], refused: [] })).toEqual({
+      add: found,
+      remove: [7],
+    });
   });
 });
 

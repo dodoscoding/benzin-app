@@ -84,6 +84,37 @@ it('offers a stop during a recent trip, and none once it is a station', async ()
   expect(store.readPlaces(now).stops).not.toContainEqual({ ...PUMP, at: now - 700_000 });
 });
 
+it('saves home by itself from trips that were already there, and not again once deleted', () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+  const trip = (id: number, start: number, from: typeof HOME, to: typeof HOME) => {
+    sqlite
+      .prepare(
+        'INSERT INTO trip (id, carId, startedAt, endedAt, distanceKm, averageMovingKmh) VALUES (?, ?, ?, ?, 9, 40)',
+      )
+      .run(id, id % 2, start, start + 1000);
+    const point = sqlite.prepare('INSERT INTO trip_point VALUES (?, ?, ?, ?, ?, 5, 9)');
+    point.run(`${id}a`, id, start, from.latitude, from.longitude);
+    point.run(`${id}b`, id, start + 1000, to.latitude, to.longitude);
+  };
+  trip(1, at(27, 20), SCHOOL, HOME);
+  trip(2, at(28, 10), HOME, SCHOOL);
+  trip(3, at(28, 20), SCHOOL, HOME);
+  store.detectPlaces(at(29, 9));
+  expect(store.savedPlaces()).toEqual([]);
+  trip(4, at(29, 10), HOME, SCHOOL);
+  store.detectPlaces(at(29, 12));
+  store.detectPlaces(at(29, 13));
+  expect(store.savedPlaces()).toEqual([
+    { id: 1, kind: 'home', name: null, auto: 1, ...HOME },
+  ]);
+  store.removePlace(1);
+  store.detectPlaces(at(29, 14));
+  expect(store.savedPlaces()).toEqual([]);
+  // The driver can still name it.
+  store.savePlace(HOME, 'home');
+  expect(store.savedPlaces()).toMatchObject([{ kind: 'home', auto: 0 }]);
+});
+
 it('keeps named and refused places apart, and one home', () => {
   expect(store.savePlace(HOME, 'home')).toBe(true);
   expect(store.savePlace(SCHOOL, 'home')).toBe(true);
