@@ -127,6 +127,8 @@ const FLY_MS = 700;
 const PANEL_MS = 120;
 /** A car's position is old after this. */
 const FRESH_MS = 10_000;
+/** A car that stands may send no more positions. */
+const STILL_MS = 5000;
 /** The map also hears a tap on a mark. */
 const SAME_TAP_MS = 400;
 /** Apple's name and a gap, so that its “Legal” stands beside it and not on it. */
@@ -483,6 +485,24 @@ export function DriverMap({
       if (!from) void openFrom(gliding.current);
     }
   }
+  // Without positions the dial would keep the last speed, and the view would never close.
+  useEffect(() => {
+    if (!driving) return;
+    const timer = setInterval(() => {
+      const last = latest.current;
+      const time = Date.now();
+      if (!last || time - last.time < STILL_MS) return;
+      setMotion((was) => (was?.speed ? { ...was, speed: 0 } : was));
+      const next = follow(following, 0, time);
+      if (next === following) return;
+      setFollowing(next);
+      if (next.on) return;
+      gliding.current = undefined;
+      leftAt.current = last.at;
+      setMe(last.at);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [driving, following]);
   /** Tilts the map from where it is, which it only tells a moment later. */
   async function openFrom(way: NonNullable<typeof gliding.current>) {
     way.waits = true;
