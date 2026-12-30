@@ -99,9 +99,8 @@ function measureMissedStart(trip: number, owner: number) {
      FROM trip_point WHERE tripId=? ORDER BY time`,
     [trip],
   );
-  const missedKm = points.length
-    ? (summariseTrip(points, parkedAt(owner, points[0].time))?.missedKm ?? 0)
-    : 0;
+  if (!points.length) return; // driven with another phone, which has measured it
+  const missedKm = summariseTrip(points, parkedAt(owner, points[0].time))?.missedKm ?? 0;
   db.runSync('UPDATE trip SET distanceKm=distanceKm-missedKm+?, missedKm=? WHERE id=?', [
     missedKm,
     missedKm,

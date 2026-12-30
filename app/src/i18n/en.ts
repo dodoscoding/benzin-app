@@ -623,6 +623,36 @@ export const en = {
     'This file shows where you have been, including your home and workplace.',
   Paylaş: 'Share',
   'Verileri paylaş': 'Share data',
+
+  // A car that two people drive
+  'Başkasıyla kullan': 'Drive it with someone',
+  'Arabayı paylaş': 'Share this car',
+  'Paylaşılan arabayı ekle': 'Add a shared car',
+  'Bu arabayı kullanan kişi dosyayı kendi telefonunda ekler ve aynı kayıtlardan devam eder. Kayıtlar kendiliğinden eşitlenmez, güncellemek için yeniden paylaşın.':
+    'The other driver adds the file on their own phone and goes on from the same records. Records don’t sync by themselves, so share again to update them.',
+  'Arabanın onun telefonunda da tanınması için önce Bluetooth’unu eşleştir.':
+    'Pair the car’s Bluetooth first, so that their phone can recognise it too.',
+  '{car} paylaşılsın mı?': 'Share {car}?',
+  'Dosyayı alan kişi bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür. Rotalar ve kayıtlı yerler eklenmez. Dosyayı yalnızca arabayı kullanan kişiye gönder.':
+    'Whoever gets the file sees this car’s fuel, its km, and the time and distance of its trips. Routes and saved places are not included. Only send it to someone who drives the car.',
+  'Dosyada {trips} yolculuk ve {fillUps} yakıt kaydı var.':
+    'Trips in the file: {trips}. Fill-ups: {fillUps}.',
+  '{car} güncellensin mi?': 'Update {car}?',
+  Güncelle: 'Update',
+  Ekle: 'Add',
+  'Bu, garajındaki {car} mı?': 'Is this the {car} in your garage?',
+  'Aynı Bluetooth’a bağlanıyor. Aynı arabaysa kayıtlar birleşir.':
+    'It connects to the same Bluetooth. If it is the same car, the records are combined.',
+  'Aynı araba, birleştir': 'Same car, combine',
+  'Ayrı araç olarak ekle': 'Add as another car',
+  '{car} eklensin mi?': 'Add {car}?',
+  '{n} yeni kayıt eklendi': ['{n} new record added', '{n} new records added'],
+  'Araç güncel': 'The car is up to date',
+  'Dosya okunamadı': 'File not read',
+  'Dosya daha yeni bir sürümden. Uygulamayı güncelle.':
+    'The file is from a newer version. Update the app.',
+  'FueLLog’da “Arabayı paylaş” ile gönderilen dosyayı seç.':
+    'Choose a file that was sent with “Share this car” in FueLLog.',
   'Gittiğin yerler de dosyaya eklensin mi?': 'Include the places you went to?',
   'Konumsuz paylaş': 'Share without locations',
   'Konumlarla paylaş': 'Share with locations',

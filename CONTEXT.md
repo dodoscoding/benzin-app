@@ -116,6 +116,10 @@ _Avoid_: Notification (that comes from iOS, outside the app), alert, dialog (tha
 The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or insurance, as the driver entered it.
 _Avoid_: Expiry, renewal date, deadline
 
+**Shared car** (Paylaşılan araba):
+A car that is on more than one phone, under one permanent id (`uid`). The file that brings it holds the car, its entries and the times and distances of its trips, never a route or an own place. Having the file is the permission: Bluetooth only tells which car the phone is in, and shows nobody anything.
+_Avoid_: Export (that is the driver's whole history), sync (nothing goes by itself yet)
+
 ### Fuel history
 
 **City trip / Highway trip** (Şehir içi / Şehir dışı):

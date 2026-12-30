@@ -32,6 +32,7 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 | The driver's own places | No. Apple's map is told which area it shows, not what is there | – |
 | End of a trip | Only when the driver opens it in Apple Maps | – |
 | Export file | Only where the driver shares it | – |
+| File of a shared car, with its Bluetooth address and without positions | Only where the driver shares it | – |
 | Names of audio systems, Bluetooth adapters, entries, papers | No | – |
 | Crash reports, analytics, push tokens | None in the app | – |
 

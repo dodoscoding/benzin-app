@@ -159,6 +159,17 @@ export function notificationsChecked(granted: boolean): void {
 
 export const nothingToShare = () => info(t('Paylaşılacak veri yok'));
 export const notShared = () => error(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
+
+/** A car that came from another phone. `added` counts the entries that weren't here yet. */
+export function carReceived(isNew: boolean, added: number): void {
+  if (isNew) success(t('Araç eklendi'));
+  else if (added) success(t('{n} yeni kayıt eklendi', { n: added }));
+  else info(t('Araç güncel'));
+}
+export const carNotRead = (newer: boolean) =>
+  newer
+    ? error(t('Dosya okunamadı'), t('Dosya daha yeni bir sürümden. Uygulamayı güncelle.'))
+    : error(t('Dosya okunamadı'), t('FueLLog’da “Arabayı paylaş” ile gönderilen dosyayı seç.'));
 export const trackingNotSwitched = () =>
   error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
 export const weatherAnswerNotKept = (retry?: PopupButton) =>

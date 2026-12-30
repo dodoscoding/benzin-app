@@ -127,13 +127,25 @@ it('adds the dates to an existing phone without touching its records', async () 
   app.saveCar(CAR);
   app.fillUps.add({ time: Date.now() - 1000, litres: 30, full: true });
   // As the version before the dates left it.
+  for (const { name } of sqlite.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all())
+    sqlite.exec(`DROP TRIGGER ${name}`);
+  sqlite.exec('DROP TABLE removed_entry; DROP INDEX car_uid; ALTER TABLE car DROP COLUMN uid');
+  for (const table of ['trip', 'fill_up', 'odometer_reading', 'level_reading'])
+    sqlite.exec(`DROP INDEX ${table}_uid; ALTER TABLE ${table} DROP COLUMN uid;
+      ALTER TABLE ${table} DROP COLUMN changedAt`);
   sqlite.exec('DROP TABLE place; DROP TABLE due_date; ALTER TABLE trip DROP COLUMN missedKm; PRAGMA user_version = 5');
-  const before = ['car', 'fill_up', 'fleet'].map((t) => sqlite.prepare(`SELECT * FROM ${t}`).all());
+  const records = () =>
+    ['car', 'fill_up', 'fleet'].map((t) =>
+      sqlite
+        .prepare(`SELECT * FROM ${t}`)
+        .all()
+        // Given by a later version.
+        .map(({ uid: _uid, changedAt: _changedAt, ...row }) => row),
+    );
+  const before = records();
   app = await launch();
   expect(app.dueDates()).toEqual([]);
-  expect(['car', 'fill_up', 'fleet'].map((t) => sqlite.prepare(`SELECT * FROM ${t}`).all())).toEqual(
-    before,
-  );
+  expect(records()).toEqual(before);
   app.saveDueDate(DUE);
   expect(app.dueDates()).toEqual([DUE]);
 });

@@ -1,4 +1,5 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
+import { soundSystemId } from './soundSystem';
 
 export type AudioRoute = { uid: string; name: string };
 
@@ -9,7 +10,8 @@ export type AudioRoute = { uid: string; name: string };
 export const bridge = NativeModules.FuelBridge;
 
 export function currentRoute(): AudioRoute | null {
-  return bridge?.route?.() ?? null;
+  const route: AudioRoute | null | undefined = bridge?.route?.();
+  return route ? { ...route, uid: soundSystemId(route.uid) } : null;
 }
 
 export function onRouteChanged(listener: () => void): { remove(): void } | undefined {

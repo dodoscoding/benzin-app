@@ -1,5 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+/** The entries that every phone with the car has, and the columns that another phone must hear of. */
+const SHARED = {
+  trip: 'carId, notMyCar',
+  fill_up: 'time, litres, full',
+  odometer_reading: 'time, km',
+  level_reading: 'time, level',
+};
+const NOW = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+const NEW_UID = 'lower(hex(randomblob(16)))';
+
 /**
  * Each step runs once on every phone, in order. Never change a step that has been released:
  * add a new one at the end.
@@ -111,6 +121,44 @@ const STEPS = [
   `ALTER TABLE place ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;`,
   // The picture the driver chose for a place with a name of its own.
   `ALTER TABLE place ADD COLUMN icon TEXT;`,
+  // A car and its entries keep one name (uid) on every phone, while `id` counts on this phone only.
+  // Triggers give the names and note changes and deletions, so that no code that saves can forget to.
+  `ALTER TABLE car ADD COLUMN uid TEXT;
+   UPDATE car SET uid = ${NEW_UID};
+   CREATE UNIQUE INDEX car_uid ON car(uid);
+   CREATE TRIGGER name_car AFTER INSERT ON car WHEN NEW.uid IS NULL
+     BEGIN UPDATE car SET uid = ${NEW_UID} WHERE id = NEW.id; END;
+   CREATE TABLE removed_entry (
+     carId INTEGER NOT NULL,
+     uid TEXT NOT NULL,
+     PRIMARY KEY (carId, uid)
+   );
+   ${Object.entries(SHARED)
+     .map(
+       ([table, columns]) => `
+   ALTER TABLE ${table} ADD COLUMN uid TEXT;
+   ALTER TABLE ${table} ADD COLUMN changedAt INTEGER NOT NULL DEFAULT 0;
+   UPDATE ${table} SET uid = ${NEW_UID};
+   CREATE UNIQUE INDEX ${table}_uid ON ${table}(uid);
+   CREATE TRIGGER name_${table} AFTER INSERT ON ${table} WHEN NEW.uid IS NULL
+     BEGIN UPDATE ${table} SET uid = ${NEW_UID}, changedAt = ${NOW} WHERE id = NEW.id; END;
+   CREATE TRIGGER change_${table} AFTER UPDATE OF ${columns} ON ${table}
+     WHEN NEW.changedAt = OLD.changedAt
+     BEGIN UPDATE ${table} SET changedAt = ${NOW} WHERE id = NEW.id; END;
+   CREATE TRIGGER remove_${table} AFTER DELETE ON ${table} WHEN OLD.uid IS NOT NULL
+     BEGIN INSERT OR IGNORE INTO removed_entry VALUES (OLD.carId, OLD.uid); END;`,
+     )
+     .join('')}
+   -- A trip that is given to another car is gone from this one.
+   CREATE TRIGGER move_trip AFTER UPDATE OF carId ON trip WHEN NEW.carId <> OLD.carId
+     BEGIN
+       INSERT OR IGNORE INTO removed_entry SELECT OLD.carId, OLD.uid WHERE OLD.carId <> 0;
+       DELETE FROM removed_entry WHERE carId = NEW.carId AND uid = NEW.uid;
+     END;
+   -- iOS names a Bluetooth sound system by its address and the kind of connection, such as
+   -- "00:12:6F:15:41:33-tsco". Only the address is the same for every kind (soundSystem.ts).
+   UPDATE OR REPLACE paired_route SET uid = upper(substr(uid, 1, 17))
+     WHERE uid GLOB '[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]-*';`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

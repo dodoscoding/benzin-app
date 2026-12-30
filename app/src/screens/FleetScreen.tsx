@@ -29,6 +29,7 @@ import {
 } from '../db/fleet';
 import { DueDates } from '../due/DueDates';
 import { askingToDelete, selected } from '../haptics';
+import { askToShareCar, receiveCar } from '../sharedCar/share';
 import { bridge, onRouteChanged } from '../tracking/routeSource';
 import { wheelStates } from '../weather/advice';
 import { recommend } from '../weather/recommend';
@@ -199,6 +200,7 @@ export function FleetScreen({
         : t('Kontrol et')
       : undefined;
     const pairable = route && !paired.some((r) => r.uid === route.uid);
+    const choosable = all.length > 1 && riding === null;
     return page(
       'car' + id,
       () => onCar(undefined),
@@ -240,7 +242,8 @@ export function FleetScreen({
             <DueDates carId={id} />
           </View>
         </Group>
-        {all.length > 1 && (riding === null || paired.length > 0 || pairable) && (
+        {/* A single car is paired too: its sound system is what a second driver's phone knows it by. */}
+        {(choosable || paired.length > 0 || pairable) && (
           <Group
             title={t('Sürüşler')}
             note={
@@ -251,7 +254,7 @@ export function FleetScreen({
                   )
             }
           >
-            {riding === null && (
+            {choosable && (
               <View style={s.row}>
                 <Text style={[s.label, { color: c.text, flex: 1 }]}>
                   {t('Sıradaki sürüş bu araçla')}
@@ -267,7 +270,7 @@ export function FleetScreen({
             {paired.map((r, i) => (
               <Row
                 key={r.uid}
-                first={riding !== null && i === 0}
+                first={!choosable && i === 0}
                 label={r.name}
                 value={t('Kaldır')}
                 opens={false}
@@ -276,7 +279,7 @@ export function FleetScreen({
             ))}
             {pairable && (
               <Row
-                first={riding !== null && !paired.length}
+                first={!choosable && !paired.length}
                 label={t('{device} ile eşleştir', { device: route.name })}
                 opens={false}
                 color={c.accent}
@@ -285,6 +288,25 @@ export function FleetScreen({
             )}
           </Group>
         )}
+        <Group
+          title={t('Başkasıyla kullan')}
+          note={
+            t(
+              'Bu arabayı kullanan kişi dosyayı kendi telefonunda ekler ve aynı kayıtlardan devam eder. Kayıtlar kendiliğinden eşitlenmez, güncellemek için yeniden paylaşın.',
+            ) +
+            (paired.length
+              ? ''
+              : ' ' +
+                t('Arabanın onun telefonunda da tanınması için önce Bluetooth’unu eşleştir.'))
+          }
+        >
+          <Row
+            first
+            label={t('Arabayı paylaş')}
+            opens={false}
+            onPress={() => askToShareCar(id, name)}
+          />
+        </Group>
         <View style={[s.group, { backgroundColor: c.panel }]}>
           <Row
             first
@@ -377,6 +399,11 @@ export function FleetScreen({
           />
         ))}
         <GarageRow icon="plus" label={t('Araç ekle')} accent onPress={add} />
+        <GarageRow
+          icon="car"
+          label={t('Paylaşılan arabayı ekle')}
+          onPress={() => void receiveCar((id) => onCar({ id }))}
+        />
         {(all.length > 1 || routes.length > 0) && (
           <GarageRow
             icon="car"
