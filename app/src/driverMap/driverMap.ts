@@ -75,14 +75,14 @@ export function distanceText(km: number) {
 
 /** What says only that it is a company or a petrol station. A card doesn't have to repeat it. */
 const COMMON =
-  /[\s,.&-]+(ltd|şti|petrol [iİ]stasyonu|(petrol|service|filling|gas) station|λτδ)[\s.]*$/iu;
+  /[\s,.&-]+(ltd|şti|((ve )?(benzin|akaryakıt) )?[iİ]stasyonu|((service|filling|fuel|gas) )?station|λτδ)[\s.]*$/iu;
+/** “Eva Petrol” is a name, “Kahraman 2 Petrol” is one without it too. */
+const NAMED_PETROL = /^(\S+\s.*\S)\s+petrol$/iu;
 
 /** “K-Pet Kaya Ltd. Petrol İstasyonu” is “K-Pet Kaya” on a card. */
 export function shortName(name: string): string {
-  const short = name.replace(COMMON, '');
-  if (short && short !== name) return shortName(short);
-  // “Eva Petrol” is a name, “Kahraman 2 Petrol” is one without it too.
-  return name.replace(/^(\S+\s.*\S)\s+petrol$/iu, '$1');
+  const short = name.replace(COMMON, '').replace(NAMED_PETROL, '$1');
+  return short === name || /^(petrol)?$/i.test(short) ? name : shortName(short);
 }
 
 /** Whether the fuel lasts as far as a place. Null while the range or the distance isn't known. */

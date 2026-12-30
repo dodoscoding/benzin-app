@@ -200,7 +200,7 @@ function Fade({ height }: { height: number }) {
       <Defs>
         <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
-          <Stop offset="0.55" stopColor={c.bg} stopOpacity={0.85} />
+          <Stop offset="0.65" stopColor={c.bg} stopOpacity={1} />
           <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
         </LinearGradient>
       </Defs>
@@ -489,6 +489,8 @@ export function DriverMap({
           setView('cards');
         }}
         userInterfaceStyle={dark ? 'dark' : 'light'}
+        // From close by, the other dark map has dark roads that hardly stand out from the ground.
+        mapType={driving && dark ? 'mutedStandard' : 'standard'}
         // Never before the position was read: that needs the permission, and this would ask for it.
         showsUserLocation={!!me}
         onUserLocationChange={({ nativeEvent: { coordinate } }) => {
