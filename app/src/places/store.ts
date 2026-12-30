@@ -4,7 +4,14 @@ import type { Position } from '../tracking/trip';
 import { endNames, type EndNames } from './names';
 import { MAX_ACCURACY_M } from '../tracking/trip';
 import { placeTiles, recentStops, type Halt } from './tiles';
-import { isAt, type PlaceKind, type SavedPlace, type TripEnds } from './visits';
+import {
+  autoChanges,
+  certainPlaces,
+  isAt,
+  type PlaceKind,
+  type SavedPlace,
+  type TripEnds,
+} from './visits';
 
 /** Older trips say little about where the driver goes now, so suggestions need no more than these. */
 const LOOK_BACK_MS = 90 * 24 * 3_600_000;
@@ -38,7 +45,7 @@ export function readTripEnds(since = 0): TripEnds[] {
 
 export const savedPlaces = () =>
   db.getAllSync<SavedPlace>(
-    'SELECT id, kind, name, latitude, longitude FROM place WHERE kind IS NOT NULL ORDER BY id',
+    'SELECT id, kind, name, latitude, longitude, auto FROM place WHERE kind IS NOT NULL ORDER BY id',
   );
 
 const RECENT_MS = 14 * 24 * 3_600_000;
@@ -108,13 +115,40 @@ export function savePlace(
   return true;
 }
 
+/**
+ * Saves home, work and school by itself where the trips leave no doubt. Call at launch and after a
+ * trip was saved, never while a screen draws. A failure is only logged: nothing depends on it.
+ */
+export function detectPlaces(now = Date.now()): void {
+  try {
+    const { add, remove } = autoChanges(certainPlaces(readTripEnds(now - LOOK_BACK_MS), now), {
+      saved: savedPlaces(),
+      refused: refusedPlaces(),
+    });
+    if (!add.length) return;
+    db.withTransactionSync(() => {
+      remove.forEach((id) => db.runSync('DELETE FROM place WHERE id=?', [id]));
+      add.forEach(({ kind, latitude, longitude }) =>
+        db.runSync('INSERT INTO place (kind, latitude, longitude, auto) VALUES (?, ?, ?, 1)', [
+          kind,
+          latitude,
+          longitude,
+        ]),
+      );
+    });
+    changed();
+  } catch (error) {
+    console.error('Places not detected', error);
+  }
+}
+
 export function refusePlace({ latitude, longitude }: Position) {
   db.runSync('INSERT INTO place (latitude, longitude) VALUES (?, ?)', [latitude, longitude]);
   changed();
 }
 
-/** The app may ask about it again. */
+/** Kept as a refused place, or the app would find it again by itself. */
 export function removePlace(id: number) {
-  db.runSync('DELETE FROM place WHERE id=?', [id]);
+  db.runSync('UPDATE place SET kind=NULL, name=NULL, auto=0 WHERE id=?', [id]);
   changed();
 }

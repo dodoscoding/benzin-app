@@ -968,6 +968,8 @@ export const en = {
   'Örneğin spor salonu': 'Such as the gym',
   'Bir ad yaz.': 'Type a name.',
   'Yerlerin yalnızca telefonunda durur.': 'Your places stay on your phone.',
+  'Uygulama kendi buldu. Yanlışsa değiştir veya sil.':
+    'The app found it by itself. Change or delete it if it is wrong.',
   'Bir daha sorma': 'Don’t ask again',
   'Yeri sil': 'Delete place',
   'Yer kaydedildi': 'Place saved',

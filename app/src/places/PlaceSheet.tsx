@@ -110,6 +110,11 @@ export function PlaceSheet({ open, close }: { open: OpenPlace; close: () => void
               <Txt kind="small" color={c.muted}>
                 {about}
               </Txt>
+              {open.how === 'change' && !!open.place.auto && (
+                <Txt kind="small" color={c.muted}>
+                  {t('Uygulama kendi buldu. Yanlışsa değiştir veya sil.')}
+                </Txt>
+              )}
             </View>
             <Pressable
               accessibilityRole="button"

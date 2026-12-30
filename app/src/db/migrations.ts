@@ -107,6 +107,8 @@ const STEPS = [
    -- Finds where a trip began and ended without reading its whole route.
    DROP INDEX points_by_trip;
    CREATE INDEX points_by_trip ON trip_point(tripId, time);`,
+  // Saved by the app itself, until the driver changes or confirms it.
+  `ALTER TABLE place ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {
