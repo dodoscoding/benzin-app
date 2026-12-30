@@ -164,7 +164,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Shared car](app/src/sharedCar/merge.ts) and [its file](app/src/sharedCar/carFile.ts) | Say what another driver's phone gets of a car, check such a file, and bring the entries of both phones together |
-| [Reports](app/src/reports/watch.ts) and [the driver map](app/src/driverMap/driverMap.ts) | Mark police checks for others, warn a driver who comes near, and show what is around the car |
+| [Reports](app/src/reports/watch.ts) and [the driver map](app/src/driverMap/around.ts) | Mark police checks for others, warn a driver who comes near, and show what is around the car |
 | [Sync](app/src/sharedCar/sync.ts) and [its rules](firebase/database.rules.json) | Invite, accept, remove and leave, and carry the encrypted file between the phones. The rules decide who may read or write what |
 | [Doors](app/src/sharedCar/doors.ts) and [their questions](app/src/sharedCar/doorQuestions.ts) | Let phones that know a car by the same Bluetooth address find each other, and send an invitation only after a driver's yes |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
