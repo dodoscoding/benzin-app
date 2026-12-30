@@ -152,10 +152,10 @@ it('sends Google only the place to go to', () => {
 });
 
 it('zooms out for a station that is far, within limits', () => {
-  expect(zoomFor(0.2)).toBe(0.012);
+  expect(zoomFor(0.2)).toBe(0.015);
   expect(zoomFor(5)).toBeCloseTo(0.225, 3);
   expect(zoomFor(50)).toBe(0.6);
-  expect(zoomFor(undefined)).toBe(0.012);
+  expect(zoomFor(undefined)).toBe(0.015);
 });
 
 it('leaves out of a name what every station is', () => {

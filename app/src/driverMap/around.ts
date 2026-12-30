@@ -160,4 +160,4 @@ export const googleMapUrl = ({ center, altitude }: Camera) =>
 
 /** Far enough out to see the nearest station too, but never the whole island. */
 export const zoomFor = (km: number | undefined) =>
-  Math.min(0.6, Math.max(0.012, ((km ?? 0) / 111) * 5));
+  Math.min(0.6, Math.max(0.015, ((km ?? 0) / 111) * 5));
