@@ -25,6 +25,12 @@ import {
   chooseAppearance,
   savedAppearance,
 } from './appearance';
+import {
+  chooseTripLook,
+  savedTripLook,
+  TRIP_LOOK_NAMES,
+  TRIP_LOOKS,
+} from './tripLook';
 import { openPage, openSettings } from '../popup/links';
 import { nothingToShare, notShared, startedAgain } from '../popup/results';
 import { chooseLanguage, LANGUAGES, savedLanguage } from '../i18n/choice';
@@ -213,6 +219,17 @@ export function SettingsScreen({
           }}
           saved={savedAppearance}
           onChoose={chooseAppearance}
+        />
+      </Group>
+      <Group title={t('Yolculuk kartları')}>
+        <Choices
+          choices={TRIP_LOOKS}
+          names={{
+            colour: t(TRIP_LOOK_NAMES.colour),
+            satellite: t(TRIP_LOOK_NAMES.satellite),
+          }}
+          saved={savedTripLook}
+          onChoose={chooseTripLook}
         />
       </Group>
       <Group title={t('Dil')}>

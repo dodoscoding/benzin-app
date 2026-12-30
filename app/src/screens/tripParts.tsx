@@ -4,6 +4,7 @@ import { markColor, placeIcon } from '../places/placeIcon';
 import type { PlaceKind } from '../places/visits';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { speeds } from './speed';
 
 type TripTextProps = TextProps & {
   kind?: 'heading' | 'button' | 'body' | 'small';
@@ -62,7 +63,15 @@ export function StartMark({ kind, muted = false }: { kind?: PlaceKind; muted?: b
 }
 
 /** The pin on a map where a trip ended, with what the place is to the driver. Its tip is at the bottom. */
-export function Pin({ kind, muted = false }: { kind?: PlaceKind; muted?: boolean }) {
+export function Pin({
+  kind,
+  icon,
+  muted = false,
+}: {
+  kind?: PlaceKind;
+  icon?: string | null;
+  muted?: boolean;
+}) {
   const c = useColors();
   return (
     <View>
@@ -77,8 +86,31 @@ export function Pin({ kind, muted = false }: { kind?: PlaceKind; muted?: boolean
       </Svg>
       {kind && (
         <View style={s.head}>
-          <Icon name={placeIcon(kind)} color="#ffffff" size={18} />
+          <Icon name={placeIcon(kind, icon)} color="#ffffff" size={18} />
         </View>
+      )}
+    </View>
+  );
+}
+
+/** How much of the way was driven at which speed. */
+export function SpeedBar({ shares, height = 5 }: { shares: readonly number[]; height?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }}>
+      {shares.map(
+        (share, i) =>
+          share > 0 && (
+            <View
+              key={i}
+              style={{
+                flex: share,
+                minWidth: height,
+                height,
+                borderRadius: height / 2,
+                backgroundColor: speeds[i].color,
+              }}
+            />
+          ),
       )}
     </View>
   );

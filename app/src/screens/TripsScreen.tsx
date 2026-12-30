@@ -1,14 +1,16 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SectionList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
 import { useColors } from './colors';
+import { DayCard } from './DayCard';
 import { Icon } from './MainScreen';
 import { googleMap } from './mapProvider';
 import { MapPage } from './MapPage';
 import { NoTrips } from './NoTrips';
 import { TripCard } from './TripCard';
 import { TripDetails } from './TripDetails';
+import { onTripLookChanged, savedTripLook } from './tripLook';
 import { pressed, Txt } from './tripParts';
 import { byDay, dayName, number, totals, type Drive } from './trips';
 import { useLocalDay } from './useLocalDay';
@@ -26,6 +28,7 @@ export function TripsScreen({
   onReading,
   waiting,
   places,
+  carId,
 }: {
   onSettings?: () => void;
   tracking?: 'on' | 'limited' | 'off';
@@ -38,12 +41,15 @@ export function TripsScreen({
   onReading?: () => void;
   /** Trips that belong to no car yet. With them the page doesn't say that nothing was recorded. */
   waiting?: ReactNode;
-  /** The row of the driver's own places. */
+  /** The driver's own places, beside the title. */
   places?: ReactNode;
+  /** The car of these trips, for its picture. */
+  carId?: number;
 }) {
   const c = useColors();
   const width = useWindowDimensions().width - 2 * SIDE;
   const now = useLocalDay();
+  const look = useSyncExternalStore(onTripLookChanged, savedTripLook, savedTripLook);
   const days = useMemo(() => byDay(trips), [trips]);
   /** The trip in progress has the id null. */
   const [openId, open] = useState<number | null>();
@@ -91,10 +97,18 @@ export function TripsScreen({
                 <Icon name="back" color={c.text} size={24} />
               </Pressable>
             )}
-            <Txt accessibilityRole="header" color={c.text} style={s.title}>
-              {t('Yolculuklar')}
-            </Txt>
-            {places}
+            <View style={s.head}>
+              <Txt
+                accessibilityRole="header"
+                color={c.text}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+                style={s.title}
+              >
+                {t('Yolculuklar')}
+              </Txt>
+              {places}
+            </View>
             {waiting}
           </View>
         }
@@ -116,7 +130,13 @@ export function TripsScreen({
             </Txt>
           ) : undefined
         }
-        renderSectionHeader={({ section: { data } }) => {
+        renderSectionHeader={({ section: { key, data } }) => {
+          if (key === days[0].key)
+            return (
+              <View style={s.last}>
+                <DayCard trips={data} carId={carId} width={width} readRoute={readRoute} now={now} />
+              </View>
+            );
           const { km, litres } = totals(data);
           return (
             <View accessible accessibilityRole="header" style={s.day}>
@@ -133,7 +153,7 @@ export function TripsScreen({
         }}
         renderItem={({ item }) => (
           <View style={s.item}>
-            <TripCard trip={item} width={width} readRoute={readRoute} onOpen={onOpen} />
+            <TripCard trip={item} look={look} width={width} readRoute={readRoute} onOpen={onOpen} />
           </View>
         )}
       />
@@ -163,7 +183,9 @@ const s = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 10,
   },
-  item: { paddingBottom: 14 },
+  item: { paddingBottom: 12 },
+  last: { paddingTop: 14, paddingBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: {
     width: 44,
     height: 44,

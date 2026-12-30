@@ -1,33 +1,35 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
-import { openMap } from '../popup/links';
-import type { RoutePoint } from '../tracking/trip';
-import { Icon } from './MainScreen';
 import { placeIcon } from '../places/placeIcon';
+import type { RoutePoint } from '../tracking/trip';
+import { lightAt, skies } from './daylight';
+import { Icon } from './MainScreen';
 import { ARROW, wayName } from './places';
-import { googleMapsUrl } from './route';
-import { pressed, Txt } from './tripParts';
-import { TripMap } from './TripMap';
-import { TripSky } from './TripSky';
-import { clock, duration, number, road, type Drive } from './trips';
+import { RoadMap } from './RoadMap';
+import { speedShares } from './speed';
+import type { TripLook } from './tripLook';
+import { pressed, SpeedBar, Txt } from './tripParts';
+import { clock, consumption, duration, number, road, type Drive } from './trips';
+import { TripShade } from './TripShade';
 
-const MAP = 200;
-const TEXTS = 116;
-/** Room for the pin above the road, and for the map's name below it. */
-const EDGES = { top: 60, right: 40, bottom: 34, left: 40 };
+const HEIGHTS: Record<TripLook, number> = { satellite: 172, colour: 186 };
 const WHITE = '#ffffff';
+const SOFT = '#c3cedb';
+const DARK = ['#141a22', '#141a22', '#141a22'] as const;
 const noRoute: RoutePoint[] = [];
 
-/** One trip: its road on a map, and what it took on the sky it began in. Without a route it has no map. */
+/** One trip: its road on a map, and what it took. Without a route it has no map. */
 export const TripCard = memo(function TripCard({
   trip,
+  look,
   width,
   readRoute,
   onOpen,
 }: {
   trip: Drive;
+  look: TripLook;
   width: number;
   readRoute?: ReadRoute;
   /** On the large map, or without one to show, in the details. */
@@ -35,111 +37,132 @@ export const TripCard = memo(function TripCard({
 }) {
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const drawn = route.length > 1;
-  const roads = useMemo(
-    () => [{ points: route, muted: trip.excluded, bySpeed: !trip.excluded }],
-    [route, trip.excluded],
-  );
-  const running = trip.id === null;
-  const google = running ? null : googleMapsUrl(route);
+  const shares = useMemo(() => speedShares(route), [route]);
   const title = wayName(route, trip) ?? road(trip);
-  const when = running ? t('Sürüş sürüyor') : clock(trip.startedAt);
+  const when = trip.id === null ? t('Sürüş sürüyor') : clock(trip.startedAt);
+  const took = duration(trip);
+  const fuel = `${number(trip.fuelLitres, 1)} L`;
+  const average = consumption(trip);
   const other = trip.excluded ? `${t('Başka araç')}, ${t('yakıt hesabı dışında')}` : null;
-  const facts = [
-    [number(trip.distanceKm, 1), 'km'],
-    [duration(trip), ''],
-    [number(trip.fuelLitres, 1), 'L'],
-  ];
+  const height = HEIGHTS[look];
+  const colour = look === 'colour';
+  const light = trip.excluded ? 'muted' : lightAt(trip.startedAt, route[0]);
   return (
-    <View style={s.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[title, when, ...facts.map((fact) => fact.join(' ').trim()), other]
-          .filter(Boolean)
-          .join(', ')}
-        accessibilityHint={drawn ? t('Yolculuğu haritada açar') : t('Yolculuk ayrıntılarını açar')}
-        onPress={() => onOpen(trip.id, drawn)}
-        style={pressed}
-      >
-        {drawn && <TripMap small routes={roads} width={width} height={MAP} edges={EDGES} />}
-        <View>
-          <TripSky
-            startedAt={trip.startedAt}
-            place={route[0]}
-            muted={trip.excluded}
-            width={width}
-            height={TEXTS}
-          />
-          <View style={s.head}>
-            <View style={s.flex}>
-              <WayTitle trip={trip} title={title} />
-              {other && (
-                <Txt kind="small" color={WHITE} numberOfLines={1}>
-                  {other}
-                </Txt>
-              )}
-            </View>
-            <Txt kind="button" color={WHITE}>
-              {when}
-            </Txt>
-          </View>
-          <View style={[s.facts, google !== null && { right: 74 }]}>
-            {facts.map(([value, unit], i) => (
-              <Txt
-                key={i}
-                kind="heading"
-                color={WHITE}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.3}
-                style={[s.fact, i === 0 && s.km]}
-              >
-                {value}
-                <Txt kind="small" color={WHITE}>
-                  {unit && ' ' + unit}
-                </Txt>
-              </Txt>
-            ))}
-          </View>
-        </View>
-      </Pressable>
-      {google && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Google Maps’te aç')}
-          accessibilityHint={t('Bu yolu Google Maps’e gönderir')}
-          onPress={() => openMap(google)}
-          style={(p) => [s.google, pressed(p)]}
-        >
-          <Icon name="navigate" color={WHITE} size={22} />
-        </Pressable>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, when, `${number(trip.distanceKm, 1)} km`, took, fuel, other]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityHint={drawn ? t('Yolculuğu haritada açar') : t('Yolculuk ayrıntılarını açar')}
+      onPress={() => onOpen(trip.id, drawn)}
+      style={(p) => [s.card, { height }, pressed(p)]}
+    >
+      {drawn && (
+        <RoadMap route={route} look={look} muted={trip.excluded} width={width} height={height} />
       )}
-    </View>
+      <TripShade
+        name={colour ? light : 'dark'}
+        colours={colour ? skies[light] : DARK}
+        strength={colour ? 1 : 0.94}
+        whole={!drawn}
+        width={width}
+        height={height}
+      />
+      <View style={s.texts}>
+        <WayTitle trip={trip} title={title} below={colour} />
+        <Txt color={WHITE} numberOfLines={1} maxFontSizeMultiplier={1.15} style={s.km}>
+          {number(trip.distanceKm, 1)}
+          <Txt color={WHITE} style={s.unit}>
+            {' km'}
+          </Txt>
+        </Txt>
+        <View style={s.facts}>
+          {other ? (
+            <>
+              <Line>{`${when} · ${took}`}</Line>
+              <Line>{other}</Line>
+            </>
+          ) : colour ? (
+            <>
+              <View style={s.both}>
+                <Line icon="clock">{`${when} · ${took}`}</Line>
+                <Line icon="pump">{fuel}</Line>
+              </View>
+              {shares && (
+                <View style={s.bar}>
+                  <SpeedBar shares={shares} />
+                </View>
+              )}
+            </>
+          ) : (
+            <>
+              <Line icon="clock">{`${when} · ${took}`}</Line>
+              <Line icon="pump">
+                {average === null ? fuel : `${fuel} · ${number(average, 1)} L/100 km`}
+              </Line>
+            </>
+          )}
+        </View>
+      </View>
+    </Pressable>
   );
 });
 
-/** With an icon at the driver's own places. The trip's button already reads it out. */
-function WayTitle({ trip: { from, to }, title }: { trip: Drive; title: string }) {
+function Line({ icon, children }: { icon?: 'clock' | 'pump'; children: ReactNode }) {
+  return (
+    <View style={s.line}>
+      {icon && <Icon name={icon} color={SOFT} size={16} />}
+      <Txt
+        color={WHITE}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.15}
+        style={s.fact}
+      >
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+/** With an icon at the driver's own places. The card already reads it out. */
+function WayTitle({
+  trip: { from, to },
+  title,
+  below,
+}: {
+  trip: Drive;
+  title: string;
+  /** The end below the start instead of beside it. */
+  below: boolean;
+}) {
   const ends = title.split(ARROW);
-  if ((!from && !to) || ends.length > 2)
+  if ((!below && !from && !to) || ends.length > 2)
     return (
-      <Txt kind="heading" color={WHITE} numberOfLines={1} adjustsFontSizeToFit>
+      <Txt
+        color={WHITE}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.15}
+        style={s.name}
+      >
         {title}
       </Txt>
     );
   const own = ends.length === 2 ? [from, to] : [from ?? to];
   return (
-    <View style={s.way}>
+    <View style={!below && s.way}>
       {ends.map((name, i) => {
         const place = own[i];
         return (
           <View key={i} style={s.end}>
             {i > 0 && (
-              <Txt kind="heading" color={WHITE}>
+              <Txt color={SOFT} maxFontSizeMultiplier={1.15} style={s.name}>
                 →
               </Txt>
             )}
-            {place && <Icon name={placeIcon(place.kind, place.icon)} color={WHITE} size={20} />}
-            <Txt kind="heading" color={WHITE} numberOfLines={1}>
+            {place && <Icon name={placeIcon(place.kind, place.icon)} color={WHITE} size={18} />}
+            <Txt color={WHITE} numberOfLines={1} maxFontSizeMultiplier={1.15} style={s.name}>
               {name}
             </Txt>
           </View>
@@ -150,39 +173,29 @@ function WayTitle({ trip: { from, to }, title }: { trip: Drive; title: string })
 }
 
 const s = StyleSheet.create({
-  way: { flexDirection: 'row', gap: 7 },
+  card: { borderRadius: 28, overflow: 'hidden', backgroundColor: '#141a22' },
+  // The road begins at the right of it.
+  texts: { flex: 1, paddingTop: 17, paddingBottom: 16, paddingLeft: 20, maxWidth: '62%' },
+  way: { flexDirection: 'row', gap: 6 },
+  both: { flexDirection: 'row', gap: 12 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  flex: { flex: 1 },
-  card: { borderRadius: 28, overflow: 'hidden' },
-  head: {
-    position: 'absolute',
-    top: 14,
-    left: 20,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 10,
+  name: { fontSize: 17, lineHeight: 23, fontWeight: '600', flexShrink: 1 },
+  km: {
+    fontSize: 40,
+    lineHeight: 50,
+    fontWeight: '700',
+    letterSpacing: -1.2,
+    fontVariant: ['tabular-nums'],
   },
-  facts: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 12,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 10,
+  unit: { fontSize: 17, fontWeight: '700', letterSpacing: 0 },
+  facts: { flex: 1, justifyContent: 'flex-end', gap: 4 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fact: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '500',
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
   },
-  fact: { flex: 1, fontVariant: ['tabular-nums'] },
-  km: { flex: 1.5, fontSize: 34, lineHeight: 42 },
-  google: {
-    position: 'absolute',
-    right: 16,
-    bottom: 13,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#ffffff30',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  bar: { width: 160, paddingTop: 7, paddingBottom: 4 },
 });

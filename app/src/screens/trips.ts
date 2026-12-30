@@ -3,8 +3,7 @@ import type { Trip } from '../tracking/trip';
 import { locale, t } from '../i18n';
 
 /** The trip in progress has no id until it finishes. */
-export type Drive = Trip &
-  EndNames & { id: number | null; fuelLitres: number; excluded: boolean };
+export type Drive = Trip & EndNames & { id: number | null; fuelLitres: number; excluded: boolean };
 
 export const number = (n: number, digits = 0) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -20,6 +19,10 @@ export function dayBefore(now: number) {
 }
 export const isHighway = (trip: Drive) => trip.averageMovingKmh >= 60;
 export const road = (trip: Drive) => (isHighway(trip) ? t('Şehir dışı') : t('Şehir içi'));
+
+/** Litres on 100 km. Null for a trip too short to tell. */
+export const consumption = ({ distanceKm, fuelLitres }: Drive) =>
+  distanceKm >= 1 && fuelLitres > 0 ? (fuelLitres / distanceKm) * 100 : null;
 
 export const duration = (trip: Drive) => timeText(trip.endedAt - trip.startedAt);
 

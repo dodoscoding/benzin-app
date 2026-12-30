@@ -47,10 +47,6 @@ export const skies: Record<Light | 'muted', readonly [string, string, string]> =
   muted: ['#343c48', '#434c5a', '#525c6a'],
 };
 
-/** Stars that stay where they are for one trip: x and y from 0 to 1, and their size. */
-export function starsFor(seed: number, count = 26) {
-  let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
-  const next = () => (state = (state * 48271) % 2147483647) / 2147483647;
-  next();
-  return Array.from({ length: count }, () => ({ x: next(), y: next(), size: 0.6 + next() * 0.9 }));
-}
+/** The road that a day's trips are shown on. */
+export const roadIn = (light: Light): 'night' | 'sunrise' | 'sunset' | 'sunny' =>
+  light === 'morning' || light === 'day' || light === 'afternoon' ? 'sunny' : light;

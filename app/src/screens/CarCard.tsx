@@ -118,7 +118,7 @@ function MainCar({ id, name, state, facts, width }: LookProps) {
 }
 
 /** The drawing of its body type, seen from the side. */
-function Drawn({ id, road, width }: { id: number; road: Road; width: number }) {
+export function Drawn({ id, road, width }: { id: number; road: Road; width: number }) {
   const source = drawings[bodyTypeOf(id)];
   const size = Image.resolveAssetSource(source);
   return (

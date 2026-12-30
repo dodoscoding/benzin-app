@@ -187,6 +187,7 @@ export function CarScreens({
             waiting={waiting ? <WaitingTrips /> : undefined}
             places={source.withPlaces && trips.length ? <PlaceTiles trips={trips} /> : undefined}
             trips={placed}
+            carId={activeId}
             readRoute={source.readRoute}
             onReading={buttons.onReading}
             onSetExcluded={source.setNotMyCar}

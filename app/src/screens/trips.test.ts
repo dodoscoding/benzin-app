@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   byDay,
+  consumption,
   dayName,
   duration,
   newestFirst,
@@ -42,6 +43,12 @@ describe('Trips', () => {
     expect(changed[1].excluded).toBe(true);
     expect(original[1].excluded).toBe(false);
     expect(setTripExcluded(changed, 2, false)).toEqual(original);
+  });
+
+  it('tells the consumption, but not of a trip too short for it', () => {
+    expect(consumption(trip)).toBeCloseTo(5.68, 2);
+    expect(consumption({ ...trip, distanceKm: 0.4 })).toBeNull();
+    expect(consumption({ ...trip, fuelLitres: 0 })).toBeNull();
   });
 
   it('formats distance and fuel with Turkish decimals', () => {

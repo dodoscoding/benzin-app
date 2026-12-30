@@ -13,18 +13,33 @@ const AROUND = 2;
 /** A stretch with fewer points joins the one before it. */
 const LEAST_POINTS = 4;
 
+const known = (p: RoutePoint) => p.speed !== undefined && p.speed >= 0;
+
+/** In km/h. Null where no point nearby has a speed. */
+function speedAt(points: readonly RoutePoint[], i: number): number | null {
+  const near = points.slice(Math.max(0, i - AROUND), i + AROUND + 1).filter(known);
+  if (!near.length) return null;
+  const sorted = near.map((p) => p.speed! * 3.6).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** Where the trip was fastest, and how fast. Null when the route has no speeds, or never moved. */
+export function fastest(points: readonly RoutePoint[]): { point: RoutePoint; kmh: number } | null {
+  let top: { point: RoutePoint; kmh: number } | null = null;
+  points.forEach((point, i) => {
+    const kmh = Math.round(speedAt(points, i) ?? 0);
+    if (kmh > (top?.kmh ?? 0)) top = { point, kmh };
+  });
+  return top;
+}
+
 /** The index in `speeds` at each point. Null when the route has no speeds. */
 export function bandsOf(points: readonly RoutePoint[]): number[] | null {
-  const known = (p: RoutePoint) => p.speed !== undefined && p.speed >= 0;
   if (!points.some(known)) return null;
   let last: number | undefined;
   const bands = points.map((_, i) => {
-    const near = points.slice(Math.max(0, i - AROUND), i + AROUND + 1).filter(known);
-    if (near.length) {
-      const sorted = near.map((p) => p.speed! * 3.6).sort((a, b) => a - b);
-      const kmh = sorted[Math.floor(sorted.length / 2)];
-      last = speeds.findLastIndex(({ from }) => kmh >= from);
-    }
+    const kmh = speedAt(points, i);
+    if (kmh !== null) last = speeds.findLastIndex(({ from }) => kmh >= from);
     return last;
   });
   const first = bands.find((band) => band !== undefined)!;
@@ -51,12 +66,10 @@ export function speedRuns(points: readonly RoutePoint[]) {
   return runs;
 }
 
-/** How much of the way was driven at each speed, from 0 to 1. Null when the route has no speeds. */
-export function speedShares(points: readonly RoutePoint[]): number[] | null {
-  const runs = speedRuns(points);
-  if (!runs) return null;
+/** How much of the way was driven at each speed, from 0 to 1. Null when no route has speeds. */
+export function speedShares(...routes: (readonly RoutePoint[])[]): number[] | null {
   const km = speeds.map(() => 0);
-  for (const { band, points } of runs) {
+  for (const { band, points } of routes.flatMap((points) => speedRuns(points) ?? [])) {
     for (let i = 1; i < points.length; i++) km[band] += distanceKm(points[i - 1], points[i]);
   }
   const whole = km.reduce((a, b) => a + b, 0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightAt, skies, starsFor, sunAt } from './daylight';
+import { lightAt, roadIn, skies, sunAt } from './daylight';
 
 const lefkosa = { latitude: 35.18, longitude: 33.36 };
 const at = (text: string) => new Date(text).getTime();
@@ -37,12 +37,12 @@ describe('the light of a trip', () => {
       expect(1.05 / (light + 0.05), colour).toBeGreaterThanOrEqual(4.5);
     }
   });
-  it('keeps the stars of a trip in place, and inside the sky', () => {
-    expect(starsFor(1767000000000)).toEqual(starsFor(1767000000000));
-    expect(starsFor(1)).not.toEqual(starsFor(2));
-    for (const { x, y } of starsFor(5)) {
-      expect(Math.min(x, y)).toBeGreaterThan(0);
-      expect(Math.max(x, y)).toBeLessThan(1);
-    }
+  it('has a road for every light', () => {
+    expect((['night', 'sunrise', 'afternoon', 'sunset'] as const).map(roadIn)).toEqual([
+      'night',
+      'sunrise',
+      'sunny',
+      'sunset',
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOf, speedRuns, speedShares } from './speed';
+import { bandsOf, fastest, speedRuns, speedShares } from './speed';
 
 /** Points 100 m apart, at these speeds in km/h. */
 const route = (...kmh: (number | undefined)[]) =>
@@ -41,5 +41,19 @@ describe('speeds of a route', () => {
     expect(shares.reduce((a, b) => a + b)).toBeCloseTo(1);
     expect(shares[0]).toBeCloseTo(0.5, 1);
     expect(shares[3]).toBe(0);
+  });
+  it('shares out several trips by their length', () => {
+    const shares = speedShares(route(...times(31, 20)), route(50), route(...times(11, 80)))!;
+    expect(shares[0]).toBeCloseTo(0.75);
+    expect(shares[2]).toBeCloseTo(0.25);
+    expect(speedShares()).toBeNull();
+  });
+  it('finds where the trip was fastest, and not a single wrong measurement', () => {
+    const points = route(...times(5, 40), ...times(5, 97), ...times(5, 50), 240, ...times(5, 50));
+    const top = fastest(points)!;
+    expect(top.kmh).toBe(97);
+    expect(points.slice(5, 10)).toContain(top.point);
+    expect(fastest(route(undefined, -1))).toBeNull();
+    expect(fastest(route(0, 0))).toBeNull();
   });
 });
