@@ -1,0 +1,106 @@
+/** The few requests to Firebase, without its SDK, which would need native code. */
+import * as SecureStore from 'expo-secure-store';
+import type { SharingConfig } from './config';
+
+/** The database's rules refuse this phone: it was removed, or the invitation is used up. */
+export class Denied extends Error {}
+/** Firebase no longer knows this phone, so nothing that was shared with it can be reached. */
+export class AccountLost extends Error {}
+
+/** An account without a name, an address or a password. It only tells the phones apart. */
+const ACCOUNT = 'sharedCar.account';
+const TIMEOUT_MS = 30_000;
+/** A token is renewed this long before it ends. */
+const SPARE_MS = 5 * 60_000;
+
+type Session = { uid: string; token: string; until: number };
+let session: Session | undefined;
+let signingIn: Promise<Session> | undefined;
+
+async function request(url: string, init?: RequestInit): Promise<{ ok: boolean; body: any }> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...init, signal: stop.signal });
+    const body = await response.json().catch(() => null);
+    if (response.status >= 500) throw Error(`Firebase answered ${response.status}`);
+    return { ok: response.ok, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const post = (url: string, type: string, body: string) =>
+  request(url, { method: 'POST', headers: { 'Content-Type': type }, body });
+
+const LOST = /TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/;
+
+async function open({ key }: SharingConfig): Promise<Session> {
+  const kept = await SecureStore.getItemAsync(ACCOUNT);
+  const { ok, body } = kept
+    ? await post(
+        `https://securetoken.googleapis.com/v1/token?key=${key}`,
+        'application/x-www-form-urlencoded',
+        `grant_type=refresh_token&refresh_token=${encodeURIComponent(kept)}`,
+      )
+    : await post(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${key}`,
+        'application/json',
+        '{"returnSecureToken":true}',
+      );
+  if (!ok) {
+    const why = String(body?.error?.message);
+    if (kept && LOST.test(why)) {
+      await forgetAccount();
+      throw new AccountLost(why);
+    }
+    throw Error(`Not signed in: ${why}`);
+  }
+  // The two services spell the same answer differently.
+  const refresh = body.refresh_token ?? body.refreshToken;
+  // Readable while the phone is locked in a pocket, as a drive ends then.
+  await SecureStore.setItemAsync(ACCOUNT, refresh, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
+  return {
+    uid: body.user_id ?? body.localId,
+    token: body.id_token ?? body.idToken,
+    until: Date.now() + Number(body.expires_in ?? body.expiresIn) * 1000 - SPARE_MS,
+  };
+}
+
+export async function signIn(config: SharingConfig): Promise<Session> {
+  if (session && Date.now() < session.until) return session;
+  signingIn ??= open(config).finally(() => {
+    signingIn = undefined;
+  });
+  return (session = await signingIn);
+}
+
+export async function forgetAccount() {
+  session = undefined;
+  await SecureStore.deleteItemAsync(ACCOUNT);
+}
+
+/** One request for `path` below `cars`. */
+async function ask(config: SharingConfig, path: string, method: string, value?: object) {
+  const { token } = await signIn(config);
+  // Only the emulator's address has a query of its own.
+  const [host, query] = config.url.split('?');
+  const at = `${host.replace(/\/$/, '')}/cars/${path}.json?${query ? query + '&' : ''}auth=${token}`;
+  const { ok, body } = await request(at, {
+    method,
+    ...(value && { body: JSON.stringify(value) }),
+  });
+  if (ok) return body;
+  if (/permission.denied/i.test(String(body?.error))) throw new Denied(path);
+  if (/auth|token/i.test(String(body?.error))) session = undefined; // the next try signs in anew
+  throw Error(`Firebase refused: ${body?.error}`);
+}
+
+export const read = <T>(config: SharingConfig, path: string): Promise<T | null> =>
+  ask(config, path, 'GET');
+/** Changes every path in `values` or none. null deletes. */
+export const change = (config: SharingConfig, share: string, values: object) =>
+  ask(config, share, 'PATCH', values);
+export const erase = (config: SharingConfig, share: string) => ask(config, share, 'DELETE');

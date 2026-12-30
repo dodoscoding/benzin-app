@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-type Config = { plugins: unknown[]; ios: object };
+type Config = { plugins: unknown[]; ios: object; extra?: object };
 const appConfig = createRequire(import.meta.url)('../app.config.js') as (given: {
   config: Config;
 }) => Config;
@@ -39,4 +39,25 @@ it('refuses a file with something else in it, without repeating it', () => {
   saveKey('key: made-up-key-for-this-test');
   expect(() => appConfig({ config })).toThrow(/nothing else/);
   expect(() => appConfig({ config })).not.toThrow(/made-up/);
+});
+
+function saveFirebase(entries: string) {
+  mkdirSync(join(home, '.fuellog'));
+  writeFileSync(
+    join(home, '.fuellog', 'GoogleService-Info.plist'),
+    `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>${entries}</dict></plist>`,
+  );
+}
+const KEY = '<key>API_KEY</key><string>made-up</string>';
+
+it('syncs shared cars with the Firebase project in the home folder, and only with one', () => {
+  expect(appConfig({ config }).extra).toBeUndefined();
+  saveFirebase(KEY + '<key>DATABASE_URL</key><string>https://example.invalid</string>');
+  expect(appConfig({ config }).extra).toEqual({
+    sharing: { url: 'https://example.invalid', key: 'made-up' },
+  });
+});
+it('says when the file was downloaded before there was a database', () => {
+  saveFirebase(KEY);
+  expect(() => appConfig({ config })).toThrow(/Create the Realtime Database/);
 });

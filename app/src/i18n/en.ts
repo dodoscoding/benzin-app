@@ -656,6 +656,39 @@ export const en = {
   'Ayrı araç olarak ekle': 'Add as another car',
   '{car} eklensin mi?': 'Add {car}?',
   '{n} yeni kayıt eklendi': ['{n} new record added', '{n} new records added'],
+  '{car} kiminle paylaşılsın?': 'Who do you share {car} with?',
+  'Adını yaz, yalnızca sende görünür. O kişi bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür, rotaları ve kayıtlı yerleri görmez. Davet bir kişilik ve 7 gün geçerlidir.':
+    'Type their name, only you see it. They will see this car’s fuel, its km, and the time and distance of its trips, but no routes or saved places. The invitation is for one person and lasts 7 days.',
+  'Davet et': 'Invite',
+  İsimsiz: 'No name',
+  'Yakıt, km ve yolculuklar bu arabayı kullananlarla kendiliğinden eşitlenir. Rotaların sende kalır.':
+    'Fuel, km and trips sync by themselves with everyone who drives this car. Your routes stay with you.',
+  'Paylaşım bitti. Kayıtlar sende duruyor ama artık eşitlenmiyor.':
+    'Sharing has ended. You keep the records, but they no longer sync.',
+  'Davet ettiğin kişi dosyayı kendi telefonunda ekler. Sonra kayıtlar kendiliğinden eşitlenir.':
+    'The person you invite adds the file on their own phone. After that the records sync by themselves.',
+  Çıkar: 'Remove',
+  'Davet bekliyor': 'Invited',
+  '{name} çıkarılsın mı?': 'Remove {name}?',
+  '{name} için davet iptal edilsin mi?': 'Cancel the invitation for {name}?',
+  'Bundan sonraki kayıtları göremez. Şimdiye kadar aldıkları telefonunda kalır.':
+    'They won’t see later records. What they already have stays on their phone.',
+  'Gönderdiğin dosyayla artık eşitleme açılamaz. Dosyadaki kayıtlar okunabilir.':
+    'The file you sent can no longer start syncing. The records in it can still be read.',
+  'Daveti iptal et': 'Cancel invitation',
+  'Paylaşımı bitir': 'Stop sharing',
+  'Eşitlemeden ayrıl': 'Leave syncing',
+  'Paylaşım bitsin mi?': 'Stop sharing?',
+  'Eşitlemeden ayrılsın mı?': 'Leave syncing?',
+  'Araba ve şimdiye kadarki kayıtlar bu telefonda kalır, yenileri eşitlenmez.':
+    'The car and its records so far stay on this phone. New ones no longer sync.',
+  Bitir: 'Stop',
+  Ayrıl: 'Leave',
+  'Paylaşım değiştirilemedi': 'Sharing not changed',
+  'İnternetini kontrol edip tekrar dene.': 'Check your connection and try again.',
+  'Davet artık geçerli değil': 'The invitation is no longer valid',
+  'Araba eklendi ama eşitlenmiyor. Sahibinden yeni bir davet iste.':
+    'The car was added but doesn’t sync. Ask its owner for a new invitation.',
   'Araç güncel': 'The car is up to date',
   'Dosya okunamadı': 'File not read',
   'Dosya daha yeni bir sürümden. Uygulamayı güncelle.':

@@ -170,6 +170,14 @@ export const carNotRead = (newer: boolean) =>
   newer
     ? error(t('Dosya okunamadı'), t('Dosya daha yeni bir sürümden. Uygulamayı güncelle.'))
     : error(t('Dosya okunamadı'), t('FueLLog’da “Arabayı paylaş” ile gönderilen dosyayı seç.'));
+export const sharingFailed = () =>
+  error(t('Paylaşım değiştirilemedi'), t('İnternetini kontrol edip tekrar dene.'));
+export const invitationRefused = () =>
+  showPopup({
+    kind: 'warning',
+    title: t('Davet artık geçerli değil'),
+    detail: t('Araba eklendi ama eşitlenmiyor. Sahibinden yeni bir davet iste.'),
+  });
 export const trackingNotSwitched = () =>
   error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
 export const weatherAnswerNotKept = (retry?: PopupButton) =>

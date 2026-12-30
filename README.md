@@ -27,7 +27,7 @@ For example, a driver might see **~470 km** on the Home Screen. In the app, they
 | Seyrüsefer and insurance | The driver can enter the last valid day of each car's seyrüsefer (road licence) and insurance: on the card on the main screen, which always shows both, or on the car's page under **Araçlarım**. The app reminds 7, 15 or 30 days ahead, the day before, on the last day, and 1 and 7 days after it, at 10:00. The card turns amber from the first reminder on. Tapping a reminder opens the dates, that car's first. **Yeniledim** then proposes the date a year on, which the driver checks and saves. |
 | Tyre pressure | The driver enters the pressure of all four tyres in bar, psi or kPa, and sees them on a drawing of the car from above. Next to them stands what the app recommends: the usual pressure for that kind of car, marked as an estimate, or the value from the car's label once the driver enters it. Cold nights ahead, or winter without a forecast, add 0.1 bar. Pickups, vans and electric cars get no estimate. |
 | Sharing the history | The driver can share the car, trips and entries as one file, with or without GPS points. The app deletes its copy after sharing. |
-| A car two people drive | Every car has a permanent id. **Araçlarım → the car → Arabayı paylaş** sends the car with its fuel, km, the times and distances of its trips and its Bluetooth address, never routes or places. The other driver opens the file with **Paylaşılan arabayı ekle**, and their phone then knows the car by its Bluetooth. Sharing again brings both phones' entries together, without doubles. Nothing syncs by itself yet: that needs iCloud, and so a paid Apple developer account. |
+| A car two people drive | Every car has a permanent id. **Araçlarım → the car → Arabayı paylaş** sends the car with its fuel, km, the times and distances of its trips and its Bluetooth address, never routes or places. The other driver opens the file with **Paylaşılan arabayı ekle**, and their phone then knows the car by its Bluetooth. In a build with a [Firebase project](#sync-shared-cars) that file is an invitation for one person, and from then on the phones sync by themselves. The owner can remove a person. In a build without one, sharing again brings both phones' entries together, without doubles. |
 | Fuel and range estimates | Calculated from recorded drives and saved entries, and shown in the app and on the widget. |
 
 GPS points and trip summaries stay on the phone. Recording requires motion and background location access. Drivers can revoke location access in iPhone Settings.
@@ -105,6 +105,17 @@ After the first fill-up you type yourself, the app asks whether it may send stat
 
 Entries are saved on the phone. Fill-ups, odometer readings and level readings can be changed or deleted in **Kayıt geçmişi**, and fill-ups also on the fuel page.
 
+### Sync shared cars
+
+Shared cars sync through a Firebase project on its free Spark plan, which needs no payment card and no paid Apple account. Create it once at [console.firebase.google.com](https://console.firebase.google.com):
+
+1. Create a project. Google Analytics isn't needed.
+2. **Authentication → Sign-in method → Anonymous**: enable it.
+3. **Realtime Database → Create database**, in Belgium (`europe-west1`) and in locked mode. Then replace what is under **Rules** with [database.rules.json](firebase/database.rules.json) and publish it.
+4. **Project settings → Your apps → iOS**: add an app with the bundle identifier of the build. Save the `GoogleService-Info.plist` it offers in `~/.fuellog/`. The database has to exist before, or the file lacks its address.
+
+Build the app again after that. Every phone needs a build with the same project. The records are encrypted on the phones, and the key only travels in the invitation. To try the rules and the sync on Firebase's emulator, see [sync.test.ts](app/src/sharedCar/sync.test.ts).
+
 ### Share the history
 
 Open **Sürüş testi → Ayarlar → Verileri paylaş** and choose **Konumsuz paylaş** or **Konumlarla paylaş**. The second shows where the car has been, including home and work, so the app warns first. The file is JSON with the car, trips, fill-ups, odometer and level readings, which the fuel engine can be run on; with locations it also has the GPS points. Station questions are never in it. The page is a plain one until the settings screen (#17) replaces it. Never attach an export with locations to an issue.
@@ -153,6 +164,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Shared car](app/src/sharedCar/merge.ts) and [its file](app/src/sharedCar/carFile.ts) | Say what another driver's phone gets of a car, check such a file, and bring the entries of both phones together |
+| [Sync](app/src/sharedCar/sync.ts) and [its rules](firebase/database.rules.json) | Invite, accept, remove and leave, and carry the encrypted file between the phones. The rules decide who may read or write what |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |
 | [Location traces](app/modules/location-traces/ios/LocationTracesModule.swift) | A small native module that compacts the location library's databases with iOS's own SQLite and removes the positions and distance it keeps in the settings |
 | [Car paint](app/modules/car-paint/ios/CarPhoto.swift) | A small native module that paints the car photos without holding up the screen |

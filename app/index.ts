@@ -8,6 +8,7 @@ import { applyLanguage } from './src/i18n/choice';
 import { applyAppearance } from './src/screens/appearance';
 import { deleteLeftoverExports } from './src/export/exportFile';
 import { prepareNotifications } from './src/stations/notifications';
+import { startSync } from './src/sharedCar/sync';
 import { startTrackingIfAllowed } from './src/tracking/tracker';
 import { startWidgetUpdates } from './src/widget/updateWidget';
 
@@ -30,5 +31,6 @@ applyAppearance();
 AppState.addEventListener('change', (state) => state === 'active' && applyAppearance());
 prepareNotifications();
 startDueReminders();
+startSync();
 
 registerRootComponent(App);

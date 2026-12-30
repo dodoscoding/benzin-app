@@ -29,7 +29,8 @@ import {
 } from '../db/fleet';
 import { DueDates } from '../due/DueDates';
 import { askingToDelete, selected } from '../haptics';
-import { askToShareCar, receiveCar } from '../sharedCar/share';
+import { receiveCar } from '../sharedCar/share';
+import { SharingGroup } from '../sharedCar/SharingGroup';
 import { bridge, onRouteChanged } from '../tracking/routeSource';
 import { wheelStates } from '../weather/advice';
 import { recommend } from '../weather/recommend';
@@ -286,25 +287,7 @@ export function FleetScreen({
             )}
           </Group>
         )}
-        <Group
-          title={t('Başkasıyla kullan')}
-          note={
-            t(
-              'Bu arabayı kullanan kişi dosyayı kendi telefonunda ekler ve aynı kayıtlardan devam eder. Kayıtlar kendiliğinden eşitlenmez, güncellemek için yeniden paylaşın.',
-            ) +
-            (paired.length
-              ? ''
-              : ' ' +
-                t('Arabanın onun telefonunda da tanınması için önce Bluetooth’unu eşleştir.'))
-          }
-        >
-          <Row
-            first
-            label={t('Arabayı paylaş')}
-            opens={false}
-            onPress={() => askToShareCar(id, name)}
-          />
-        </Group>
+        <SharingGroup key={id} carId={id} name={name} paired={paired.length > 0} />
         <View style={[s.group, { backgroundColor: c.panel }]}>
           <Row
             first

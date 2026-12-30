@@ -14,6 +14,9 @@ let failing: RegExp | undefined;
 const check = (sql: string) => {
   if (failing?.test(sql)) throw new Error('disk I/O error');
 };
+vi.mock('./sharedCar/config', () => ({ sharingConfig: () => null }));
+vi.mock('expo-crypto', () => ({}));
+vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, deleteItemAsync: async () => {} }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync(sql: string) {

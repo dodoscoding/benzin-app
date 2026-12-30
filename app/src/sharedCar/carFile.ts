@@ -18,6 +18,9 @@ export type SharedFillUp = Entry & { time: number; litres: number; full: boolean
 export type SharedOdometer = Entry & { time: number; km: number };
 export type SharedLevel = Entry & { time: number; level: number };
 
+/** Lets one phone join the car's drivers, once (sync.ts). */
+export type Invitation = { share: string; code: string; key: string };
+
 /** One car as another phone gets it. It never holds a route, a place or a due date. */
 export type CarFile = {
   sharedCar: number;
@@ -31,6 +34,7 @@ export type CarFile = {
   levelReadings: SharedLevel[];
   /** The uids of entries that were deleted, or trips that were given to another car. */
   removed: string[];
+  invitation?: Invitation;
 };
 
 /** Longer lists come from no car. */
@@ -73,6 +77,7 @@ export function readCarFile(text: string, now: number): CarFile | 'newer' | null
     if (bodyType !== 'sedan' && bodyType !== 'hatchback' && bodyType !== 'suv') return null;
     if (!isAmount(tankLitres) || !isAmount(averageConsumption)) return null;
     const finish: Fields = Object(data.finish);
+    const { share, code, key }: Fields = Object(data.invitation);
     return {
       sharedCar: CAR_FILE_VERSION,
       uid: data.uid,
@@ -116,6 +121,10 @@ export function readCarFile(text: string, now: number): CarFile | 'newer' | null
         return { ...entry(reading, now), time, level };
       }),
       removed: Array.isArray(data.removed) ? data.removed.slice(0, MOST).filter(isUid) : [],
+      ...(isUid(share) &&
+        isUid(code) &&
+        typeof key === 'string' &&
+        /^[0-9a-f]{64}$/.test(key) && { invitation: { share, code, key } }),
     };
   } catch {
     return null;

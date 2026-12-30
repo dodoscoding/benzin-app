@@ -117,8 +117,8 @@ The last valid day of a car's road licence (seyrüsefer, Northern Cyprus) or ins
 _Avoid_: Expiry, renewal date, deadline
 
 **Shared car** (Paylaşılan araba):
-A car that is on more than one phone, under one permanent id (`uid`). The file that brings it holds the car, its entries and the times and distances of its trips, never a route or an own place. Having the file is the permission: Bluetooth only tells which car the phone is in, and shows nobody anything.
-_Avoid_: Export (that is the driver's whole history), sync (nothing goes by itself yet)
+A car that is on more than one phone, under one permanent id (`uid`). The file that brings it holds the car, its entries and the times and distances of its trips, never a route or an own place. Its **owner** (Sahibi) invites the others, one invitation (Davet) for each, and can remove them. Bluetooth only tells which car the phone is in, and shows nobody anything.
+_Avoid_: Export (that is the driver's whole history), account (nobody signs in)
 
 ### Fuel history
 

@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "cars": {
+      "$share": {
+        ".write": "auth != null && !newData.exists() && data.child('owner').val() === auth.uid",
+        "owner": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $share.matches(/^[0-9a-f]{32}$/)"
+        },
+        "invites": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          "$code": {
+            ".write": "auth != null && (newData.parent().parent().child('owner').val() === auth.uid || (data.exists() && !newData.exists() && newData.parent().parent().child('members').child(auth.uid).val() === $code))",
+            ".validate": "$code.matches(/^[0-9a-f]{32}$/) && newData.isNumber() && newData.val() <= now + 691200000"
+          }
+        },
+        "members": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && $uid === auth.uid",
+            ".write": "auth != null && ((!newData.exists() && ($uid === auth.uid || newData.parent().parent().child('owner').val() === auth.uid)) || ($uid === auth.uid && !data.exists() && data.parent().parent().child('invites').child(newData.val()).val() > now && !newData.parent().parent().child('invites').child(newData.val()).exists()))",
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)"
+          }
+        },
+        "stamps": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || data.parent().child('members').child(auth.uid).exists())",
+          "$uid": {
+            ".write": "auth != null && (($uid === auth.uid && (!newData.exists() || newData.parent().parent().child('owner').val() === auth.uid || newData.parent().parent().child('members').child(auth.uid).exists())) || (newData.parent().parent().child('owner').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.val() === now"
+          }
+        },
+        "phones": {
+          "$uid": {
+            ".read": "auth != null && (data.parent().parent().child('owner').val() === auth.uid || data.parent().parent().child('members').child(auth.uid).exists())",
+            ".write": "auth != null && (($uid === auth.uid && (!newData.exists() || newData.parent().parent().child('owner').val() === auth.uid || newData.parent().parent().child('members').child(auth.uid).exists())) || (newData.parent().parent().child('owner').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.isString() && newData.val().length <= 5000000"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
