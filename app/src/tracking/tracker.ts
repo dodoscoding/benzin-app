@@ -1,4 +1,5 @@
 import BackgroundGeolocation, {
+  type CurrentPositionRequest,
   type Location,
   type ProviderChangeEvent,
 } from 'react-native-background-geolocation';
@@ -6,6 +7,7 @@ import { readHistory } from '../db/history';
 import { locationProblem, trackingLevel, type LocationProblem } from './locationProblem';
 import { isPaused, setPaused } from './pause';
 import type { TripRecorder } from './recorder';
+import { note } from './trackingLog';
 import type { TripPoint } from './trip';
 
 function toPoint(location: Location): TripPoint {
@@ -59,6 +61,7 @@ export function prepareTracking(tripRecorder: TripRecorder): Promise<unknown> {
   recorder = tripRecorder;
   ready ??= setUp(tripRecorder).catch((error) => {
     ready = undefined;
+    note('setupFailed');
     throw error;
   });
   return ready;
@@ -93,11 +96,14 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     (location) => {
       if (!location.sample && !dropping) {
         vehicleCheck();
-        tripRecorder.point(toPoint(location));
+        tripRecorder.point(toPoint(location), location.is_moving);
       }
     },
     // Without this, the library passes errors such as "no position" to the handler above.
-    (error) => console.warn('Location error', error),
+    (error) => {
+      note('locationError');
+      console.warn('Location error', error);
+    },
   );
   BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
     if (!dropping) {
@@ -157,6 +163,7 @@ export async function refreshLocationProblem(): Promise<void> {
     // Answers can arrive out of order: a later read is already under way.
     if (read !== reads || next === problem) return;
     problem = next;
+    note(`problem:${next ?? 'none'}`);
     // One that fails must not keep the others from hearing it.
     problemListeners.forEach((listener) => {
       try {
@@ -173,25 +180,36 @@ export async function refreshLocationProblem(): Promise<void> {
 async function start(): Promise<void> {
   dropping = false;
   await BackgroundGeolocation.start();
+  note('started');
 }
 
 /**
  * Roughly where the phone is now, or null without location access. Never opens an iOS window, and
  * the position is not stored.
  */
-export async function currentPlace(): Promise<{ latitude: number; longitude: number } | null> {
+export const currentPlace = () =>
+  placeNow({ samples: 1, maximumAge: 600_000, desiredAccuracy: 1000 });
+
+/** As precisely as iOS gives it, with how many metres it may be off: to name the place one is at. */
+export const exactPlace = () => placeNow({ samples: 3, maximumAge: 10_000, desiredAccuracy: 10 });
+
+async function placeNow(
+  wanted: Pick<CurrentPositionRequest, 'samples' | 'maximumAge' | 'desiredAccuracy'>,
+): Promise<{ latitude: number; longitude: number; accuracy: number } | null> {
   await prepared();
   const { status, enabled } = await BackgroundGeolocation.getProviderState();
   const { Always, WhenInUse } = BackgroundGeolocation.AuthorizationStatus;
   if (!enabled || (status !== Always && status !== WhenInUse)) return null;
   const { coords } = await BackgroundGeolocation.getCurrentPosition({
-    samples: 1,
+    ...wanted,
     persist: false,
     timeout: 15,
-    maximumAge: 600_000,
-    desiredAccuracy: 1000,
   });
-  return { latitude: coords.latitude, longitude: coords.longitude };
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy: coords.accuracy,
+  };
 }
 
 /** Shows the iOS permission prompts the first time. */
@@ -272,8 +290,10 @@ async function startIfAllowed(): Promise<void> {
   const { status } = await BackgroundGeolocation.getProviderState();
   if (status !== BackgroundGeolocation.AuthorizationStatus.Always) return;
   const { enabled } = await BackgroundGeolocation.getState();
-  if (enabled) dropping = false;
-  else await start();
+  if (enabled) {
+    dropping = false;
+    note('on');
+  } else await start();
 }
 
 /**
@@ -301,7 +321,7 @@ export async function forceMoving(isMoving: boolean): Promise<void> {
 }
 
 export async function trackingStatus(): Promise<'off' | 'limited' | 'on'> {
-  await ready;
+  await prepared(); // without the listeners nothing is recorded, whatever the library says
   const { enabled } = await BackgroundGeolocation.getState();
   if (!enabled) return 'off';
   const provider: ProviderChangeEvent = await BackgroundGeolocation.getProviderState();
@@ -325,6 +345,7 @@ export async function stopTracking(): Promise<void> {
   await inTurn(async () => {
     await ready;
     await BackgroundGeolocation.stop();
+    note('switchedOff');
     dropping = true;
     recorder?.resume(false, Date.now());
   });

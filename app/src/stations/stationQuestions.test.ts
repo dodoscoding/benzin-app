@@ -9,7 +9,7 @@ let sqlite: DatabaseSync;
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
       sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
@@ -27,6 +27,10 @@ vi.mock('expo-sqlite', () => ({
       }
     },
   }),
+}));
+
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
 }));
 
 /** The moment of the first stop in every drive. Drives give their times in seconds from here. */
@@ -167,6 +171,58 @@ it('does not ask when the car passes, waits at a red light, or leaves within 3 m
   light.play(...[...ARRIVE, PARK, at(45, 30, 5), at(60, 200)].map(later));
   clock(60 * MINUTE);
   expect(light.asked()).toEqual([]);
+});
+
+it('asks about a quick fill-up, but only on the card', async () => {
+  const app = await launch();
+  app.play(...ARRIVE, PARK, at(110, 30, 4), at(125, 200));
+  expect(await app.cancelled()).toEqual([0]);
+  clock(5 * MINUTE);
+  expect(app.asked()).toEqual([0]);
+});
+
+it.each([
+  ['a red light in front of the station', [PARK, at(95, 30, 5), at(110, 200)]],
+  ['a longer wait that is not at the pump', [at(0, -60, 3), at(150, -45, 5), at(165, 160)]],
+  ['a crawling queue', [-60, -20, 20, 60, 100, 140, 180].map((m, i) => at(i * 25, m, 1.6))],
+  ['lost points', [PARK, at(150, 400)]],
+])('does not take %s for a quick fill-up', async (_, points) => {
+  const app = await launch();
+  app.play(...ARRIVE, ...points);
+  clock(10 * MINUTE);
+  expect(app.asked()).toEqual([]);
+});
+
+describe('when iOS wakes the app late', () => {
+  /** A drive that ended `metres` from the station, then the points of the next one. */
+  async function next(metres: number, points: TripPoint[]) {
+    const app = await launch();
+    app.play(...[-60, -50, -40, -30, -20].map((s) => at(s, metres + (s + 20) * 20)));
+    app.recorder.motion(false, at(-10, metres, 0));
+    clock(HOUR);
+    app.recorder.motion(true, points[0]);
+    app.play(...points.slice(1));
+    clock(HOUR + 10 * MINUTE);
+    return app;
+  }
+  const from = (seconds: number, metres: number, speed?: number) =>
+    at(HOUR + seconds, metres, speed);
+  const FILL = [from(0, 10, 3), from(150, 25, 5), from(155, 60, 8), from(160, 110, 10)];
+  const AWAY = [from(165, 200), from(175, 400), from(185, 600), from(200, 900)];
+
+  it('asks once about a stop that the recording began in', async () => {
+    const app = await next(-900, [...FILL, ...AWAY]);
+    expect(app.asked()).toEqual([HOUR]);
+    expect(app.scheduled()).toEqual([]);
+  });
+  it('does not ask when the car was parked there all along', async () => {
+    expect((await next(20, [...FILL, ...AWAY])).asked()).toEqual([]);
+  });
+  it('does not ask about a walk past the station before driving off elsewhere', async () => {
+    const walk = [from(0, 10, 1.2), from(150, 60, 1.2), from(300, 300, 1.2)];
+    const app = await next(-900, [...walk, from(320, 420), from(330, 600), from(340, 900)]);
+    expect(app.asked()).toEqual([]);
+  });
 });
 
 it('cancels the notification when the car leaves within 3 minutes', async () => {
@@ -918,7 +974,8 @@ describe('with two cars', () => {
       expect(app.asked()).toEqual([0]);
     }
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    app.assignTrip(app.pending()[0].id, 2);
+    expect(carOf(app)).toBe(1); // the car on the main screen
+    app.assignTrip(app.readHistory()!.trips[0].id!, 2);
     expect(app.asked()).toEqual([]);
     app.selectCar(2);
     expect(app.asked()).toEqual([0]);
@@ -936,7 +993,7 @@ describe('with two cars', () => {
     const app = await twoCars(null);
     app.play(...ARRIVE, PARK);
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    app.assignTrip(app.pending()[0].id, 2, true);
+    app.assignTrip(app.readHistory()!.trips[0].id!, 2, true);
     expect(carOf(app)).toBeUndefined();
   });
 

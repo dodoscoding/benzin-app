@@ -1,8 +1,14 @@
-import { beginDrive } from '../db/fleet';
+import { beginDrive, parkedAt } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
-import { MAX_ACCURACY_M, type Position, type Trip, type TripPoint } from './trip';
+import {
+  MAX_ACCURACY_M,
+  type Position,
+  type RoutePoint,
+  type Trip,
+  type TripPoint,
+} from './trip';
 
 export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 
@@ -10,7 +16,26 @@ export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 const POINT_CHANGE_MS = 60_000;
 let lastPointChange = -Infinity;
 
-export const tripStore: TripStore = {
+/** A car that isn't recognised is taken to be the one on the main screen. 0 without any. */
+function drivenCar(): number {
+  return db.getFirstSync<{ carId: number }>(
+    `SELECT CASE WHEN riding=0
+       THEN COALESCE((SELECT id FROM car WHERE id=active AND archived=0),0)
+       ELSE COALESCE(riding,active) END AS carId FROM fleet`,
+  )!.carId;
+}
+
+/** When the trip in progress began, or null without one. */
+export const openSince = (): number | null =>
+  db.getFirstSync<{ time: number | null }>(
+    'SELECT MIN(time) AS time FROM trip_point WHERE tripId IS NULL',
+  )?.time ?? null;
+
+export const tripStore = {
+  parked(): Position | null {
+    const first = openSince();
+    return first === null ? null : parkedAt(drivenCar(), first);
+  },
   addPoint(p) {
     const insert = () =>
       db.runSync(
@@ -43,21 +68,34 @@ export const tripStore: TripStore = {
         return;
       }
       const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (carId,startedAt, endedAt, distanceKm, averageMovingKmh)
-         VALUES ((SELECT COALESCE(riding,active) FROM fleet), ?, ?, ?, ?)`,
-        [trip.startedAt, trip.endedAt, trip.distanceKm, trip.averageMovingKmh],
+        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          drivenCar(),
+          trip.startedAt,
+          trip.endedAt,
+          trip.distanceKm,
+          trip.averageMovingKmh,
+          trip.missedKm ?? 0,
+        ],
       );
       db.runSync('UPDATE fleet SET riding=NULL,nextCar=NULL');
       db.runSync('UPDATE trip_point SET tripId = ? WHERE tripId IS NULL', [lastInsertRowId]);
+      // A stop at a station belongs to the same car.
+      db.runSync(
+        `UPDATE station_question SET carId=(SELECT carId FROM trip WHERE id=?)
+         WHERE carId=0 AND stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)`,
+        [lastInsertRowId, lastInsertRowId],
+      );
     });
     changed();
   },
-};
+} satisfies TripStore;
 
 /** The accurate points of a trip, without the walk to and from the car. */
 export function readRoute(trip: { id: number | null; startedAt: number; endedAt: number }) {
-  return db.getAllSync<Position>(
-    `SELECT latitude, longitude FROM trip_point
+  return db.getAllSync<RoutePoint>(
+    `SELECT latitude, longitude, speed FROM trip_point
      WHERE tripId IS ? AND accuracy BETWEEN 0 AND ? AND time BETWEEN ? AND ? ORDER BY time`,
     [trip.id, MAX_ACCURACY_M, trip.startedAt, trip.endedAt],
   );

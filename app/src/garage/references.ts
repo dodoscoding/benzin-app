@@ -6,6 +6,8 @@ const images: Record<string, () => number> = {
   'toyota-vitz-2018': () => require('./references/toyota-vitz-2018.png'),
   'honda-fit-2019': () => require('./references/honda-fit-2019.png'),
   'mazda-demio-2017': () => require('./references/mazda-demio-2017.png'),
+  // The Demio's photo: the same car under its other name.
+  'mazda-2-2021': () => require('./references/mazda-2-2021.png'),
   'toyota-aqua-2018': () => require('./references/toyota-aqua-2018.png'),
   'honda-vezel-2019': () => require('./references/honda-vezel-2019.png'),
   'nissan-march-2019': () => require('./references/nissan-march-2019.png'),

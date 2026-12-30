@@ -102,6 +102,24 @@ export function linkedRead({ note, failed, otherCar }: CarReading, retry?: Popup
   return '';
 }
 
+export const placeSaved = () => success(t('Yer kaydedildi'));
+export const placeDeleted = () => success(t('Yer silindi'));
+/** `refused` is without location access, which only the settings can give back. */
+export const positionNotFound = (refused: boolean) =>
+  refused
+    ? settingsWarning(
+        t('Konumun alınamadı'),
+        t('Konum izni kapalı. Yeri haritada da seçebilirsin.'),
+      )
+    : error(t('Konumun alınamadı'), t('Yeri haritada seçebilir veya tekrar deneyebilirsin.'));
+export const positionRough = () =>
+  showPopup({
+    kind: 'info',
+    title: t('Konumun kesin değil'),
+    detail: t('Haritayı kaydırıp iğneyi yerine getir.'),
+  });
+export const placeNotDeleted = () => error(t('Yer silinemedi'), t('Tekrar dene.'));
+
 export const entryDeleted = () => success(t('Kayıt silindi'));
 export const entryNotDeleted = () => error(t('Kayıt silinemedi'), t('Tekrar dene.'));
 
@@ -126,10 +144,7 @@ export function allDataDeleted(result: DeletionResult): void {
 /** With notifications off the reminder won't come, so that is said instead of the success. */
 export function dueDateSaved(allowed: boolean): void {
   if (allowed) return success(t('Tarih kaydedildi'));
-  settingsWarning(
-    t('Bildirimler kapalı'),
-    t('Tarih kaydedildi ama hatırlatma gelmez.'),
-  );
+  settingsWarning(t('Bildirimler kapalı'), t('Tarih kaydedildi ama hatırlatma gelmez.'));
 }
 export const dueDateDeleted = () => success(t('Tarih silindi'));
 export const dueDateNotDeleted = () => error(t('Tarih silinemedi'), t('Tekrar dene.'));

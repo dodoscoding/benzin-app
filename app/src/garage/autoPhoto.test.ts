@@ -33,3 +33,16 @@ it('gives no picture of another model whose name only begins the same', () => {
   expect(autoPhoto('Golf8')?.name).toBeUndefined();
   expect(autoPhoto('VW Golf8')?.name).toBe('Volkswagen Golf');
 });
+
+it('prefers the photo of the same generation over one from a nearer year', () => {
+  for (const { name, from, to } of catalog.filter((car) => car.from)) {
+    for (const year of [from!, to!]) {
+      const shown = autoPhoto(name, year)!;
+      expect([name, year, shown.from! <= year && year <= shown.to!]).toEqual([name, year, true]);
+    }
+  }
+});
+
+it('has no generation that ends before it begins', () => {
+  expect(catalog.filter(({ from, to }) => !from !== !to || (from && from > to!))).toEqual([]);
+});

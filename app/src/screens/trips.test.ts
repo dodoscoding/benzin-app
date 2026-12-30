@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  firstPeriod,
-  periodBars,
+  byDay,
+  consumption,
+  dayName,
+  duration,
+  newestFirst,
+  number,
+  road,
+  sameDay,
   setTripExcluded,
   totals,
-  number,
-  duration,
-  groupTrips,
-  road,
-  tripTimes,
   type Drive,
 } from './trips';
 
@@ -24,43 +25,16 @@ const trip: Drive = {
 };
 
 describe('Trips', () => {
-  it('groups by local departure day across New Year and keeps excluded trips visible', () => {
-    const earlier = { ...trip, id: 2, startedAt: today - 60000, excluded: true };
-    const yesterday = { ...trip, id: 3, startedAt: new Date(2025, 11, 31, 23, 55).getTime() };
-    const groups = groupTrips([earlier, yesterday, trip], today);
-    expect(groups.map((g) => g.title)).toEqual(['Bugün', 'Dün']);
-    expect(groups[0].data).toEqual([trip, earlier]);
-    expect(groups[1].data).toEqual([yesterday]);
-  });
   it('uses the speed boundary and elapsed time', () => {
     expect(road(trip)).toBe('Şehir dışı');
     expect(road({ ...trip, averageMovingKmh: 59.9 })).toBe('Şehir içi');
     expect(duration(trip)).toBe('1 sa 30 dk');
     expect(duration({ ...trip, endedAt: today + 10000 })).toBe('1 dk’dan az');
   });
-  it('shows an empty list before the first drive', () => {
-    expect(groupTrips([])).toEqual([]);
-  });
-  it('marks arrivals after midnight and keeps the trip under its departure day', () => {
-    const night = {
-      ...trip,
-      startedAt: new Date(2025, 11, 31, 23, 55).getTime(),
-      endedAt: new Date(2026, 0, 1, 0, 25).getTime(),
-    };
-    expect(tripTimes(night)).toBe('23:55–00:25 (+1 gün)');
-    expect(duration(night)).toBe('30 dk');
-    expect(groupTrips([night], today)[0].title).toBe('Dün');
-  });
   it('displays short trips and exact hours without rounding a partial minute up', () => {
     expect(duration({ ...trip, endedAt: today + 59000 })).toBe('1 dk’dan az');
     expect(duration({ ...trip, endedAt: today + 60000 })).toBe('1 dk');
     expect(duration({ ...trip, endedAt: today + 3600000 })).toBe('1 sa');
-  });
-  it('keeps older days distinct and never rearranges the source array', () => {
-    const old = { ...trip, id: 2, startedAt: new Date(2024, 0, 1, 12).getTime() };
-    const data = [old, trip];
-    expect(groupTrips(data, today).map((g) => g.title)).toEqual(['Bugün', '1 Ocak 2024']);
-    expect(data).toEqual([old, trip]);
   });
   it('excludes only the selected trip and lets the user restore it in the same group', () => {
     const original = [trip, { ...trip, id: 2 }];
@@ -68,8 +42,13 @@ describe('Trips', () => {
     expect(changed[0]).toBe(trip);
     expect(changed[1].excluded).toBe(true);
     expect(original[1].excluded).toBe(false);
-    expect(groupTrips(changed, today)[0].data).toEqual(changed);
     expect(setTripExcluded(changed, 2, false)).toEqual(original);
+  });
+
+  it('tells the consumption, but not of a trip too short for it', () => {
+    expect(consumption(trip)).toBeCloseTo(5.68, 2);
+    expect(consumption({ ...trip, distanceKm: 0.4 })).toBeNull();
+    expect(consumption({ ...trip, fuelLitres: 0 })).toBeNull();
   });
 
   it('formats distance and fuel with Turkish decimals', () => {
@@ -77,43 +56,33 @@ describe('Trips', () => {
     expect(number(1.5, 2)).toBe('1,50');
   });
 
-  it('adds a day to its bar and leaves out trips from another car', () => {
-    const before = new Date(2025, 11, 30, 8).getTime();
-    const data = [
-      trip,
-      { ...trip, id: 2 },
-      { ...trip, id: 3, excluded: true },
-      { ...trip, id: 4, startedAt: before },
-    ];
-    const bars = periodBars(data, 'week', today);
-    expect(bars).toHaveLength(7);
-    expect(bars.map((b) => b.km)).toEqual([0, 0, 0, 0, 88, 0, 176]);
-    expect(bars[6].title).toBe('Bugün');
-    expect(periodBars(data, 'month', today)).toHaveLength(30);
+  it('puts the last trip first, also when it arrived after midnight', () => {
+    const late = new Date(2025, 11, 31, 23, 55).getTime();
+    const night = { ...trip, id: 2, startedAt: late, endedAt: today - 11 * 3600000 };
+    const data = [night, trip];
+    expect(newestFirst(data).map(({ id }) => id)).toEqual([1, 2]);
+    expect(data[0]).toBe(night);
   });
-  it('gives every month since the first trip a bar', () => {
-    const first = { ...trip, startedAt: new Date(2025, 1, 14).getTime() };
-    const bars = periodBars([trip, first], 'all', today);
-    expect(bars).toHaveLength(12);
-    expect([bars[0].km, bars[11].km]).toEqual([88, 88]);
-    expect(periodBars([trip], 'all', today)).toHaveLength(6);
+  it('names the day of a trip, with the year only where it is another one', () => {
+    const on = (...when: [number, number, number]) =>
+      dayName({ startedAt: +new Date(...when, 9) }, +new Date(2026, 4, 10, 8));
+    expect(on(2026, 4, 10)).toBe('Bugün');
+    expect(on(2026, 4, 9)).toBe('Dün');
+    expect(on(2026, 3, 27)).toBe('27 Nisan Pazartesi');
+    expect(on(2025, 11, 31)).toBe('31 Aralık 2025');
   });
-  it('opens on the shortest period with a trip', () => {
-    const ago = (days: number) => [
-      { ...trip, startedAt: new Date(2026, 0, 1 - days, 12).getTime() },
-    ];
-    expect(firstPeriod([], today)).toBe('week');
-    expect(firstPeriod(ago(6), today)).toBe('week');
-    expect(firstPeriod(ago(7), today)).toBe('month');
-    expect(firstPeriod(ago(40), today)).toBe('all');
+  it('puts the trips under their departure day, the last first', () => {
+    const later = { ...trip, id: 2, startedAt: today + 3600000 };
+    const before = { ...trip, id: 3, startedAt: new Date(2025, 11, 31, 23, 55).getTime() };
+    expect(byDay([before, later, trip]).map(({ data }) => data)).toEqual([[later, trip], [before]]);
+    expect(byDay([])).toEqual([]);
   });
-  it('adds up the own trips and has no average without a distance', () => {
-    const sum = totals([
-      trip,
-      { ...trip, id: 2, distanceKm: 12, fuelLitres: 1 },
-      { ...trip, id: 3, excluded: true },
-    ]);
-    expect(sum).toMatchObject({ count: 2, km: 100, litres: 6, average: 6, elapsed: 180 * 60000 });
-    expect(totals([]).average).toBeNull();
+  it('finds the trips of one day in the order of driving, and adds up the own ones', () => {
+    const morning = { ...trip, id: 2, startedAt: today - 3600000, distanceKm: 12, fuelLitres: 1 };
+    const other = { ...trip, id: 3, startedAt: today + 3600000, excluded: true };
+    const before = { ...trip, id: 4, startedAt: today - 24 * 3600000 };
+    const day = sameDay([other, before, trip, morning], trip);
+    expect(day).toEqual([morning, trip, other]);
+    expect(totals(day)).toMatchObject({ km: 100, litres: 6 });
   });
 });

@@ -2,7 +2,7 @@ import { Image, type ImageStyle } from 'react-native';
 import { bodyTypeOf } from '../db/fleet';
 import { GarageImage, savedFinish } from '../garage/GarageScreen';
 
-const drawings = {
+export const drawings = {
   sedan: require('./cars/sedan.png'),
   hatchback: require('./cars/hatchback.png'),
   suv: require('./cars/suv.png'),

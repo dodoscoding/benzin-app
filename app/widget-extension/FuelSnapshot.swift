@@ -16,6 +16,10 @@ struct DriveAttributes: ActivityAttributes {
       self.fields = fields.filter { !["label","later","line","scene","roads","sky"].contains($0.key) }
       self.revision = revision
     }
+    /// Without news for this long the card stops counting the time of a trip, which may be over.
+    var staleDate: Date? {
+      (fields["tripSince"] ?? "").isEmpty ? nil : revision.addingTimeInterval(600)
+    }
   }
 }
 
@@ -110,7 +114,7 @@ struct StartDriveCard: LiveActivityIntent {
       throw $car.needsValueError("Garajdan kayıtlı bir araç seç.")
     }
     let state = DriveAttributes.ContentState(vehicle:car.id,fields:fields,revision:Date())
-    let content = ActivityContent(state:state,staleDate:nil)
+    let content = ActivityContent(state:state,staleDate:state.staleDate)
     let running = Activity<DriveAttributes>.activities
     if let active = running.first {
       await active.update(content)
@@ -230,7 +234,7 @@ class FuelSnapshotWriter: NSObject {
           return
         }
         let state = DriveAttributes.ContentState(vehicle:id,fields:fields,revision:Date())
-        let content = ActivityContent(state:state,staleDate:nil)
+        let content = ActivityContent(state:state,staleDate:state.staleDate)
         if let active = activities.first {
           clearAlert()
           await active.update(content)

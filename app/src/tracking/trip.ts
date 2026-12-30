@@ -12,6 +12,8 @@ export type Trip = {
   endedAt: number;
   distanceKm: number;
   averageMovingKmh: number;
+  /** The part of the distance that was driven before the recording began: an estimate. */
+  missedKm?: number;
 };
 
 export const MAX_ACCURACY_M = 50;
@@ -25,6 +27,8 @@ const EARTH_RADIUS_KM = 6371;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 export type Position = Pick<TripPoint, 'latitude' | 'longitude'>;
+/** A point of a drawn route. Made-up routes have no speeds. */
+export type RoutePoint = Position & Partial<Pick<TripPoint, 'speed'>>;
 
 export function distanceKm(a: Position, b: Position): number {
   const dLat = radians(b.latitude - a.latitude);
@@ -37,15 +41,44 @@ export function distanceKm(a: Position, b: Position): number {
 
 export const isAccurate = (p: TripPoint) => p.accuracy >= 0 && p.accuracy <= MAX_ACCURACY_M;
 
+export const isDriving = (p: TripPoint) => p.speed >= DRIVING_MPS;
+
 /** Tells a car trip from a walk. */
 export const hasDriving = (points: TripPoint[]) =>
-  points.filter((p) => p.speed >= DRIVING_MPS).length >= MIN_DRIVING_POINTS;
+  points.filter(isDriving).length >= MIN_DRIVING_POINTS;
+
+/** Longer gaps say more about the phone than about the car, such as a bus ride without it. */
+const MAX_MISSED_KM = 2;
+/** The first positions of a woken app can have no speed yet, or one that is too low. */
+const SETTLING_MS = 20_000;
+
+/**
+ * The way from where the car was parked to the first point. iOS wakes the app only some hundred
+ * metres into a drive. It is a straight line, so it is never too long for the way that was driven.
+ * Nothing is missing when the points begin well before the driving, as with a walk to the car: then the
+ * start was recorded.
+ */
+function missedStart(usable: TripPoint[], driven: TripPoint[], parked: Position | null): number {
+  if (!parked || driven[0].time - usable[0].time > SETTLING_MS) return 0;
+  const km = distanceKm(parked, driven[0]);
+  return km > MAX_MISSED_KM ? 0 : km;
+}
+
+/** Why points make no trip: too inaccurate, never at driving speed, or too short. */
+export type TripProblem = 'inaccurate' | 'slow' | 'short';
 
 /** Turns recorded points into a car trip, or null when they are not one. */
-export function summariseTrip(points: TripPoint[]): Trip | null {
+export function summariseTrip(points: TripPoint[], parked: Position | null = null): Trip | null {
+  const result = judgeTrip(points, parked);
+  return typeof result === 'string' ? null : result;
+}
+
+/** `parked` is where the car stood before, when that is known. */
+export function judgeTrip(points: TripPoint[], parked: Position | null = null): Trip | TripProblem {
   const usable = points.filter(isAccurate).sort((a, b) => a.time - b.time);
 
-  if (!hasDriving(usable)) return null;
+  if (usable.length < MIN_DRIVING_POINTS) return 'inaccurate';
+  if (!hasDriving(usable)) return 'slow';
 
   const first = usable.findIndex((p) => p.speed >= ROLLING_MPS);
   const last = usable.findLastIndex((p) => p.speed >= ROLLING_MPS);
@@ -63,12 +96,15 @@ export function summariseTrip(points: TripPoint[]): Trip | null {
       movingHours += hours;
     }
   }
-  if (totalKm < MIN_TRIP_KM) return null;
+  const missedKm = missedStart(usable, driven, parked);
+  // Of a short drive, most can be missing.
+  if (totalKm + missedKm < MIN_TRIP_KM) return 'short';
 
   return {
     startedAt: driven[0].time,
     endedAt: driven[driven.length - 1].time,
-    distanceKm: totalKm,
+    distanceKm: totalKm + missedKm,
     averageMovingKmh: movingHours > 0 ? movingKm / movingHours : 0,
+    ...(missedKm && { missedKm }),
   };
 }

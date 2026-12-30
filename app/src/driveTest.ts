@@ -1,15 +1,19 @@
-import { nearestStation } from './stations/nearestStation';
+import { AppState } from 'react-native';
+import { detectPlaces } from './places/store';
+import { nearestKnownStation } from './places/stationLookup';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { onPausedChanged } from './tracking/pause';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
+import { note } from './tracking/trackingLog';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
 import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
 import { bridge, currentRoute } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
+import { startPlace } from './widget/startPlace';
 import { savedFinish } from './garage/GarageScreen';
 import { onSceneChanged } from './screens/savedScene';
 import { startAutoScene } from './weather/autoScene';
@@ -27,7 +31,7 @@ export function onTripsChanged(listener: () => void): () => void {
 export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
-export const stationQuestions = createStationQuestions(nearestStation, stationNotifier);
+export const stationQuestions = createStationQuestions(nearestKnownStation, stationNotifier);
 
 let lastActive: number | undefined;
 let sentLanguage: Language | undefined;
@@ -73,7 +77,7 @@ function publishWidget() {
     const warning = currentWarning();
     for (const { id } of vehicles) {
       const history = id === active ? readHistory() : loadHistory(id);
-      const data = snapshot(history, savedFinish(id), warning);
+      const data = snapshot(history, savedFinish(id), warning, startPlace);
       const previous = sent.get(id);
       const signature = JSON.stringify({ ...data, photo: '', catalog });
       const newPhoto = !!data.photo && previous?.photo !== data.artKey;
@@ -115,11 +119,13 @@ function publishWidget() {
   }
 }
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
+  detectPlaces();
   if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
 });
 
 export const prepareDriveTest = () => {
+  note(AppState.currentState === 'background' ? 'woken' : 'opened');
   setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);
@@ -131,5 +137,6 @@ export const prepareDriveTest = () => {
   onTrackingWake(checkVehicle);
   startVehicleChecks();
   startAutoScene();
+  detectPlaces();
   return prepareTracking(recorder);
 };

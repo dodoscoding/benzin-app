@@ -9,7 +9,9 @@ import {
   StyleSheet,
   Switch,
   Text,
+  useWindowDimensions,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { subscribe } from '../db/changes';
 import {
@@ -20,7 +22,6 @@ import {
   chooseNext,
   fleet,
   pairRoute,
-  pending,
   removedCars,
   restoreCar,
   selectCar,
@@ -34,14 +35,18 @@ import { recommend } from '../weather/recommend';
 import { TyresPage } from '../weather/TyresPage';
 import { readTyres } from '../weather/tyreStore';
 import { usualFor } from '../weather/usualFor';
+import { CarCard, GarageRow, RemovedCar } from './CarCard';
 import { CarPhoto } from './CarPhoto';
 import { connectionChanged, notificationsChecked } from '../popup/results';
 import { useColors } from './colors';
 import { askToRemoveCar } from './removeCarDialog';
 import { Back, Group, Row, s } from './rows';
-import { clock, date, number } from './trips';
 import { useLocalDay } from './useLocalDay';
+import { WaitingTrips } from './WaitingTrips';
 import { t } from '../i18n';
+
+/** The cards are as wide as those of the trips. */
+const SIDE = 16;
 
 /** The page of one car, or of its tyres. */
 export type OpenCar = { id: number; tyres?: boolean };
@@ -66,6 +71,7 @@ export function FleetScreen({
 }) {
   const c = useColors();
   const now = useLocalDay();
+  const width = useWindowDimensions().width - 2 * SIDE;
   const [, refresh] = useReducer((v: number) => v + 1, 0);
   const [recognition, showRecognition] = useState(false);
   useEffect(() => {
@@ -82,7 +88,6 @@ export function FleetScreen({
   const all = cars(),
     routes = bindings(),
     route = audioRoute(),
-    waiting = pending(),
     removed = removedCars();
   const label = (id: number) => all.find((v) => v.id === id)?.name ?? t('Araç seçilmedi');
   function link(id: number) {
@@ -112,11 +117,11 @@ export function FleetScreen({
     );
   }
   /** A page of the garage. Each is a new scroll view, so that it opens at its top. */
-  const page = (key: string, leave: () => void, children: ReactNode) => (
+  const page = (key: string, leave: () => void, children: ReactNode, style?: ViewStyle) => (
     <ScrollView
       key={key}
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={s.page}
+      contentContainerStyle={[s.page, style]}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       onAccessibilityEscape={leave}
@@ -130,36 +135,13 @@ export function FleetScreen({
     </Text>
   );
   const stateOf = (id: number) =>
-    riding === id
+    (riding === 0 ? active : riding) === id
       ? t('Sürüş sürüyor')
       : riding === null && nextCar === id
         ? t('Sıradaki sürüş için seçili')
         : active === id
           ? t('Ana ekranda')
           : undefined;
-  /** A car in the list: its photo, its name and what it is doing. */
-  const carRow = (id: number, name: string, onPress: () => void, state = stateOf(id)) => (
-    <Pressable
-      key={id}
-      accessibilityRole="button"
-      accessibilityLabel={state ? `${name}, ${state}` : name}
-      onPress={onPress}
-      style={({ pressed }) => [
-        own.car,
-        { backgroundColor: c.panel, opacity: pressed ? 0.55 : 1 },
-      ]}
-    >
-      <CarPhoto carId={id} style={own.thumbnail} />
-      <View style={{ flex: 1 }}>
-        <Text style={[own.name, { color: c.text }]}>{name}</Text>
-        {state && (
-          <Text style={[s.state, { color: id === active ? c.accent : c.muted }]}>{state}</Text>
-        )}
-      </View>
-      <Text style={[s.label, { color: c.muted }]}>›</Text>
-    </Pressable>
-  );
-
   if (move)
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -175,20 +157,22 @@ export function FleetScreen({
             <View style={own.cars}>
               {all
                 .filter((v) => v.id !== active)
-                .map((v) =>
-                  carRow(
-                    v.id,
-                    v.name,
-                    () => {
+                .map((v) => (
+                  <CarCard
+                    key={v.id}
+                    {...v}
+                    state={t('Bu araca taşı')}
+                    width={width}
+                    onPress={() => {
                       assignTrip(move, v.id);
                       selectCar(v.id);
                       back();
-                    },
-                    t('Bu araca taşı'),
-                  ),
-                )}
+                    }}
+                  />
+                ))}
             </View>
           </>,
+          own.list,
         )}
       </SafeAreaView>
     );
@@ -332,7 +316,7 @@ export function FleetScreen({
         <Group
           title={t('Şimdi bağlı olan')}
           note={t(
-            'Eşleştirmek için aracın sayfasını aç. Birden çok araç varsa, tanınmayan sürüşler sen araç seçene kadar yakıt hesabına katılmaz.',
+            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.',
           )}
         >
           <View style={s.row}>
@@ -376,71 +360,50 @@ export function FleetScreen({
     'list',
     back,
     <>
-      {title(t('Araçlarım'))}
-      {waiting.length > 0 && (
-        <Text style={[own.text, { color: c.text }]}>
-          {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
-        </Text>
-      )}
-      {waiting.map((trip) => (
-        <Group
-          key={trip.id}
-          title={`${date(trip.startedAt)}, ${clock(trip.startedAt)} · ${number(trip.distanceKm, 1)} km`}
-        >
-          {all.map((v, i) => (
-            <Row
-              key={v.id}
-              first={i === 0}
-              label={v.name}
-              opens={false}
-              onPress={() => assignTrip(trip.id, v.id)}
-            />
-          ))}
-          <Row
-            label={t('Başka araç, hesaba katma')}
-            opens={false}
-            onPress={() => assignTrip(trip.id, active, true)}
-          />
-        </Group>
-      ))}
-      {riding === 0 && (
-        <Text style={[own.text, { color: c.text }]}>
-          {t('Sürüş sürüyor. Park edince araç seç.')}
-        </Text>
-      )}
+      <Text accessibilityRole="header" style={[own.title, { color: c.text }]}>
+        {t('Araçlarım')}
+      </Text>
+      <WaitingTrips />
       <View style={own.cars}>
-        {all.map((v) => carRow(v.id, v.name, () => onCar({ id: v.id })))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={add}
-          style={({ pressed }) => [own.add, { borderColor: c.line, opacity: pressed ? 0.55 : 1 }]}
-        >
-          <Text style={[s.label, { color: c.accent, fontWeight: '600' }]}>{t('+ Araç ekle')}</Text>
-        </Pressable>
+        {/* The one on the main screen first, the others in the order they were added. */}
+        {[...all.filter((v) => v.id === active), ...all.filter((v) => v.id !== active)].map((v) => (
+          <CarCard
+            key={v.id}
+            {...v}
+            main={v.id === active}
+            state={stateOf(v.id)}
+            width={width}
+            onPress={() => onCar({ id: v.id })}
+          />
+        ))}
+        <GarageRow icon="plus" label={t('Araç ekle')} accent onPress={add} />
+        {(all.length > 1 || routes.length > 0) && (
+          <GarageRow
+            icon="car"
+            label={t('Aracı otomatik tanı')}
+            onPress={() => showRecognition(true)}
+          />
+        )}
       </View>
-      {(all.length > 1 || routes.length > 0) && (
-        <View style={[s.group, { backgroundColor: c.panel }]}>
-          <Row first label={t('Aracı otomatik tanı')} onPress={() => showRecognition(true)} />
-        </View>
-      )}
       {removed.length > 0 && (
-        <Group title={t('Kaldırılan araçlar')}>
-          {removed.map((v, i) => (
-            <Row
+        <View style={own.cars}>
+          <Text accessibilityRole="header" style={[own.heading, { color: c.text }]}>
+            {t('Kaldırılan araçlar')}
+          </Text>
+          {removed.map((v) => (
+            <RemovedCar
               key={v.id}
-              first={i === 0}
-              label={v.name}
-              value={t('Geri getir')}
-              opens={false}
+              {...v}
               onPress={() => {
                 restoreCar(v.id);
                 back();
               }}
             />
           ))}
-        </Group>
+        </View>
       )}
     </>,
+    own.list,
   );
 }
 
@@ -453,25 +416,10 @@ async function checkNotifications() {
 
 const own = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 21 },
-  cars: { gap: 12 },
-  car: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingLeft: 12,
-    paddingRight: 16,
-  },
-  thumbnail: { width: 116, height: 76 },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  add: {
-    minHeight: 56,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  cars: { gap: 14 },
+  list: { paddingHorizontal: SIDE, paddingBottom: 38 },
+  title: { fontSize: 30, lineHeight: 38, fontWeight: '700', paddingHorizontal: 6 },
+  heading: { fontSize: 20, lineHeight: 26, fontWeight: '700', paddingHorizontal: 6 },
   photo: { width: '100%', height: 210 },
   big: { fontSize: 26, lineHeight: 34, fontWeight: '700', textAlign: 'center' },
   open: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },

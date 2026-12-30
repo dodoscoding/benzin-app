@@ -20,7 +20,7 @@ import {
 } from './due';
 import { allowReminders } from './reminders';
 import { deleteDueDate, dueDates, saveDueDate } from './store';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 
 /** The last days of one car's papers. Its screen redraws after every change to the history. */
 export function DueDates({ carId }: { carId: number }) {
@@ -123,7 +123,7 @@ export function DueDates({ carId }: { carId: number }) {
               value={fromDay(draft.day)}
               mode="date"
               display="compact"
-              locale="tr_TR"
+              locale={locale()}
               accentColor={c.accent}
               onValueChange={(_, picked) => setDraft({ ...draft, day: toDay(picked) })}
               style={{ height: 44, alignSelf: 'stretch' }}

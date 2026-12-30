@@ -566,35 +566,289 @@ struct ActiveWidget: Widget {
       .contentMarginsDisabled()
   }
 }
+/// The trip in progress, from the texts of src/widget/driveCard.ts, on what readVehicle knows of the car.
+struct Drive {
+  let entry: Entry
+  let km: String
+  let fuel: String
+  let from: String
+  let left: String
+  /// When it began. Nothing while no trip is recorded.
+  let since: Date?
+  /// How long it had taken at the last news.
+  let time: String
+  let last: String
+  /// No news for a while, so the time doesn't count on.
+  let stale: Bool
+  private let icon: String
+
+  init(_ state: DriveAttributes.ContentState, stale: Bool) {
+    let d = state.fields
+    entry = Provider().readVehicle(state.vehicle,name:d["name"])
+    km = d["tripKm"] ?? ""
+    fuel = d["tripFuel"] ?? ""
+    from = d["tripFrom"] ?? ""
+    left = d["tripLeft"] ?? ""
+    since = Double(d["tripSince"] ?? "").map { Date(timeIntervalSince1970:$0) }
+    time = d["tripTime"] ?? ""
+    last = d["last"] ?? ""
+    icon = d["tripIcon"] ?? ""
+    self.stale = stale
+  }
+  var range: String { entry.range.replacingOccurrences(of:"~",with:"") }
+  /// The names are those of src/places/placeIcon.ts. A town has none.
+  var symbol: String? {
+    switch icon {
+    case "": return nil
+    case "home": return "house.fill"
+    case "work": return "briefcase.fill"
+    case "school": return "graduationcap.fill"
+    case "pump": return "fuelpump.fill"
+    case "heart": return "heart.fill"
+    case "cart": return "cart.fill"
+    case "gym": return "dumbbell.fill"
+    case "food": return "fork.knife"
+    case "health": return "cross.fill"
+    case "sea": return "water.waves"
+    case "star": return "star.fill"
+    default: return "mappin"
+    }
+  }
+  static let amber = Color(red:1,green:192/255,blue:97/255)
+  static let ring = Color(red:92/255,green:184/255,blue:1)
+  static let blue = Color(red:127/255,green:216/255,blue:1)
+}
+
+/// A number with its unit in small letters behind it.
+private struct Amount: View {
+  let number: String
+  let unit: String
+  let size: CGFloat
+  var unitColor: Color?
+  var body: some View {
+    HStack(alignment:.firstTextBaseline,spacing:size * 0.1) {
+      Text(number).font(.system(size:size,weight:.bold)).monospacedDigit()
+      Text(unit).font(.system(size:max(11,size * 0.44),weight:.semibold))
+        .foregroundStyle(unitColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
+    }.lineLimit(1)
+  }
+}
+
+/// How long the trip has taken. iOS counts on by itself, without news from the app.
+private struct TripClock: View {
+  let drive: Drive
+  let size: CGFloat
+  var body: some View {
+    HStack(spacing:4) {
+      Image(systemName:"clock").font(.system(size:size - 3,weight:.semibold)).opacity(0.85)
+      if let since = drive.since, !drive.stale {
+        // A counting text takes all the width it can get, so one that stands still gives it its own.
+        // The next news comes within a minute or so, which is when the hour may need its place.
+        Text(Date().timeIntervalSince(since) > 3480 ? "0:00:00" : "00:00").hidden()
+          .overlay(alignment:.leading) {
+            Text(timerInterval:since...since.addingTimeInterval(12 * 3600),countsDown:false)
+              .multilineTextAlignment(.leading).minimumScaleFactor(0.6)
+          }
+      } else { Text(drive.time) }
+    }.font(.system(size:size,weight:.semibold)).monospacedDigit().lineLimit(1)
+  }
+}
+
+private struct TripStart: View {
+  let drive: Drive
+  let withTime: Bool
+  var body: some View {
+    HStack(spacing:5) {
+      if let symbol = drive.symbol { Image(systemName:symbol).font(.system(size:13,weight:.semibold)) }
+      Text(drive.from.isEmpty ? drive.entry.name : drive.from).fontWeight(.semibold)
+      if withTime { Text("· " + drive.left).opacity(0.85).layoutPriority(1) }
+    }.font(.system(size:15)).lineLimit(1)
+  }
+}
+
+private struct DriveFuel: View {
+  let drive: Drive
+  /// Without it the percentage stands behind the line.
+  var withRange = true
+  private var percent: some View { Text(drive.entry.percent).font(.system(size:15,weight:.bold)).fixedSize() }
+  var body: some View {
+    if let level = drive.entry.fraction {
+      HStack(spacing:10) {
+        if withRange { percent }
+        LevelLine(level:level,
+                  colors:drive.entry.low ? [Color(red:217/255,green:122/255,blue:6/255),Drive.amber]
+                    : [Color(red:47/255,green:143/255,blue:245/255),Drive.blue],
+                  track:.white.opacity(0.28))
+          .frame(height:7)
+        if withRange {
+          HStack(alignment:.firstTextBaseline,spacing:4) {
+            Text(drive.range).font(.system(size:15,weight:.bold))
+            Text(Words.pick("menzil","range")).font(.system(size:13,weight:.semibold)).opacity(0.9)
+          }.fixedSize()
+        } else { percent }
+      }.monospacedDigit().foregroundStyle(drive.entry.low ? Drive.amber : .white)
+    } else {
+      Text(Words.pick("Yakıt seviyesi bilinmiyor","Fuel level unknown")).font(.system(size:14,weight:.medium))
+        .frame(maxWidth:.infinity,alignment:.leading)
+    }
+  }
+}
+
+/// The drive on the lock screen: the car on the road of the widgets, and what the trip has come to.
+struct DriveCard: View {
+  let drive: Drive
+  static let ground = Color(red:0.06,green:0.09,blue:0.13)
+  /// iOS cuts off what is higher.
+  private let height: CGFloat = 160
+
+  @ViewBuilder private var road: some View {
+    if let picture = drive.entry.road?.picture(small:false) {
+      Image(uiImage:picture).resizable().scaledToFill()
+    } else {
+      LinearGradient(colors:[Color(red:27/255,green:38/255,blue:54/255),Color(red:70/255,green:90/255,blue:120/255)],
+                     startPoint:.topLeading,endPoint:.bottomTrailing)
+    }
+  }
+  @ViewBuilder private var car: some View {
+    if let image = drive.entry.car {
+      Image(uiImage:image).resizable().scaledToFit().colorMultiply(drive.entry.road?.tone ?? .white)
+        .frame(width:172,height:92,alignment:.bottom)
+        .background(alignment:.bottom) {
+          // Dark right under the wheels, or the car seems to float.
+          EllipticalGradient(stops:[.init(color:.black.opacity(0.85),location:0),
+                                    .init(color:.black.opacity(0.75),location:0.6),
+                                    .init(color:.black.opacity(0),location:1)])
+            .frame(width:168,height:16).offset(y:6)
+        }
+        .padding(.trailing,12).padding(.bottom,39)
+    }
+  }
+  private var texts: some View {
+    VStack(alignment:.leading,spacing:0) {
+      TripStart(drive:drive,withTime:drive.since != nil)
+      if drive.since != nil {
+        Amount(number:drive.km,unit:"km",size:46).frame(height:50).padding(.top,3)
+        HStack(spacing:14) {
+          TripClock(drive:drive,size:17)
+          HStack(spacing:4) {
+            Image(systemName:"fuelpump").font(.system(size:14,weight:.semibold)).opacity(0.85)
+            Amount(number:drive.fuel,unit:"L",size:17)
+          }
+        }.padding(.top,3)
+      } else {
+        // Connected to the car, but nothing is recorded: not driving yet, or parked.
+        Text(drive.last.isEmpty ? Words.pick("Bağlandı","Connected") : drive.last)
+          .font(.system(size:22,weight:.bold)).lineLimit(2).minimumScaleFactor(0.7)
+          .frame(maxWidth:160,alignment:.leading).padding(.top,8)
+      }
+      Spacer(minLength:0)
+      DriveFuel(drive:drive)
+    }.padding(.horizontal,16).padding(.vertical,13)
+  }
+  var body: some View {
+    texts.frame(maxWidth:.infinity).frame(height:height)
+      // As backgrounds, so that the pictures can't make the card larger.
+      .background {
+        // The near drops or flakes fall in front of the car.
+        if let near = drive.entry.road?.falling(small:false) {
+          Color.clear.overlay { Image(uiImage:near).resizable().scaledToFill() }.clipped()
+        }
+      }
+      .background(alignment:.bottomTrailing) { car }
+      .background {
+        Color.clear.overlay(alignment:.bottom) { road }.clipped()
+          .overlay {
+            // The fuel line stands on the light lines of the road.
+            LinearGradient(stops:[.init(color:.black.opacity(0.62),location:0),
+                                  .init(color:.black.opacity(0.3),location:0.24),
+                                  .init(color:.clear,location:0.46)],startPoint:.bottom,endPoint:.top)
+          }
+      }
+      .foregroundStyle(.white)
+  }
+}
+
+/// How full the tank is, as a ring. A car this small would be lost on the black of the Dynamic Island.
+private struct FuelRing: View {
+  let drive: Drive
+  private var tint: Color { drive.entry.low ? Drive.amber : Drive.ring }
+  var body: some View {
+    ZStack {
+      Circle().stroke(.white.opacity(0.25),lineWidth:3.4)
+      if let level = drive.entry.fraction, level > 0 {
+        Circle().trim(from:0,to:min(1,level))
+          .stroke(tint,style:StrokeStyle(lineWidth:3.4,lineCap:.round)).rotationEffect(.degrees(-90))
+      }
+      Image(systemName:"fuelpump.fill").font(.system(size:10)).foregroundStyle(tint)
+    }.padding(1.7).frame(width:27,height:27)
+  }
+}
+
+/// The car between what is driven and what is left, with a light behind it, as the island is black.
+private struct IslandCar: View {
+  let drive: Drive
+  var body: some View {
+    if let image = drive.entry.car {
+      Image(uiImage:image).resizable().scaledToFit().frame(width:98,height:50)
+        .background {
+          EllipticalGradient(colors:[Color(red:150/255,green:176/255,blue:214/255).opacity(0.34),.clear])
+            .frame(width:150,height:76)
+        }
+    }
+  }
+}
+
+private struct IslandNumber: View {
+  let km: String
+  let name: String
+  let alignment: HorizontalAlignment
+  var body: some View {
+    VStack(alignment:alignment,spacing:0) {
+      Amount(number:km,unit:"km",size:30).minimumScaleFactor(0.6)
+      Text(name).font(.system(size:13,weight:.medium)).opacity(0.7)
+    }.frame(maxWidth:.infinity,alignment:Alignment(horizontal:alignment,vertical:.top))
+  }
+}
+
 struct DriveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for:DriveAttributes.self) { context in
-      let d = context.state.fields
-      let entry = Provider().readVehicle(context.state.vehicle,name:d["name"])
-      let color = d["low"] == "yes" ? Color.orange : Color.mint
-      HStack(spacing:12) {
-        VStack(alignment:.leading,spacing:5) {
-          Label(d["name"] ?? "Benzin",systemImage:"car.fill").font(.subheadline.bold()).foregroundStyle(color)
-          Text(d["range"] ?? "").font(.title.bold().monospacedDigit())
-          Text([d["remaining"],d["percent"]].compactMap{$0}.filter{!$0.isEmpty}.joined(separator:" · ")).font(.caption.bold())
-          ProgressView(value:Double(d["fraction"] ?? "") ?? 0).tint(color)
-          if let last = d["last"], !last.isEmpty { Text(last).font(.caption).foregroundStyle(.secondary) }
-        }.lineLimit(1).minimumScaleFactor(0.7)
-        if let image = entry.car {
-          Image(uiImage:image).resizable().scaledToFit().frame(width:136,height:90)
-        } else { Image(systemName:"car.side.fill").font(.largeTitle) }
-      }.foregroundStyle(.white).padding(16).activityBackgroundTint(Color(red:0.06,green:0.09,blue:0.13))
+      DriveCard(drive:Drive(context.state,stale:context.isStale))
+        .activityBackgroundTint(DriveCard.ground).activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
-      let d = context.state.fields
+      let drive = Drive(context.state,stale:context.isStale)
+      let tint = drive.entry.low ? Drive.amber : Drive.ring
       return DynamicIsland {
-        DynamicIslandExpandedRegion(.leading) { Text(d["name"] ?? "Benzin").lineLimit(1) }
-        DynamicIslandExpandedRegion(.trailing) { Text(d["range"] ?? "").bold() }
-        DynamicIslandExpandedRegion(.bottom) {
-          HStack { Text(d["remaining"] ?? ""); Spacer(); Text(d["last"] ?? "") }.font(.caption)
+        // Beside the camera there is only room for a word or two.
+        DynamicIslandExpandedRegion(.leading) { TripStart(drive:drive,withTime:false).padding(.leading,6) }
+        DynamicIslandExpandedRegion(.trailing) {
+          if drive.since != nil { TripClock(drive:drive,size:15).padding(.trailing,6) }
         }
-      } compactLeading: { Image(systemName:"fuelpump.fill").foregroundStyle(.mint) }
-        compactTrailing: { Text(d["range"] ?? "").font(.caption2) }
-        minimal: { Image(systemName:"car.fill") }
+        DynamicIslandExpandedRegion(.bottom) {
+          VStack(spacing:8) {
+            // Both sides are as wide, so that the car stands in the middle.
+            HStack(alignment:.top,spacing:4) {
+              if drive.since != nil {
+                IslandNumber(km:drive.km,name:Words.pick("gidilen","driven"),alignment:.leading)
+              } else { Text(drive.last).font(.system(size:18,weight:.bold)).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading) }
+              IslandCar(drive:drive)
+              if drive.entry.fraction != nil {
+                IslandNumber(km:drive.range.replacingOccurrences(of:" km",with:""),name:Words.pick("menzil","range"),alignment:.trailing)
+                  .foregroundStyle(drive.entry.low ? Drive.amber : Drive.blue)
+              } else { Color.clear.frame(maxWidth:.infinity,maxHeight:1) }
+            }
+            DriveFuel(drive:drive,withRange:false)
+          }.padding(.horizontal,6)
+        }
+      } compactLeading: { FuelRing(drive:drive) }
+        compactTrailing: {
+          Group {
+            if drive.since != nil { Amount(number:drive.km,unit:"km",size:16,unitColor:tint) }
+            else { Text(drive.range).font(.system(size:14,weight:.bold)) }
+          }.lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
+        }
+        minimal: { FuelRing(drive:drive) }
+        .keylineTint(tint)
     }
   }
 }

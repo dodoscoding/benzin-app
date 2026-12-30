@@ -9,7 +9,7 @@ let sqlite: DatabaseSync;
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync: (sql: string, params: SQLInputValue[] = []) =>
       sqlite.prepare(sql).get(...params) ?? null,
     runSync(sql: string, params: SQLInputValue[] = []) {
@@ -111,6 +111,27 @@ it('redraws the widgets every 10 minutes during a trip, and the drive card every
   expect(redrawn.length).toBeGreaterThanOrEqual(5);
   expect(redrawn.length).toBeLessThanOrEqual(6);
   expect(all.at(-1)!.last).toMatch(/^Sürüş 7\d/);
+});
+
+it('gives the drive card the trip in progress and the own place it began at, until it ends', async () => {
+  const app = await launch();
+  const { savePlace } = await import('./places/store');
+  savePlace({ latitude: 41 + 1200 / 111_195, longitude: 29 }, 'home');
+  app.drive(1, 5);
+  expect(sent().all.at(-1)).toMatchObject({
+    tripKm: expect.stringMatching(/^\d,\d$/),
+    tripSince: String((NOW + MINUTE) / 1000),
+    tripFrom: 'Ev',
+    tripIcon: 'home',
+    tripLeft: 'çıkış 12:01',
+  });
+  app.tripStore.closeOpenPoints(null);
+  app.levelReadings.add({ time: Date.now(), level: 0.5 });
+  expect(sent().all.at(-1)).toMatchObject({
+    tripKm: '',
+    tripSince: '',
+    tripFrom: '',
+  });
 });
 
 it('redraws them at once for an entry and at the end of the trip', async () => {

@@ -30,7 +30,7 @@ Uygulama varsayılan olarak `app/src/garage/catalog.json` içindeki `png` adresi
 
 ## Eksik fotoğraflar
 
-`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak (100) bitince durur. `--paid` eklenirse hesaptaki krediyi de harcar (görsel başına 0,02 €). Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Yeni e-posta onaylanana kadar yalnızca 10 görsel verilir.
+`npm run car-photos -w app` kurulumda fotoğrafı olmayan model ve yılları, Kıbrıs’ta en çok görülenlerden başlayarak listeler. `npm run car-photos -w app -- --get 100` bunları CarImagery’den ister ve adreslerini `catalog.json` dosyasına ekler. Aylık ücretsiz hak (100) bitince durur. `--paid` eklenirse hesaptaki krediyi de harcar (görsel başına 0,02 €). Önce `app/scripts/wanted-photos.json` listesi istenir: her satır ad, istenecek yıl ve o kasanın satıldığı ilk ve son yıldır; fotoğraf bu yılların hepsinde görünür. Anahtar `CARIMAGERY_KEY` değişkeninden okunur ve depoya yazılmaz. Yeni e-posta onaylanana kadar yalnızca 10 görsel verilir.
 
 Görselleri yapay zekâ çizdiği için her yeni fotoğrafa kaydetmeden önce bakın: dosyalar Git dışındaki `garage-assets` klasörüne iner, `garage-assets/new.html` hepsini adlarıyla gösterir. Yanlış aracın satırını `catalog.json` dosyasından silin. Kasa yanlışsa `car-photos.mjs` içindeki `VARIANTS` listesine ekleyip yeniden isteyin.
 

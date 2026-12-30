@@ -1,8 +1,9 @@
+import type { EndNames } from '../places/names';
 import type { Trip } from '../tracking/trip';
 import { locale, t } from '../i18n';
 
 /** The trip in progress has no id until it finishes. */
-export type Drive = Trip & { id: number | null; fuelLitres: number; excluded: boolean };
+export type Drive = Trip & EndNames & { id: number | null; fuelLitres: number; excluded: boolean };
 
 export const number = (n: number, digits = 0) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -19,32 +20,9 @@ export function dayBefore(now: number) {
 export const isHighway = (trip: Drive) => trip.averageMovingKmh >= 60;
 export const road = (trip: Drive) => (isHighway(trip) ? t('Şehir dışı') : t('Şehir içi'));
 
-export function tripTimes(trip: Drive) {
-  const start = new Date(trip.startedAt);
-  const end = new Date(trip.endedAt);
-  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
-  const days = (day(end) - day(start)) / 86400000;
-  return (
-    clock(trip.startedAt) + '–' + clock(trip.endedAt) + (days ? t(' (+{n} gün)', { n: days }) : '')
-  );
-}
-
-export function groupTrips(trips: readonly Drive[], now = Date.now()) {
-  const todayKey = date(now);
-  const yesterdayKey = date(dayBefore(now));
-  const groups = new Map<string, Drive[]>();
-  for (const trip of [...trips].sort((a, b) => b.startedAt - a.startedAt)) {
-    const key = date(trip.startedAt);
-    const group = groups.get(key);
-    if (group) group.push(trip);
-    else groups.set(key, [trip]);
-  }
-  return Array.from(groups, ([key, data]) => ({
-    key,
-    data,
-    title: key === todayKey ? t('Bugün') : key === yesterdayKey ? t('Dün') : key,
-  }));
-}
+/** Litres on 100 km. Null for a trip too short to tell. */
+export const consumption = ({ distanceKm, fuelLitres }: Drive) =>
+  distanceKm >= 1 && fuelLitres > 0 ? (fuelLitres / distanceKm) * 100 : null;
 
 export const duration = (trip: Drive) => timeText(trip.endedAt - trip.startedAt);
 
@@ -62,79 +40,45 @@ export function setTripExcluded(trips: readonly Drive[], id: number, excluded: b
   return trips.map((trip) => (trip.id === id ? { ...trip, excluded } : trip));
 }
 
-export type Period = 'week' | 'month' | 'all';
-export type Bar = {
-  key: string;
-  label: string;
-  title: string;
-  from: number;
-  to: number;
-  km: number;
-};
+/** The last start first. */
+export const newestFirst = (trips: readonly Drive[]) =>
+  [...trips].sort((a, b) => b.startedAt - a.startedAt);
 
-export const counted = (trips: readonly Drive[]) => trips.filter((trip) => !trip.excluded);
-
-/**
- * The bars of a period: a day each for the last 7 or 30 days, and a month each for everything. A trip
- * belongs to the day it started, and one from another car isn't in any bar.
- */
-export function periodBars(trips: readonly Drive[], period: Period, now: number): Bar[] {
-  const today = new Date(now);
-  const [y, m, d] = [today.getFullYear(), today.getMonth(), today.getDate()];
-  const bars: Bar[] = [];
-  const add = (from: Date, to: Date, label: string, title: string) =>
-    bars.push({ key: String(from.getTime()), label, title, from: +from, to: +to, km: 0 });
-  if (period === 'all') {
-    const first = new Date(Math.min(now, ...trips.map((trip) => trip.startedAt)));
-    const months = (y - first.getFullYear()) * 12 + m - first.getMonth() + 1;
-    for (let i = Math.max(6, months) - 1; i >= 0; i--) {
-      const from = new Date(y, m - i, 1);
-      const long = from.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
-      const short = from.toLocaleDateString(locale(), { month: 'short' });
-      add(from, new Date(y, m - i + 1, 1), short, long);
-    }
-  } else {
-    for (let i = (period === 'week' ? 7 : 30) - 1; i >= 0; i--) {
-      const from = new Date(y, m, d - i);
-      const label =
-        period === 'week'
-          ? from.toLocaleDateString(locale(), { weekday: 'short' })
-          : String(from.getDate());
-      const title = i === 0 ? t('Bugün') : i === 1 ? t('Dün') : date(+from);
-      add(from, new Date(y, m, d - i + 1), label, title);
-    }
-  }
-  for (const trip of counted(trips)) {
-    const bar = bars.find(({ from, to }) => trip.startedAt >= from && trip.startedAt < to);
-    if (bar) bar.km += trip.distanceKm;
-  }
-  return bars;
+/** “Bugün”, “Dün” or the day that a trip started on, with the year only where it is another one. */
+export function dayName({ startedAt }: Pick<Drive, 'startedAt'>, now = Date.now()) {
+  const day = date(startedAt);
+  if (day === date(now)) return t('Bugün');
+  if (day === date(dayBefore(now))) return t('Dün');
+  if (new Date(startedAt).getFullYear() !== new Date(now).getFullYear()) return day;
+  return new Date(startedAt).toLocaleDateString(locale(), {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  });
 }
 
-/** The trips that started within the bars, also those from another car. */
-export const tripsWithin = (trips: readonly Drive[], from: number, to: number) =>
-  trips.filter((trip) => trip.startedAt >= from && trip.startedAt < to);
-
-/** The shortest period that has a trip, so that the page never opens empty. */
-export function firstPeriod(trips: readonly Drive[], now: number): Period {
-  for (const period of ['week', 'month'] as const) {
-    if (tripsWithin(trips, periodBars([], period, now)[0].from, Infinity).length) return period;
+/** The days with trips, the last first, and in each the last trip first. */
+export function byDay(trips: readonly Drive[]) {
+  const days: { key: string; data: Drive[] }[] = [];
+  for (const trip of newestFirst(trips)) {
+    const key = date(trip.startedAt);
+    if (days[days.length - 1]?.key === key) days[days.length - 1].data.push(trip);
+    else days.push({ key, data: [trip] });
   }
-  return trips.length ? 'all' : 'week';
+  return days;
 }
+
+/** The trips that started on the same day as this one, in the order they were driven. */
+export const sameDay = (trips: readonly Drive[], { startedAt }: Drive) =>
+  newestFirst(trips.filter((trip) => date(trip.startedAt) === date(startedAt))).reverse();
 
 /** What the trips add up to, without those from another car. */
 export function totals(trips: readonly Drive[]) {
-  const own = counted(trips);
+  const own = trips.filter((trip) => !trip.excluded);
   const sum = (value: (trip: Drive) => number) => own.reduce((all, trip) => all + value(trip), 0);
-  const km = sum((trip) => trip.distanceKm);
-  const litres = sum((trip) => trip.fuelLitres);
   return {
-    count: own.length,
-    km,
-    litres,
+    km: sum((trip) => trip.distanceKm),
+    litres: sum((trip) => trip.fuelLitres),
     elapsed: sum((trip) => trip.endedAt - trip.startedAt),
-    /** Litres per 100 km, or null without any distance. */
-    average: km > 0 ? (litres / km) * 100 : null,
   };
 }

@@ -3,10 +3,10 @@ import type { BodyType } from '../db/rules';
 import { autoPhoto, isOtherCar } from '../garage/autoPhoto';
 import { localOrder } from '../garage/browse';
 import catalog from '../garage/catalog.json';
-import { indexLabel, normalized, vehicleQuery } from '../garage/match';
+import { indexLabel, isYear, normalized, sameGeneration, vehicleQuery } from '../garage/match';
 import popular from '../garage/popular.json';
 import listedModels from './listedModels.json';
-import { allSpecs, findSpecs, queryFor, type Spec } from '../screens/specs';
+import { allSpecs, findSpecs, queryFor, SAME_CAR, type Spec } from '../screens/specs';
 import { unusualValues } from '../db/rules';
 import { readEngine, type Engine } from './engines';
 import { alternatives, modelName, nameKey, readLabel, startsWith, words } from './labels';
@@ -15,15 +15,6 @@ export type { Engine };
 
 /** `same` is the name the car is sold under elsewhere, whose fuel data it uses. */
 export type CarModel = { name: string; same?: string };
-
-/** Japanese names, until there is real data for these models. */
-const SAME_CAR: Record<string, string> = {
-  'Toyota Vitz': 'Toyota Yaris',
-  'Nissan March': 'Nissan Micra',
-  'Mazda Demio': 'Mazda 2',
-  'Honda Fit': 'Honda Jazz',
-  'Honda Vezel': 'Honda HR-V',
-};
 
 /** Models whose rows stand under other names. */
 const ROWS_OF: Record<string, string[]> = {
@@ -299,7 +290,7 @@ export type Search = { models: CarModel[] } & (
   | { how: 'ignored'; words: string }
 );
 
-const notYear = (word: string) => !!word && !/^(?:19|20)\d\d$/.test(word);
+const notYear = (word: string, i: number, all: string[]) => !!word && !isYear(word, all[i - 1]);
 
 export function searchModels(query: string): Search {
   const typed = normalized(query)
@@ -425,10 +416,6 @@ export const NEAR_YEARS = 3;
 
 /** A photo; `from` and `to` are the years its generation was sold, where that has been looked up. */
 type Photo = { id: string; name: string; year: number; from?: number; to?: number };
-
-/** Whether the car looked like this that year, as far as its generation has been looked up. */
-const sameGeneration = ({ from, to }: Photo, year: number) =>
-  !!from && !!to && from <= year && year <= to;
 
 const photosOf = (name: string): Photo[] =>
   catalog.filter((car) => modelNames(car.name).includes(name));

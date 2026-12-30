@@ -180,7 +180,8 @@ export function TyresPage({ carId }: { carId: number }) {
     if (!read) return mistyped();
     const time = currentTime();
     const measured = { ...read.bars, unit: read.unit, temperature: null, time };
-    if (!keep({ ...tyres, measured }, 'measured')) return;
+    // Read again: the car may have reported its own values since this page read them.
+    if (!keep({ ...readTyres(carId), measured }, 'measured')) return;
     // With today's temperature, so that a later cold spell can be judged.
     void addTemperature(carId, time, async () => (await show())?.temperature).then(
       (next) => next && setTyres(next),

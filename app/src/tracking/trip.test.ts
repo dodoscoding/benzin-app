@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summariseTrip, type TripPoint } from './trip';
+import { judgeTrip, summariseTrip, type TripPoint } from './trip';
 
 const KM_PER_DEGREE = 111.195;
 
@@ -58,5 +58,43 @@ describe('summariseTrip', () => {
 
   it('returns null without points', () => {
     expect(summariseTrip([])).toBeNull();
+  });
+});
+
+describe('a start that was missed', () => {
+  const north = (km: number) => ({ latitude: 35 + km / KM_PER_DEGREE, longitude: 33 });
+  const points = drive(61, 20);
+  const trip = summariseTrip(points)!;
+
+  it('counts from where the car was parked, and says how much that is', () => {
+    const whole = summariseTrip(points, north(-1.5))!;
+    expect(whole.missedKm).toBeCloseTo(1.5, 2);
+    expect(whole.distanceKm).toBeCloseTo(trip.distanceKm + 1.5, 2);
+    expect(whole.averageMovingKmh).toBe(trip.averageMovingKmh);
+  });
+
+  it('is not guessed when the car stood too far away', () => {
+    expect(summariseTrip(points, north(-2.1))).toEqual(trip);
+  });
+
+  // As on real drives: the speed came 2 and 12 seconds after the first position.
+  it.each([
+    ['unknown', -1, 2_000],
+    ['too low', 2.1, 12_000],
+  ])('counts also when the first speed is %s', (_, speed, before) => {
+    const first = { ...points[0], id: 'first', time: -before, speed };
+    expect(summariseTrip([first, ...points], north(-1.5))?.missedKm).toBeCloseTo(1.5, 2);
+  });
+
+  it('is not added after a walk to the car, as the start was recorded', () => {
+    const all = [...drive(10, 1, { time: -200_000, km: -0.1 }), ...points];
+    expect(summariseTrip(all, north(-1))).toEqual(trip);
+  });
+
+  it('keeps a short drive of which only the end was recorded', () => {
+    const end = drive(4, 12); // 360 m
+    expect(judgeTrip(end)).toBe('short');
+    expect(judgeTrip(end, north(-1.2))).toMatchObject({ startedAt: 0 });
+    expect(judgeTrip(end, north(-0.1))).toBe('short');
   });
 });

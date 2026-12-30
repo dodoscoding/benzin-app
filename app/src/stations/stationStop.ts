@@ -1,11 +1,12 @@
 import {
   distanceKm,
   hasDriving,
+  isDriving,
   isAccurate,
   type Position,
   type TripPoint,
 } from '../tracking/trip';
-import { AT_STATION_M, LEFT_STATION_M, SLOW_MPS } from './limits';
+import { AT_PUMP_M, AT_STATION_M, LEFT_STATION_M, QUICK_STOP_MS, SLOW_MPS } from './limits';
 import type { NearestStation } from './nearestStation';
 
 /** Finds the station closest to a point, however far away it is. */
@@ -22,6 +23,50 @@ export function slowAtStation(point: TripPoint, lookup: StationLookup): NearestS
   if (point.speed < 0 || point.speed >= SLOW_MPS) return null;
   const station = lookup(point);
   return station && station.distanceM <= AT_STATION_M ? station : null;
+}
+
+/**
+ * Whether the car stood at the pump long enough for a quick fill-up. A phone that lies still reports
+ * no points, so the time until the next one counts, unless that one is so far on that points are missing.
+ */
+export function stoodAtPump(points: readonly TripPoint[], station: Position): boolean {
+  let since: number | null = null;
+  let last: TripPoint | null = null;
+  for (const p of points) {
+    if (!isAccurate(p)) continue;
+    const near = distanceKm(p, station) * 1000 <= AT_PUMP_M;
+    if (since !== null && last) {
+      const follows = distanceKm(last, p) * 1000 <= AT_STATION_M;
+      if ((near || follows ? p.time : last.time) - since >= QUICK_STOP_MS) return true;
+    }
+    if (!near) since = null;
+    else since ??= p.time;
+    last = p;
+  }
+  return false;
+}
+
+/**
+ * The stop that the recording began in, because iOS woke the app late: the phone was already away
+ * from where the car was `parked`, stood at the pump, and drove off from there. Null for any other
+ * beginning. Takes the points of a trip that has just shown driving.
+ */
+export function stopAtStart(
+  tripPoints: TripPoint[],
+  parked: Position | null,
+  lookup: StationLookup,
+): Stop | null {
+  const points = tripPoints.filter(isAccurate);
+  const before = points.slice(0, points.findIndex(isDriving) + 1);
+  if (!parked || before.length < 2) return null;
+  const first = before.findIndex((p) => slowAtStation(p, lookup));
+  if (first < 0) return null;
+  const { latitude, longitude } = lookup(before[first])!;
+  const station = { latitude, longitude };
+  const drivesOff = before[before.length - 1];
+  if (!hasLeft(parked, station) || hasLeft(drivesOff, station)) return null;
+  if (!stoodAtPump(before, station)) return null;
+  return { stoppedAt: before[first].time, ...station };
 }
 
 /**

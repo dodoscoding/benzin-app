@@ -1,5 +1,6 @@
 import type { FillUp, FuelHistory, LevelReading, OdometerReading, Trip } from 'fuel-engine';
-import type { Position } from '../tracking/trip';
+import type { EndNames } from '../places/names';
+import type { RoutePoint } from '../tracking/trip';
 import {
   readingBefore,
   type FillUpProblem,
@@ -9,7 +10,11 @@ import {
 } from '../db/rules';
 
 /** The trip in progress has no id until it finishes. */
-export type RecordedTrip = Trip & { id: number | null };
+export type RecordedTrip = Trip & {
+  id: number | null;
+  /** The estimated part of the distance, driven before the recording began. */
+  missedKm?: number;
+};
 
 /** Everything entered or recorded for the car, with trips that can be told apart. */
 export type CarHistory = Omit<FuelHistory, 'car' | 'trips' | 'fillUps'> & {
@@ -42,13 +47,15 @@ export interface HistorySource {
   removeFillUp?: (id: number) => void;
   /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
   readRoute?: ReadRoute;
+  /** Adds the names of the driver's own places, such as home. Without it, trips go by their towns. */
+  withPlaces?: <T extends { startedAt: number }>(trips: readonly T[]) => (T & EndNames)[];
 }
 
 export type ReadRoute = (trip: {
   id: number | null;
   startedAt: number;
   endedAt: number;
-}) => Position[];
+}) => RoutePoint[];
 
 /** For the previews: keeps the history in memory only, and leaves checking entries to the form. */
 export function memorySource(initial: CarHistory, readRoute?: ReadRoute): HistorySource {

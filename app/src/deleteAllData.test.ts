@@ -20,7 +20,7 @@ vi.mock('expo-sqlite', () => ({
       check(sql);
       sqlite.exec(sql);
     },
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(...params),
     getFirstSync(sql: string, params: SQLInputValue[] = []) {
       check(sql);
       return sqlite.prepare(sql).get(...params) ?? null;
@@ -205,6 +205,7 @@ async function launchWithHistory() {
     INSERT INTO paired_route (uid,name,carId) VALUES ('test-route','Test Car',1);
     INSERT INTO notification_offer (id) VALUES (1);
     INSERT INTO due_date (carId, kind, day, daysBefore) VALUES (1, 'sigorta', '2027-03-01', 15);
+    INSERT INTO place (kind, latitude, longitude) VALUES ('home', 35.1, 33.3);
   `);
   app.questions.forget(); // written past them
   calls = [];
@@ -482,7 +483,7 @@ it('clears the widget and its warning at once, though it was sent just before', 
   await app.refreshLocationProblem();
   app.tripStore.addPoint(point(12)); // only the trip in progress: the widget waits 10 minutes
   expect(widget()?.[0]).toHaveProperty('images');
-  expect(stored.size).toBe(1);
+  expect(stored.has('widgetWarning')).toBe(true);
 
   await app.deleteAllData();
 

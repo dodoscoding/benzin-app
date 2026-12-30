@@ -10,6 +10,7 @@ import { deleteExportFiles } from './export/exportFile';
 import { deleteGarage } from './garage/garageStore';
 import { removeAllNotifications } from './stations/notifications';
 import { setPaused } from './tracking/pause';
+import { forgetTrackingLog } from './tracking/trackingLog';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
 import { forgetSensors } from './tyreSensors/store';
 import { forgetWeatherAnswer } from './weather/consent';
@@ -67,6 +68,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('database files', compactDatabase);
   await attempt('positions and log of the library', destroyLibraryData);
   await attempt('what the library left behind', removeLocationTraces);
+  await attempt('tracking log', forgetTrackingLog);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
   await attempt('car accounts', forgetAccounts);

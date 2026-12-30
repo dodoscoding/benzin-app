@@ -18,7 +18,11 @@ import { FuelScreen, type SavedFill } from './FuelScreen';
 import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
+import { savedPlaces } from '../places/store';
+import { OwnPlaces } from './marks';
 import { TripsScreen } from './TripsScreen';
+import { PlaceTiles } from '../places/PlaceTiles';
+import { WaitingTrips } from './WaitingTrips';
 import { EntrySheet } from './EntrySheet';
 import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
@@ -131,6 +135,14 @@ export function CarScreens({
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const history = useSyncExternalStore(source.subscribe, source.read);
   const { estimate, trips, updatedAt } = useMemo(() => fuelState(history), [history]);
+  const placed = useMemo(
+    () => (page === 'trips' && source.withPlaces?.(trips)) || trips,
+    [page, source, trips],
+  );
+  const ownPlaces = useMemo(() => {
+    void trips; // read again whenever these change, as PlaceTiles does
+    return page === 'trips' && source.withPlaces ? savedPlaces() : [];
+  }, [page, source, trips]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
   const preview = useCallback(
@@ -160,24 +172,27 @@ export function CarScreens({
           onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
         />
       )}
-      {activeId !== undefined && (
-        <PapersCard carId={activeId} onOpen={() => setPage('papers')} />
-      )}
+      {activeId !== undefined && <PapersCard carId={activeId} onOpen={() => setPage('papers')} />}
     </>
   );
   const screens = (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
       {page === 'trips' ? (
-        <TripsScreen
-          onSettings={onSettings}
-          tracking={tracking}
-          onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
-          trips={trips}
-          readRoute={source.readRoute}
-          onReading={buttons.onReading}
-          onSetExcluded={source.setNotMyCar}
-        />
+        <OwnPlaces.Provider value={ownPlaces}>
+          <TripsScreen
+            onSettings={onSettings}
+            tracking={tracking}
+            onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
+            waiting={waiting ? <WaitingTrips /> : undefined}
+            places={source.withPlaces && trips.length ? <PlaceTiles trips={trips} /> : undefined}
+            trips={placed}
+            carId={activeId}
+            readRoute={source.readRoute}
+            onReading={buttons.onReading}
+            onSetExcluded={source.setNotMyCar}
+          />
+        </OwnPlaces.Provider>
       ) : page === 'papers' && activeId !== undefined ? (
         <PapersScreen carId={activeId} back={back} />
       ) : page === 'fuel' ? (
@@ -220,7 +235,7 @@ export function CarScreens({
               ? t('{n} sürüş için araç seç', { n: waiting })
               : riding != null && vehicles && vehicles.length > 1
                 ? t('Sürüş · {car}', {
-                    car: vehicles.find((v) => v.id === riding)?.name ?? t('Park edince araç seç'),
+                    car: vehicles.find((v) => v.id === (riding || activeId))?.name ?? name,
                   })
                 : undefined
           }
@@ -283,8 +298,7 @@ export function CarScreens({
                 save: (record, levelBefore) => {
                   if ('level' in record) return source.addLevelReading(record);
                   if ('km' in record) return source.addOdometerReading(record);
-                  if (questions && answers)
-                    return questions.addFillUp(answers.question.id, record);
+                  if (questions && answers) return questions.addFillUp(answers.question.id, record);
                   const problem = source.addFillUp(record, levelBefore);
                   if (!problem) onFillUpTyped?.();
                   return problem;
