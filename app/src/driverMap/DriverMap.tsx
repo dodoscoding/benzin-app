@@ -308,12 +308,14 @@ export function DriverMap({
   );
   const cards = off.includes('station') ? [] : nearest;
   const chosen = opened ?? cards[0]?.spot;
-  // Its pin would stand under the clock.
+  const far = shownBy(seen) >= LABELS_BELOW;
   const pinned = useMemo(() => {
+    // From far away the nearest station stands on the car, and would hide it.
+    if (far && !opened && !driving) return undefined;
+    // Its pin would stand under the clock.
     const point = driving && chosen ? seen.place(chosen) : undefined;
     return point === undefined || (point && point.y > CLOCK + PIN_ABOVE) ? chosen : undefined;
-  }, [chosen, driving, seen]);
-  const far = shownBy(seen) >= LABELS_BELOW;
+  }, [chosen, driving, seen, far, opened]);
   const labelled = !!here && !driving && !far;
   const pins = useMemo(
     () =>
