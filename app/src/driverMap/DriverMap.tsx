@@ -101,6 +101,8 @@ const EVERY_FRAME = 2;
 const MARKS_MS = 2000;
 /** How often the arrow is laid over the car again. It hardly moves on the screen. */
 const ARROW_MS = 1000;
+/** Done before the next position comes, as the arrow waits for the tilted map. */
+const OPENING_MS = 800;
 const ARROW = 104;
 /** A car's position is old after this. */
 const FRESH_MS = 10_000;
@@ -200,7 +202,7 @@ function Fade({ height }: { height: number }) {
       <Defs>
         <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
-          <Stop offset="0.65" stopColor={c.bg} stopOpacity={1} />
+          <Stop offset="0.45" stopColor={c.bg} stopOpacity={1} />
           <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
         </LinearGradient>
       </Defs>
@@ -256,6 +258,8 @@ export function DriverMap({
     now?: Camera;
     since: number;
     ms: number;
+    /** Until it is known where the map is. */
+    waits?: boolean;
   }>(undefined);
   const marksAt = useRef(0);
   const driving = following.on && !!motion;
@@ -426,9 +430,18 @@ export function DriverMap({
         now: from?.now,
         to,
         since: time,
-        ms: glideMs(from ? time - from.since : 1000),
+        ms: from ? glideMs(time - from.since) : OPENING_MS,
       };
+      if (!from) void openFrom(gliding.current);
     }
+  }
+  /** Tilts the map from where it is, which it only tells a moment later. */
+  async function openFrom(way: NonNullable<typeof gliding.current>) {
+    way.waits = true;
+    const seen = await map.current?.getCamera().catch(() => undefined);
+    if (seen?.altitude) way.from = { ...way.from, ...seen, altitude: seen.altitude };
+    way.since = Date.now();
+    way.waits = false;
   }
   const flatten = (place: Position) =>
     map.current?.animateCamera({ ...flatCamera(place), altitude: FLAT_M }, { duration: 500 });
@@ -439,7 +452,7 @@ export function DriverMap({
     let frame = requestAnimationFrame(function step() {
       frame = requestAnimationFrame(step);
       const way = gliding.current;
-      if (!way || way.now === way.to || ++count % EVERY_FRAME) return;
+      if (!way || way.waits || way.now === way.to || ++count % EVERY_FRAME) return;
       const progress = (Date.now() - way.since) / way.ms;
       way.now = progress >= 1 ? way.to : glide(way.from, way.to, progress);
       map.current?.setCamera(way.now);
