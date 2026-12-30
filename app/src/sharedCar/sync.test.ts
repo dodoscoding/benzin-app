@@ -22,6 +22,17 @@ type Phone = {
 };
 let phone: Phone;
 let offline = false;
+type Button = { text: string; onPress?: (typed?: string) => void };
+const { alerts, popups } = vi.hoisted(() => ({
+  alerts: [] as unknown[][],
+  popups: {
+    askWithdrawn: vi.fn(),
+    invitationRefused: vi.fn(),
+    joinedCar: vi.fn(),
+    notAllowed: vi.fn(),
+    sharingFailed: vi.fn(),
+  },
+}));
 
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => {
@@ -60,7 +71,9 @@ vi.mock('expo-secure-store', () => ({
   setItemAsync: async (key: string, value: string) => void phone.keychain.set(key, value),
   deleteItemAsync: async (key: string) => void phone.keychain.delete(key),
 }));
+vi.mock('../popup/results', () => popups);
 vi.mock('react-native', () => ({
+  Alert: { alert: (...shown: unknown[]) => alerts.push(shown), prompt: (...shown: unknown[]) => alerts.push(shown) },
   AppState: { currentState: 'active', addEventListener: vi.fn() },
 }));
 vi.mock('./config', () => ({
@@ -149,6 +162,8 @@ let mine: Phone, theirs: Phone, strangers: Phone;
 describe.skipIf(!HOST)('a shared car', () => {
   beforeEach(async () => {
     offline = false;
+    alerts.length = 0;
+    vi.clearAllMocks();
     mine = newPhone('me');
     theirs = newPhone('ayse');
     strangers = newPhone('stranger');
@@ -449,6 +464,70 @@ describe.skipIf(!HOST)('a shared car', () => {
       await app.sync();
       expect(await raw('doors')).toBeNull();
       expect(theirs.keychain.size).toBe(0);
+    });
+
+    /** What the driver sees and taps. Returns the title once the tap has done its work. */
+    async function tap(button: string, typed?: string) {
+      const [title, , buttons] = alerts.pop() as [string, string, Button[]];
+      expect(alerts).toEqual([]);
+      const work = new Promise<void>((done) => finished.push(done));
+      buttons.find(({ text }) => text === button)!.onPress!(typed);
+      await work;
+      return title;
+    }
+    const finished: (() => void)[] = [];
+    /** The app as it starts, with its questions on the screen. */
+    async function opens(who: Phone, amount: number, name?: string) {
+      const { app } = await drives(who, amount, name);
+      const questions = await import('./doorQuestions');
+      questions.startDoorQuestions();
+      app.onShareChanged(() => questions.isAsking() || finished.shift()?.());
+      await app.sync();
+      return app;
+    }
+
+    it('asks with one tap each, and says when a question was taken back', async () => {
+      await opens(mine, 40);
+      expect(alerts).toEqual([]);
+      let app = await opens(theirs, 12, 'Araba');
+      await tap('İzin iste', ' Ayşe ');
+      const { tag } = (await app.askOf(1))!;
+
+      // Ayşe asks anew while the first question is still on my screen.
+      const owner = await opens(mine, 40);
+      await vi.waitFor(() => expect(alerts).toHaveLength(1));
+      app = await on(theirs);
+      await app.stopAsking(config, tag);
+      phone = mine;
+      expect(await tap('İzin ver')).toBe('Ayşe de Golf kullanıyor. İzin ver?');
+      expect(popups.askWithdrawn).toHaveBeenCalledOnce();
+      expect(owner.shareOf(1)).toBeUndefined();
+      app = await on(theirs);
+      await app.ask(config, tag, 'Ayşe');
+
+      await opens(mine, 40);
+      await vi.waitFor(() => expect(alerts).toHaveLength(1));
+      await tap('İzin ver');
+      app = await opens(theirs, 12);
+      await vi.waitFor(() => expect(alerts).toHaveLength(1));
+      await tap('Birleştir');
+      expect(popups.joinedCar).toHaveBeenCalledOnce();
+      expect(popups.sharingFailed).not.toHaveBeenCalled();
+      expect(litres(app)).toEqual([40, 12]);
+
+      // Removed, perhaps by mistake: Ayşe can ask again.
+      app = await on(mine);
+      await app.removePerson(1, (await app.people(1))[0]);
+      app = await opens(theirs, 12);
+      expect(app.shareOf(1)?.ended).toBe(true);
+      expect(alerts).toEqual([]);
+      const { askForCar } = await import('./doorQuestions');
+      askForCar((await app.canAsk(1))!, 1);
+      await tap('İzin iste', 'Ayşe');
+      expect(app.shareOf(1)).toBeUndefined();
+      expect(await app.askOf(1)).not.toBeNull();
+      await opens(mine, 40);
+      await vi.waitFor(() => expect(alerts).toHaveLength(1));
     });
 
     it('does not offer a car again that the driver has left', async () => {

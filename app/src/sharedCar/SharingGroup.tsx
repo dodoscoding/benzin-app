@@ -122,7 +122,7 @@ export function SharingGroup({
           onPress={() => askToShareCar(carId, name)}
         />
       )}
-      {!share && door.asked && (
+      {!live && door.asked && (
         <Row
           label={t('İzin bekleniyor')}
           value={door.asked.code}
@@ -141,11 +141,11 @@ export function SharingGroup({
           }
         />
       )}
-      {!share && door.tag && (
+      {!live && !door.asked && door.tag && (
         <Row
           label={t('Arabayı kullanan kişiden izin iste')}
           opens={false}
-          onPress={() => door.tag && askForCar(door.tag)}
+          onPress={() => door.tag && askForCar(door.tag, share?.ended ? carId : undefined)}
         />
       )}
       {door.code && <Row first={guest} label={t('Araba kodu')} value={door.code} opens={false} />}
