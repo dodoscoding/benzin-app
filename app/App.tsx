@@ -71,6 +71,7 @@ import { onPausedChanged, shownPaused } from './src/tracking/pause';
 
 import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
+import { askTripCar } from './src/screens/askTripCar';
 import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
 import { onLanguageChanged, t } from './src/i18n';
 const STATUS_TEXT = {
@@ -115,7 +116,6 @@ function Dashboard() {
     typed.current = value;
   }, []);
   const { opening, onOpened, onBusy, onTapped } = useOpening(page, notificationTapWaiting);
-  const [move, setMove] = useState<number>();
   /** The car whose page is open in the garage. */
   const [garageCar, setGarageCar] = useState<OpenCar>();
   const [, redraw] = useState(0);
@@ -132,7 +132,7 @@ function Dashboard() {
     if (fleet().active !== id) selectCar(id);
   }, []);
   const handleConnection = useEffectEvent((id?: number) => {
-    if (id && ((page === 'fleet' && !move) || page === 'settings')) switchTo(id);
+    if (id && (page === 'fleet' || page === 'settings')) switchTo(id);
     else setConnected(id);
   });
   useEffect(() => observeVehicle((id) => handleConnection(id)), []);
@@ -205,7 +205,6 @@ function Dashboard() {
     if ('whichCar' in tapped) {
       if (typed.current) return; // what was typed stays, and the main screen shows the question too
       setTap(undefined);
-      setMove(undefined);
       setGarageCar(undefined);
       return setPage('fleet');
     }
@@ -370,17 +369,13 @@ function Dashboard() {
         onSwitch={switchTo}
         connected={tappedCar ?? connected}
         onFleet={() => {
-          setMove(undefined);
           setGarageCar(undefined);
           leaveCar('fleet');
         }}
         waiting={pending().length}
         riding={fleet().riding}
         vehicles={cars()}
-        onMove={(trip) => {
-          setMove(trip);
-          leaveCar('fleet');
-        }}
+        onMove={(trip) => askTripCar(trip, fleet().active)}
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}
@@ -419,7 +414,6 @@ function Dashboard() {
       <TabBar
         current={current}
         onChange={(tab) => {
-          setMove(undefined);
           setGarageCar(undefined);
           if (tab === 'fleet' || tab === 'settings') return setPage(tab);
           setStartPage(tab);
@@ -437,12 +431,11 @@ function Dashboard() {
           switchTo(id);
           setPage('fleetEdit');
         }}
-        move={move}
         car={garageCar}
         onCar={setGarageCar}
       />
     );
-    return move ? screen : tabbed('fleet', screen);
+    return tabbed('fleet', screen);
   }
   if (page === 'addCar')
     return <SetupScreen adding onTyped={onTyped} onSaved={home} onExit={() => setPage('fleet')} />;

@@ -561,10 +561,8 @@ export const en = {
   'Sürüş sürüyor': 'Trip in progress',
   'Sıradaki sürüş için seçili': 'Chosen for the next trip',
   'Ana ekranda': 'On the main screen',
-  'Yolculuğu taşı': 'Move the trip',
   'Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.':
     'The trip moves to the car you choose. The fuel estimates of both cars are recalculated.',
-  'Bu araca taşı': 'Move to this car',
   Uygun: 'OK',
   'Kontrol et': 'Check',
   'Ana ekranda göster': 'Show on the main screen',
@@ -602,6 +600,9 @@ export const en = {
   'Yoldaki duraklar': 'Stops on the way',
   'Durak': 'Stop',
   'Şimdilik burada': 'Here for now',
+  'Yolculuk {car} aracına taşındı': 'Trip moved to {car}',
+  'Yolculuk taşınamadı': 'Trip not moved',
+  'Araç seç': 'Choose a car',
   'Hangi araçla gittin?': 'Which car did you drive?',
   'Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.':
     'The car wasn’t recognised. {km} km went to {car} for now.',
