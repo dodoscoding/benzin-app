@@ -34,6 +34,9 @@ export const NIGHT = {
   haze: '#2aa8ff1c',
 } satisfies Record<SpotKind, string> & Record<string, string>;
 
+/** The land on Apple's light map. */
+const LIGHT_GROUND = '#f2efe6';
+
 export const iconOf = ({ kind, place }: Pick<Spot, 'kind' | 'place'>) => {
   if (kind === 'own') return placeIcon(place?.kind ?? 'other', place?.icon);
   return (
@@ -194,8 +197,8 @@ export function Dial({ speed }: { speed: number }) {
   );
 }
 
-/** Covers the moment in which the map changes between dark and light. */
-export function Veil() {
+/** Covers the moment in which the map changes, in the colour that its land will have. */
+export function Veil({ night }: { night: boolean }) {
   const [shade] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const fade = Animated.timing(shade, {
@@ -210,7 +213,10 @@ export function Veil() {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: NIGHT.ground, opacity: shade }]}
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: night ? NIGHT.ground : LIGHT_GROUND, opacity: shade },
+      ]}
     />
   );
 }

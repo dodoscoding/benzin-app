@@ -668,7 +668,7 @@ export function DriverMap({
         </MapView>
 
         {night && <Night width={width} height={height} />}
-        {changed && !darkTheme && <Veil key={String(driving)} />}
+        {changed && !darkTheme && <Veil key={String(driving)} night={night} />}
         <StatusBar style={dark ? 'light' : 'dark'} />
         {driving && arrow && <DrivenCar {...arrow} look={look} night={dark} />}
 
