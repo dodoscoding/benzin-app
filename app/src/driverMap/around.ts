@@ -32,7 +32,7 @@ const ROUND: Box = { left: 17, right: 17, up: 17, down: 17 };
 const LABELLED: Box = { left: 19, right: 74, up: 19, down: 19 };
 /** The large pin of the chosen one, which stands on its place. */
 const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
-const CAR: Box = { left: 21, right: 21, up: 38, down: 38 };
+const CAR: Box = { left: 26, right: 26, up: 48, down: 48 };
 /** More would make the map slow to move. */
 const MOST = 70;
 

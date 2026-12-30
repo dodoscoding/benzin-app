@@ -13,9 +13,7 @@ import { placeIcon } from '../places/placeIcon';
 import { useColors } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
 import { Txt } from '../screens/tripParts';
-import { t } from '../i18n';
 import { TopCar } from '../weather/TopCar';
-import { dialShare, kmh } from './driving';
 import type { Spot, SpotKind } from './spots';
 
 /** With white on them, the same in both themes. */
@@ -47,7 +45,7 @@ const PILL = 34;
 /** The distance beside a mark is as wide as its text, which a map has to know before it is drawn. */
 const pillWidth = (label: string) => PILL + 14 + label.length * 8;
 const PIN = { width: 64, height: 94, tip: 78 };
-const CAR = 130;
+const CAR = 150;
 
 /** From the middle of a mark to the place it stands for. */
 export function markOffset(spot: Spot, chosen: boolean, label?: string) {
@@ -125,7 +123,7 @@ function ParkedCar({ look }: { look: CarLook }) {
   return (
     <View style={s.parked}>
       <Glow size={CAR} />
-      <TopCar {...look} width={34} />
+      <TopCar {...look} width={44} />
     </View>
   );
 }
@@ -177,8 +175,18 @@ const ROUND = 2 * Math.PI * 54;
 /** Open at the bottom, as in a car. */
 const SWEEP = 0.75;
 
-/** The speed, as a number inside a dial. */
-export function Dial({ speed }: { speed: number }) {
+/** A number inside a dial that is filled up to a share, such as the speed or the range. */
+export function Dial({
+  value,
+  unit,
+  share,
+  color,
+}: {
+  value: number | string;
+  unit: string;
+  share: number;
+  color?: string;
+}) {
   const c = useColors();
   const arc = (share: number, color: string) => (
     <Circle
@@ -197,13 +205,13 @@ export function Dial({ speed }: { speed: number }) {
     <View accessible style={s.dial}>
       <Svg width={DIAL} height={DIAL} style={StyleSheet.absoluteFill}>
         {arc(1, c.line)}
-        {dialShare(speed) > 0 && arc(dialShare(speed), c.accent)}
+        {share > 0 && arc(share, color ?? c.accent)}
       </Svg>
       <Txt kind="heading" color={c.text} allowFontScaling={false} style={s.speed}>
-        {kmh(speed)}
+        {value}
       </Txt>
       <Txt kind="small" color={c.muted} allowFontScaling={false}>
-        {t('km/sa')}
+        {unit}
       </Txt>
     </View>
   );

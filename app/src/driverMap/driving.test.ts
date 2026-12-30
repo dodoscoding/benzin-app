@@ -3,6 +3,7 @@ import {
   cameraFor,
   carUnder,
   dialShare,
+  flight,
   follow,
   glide,
   glideMs,
@@ -112,4 +113,24 @@ it('glides from one place to the next, and turns the short way', () => {
   const above = { ...from, pitch: 0, altitude: to.altitude * 9 };
   expect(glide(above, to, 0.5).altitude).toBeCloseTo(to.altitude * 3);
   expect([100, 1000, 9000].map(glideMs)).toEqual([300, 1000, 1500]);
+});
+
+it('flies down to a place without passing it, and arrives exactly', () => {
+  const at = { latitude: 35, longitude: 33 };
+  const to = cameraFor(at, 10, 0);
+  const from = {
+    center: { latitude: 36, longitude: 33 },
+    heading: 350,
+    pitch: 0,
+    altitude: 80_000,
+  };
+  expect(flight(from, to, 0)).toEqual(from);
+  expect(flight(from, to, 1)).toBe(to);
+  const steps = [0.2, 0.4, 0.6, 0.8].map((part) => flight(from, to, part));
+  for (const [i, step] of steps.entries()) {
+    expect(step.altitude).toBeLessThan(steps[i - 1]?.altitude ?? from.altitude);
+    // The place it goes to is never further from the middle than it was, for the height.
+    const off = (step.center.latitude - to.center.latitude) / step.altitude;
+    expect(off).toBeLessThanOrEqual((36 - to.center.latitude) / from.altitude + 1e-9);
+  }
 });

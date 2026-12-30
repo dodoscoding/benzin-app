@@ -425,6 +425,7 @@ export const en = {
   'Tahmini menzil yaklaşık {km} km': 'Estimated range about {km} km',
   'Yakıt ayrıntısını açar': 'Opens the fuel details',
   'Tahmini menzil': 'Estimated range',
+  'km menzil': 'km range',
   'Seviyeyi gir': 'Enter the level',
   'Yolculukları açar': 'Opens the trips',
   'Son yolculuk, {when} {time}': 'Last trip, {when} {time}',
@@ -1164,8 +1165,6 @@ export const en = {
   'Konumun bilinmiyor. Haritanın ortasına yakın benzinlikler:':
     'Your location isn’t known. Petrol stations near the middle of the map:',
   'Konum izninin açık olduğuna bak.': 'Check that location access is on.',
-  'Benzinlik veya yer ara': 'Search stations or places',
-  'Tamirci': 'Garages',
   'Benzinlik, tamirci veya yer ara': 'Search stations, garages or places',
   'Adreslerde ve diğer yerlerde ara': 'Search addresses and other places',
   'Bulunamadı.': 'Nothing found.',

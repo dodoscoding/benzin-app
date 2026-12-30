@@ -91,6 +91,16 @@ export function glide(from: Camera, to: Camera, progress: number): Camera {
   };
 }
 
+/** Between two cameras far apart, slowly at both ends. What is looked for stays in sight on the way down. */
+export function flight(from: Camera, to: Camera, progress: number): Camera {
+  if (progress >= 1) return to;
+  const part = progress <= 0 ? 0 : progress ** 2 * (3 - 2 * progress);
+  const altitude = from.altitude * (to.altitude / from.altitude) ** part;
+  const apart = from.altitude - to.altitude;
+  const moved = Math.abs(apart) < 1 ? part : (from.altitude - altitude) / apart;
+  return { ...glide(from, to, part), center: glide(from, to, moved).center, altitude };
+}
+
 /** How long to take to the next position: until the one after it is due. */
 export const glideMs = (sinceLast: number) => Math.min(1500, Math.max(300, sinceLast));
 
