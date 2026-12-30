@@ -1,0 +1,188 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { distanceText } from '../driverMap/driverMap';
+import { t } from '../i18n';
+import { useColors } from '../screens/colors';
+import { Icon } from '../screens/MainScreen';
+import { pressed, Txt } from '../screens/tripParts';
+import { seenBy, type Report, type ReportKind } from './reports';
+import { reportName } from './watch';
+
+/** The same in both themes, with white on it. */
+export const POLICE = '#d42a35';
+const ON_POLICE = '#ffffff';
+export const reportIcon = (kind: ReportKind) => (kind === 'check' ? 'police' : 'meter');
+
+const seenText = (report: Report) => t('{n} sürücü gördü', { n: seenBy(report) });
+const minutesAgo = (at: number, now: number) => {
+  const n = Math.floor((now - at) / 60_000);
+  return n < 1 ? t('az önce') : t('{n} dk önce', { n });
+};
+
+function Choice({
+  label,
+  onPress,
+  main = false,
+}: {
+  label: string;
+  onPress: () => void;
+  main?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={(p) => [s.choice, { backgroundColor: main ? c.accent : c.bg }, pressed(p)]}
+    >
+      <Txt kind="button" color={main ? c.onAccent : c.text} style={s.center}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+function Sheet({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
+  const c = useColors();
+  return (
+    <View style={[s.sheet, { backgroundColor: c.panel }]}>
+      <Txt kind="heading" color={c.text} accessibilityRole="header">
+        {title}
+      </Txt>
+      {!!text && (
+        <Txt kind="small" color={c.muted}>
+          {text}
+        </Txt>
+      )}
+      <View style={s.choices}>{children}</View>
+    </View>
+  );
+}
+
+/** Asked once, before anything is read or sent. */
+export function ReportsQuestion({ answer }: { answer: (wanted: boolean) => void }) {
+  return (
+    <Sheet
+      title={t('Çevirme ve hız kontrolleri')}
+      text={t(
+        'Sürücüler gördüklerini işaretler, yaklaşınca haber alırsın. İşaretlediğin yer ve saat herkese görünür, senin işaretlediğin görünmez. Liste Google Firebase’den alınır, konumun bunun için gönderilmez.',
+      )}
+    >
+      <Choice label={t('Şimdi değil')} onPress={() => answer(false)} />
+      <Choice main label={t('Aç')} onPress={() => answer(true)} />
+    </Sheet>
+  );
+}
+
+/** After the one tap: it is sent as a checkpoint by itself. */
+export function DraftSheet({
+  choose,
+  takeBack,
+}: {
+  choose: (kind: ReportKind) => void;
+  takeBack: () => void;
+}) {
+  return (
+    <Sheet title={t('Ne gördün?')} text={t('Seçmezsen birazdan çevirme olarak gönderilir.')}>
+      <Choice main label={t('Çevirme')} onPress={() => choose('check')} />
+      <Choice label={t('Hız kontrolü')} onPress={() => choose('speed')} />
+      <Choice label={t('Geri al')} onPress={takeBack} />
+    </Sheet>
+  );
+}
+
+/** A mark that was tapped, or the one that was just passed. */
+export function ReportSheet({
+  report,
+  now,
+  km,
+  passed = false,
+  vote,
+}: {
+  report: Report;
+  now: number;
+  km: number | null;
+  passed?: boolean;
+  vote: (there: boolean) => void;
+}) {
+  const about = [minutesAgo(report.at, now), seenText(report), km !== null && distanceText(km)];
+  return (
+    <Sheet
+      title={passed ? t('Hâlâ orada mı?') : reportName(report.kind)}
+      text={passed ? reportName(report.kind) : about.filter(Boolean).join(' · ')}
+    >
+      <Choice label={passed ? t('Yok') : t('Artık yok')} onPress={() => vote(false)} />
+      <Choice main label={passed ? t('Evet') : t('Hâlâ orada')} onPress={() => vote(true)} />
+    </Sheet>
+  );
+}
+
+/** The one that comes, over the map while driving. */
+export function AheadCard({ report, km }: { report: Report; km: number }) {
+  return (
+    <View accessible accessibilityRole="alert" style={s.ahead}>
+      <Icon name={reportIcon(report.kind)} color={ON_POLICE} size={34} />
+      <View style={s.flex}>
+        <Txt kind="heading" color={ON_POLICE} style={s.distance} maxFontSizeMultiplier={1.2}>
+          {distanceText(km)}
+        </Txt>
+        <Txt color={ON_POLICE} maxFontSizeMultiplier={1.3}>
+          {reportName(report.kind)}, {seenText(report)}
+        </Txt>
+      </View>
+    </View>
+  );
+}
+
+export function PoliceButton({ onPress, large = false }: { onPress: () => void; large?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('Bulunduğun yeri işaretler')}
+      onPress={onPress}
+      style={(p) => [s.police, large && s.large, pressed(p)]}
+    >
+      <Icon name="police" color={ON_POLICE} size={large ? 28 : 22} />
+      <Txt kind="button" color={ON_POLICE} maxFontSizeMultiplier={1.3} style={large && s.largeText}>
+        {t('Polis gördüm')}
+      </Txt>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  sheet: { marginHorizontal: 16, borderRadius: 26, padding: 18, gap: 10 },
+  choices: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  choice: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 26,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ahead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderRadius: 26,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: POLICE,
+  },
+  distance: { fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'] },
+  police: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: POLICE,
+  },
+  large: { flex: 0, minHeight: 68, borderRadius: 34 },
+  largeText: { fontSize: 20, lineHeight: 26 },
+});

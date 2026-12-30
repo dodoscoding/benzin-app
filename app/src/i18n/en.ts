@@ -1168,6 +1168,34 @@ export const en = {
   'Adreslerde ve diğer yerlerde ara': 'Search addresses and other places',
   'Bulunamadı.': 'Nothing found.',
 
+  // Police checks that drivers mark
+  'Çevirme': 'Police checkpoint',
+  'Hız kontrolü': 'Speed check',
+  '{distance} ileride çevirme': 'Police checkpoint in {distance}',
+  '{distance} ileride hız kontrolü': 'Speed check in {distance}',
+  '{n} sürücü gördü': ['{n} driver has seen it', '{n} drivers have seen it'],
+  'İşaret gönderilemedi': 'The mark was not sent',
+  'İşaretler şimdilik yalnız Kıbrıs’ta': 'Marks only work in Cyprus for now',
+  'az önce': 'just now',
+  '{n} dk önce': ['{n} min ago', '{n} min ago'],
+  'Çevirme ve hız kontrolü': 'Police and speed checks',
+  'Çevirme ve hız kontrolleri': 'Police and speed checks',
+  'Sürücüler gördüklerini işaretler, yaklaşınca haber alırsın. İşaretlediğin yer ve saat herkese görünür, senin işaretlediğin görünmez. Liste Google Firebase’den alınır, konumun bunun için gönderilmez.':
+    'Drivers mark what they see, and you are told when you come near. Everyone sees the place and time you mark, but not that it was you. The list comes from Google Firebase, and your location isn’t sent for it.',
+  'Aç': 'Turn on',
+  'Ne gördün?': 'What did you see?',
+  'Seçmezsen birazdan çevirme olarak gönderilir.':
+    'If you don’t choose, it is sent as a checkpoint in a moment.',
+  'Hâlâ orada mı?': 'Is it still there?',
+  'Hâlâ orada': 'Still there',
+  'Artık yok': 'Gone',
+  'Yok': 'Gone',
+  'Polis gördüm': 'I saw police',
+  'Bulunduğun yeri işaretler': 'Marks the place where you are',
+  'Sürüş görünümünü kapat': 'Close the driving view',
+  'en yakın benzinlik': 'nearest station',
+  'Dakikada bir işaret koyabilirsin': 'You can mark one place a minute',
+
   // The tracking log
   'İlk {km} km tahmini. iPhone uygulamayı yola çıktıktan sonra uyandırdı.':
     'The first {km} km is an estimate. iPhone woke the app after you had set off.',

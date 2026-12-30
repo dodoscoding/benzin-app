@@ -16,6 +16,7 @@ const check = (sql: string) => {
 };
 vi.mock('./sharedCar/config', () => ({ sharingConfig: () => null }));
 vi.mock('expo-crypto', () => ({}));
+vi.mock('expo-haptics', () => ({}));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, deleteItemAsync: async () => {} }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({

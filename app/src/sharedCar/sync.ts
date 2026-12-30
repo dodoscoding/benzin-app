@@ -256,11 +256,16 @@ async function syncAll() {
     if (AppState.currentState === 'active') await checkDoors(cloud);
   } catch (error) {
     if (!(error instanceof AccountLost)) throw error;
-    for (const carId of sharedCars()) updateShare(carId, shareOf(carId)!.id, { ended: true });
-    setLeft([]);
-    forgetAnswers();
-    tell();
+    accountLost();
   }
+}
+
+/** Whoever hears it first from Firebase, also the reports on the map, says so here. */
+export function accountLost() {
+  for (const carId of sharedCars()) updateShare(carId, shareOf(carId)!.id, { ended: true });
+  setLeft([]);
+  forgetAnswers();
+  tell();
 }
 
 let running: Promise<void> | undefined;

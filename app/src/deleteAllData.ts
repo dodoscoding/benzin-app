@@ -13,6 +13,7 @@ import { setPaused } from './tracking/pause';
 import { forgetTrackingLog } from './tracking/trackingLog';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
 import { forgetSharing } from './sharedCar/sync';
+import { forgetReports } from './reports/watch';
 import { forgetSensors } from './tyreSensors/store';
 import { forgetWeatherAnswer } from './weather/consent';
 import { forgetSky } from './screens/savedScene';
@@ -72,6 +73,8 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
   await attempt('tracking log', forgetTrackingLog);
   await attempt('notifications', removeAllNotifications);
   await attempt('export files', deleteExportFiles);
+  // While its account is still there.
+  await attempt('reports on the map', forgetReports);
   // Before the database could give the number of a shared car to a new one.
   await attempt('shared cars', forgetSharing);
   await attempt('car accounts', forgetAccounts);

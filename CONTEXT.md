@@ -157,6 +157,14 @@ _Avoid_: Town (that names the ends of other trips), geofence, favourite
 The map as large as the screen with everything a driver looks for around them: petrol stations, garages and tyre shops, public car parks, their own places and where they left the car. It opens from the tab bar and has none itself.
 _Avoid_: Trip map (that shows the road of a trip), radar
 
+**Report** (Polis gördüm):
+A checkpoint (Çevirme) or speed check (Hız kontrolü) that a driver marked where they were. Everyone who turned reports on sees it, and nobody sees who marked it. A checkpoint stands for two hours and a speed check for one, counted from the last driver who confirmed it. Two who say it is gone end it.
+_Avoid_: Radar, alert, pin
+
+**Driving view**:
+The driver map while the car drives: tilted, turning with the car, with the speed and the nearest station. It opens and closes by itself.
+_Avoid_: Navigation (it shows no way)
+
 **Layer** (Haritada göster):
 One kind of thing on the driver map, which can be switched off. Garages and car parks show only from close up.
 _Avoid_: Filter, category

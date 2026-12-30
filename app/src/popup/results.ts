@@ -118,6 +118,10 @@ export const positionNotFound = (refused: boolean) =>
 /** On the driver map, which can still be moved by hand. */
 export const hereNotFound = () =>
   settingsWarning(t('Konumun alınamadı'), t('Konum izninin açık olduğuna bak.'));
+export const reportNotSent = () =>
+  error(t('İşaret gönderilemedi'), t('İnternetini kontrol edip tekrar dene.'));
+export const onlyInCyprus = () => info(t('İşaretler şimdilik yalnız Kıbrıs’ta'));
+export const reportTooSoon = () => info(t('Dakikada bir işaret koyabilirsin'));
 export const positionRough = () =>
   showPopup({
     kind: 'info',

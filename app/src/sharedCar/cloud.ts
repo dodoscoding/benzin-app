@@ -95,11 +95,12 @@ async function ask(
   method: string,
   value?: object,
   expected?: number,
+  order = '',
 ) {
   const { token } = await signIn(config);
   // Only the emulator's address has a query of its own.
   const [host, query] = config.url.split('?');
-  const at = `${host.replace(/\/$/, '')}/${path}.json?${query ? query + '&' : ''}auth=${token}`;
+  const at = `${host.replace(/\/$/, '')}/${path}.json?${query ? query + '&' : ''}auth=${token}${order}`;
   const { ok, body } = await request(
     at,
     { method, ...(value && { body: JSON.stringify(value) }) },
@@ -128,3 +129,16 @@ export const readDoor = <T>(config: SharingConfig, path: string): Promise<T | nu
   ask(config, 'doors/' + path, 'GET');
 export const changeDoor = (config: SharingConfig, tag: string, values: object) =>
   ask(config, 'doors/' + tag, 'PATCH', values);
+
+/** The same for what drivers mark on the map (reports/cloud.ts). The latest `most` of them. */
+export const readReports = <T>(config: SharingConfig, most: number): Promise<T | null> =>
+  ask(
+    config,
+    'reports',
+    'GET',
+    undefined,
+    undefined,
+    `&orderBy=${encodeURIComponent('"at"')}&limitToLast=${most}`,
+  );
+export const changeReports = (config: SharingConfig, values: object) =>
+  ask(config, '', 'PATCH', values);

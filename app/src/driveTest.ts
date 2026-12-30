@@ -14,10 +14,12 @@ import { checkVehicle, connectionToCar, startVehicleChecks } from './tracking/au
 import {
   keepAwake,
   onHeartbeat,
+  onPosition,
   onLocationProblemChanged,
   onTrackingWake,
   prepareTracking,
 } from './tracking/tracker';
+import { driven } from './reports/watch';
 import { bridge, currentRoute, onRouteChanged } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
@@ -150,6 +152,7 @@ export const prepareDriveTest = () => {
     checkVehicle();
     stay.check();
   });
+  onPosition(driven);
   startVehicleChecks();
   // After the checks above, so that a late connection has its drive by now.
   onRouteChanged(() => stay.check(true));

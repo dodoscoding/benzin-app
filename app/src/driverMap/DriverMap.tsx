@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentRef,
+} from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import type { ReadRoute } from '../fuel/historySource';
@@ -8,14 +16,39 @@ import { nameOf } from '../places/names';
 import { placeIcon } from '../places/placeIcon';
 import type { SavedPlace } from '../places/visits';
 import { openMap } from '../popup/links';
-import { hereNotFound } from '../popup/results';
+import { hereNotFound, onlyInCyprus } from '../popup/results';
+import {
+  AheadCard,
+  DraftSheet,
+  POLICE,
+  PoliceButton,
+  reportIcon,
+  ReportSheet,
+  ReportsQuestion,
+} from '../reports/ReportCards';
+import { inCyprus } from '../reports/reports';
+import {
+  answerReports,
+  canReport,
+  driven,
+  onWatched,
+  propose,
+  refreshReports,
+  reportName,
+  reportsAnswer,
+  settle,
+  takeBack,
+  vote,
+  watched,
+} from '../reports/watch';
 import { useColors, useDark } from '../screens/colors';
 import type { Region } from '../screens/keepRegion';
 import { Icon } from '../screens/MainScreen';
 import { placeName } from '../screens/places';
 import { Pin, PIN_HEIGHT, pressed, Txt } from '../screens/tripParts';
 import type { Drive } from '../screens/trips';
-import { currentPlace } from '../tracking/tracker';
+import { requestNotifications } from '../stations/notifications';
+import { currentPlace, exactPlace } from '../tracking/tracker';
 import { distanceKm, type Position } from '../tracking/trip';
 import {
   aroundSpot,
@@ -28,6 +61,7 @@ import {
   reach,
   zoomFor,
 } from './driverMap';
+import { cameraFor, flatCamera, follow, kmh, notFollowing } from './driving';
 import { LAYERS, savedLayersOff, switchLayer } from './layers';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
@@ -47,6 +81,8 @@ const SIDE = 16;
 const MOST_CARDS = 12;
 /** A car on its way shouldn't sort the lists again for every metre. */
 const MOVED_KM = 0.1;
+/** A car's position is old after this. */
+const FRESH_MS = 10_000;
 /** The map also hears a tap on a mark. */
 const SAME_TAP_MS = 400;
 /** Apple's name and a gap, so that its “Legal” stands beside it and not on it. */
@@ -138,6 +174,27 @@ export function DriverMap({
   const [front, setFront] = useState<string>();
   const [me, setMe] = useState<Position | null>();
 
+  const { reports, draft, question, ahead } = useSyncExternalStore(onWatched, watched);
+  const [answer, setAnswer] = useState(reportsAnswer);
+  /** The driver tapped something that needs the answer. */
+  const [asking, setAsking] = useState(false);
+  const [reportId, openReport] = useState<string>();
+  const [now, setNow] = useState(Date.now);
+  const [following, setFollowing] = useState(notFollowing);
+  const [motion, setMotion] = useState<Position & { speed: number }>();
+  const latest = useRef<{ at: Position; time: number; heading: number }>(undefined);
+  const police = answer === 'yes' && canReport();
+  const report = reports.find(({ id }) => id === reportId);
+  useEffect(() => {
+    const read = () => {
+      setNow(Date.now());
+      void refreshReports();
+    };
+    read();
+    const timer = setInterval(read, 30_000);
+    return () => clearInterval(timer);
+  }, [answer]);
+
   const spots = useMemo(() => {
     const parked = parkedAt(trips, readRoute);
     const car: Spot[] = parked ? [{ id: 'car', kind: 'car', name: '', ...parked }] : [];
@@ -179,10 +236,14 @@ export function DriverMap({
     (to: Position) => go(to, zoomFor(nearestSpots(spots.station, to, 1)[0]?.km)),
     [go, spots],
   );
-  const goTo = useRef(goHere);
+  // A map that isn't there yet forgets where it is told to go, and the position can come before it.
+  const [ready, setReady] = useState(false);
+  const wentHere = useRef(false);
   useEffect(() => {
-    goTo.current = goHere;
-  }, [goHere]);
+    if (!ready || !here || wentHere.current) return;
+    wentHere.current = true;
+    goHere(here);
+  }, [ready, here, goHere]);
   useEffect(() => {
     let left = false;
     currentPlace()
@@ -191,9 +252,7 @@ export function DriverMap({
         return null;
       })
       .then((found) => {
-        if (left) return;
-        setMe(found);
-        if (found && isCovered(found, listedSpots().station)) goTo.current(found);
+        if (!left) setMe(found);
       });
     return () => {
       left = true;
@@ -234,6 +293,59 @@ export function DriverMap({
     { backgroundColor: c.panel + 'eb' },
     pressed(p),
   ];
+  function answerQuestion(wanted: boolean) {
+    setAsking(false);
+    answerReports(wanted);
+    setAnswer(wanted ? 'yes' : 'no');
+    // For the warnings on the way. Without them the marks are still on the map.
+    if (wanted) requestNotifications().catch((e) => console.warn('Not asked', e));
+  }
+  async function mark() {
+    ticked();
+    openReport(undefined);
+    open(undefined);
+    setView('cards');
+    if (answer !== 'yes') return setAsking(true);
+    const { at: known, time } = latest.current ?? { time: 0 };
+    const place =
+      known && Date.now() - time < FRESH_MS ? known : await exactPlace().catch(() => null);
+    if (!place) return hereNotFound();
+    if (!inCyprus(place)) return onlyInCyprus();
+    propose(place);
+  }
+  function moved(
+    coordinate: Position & { speed: number; heading: number; accuracy: number },
+    time: number,
+  ) {
+    const { latitude, longitude, speed, heading, accuracy } = coordinate;
+    const place = { latitude, longitude };
+    // iOS gives a negative direction where it knows none.
+    const direction = heading >= 0 && speed > 1 ? heading : (latest.current?.heading ?? 0);
+    latest.current = { at: place, time, heading: direction };
+    driven({ id: '', time, ...place, speed, accuracy });
+    if (me && distanceKm(me, place) > MOVED_KM) setMe(place);
+    const next = follow(following, speed, time);
+    if (next.on || following.on) setMotion({ ...place, speed });
+    if (next !== following) {
+      setFollowing(next);
+      if (following.on && !next.on) flatten(place);
+      if (next.on && !following.on) {
+        open(undefined);
+        openReport(undefined);
+        setView('cards');
+      }
+    }
+    if (next.on) map.current?.animateCamera(cameraFor(place, direction, speed), { duration: 900 });
+  }
+  const flatten = (place: Position) =>
+    map.current?.animateCamera({ ...flatCamera(place), altitude: 6000 }, { duration: 500 });
+  const driving = following.on && !!motion;
+  const answered = (id: typeof question, there: boolean) => {
+    ticked();
+    openReport(undefined);
+    if (id) void vote(id, there);
+  };
+
   const insets = { top: 0, right: 0, bottom: panel, left: 12 };
   const openedKm = opened && here ? distanceKm(here, opened) : null;
   const lasts = reach(openedKm, rangeKm);
@@ -244,27 +356,30 @@ export function DriverMap({
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={first}
+        onMapReady={() => setReady(true)}
         onRegionChangeComplete={setRegion}
         onPress={() => {
           if (Date.now() - markTapped.current < SAME_TAP_MS) return;
           open(undefined);
+          openReport(undefined);
           setView('cards');
         }}
         userInterfaceStyle={dark ? 'dark' : 'light'}
         // Never before the position was read: that needs the permission, and this would ask for it.
         showsUserLocation={!!me}
         onUserLocationChange={({ nativeEvent: { coordinate } }) => {
-          if (coordinate && me && distanceKm(me, coordinate) > MOVED_KM)
-            setMe({ latitude: coordinate.latitude, longitude: coordinate.longitude });
+          if (coordinate) moved(coordinate, Date.now());
         }}
         pointsOfInterestFilter={[...APPLE_MARKS]}
         showsBuildings
         showsCompass={false}
         rotateEnabled={false}
-        pitchEnabled={false}
+        // Only the driving view tilts it.
+        pitchEnabled={driving}
         paddingAdjustmentBehavior="never"
         appleLogoInsets={insets}
-        legalLabelInsets={{ ...insets, left: insets.left + NAME_WIDTH }}
+        // Its text stands lower than the name.
+        legalLabelInsets={{ ...insets, bottom: panel + 9, left: insets.left + NAME_WIDTH }}
       >
         {pins.map((spot) => {
           const large = spot.id === chosen?.id;
@@ -275,51 +390,82 @@ export function DriverMap({
               coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
               centerOffset={{ x: 0, y: large ? -PIN_HEIGHT / 2 : 0 }}
               zIndex={large ? 300 : spot.kind === 'car' ? 200 : 100}
-              accessibilityLabel={titleOf(spot)}
               onPress={() => {
                 markTapped.current = Date.now();
                 ticked();
                 look(spot);
               }}
             >
-              <SpotMark spot={spot} chosen={large} />
+              <View accessible accessibilityRole="button" accessibilityLabel={titleOf(spot)}>
+                <SpotMark spot={spot} chosen={large} />
+              </View>
             </Marker>
           );
         })}
+        {reports.map((one) => (
+          <Marker
+            key={`${one.id}:${one.kind}`}
+            coordinate={{ latitude: one.latitude, longitude: one.longitude }}
+            centerOffset={{ x: 0, y: -PIN_HEIGHT / 2 }}
+            zIndex={400}
+            onPress={() => {
+              markTapped.current = Date.now();
+              ticked();
+              open(undefined);
+              setView('cards');
+              setNow(Date.now());
+              openReport(one.id);
+            }}
+          >
+            <View accessible accessibilityRole="button" accessibilityLabel={reportName(one.kind)}>
+              <Pin symbol={reportIcon(one.kind)} color={POLICE} />
+            </View>
+          </Marker>
+        ))}
       </MapView>
 
       <View pointerEvents="box-none" style={s.top}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('Haritayı kapat')}
-          onPress={back}
+          accessibilityLabel={driving ? t('Sürüş görünümünü kapat') : t('Haritayı kapat')}
+          onPress={() => {
+            if (!driving) return back();
+            setFollowing({ on: false, closed: true });
+            flatten(motion);
+          }}
           style={round}
         >
           <Icon name="close" color={c.text} size={22} />
         </Pressable>
-        <View pointerEvents="box-none" style={{ gap: 10 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Haritada göster')}
-            accessibilityState={{ expanded: view === 'layers' }}
-            onPress={() => {
-              ticked();
-              open(undefined);
-              setView(view === 'layers' ? 'cards' : 'layers');
-            }}
-            style={round}
-          >
-            <Icon name="layers" color={view === 'layers' ? c.accent : c.text} size={23} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Bulunduğum yere git')}
-            onPress={() => void locate()}
-            style={round}
-          >
-            <Icon name="target" color={here ? c.accent : c.text} size={23} />
-          </Pressable>
-        </View>
+        {driving && ahead ? (
+          <View style={s.flex}>
+            <AheadCard report={ahead} km={distanceKm(motion, ahead)} />
+          </View>
+        ) : (
+          <View pointerEvents="box-none" style={{ gap: 10 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Haritada göster')}
+              accessibilityState={{ expanded: view === 'layers' }}
+              onPress={() => {
+                ticked();
+                open(undefined);
+                setView(view === 'layers' ? 'cards' : 'layers');
+              }}
+              style={round}
+            >
+              <Icon name="layers" color={view === 'layers' ? c.accent : c.text} size={23} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Bulunduğum yere git')}
+              onPress={() => void locate()}
+              style={round}
+            >
+              <Icon name="target" color={here ? c.accent : c.text} size={23} />
+            </Pressable>
+          </View>
+        )}
       </View>
 
       <View
@@ -327,7 +473,52 @@ export function DriverMap({
         onLayout={(e) => setPanel(Math.round(e.nativeEvent.layout.height))}
         style={s.bottom}
       >
-        {view === 'layers' ? (
+        {draft ? (
+          <DraftSheet choose={(kind) => void settle(kind)} takeBack={takeBack} />
+        ) : question ? (
+          <ReportSheet
+            passed
+            report={question}
+            now={now}
+            km={null}
+            vote={(there) => answered(question, there)}
+          />
+        ) : asking ? (
+          <ReportsQuestion answer={answerQuestion} />
+        ) : driving ? (
+          <View style={[s.sheet, { backgroundColor: c.panel }]}>
+            <View style={s.drive}>
+              <View accessible style={s.flex}>
+                <Txt kind="heading" color={c.text} maxFontSizeMultiplier={1.2} style={s.speed}>
+                  {kmh(motion.speed)}
+                </Txt>
+                <Txt kind="small" color={c.muted}>
+                  {t('km/sa')}
+                </Txt>
+              </View>
+              {here && nearest[0] && (
+                <View accessible style={s.flex}>
+                  <Txt kind="heading" color={c.text} maxFontSizeMultiplier={1.2} style={s.distance}>
+                    {distanceText(nearest[0].km)}
+                  </Txt>
+                  <Txt kind="small" color={c.muted} numberOfLines={1}>
+                    {t('en yakın benzinlik')}
+                  </Txt>
+                </View>
+              )}
+            </View>
+            {canReport() && <PoliceButton large onPress={() => void mark()} />}
+          </View>
+        ) : canReport() && answer === undefined && me && inCyprus(me) ? (
+          <ReportsQuestion answer={answerQuestion} />
+        ) : report ? (
+          <ReportSheet
+            report={report}
+            now={now}
+            km={here && distanceKm(here, report)}
+            vote={(there) => answered(report, there)}
+          />
+        ) : view === 'layers' ? (
           <View style={[s.sheet, { backgroundColor: c.panel }]}>
             <Txt kind="heading" color={c.text} accessibilityRole="header">
               {t('Haritada göster')}
@@ -343,9 +534,30 @@ export function DriverMap({
                   value={!off.includes(kind)}
                   onValueChange={() => setOff(switchLayer(off, kind))}
                   trackColor={{ true: c.accent }}
+                  style={s.switch}
                 />
               </View>
             ))}
+            {canReport() && (
+              <View style={s.layer}>
+                <Icon name="police" color={c.muted} size={20} />
+                <Txt color={c.text} style={s.flex}>
+                  {t('Çevirme ve hız kontrolü')}
+                </Txt>
+                <Switch
+                  accessibilityLabel={t('Çevirme ve hız kontrolü')}
+                  value={police}
+                  // Switching it on says again what is sent.
+                  onValueChange={(on) => {
+                    if (!on) return answerQuestion(false);
+                    setView('cards');
+                    setAsking(true);
+                  }}
+                  trackColor={{ true: c.accent }}
+                  style={s.switch}
+                />
+              </View>
+            )}
             <Txt kind="small" color={c.muted}>
               {t('Tamirciler ve otoparklar haritayı yakınlaştırınca görünür.')}
             </Txt>
@@ -471,9 +683,8 @@ export function DriverMap({
                         kind="heading"
                         color={on ? c.onAccent : c.text}
                         numberOfLines={1}
-                        adjustsFontSizeToFit
                         maxFontSizeMultiplier={1.2}
-                        style={here && s.distance}
+                        style={here ? s.distance : s.whole}
                       >
                         {here ? distanceText(km) : (town ?? titleOf(spot))}
                       </Txt>
@@ -490,14 +701,23 @@ export function DriverMap({
                 })}
               </ScrollView>
             )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setView('search')}
-              style={(p) => [s.search, { backgroundColor: c.panel }, pressed(p)]}
-            >
-              <Icon name="search" color={c.muted} size={20} />
-              <Txt color={c.muted}>{t('Benzinlik, tamirci veya yer ara')}</Txt>
-            </Pressable>
+            <View style={s.last}>
+              {canReport() && <PoliceButton onPress={() => void mark()} />}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Benzinlik, tamirci veya yer ara')}
+                onPress={() => setView('search')}
+                style={(p) => [
+                  s.search,
+                  !canReport() && s.flex,
+                  { backgroundColor: c.panel },
+                  pressed(p),
+                ]}
+              >
+                <Icon name="search" color={c.text} size={22} />
+                {!canReport() && <Txt color={c.muted}>{t('Benzinlik, tamirci veya yer ara')}</Txt>}
+              </Pressable>
+            </View>
           </>
         )}
       </View>
@@ -530,6 +750,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 12,
   },
   round: {
     width: 46,
@@ -555,12 +776,16 @@ const s = StyleSheet.create({
     padding: 16,
     justifyContent: 'space-between',
   },
-  distance: { fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] },
+  whole: { flexShrink: 0 },
+  distance: { flexShrink: 0, fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] },
+  speed: { fontSize: 44, lineHeight: 50, fontVariant: ['tabular-nums'] },
+  drive: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  last: { flexDirection: 'row', gap: 10, marginHorizontal: SIDE },
   search: {
-    marginHorizontal: SIDE,
+    minWidth: 52,
     minHeight: 52,
     borderRadius: 26,
-    paddingHorizontal: 18,
+    paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -575,6 +800,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // It asks for the top by itself.
+  switch: { alignSelf: 'center' },
   layer: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
   actions: { flexDirection: 'row', gap: 10 },
   action: {

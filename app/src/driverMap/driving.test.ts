@@ -1,0 +1,79 @@
+import { expect, it } from 'vitest';
+import { cameraFor, follow, kmh, notFollowing, type Following } from './driving';
+
+const MINUTE = 60_000;
+const drive = (steps: [speed: number, minute: number][], from: Following = notFollowing) =>
+  steps.reduce((was, [speed, minute]) => follow(was, speed, minute * MINUTE), from);
+
+it('follows a car once it drives, through a red light, until it is parked', () => {
+  expect(drive([[2, 0]]).on).toBe(false);
+  expect(drive([[10, 0]]).on).toBe(true);
+  expect(
+    drive([
+      [10, 0],
+      [0, 1],
+      [0, 3],
+      [10, 3.5],
+      [0, 4],
+      [0, 6],
+    ]).on,
+  ).toBe(true);
+  expect(
+    drive([
+      [10, 0],
+      [0, 1],
+      [0, 4],
+    ]),
+  ).toBe(notFollowing);
+  expect(
+    drive([
+      [10, 0],
+      [-1, 1],
+      [-1, 9],
+    ]).on,
+  ).toBe(true); // the speed is unknown
+});
+
+it('stays closed for the rest of the drive', () => {
+  const closed = { on: false, closed: true };
+  expect(
+    drive(
+      [
+        [10, 1],
+        [0, 2],
+        [10, 3],
+        [10, 4],
+      ],
+      closed,
+    ),
+  ).toEqual(closed);
+  expect(
+    drive(
+      [
+        [0, 1],
+        [0, 5],
+        [10, 6],
+      ],
+      closed,
+    ).on,
+  ).toBe(true);
+});
+
+it('gives the same object while nothing changes', () => {
+  const on = drive([[10, 0]]);
+  expect(follow(on, 12, MINUTE)).toBe(on);
+});
+
+it('looks ahead of the car, further at speed', () => {
+  const at = { latitude: 35, longitude: 33 };
+  const north = cameraFor(at, 0, 10);
+  expect(north.center.latitude).toBeGreaterThan(35);
+  expect(north.center.longitude).toBeCloseTo(33);
+  const east = cameraFor(at, 90, 30);
+  expect(east.center.latitude).toBeCloseTo(35);
+  expect(east.center.longitude - 33).toBeGreaterThan(north.center.latitude - 35);
+});
+
+it('shows whole kilometres an hour, and none below nought', () => {
+  expect([13.9, 0.1, -1].map(kmh)).toEqual([50, 0, 0]);
+});
