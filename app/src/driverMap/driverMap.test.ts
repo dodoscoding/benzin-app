@@ -148,5 +148,6 @@ it('leaves out of a name what every station is', () => {
       shortName,
     ),
   ).toEqual(['K-Pet Kaya', 'Eva Petrol', 'Akrotiri', 'Shell']);
+  expect(shortName('Kahraman 2 Petrol')).toBe('Kahraman 2');
   expect(shortName('Petrol İstasyonu')).toBe('Petrol İstasyonu');
 });

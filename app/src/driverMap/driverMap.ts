@@ -80,7 +80,9 @@ const COMMON =
 /** “K-Pet Kaya Ltd. Petrol İstasyonu” is “K-Pet Kaya” on a card. */
 export function shortName(name: string): string {
   const short = name.replace(COMMON, '');
-  return short === name || !short ? name : shortName(short);
+  if (short && short !== name) return shortName(short);
+  // “Eva Petrol” is a name, “Kahraman 2 Petrol” is one without it too.
+  return name.replace(/^(\S+\s.*\S)\s+petrol$/iu, '$1');
 }
 
 /** Whether the fuel lasts as far as a place. Null while the range or the distance isn't known. */

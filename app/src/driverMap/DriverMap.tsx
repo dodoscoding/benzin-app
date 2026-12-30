@@ -193,10 +193,10 @@ function CarArrow({ x, y }: { x: number; y: number }) {
 }
 
 /** The map runs out under the cards, so that no road or name is cut off between them. */
-function Fade() {
+function Fade({ height }: { height: number }) {
   const c = useColors();
   return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+    <Svg pointerEvents="none" style={s.fade} width="100%" height={height}>
       <Defs>
         <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
@@ -604,7 +604,7 @@ export function DriverMap({
         onLayout={(e) => setPanel(Math.round(e.nativeEvent.layout.height))}
         style={[s.bottom, docked && s.docked]}
       >
-        {!driving && <Fade />}
+        {!driving && <Fade height={panel} />}
         {draft ? (
           <DraftSheet choose={(kind) => void settle(kind)} takeBack={takeBack} />
         ) : question ? (
@@ -949,6 +949,8 @@ const s = StyleSheet.create({
     gap: 12,
     paddingBottom: 36,
   },
+  // From the edge of the screen, as a full height would leave out the space below the buttons.
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   docked: { paddingBottom: 0 },
   row: { flexGrow: 0 },
   card: {
