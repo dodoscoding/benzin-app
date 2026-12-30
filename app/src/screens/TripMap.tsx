@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { Position, RoutePoint } from '../tracking/trip';
 import { useColors, useDark } from './colors';
 import { keepRegion } from './keepRegion';
 import { googleMap } from './mapProvider';
+import { endKinds, marksFor, OwnPlaces } from './marks';
 import { regionFor, thinned, type Edges } from './route';
 import { speedRuns, speeds } from './speed';
-import { EndMark, Pin, PIN_HEIGHT } from './tripParts';
+import { Pin, PIN_HEIGHT, PlaceMark, StartMark } from './tripParts';
 
 /** Cyprus, where no trip says better. */
 const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitudeDelta: 2.2 };
@@ -27,7 +28,10 @@ export type Road = {
   bySpeed?: boolean;
 };
 
-/** An end of a trip. */
+/** The least distance between two marks, in points of the screen. */
+const APART = 30;
+
+/** An end of a trip, or a place beside it. */
 function Mark({
   google,
   at,
@@ -127,6 +131,16 @@ export function TripMap({
     [shown, width, height, top, right, bottom, left, covered, google],
   );
   const keep = useMemo(() => keepRegion(region), [region]);
+  const places = useContext(OwnPlaces);
+  const marks = useMemo(
+    () =>
+      marksFor(
+        shown.filter(({ aside }) => !aside).map(({ points }) => points),
+        region,
+        { places, apart: APART / width },
+      ),
+    [shown, region, places, width],
+  );
   const placed = useRef(false);
   useEffect(() => {
     if (placed.current) map.current?.animateToRegion(region, small ? 0 : 450);
@@ -173,7 +187,8 @@ export function TripMap({
         }
         mapType={satellite ? 'hybrid' : 'standard'}
         userInterfaceStyle={dark ? 'dark' : 'light'}
-        showsPointsOfInterests={!small}
+        showsBuildings
+        showsPointsOfInterests
         rotateEnabled={false}
         pitchEnabled={false}
         mapPadding={google ? insets : undefined}
@@ -195,22 +210,37 @@ export function TripMap({
               : [line('road' + i, points, muted ? c.muted : c.accent, 5, z + 1)]),
           ];
         })}
-        {shown.flatMap(({ points, muted, aside }, i) =>
-          aside
-            ? []
-            : [points[0], points[points.length - 1]].map((point, end) => (
-                <Mark
-                  // A new key draws the mark again, as it doesn't follow changes.
-                  key={`${i}:${end}:${muted}:${dark}:${point.latitude}:${point.longitude}`}
-                  google={google}
-                  at={point}
-                  pin={end === 1}
-                  z={200 + end}
-                >
-                  {end ? <Pin muted={muted} /> : <EndMark color={muted ? c.muted : c.accent} />}
-                </Mark>
-              )),
-        )}
+        {marks.map(({ kind, latitude, longitude }) => (
+          <Mark
+            key={`${kind}:${latitude}:${longitude}`}
+            google={google}
+            at={{ latitude, longitude }}
+            pin={false}
+            z={kind === 'station' ? 150 : 160}
+          >
+            <PlaceMark kind={kind} />
+          </Mark>
+        ))}
+        {shown.flatMap(({ points, muted, aside }, i) => {
+          if (aside) return [];
+          const kinds = endKinds(points, places);
+          return [points[0], points[points.length - 1]].map((point, end) => (
+            <Mark
+              // A new key draws the mark again, as it doesn't follow changes.
+              key={`${i}:${end}:${muted}:${dark}:${kinds[end]}:${point.latitude}:${point.longitude}`}
+              google={google}
+              at={point}
+              pin={end === 1}
+              z={200 + end}
+            >
+              {end ? (
+                <Pin kind={kinds[1]} muted={muted} />
+              ) : (
+                <StartMark kind={kinds[0]} muted={muted} />
+              )}
+            </Mark>
+          ));
+        })}
       </MapView>
     </View>
   );

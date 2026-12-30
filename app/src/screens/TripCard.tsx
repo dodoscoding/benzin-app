@@ -13,10 +13,10 @@ import { TripMap } from './TripMap';
 import { TripSky } from './TripSky';
 import { clock, duration, number, road, type Drive } from './trips';
 
-const MAP = 176;
+const MAP = 200;
 const TEXTS = 116;
 /** Room for the pin above the road, and for the map's name below it. */
-const EDGES = { top: 50, right: 44, bottom: 32, left: 44 };
+const EDGES = { top: 60, right: 40, bottom: 34, left: 40 };
 const WHITE = '#ffffff';
 const noRoute: RoutePoint[] = [];
 
@@ -35,7 +35,10 @@ export const TripCard = memo(function TripCard({
 }) {
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const drawn = route.length > 1;
-  const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
+  const roads = useMemo(
+    () => [{ points: route, muted: trip.excluded, bySpeed: !trip.excluded }],
+    [route, trip.excluded],
+  );
   const running = trip.id === null;
   const google = running ? null : googleMapsUrl(route);
   const title = wayName(route, trip) ?? road(trip);

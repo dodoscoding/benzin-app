@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { placeIcon } from '../places/placeIcon';
+import type { PlaceKind } from '../places/visits';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
 
@@ -43,25 +45,74 @@ export function Expand() {
   );
 }
 
-export const PIN_HEIGHT = 38;
+export const PIN_HEIGHT = 46;
 
-/** The pin on the map where a trip ended. Its tip is at the bottom. */
-export function Pin({ muted = false }: { muted?: boolean }) {
+/** Where a trip began on a map, with what the place is to the driver. */
+export function StartMark({ kind, muted = false }: { kind?: PlaceKind; muted?: boolean }) {
+  const color = muted ? '#4e5c6d' : '#121a24';
+  return (
+    <View style={[s.mark, s.start, { borderColor: color }]}>
+      {kind ? (
+        <Icon name={placeIcon(kind)} color={color} size={16} />
+      ) : (
+        <View style={[s.dot, { backgroundColor: color }]} />
+      )}
+    </View>
+  );
+}
+
+/** The pin on a map where a trip ended, with what the place is to the driver. Its tip is at the bottom. */
+export function Pin({ kind, muted = false }: { kind?: PlaceKind; muted?: boolean }) {
   const c = useColors();
   return (
-    <Svg width={30} height={PIN_HEIGHT} viewBox="0 0 30 38">
-      <Path
-        d="M15 37C13 29 3.5 24 3.5 13.5a11.5 11.5 0 0 1 23 0C26.5 24 17 29 15 37Z"
-        fill={muted ? c.muted : '#ea4335'}
-        stroke="#ffffff"
-        strokeWidth={1.5}
-      />
-      <Circle cx={15} cy={13.5} r={4.2} fill="#ffffff" />
-    </Svg>
+    <View>
+      <Svg width={36} height={PIN_HEIGHT} viewBox="0 0 36 46">
+        <Path
+          d="M18 45C15.5 35 3 29.5 3 16.5a15 15 0 0 1 30 0C33 29.5 20.5 35 18 45Z"
+          fill={muted ? c.muted : '#e0322a'}
+          stroke="#ffffff"
+          strokeWidth={2}
+        />
+        {!kind && <Circle cx={18} cy={16.5} r={5.5} fill="#ffffff" />}
+      </Svg>
+      {kind && (
+        <View style={s.head}>
+          <Icon name={placeIcon(kind)} color="#ffffff" size={18} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** One of the driver's own places on a map, or a petrol station. White is readable on both colours. */
+export function PlaceMark({ kind }: { kind: PlaceKind }) {
+  const station = kind === 'station';
+  return (
+    <View style={[s.mark, station ? s.station : s.own]}>
+      <Icon name={placeIcon(kind)} color="#ffffff" size={station ? 12 : 16} />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  mark: { borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  start: { width: 28, height: 28, borderWidth: 3, backgroundColor: '#ffffff' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  own: {
+    width: 28,
+    height: 28,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+    backgroundColor: '#6d4bd8',
+  },
+  station: {
+    width: 22,
+    height: 22,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+    backgroundColor: '#0b7d63',
+  },
+  head: { position: 'absolute', top: 7.5, left: 9 },
   expand: {
     position: 'absolute',
     top: 12,

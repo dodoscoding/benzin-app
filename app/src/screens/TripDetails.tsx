@@ -15,7 +15,7 @@ import { clock, date, duration, number, road, type Drive } from './trips';
 
 const MAP = 220;
 /** Keeps the road off the map's edges. */
-const EDGES = { top: 52, right: 40, bottom: 32, left: 40 };
+const EDGES = { top: 60, right: 40, bottom: 32, left: 40 };
 const noRoute: Position[] = [];
 
 /** One trip: its road, when it was, what it took, and what can be done with it. */
@@ -38,7 +38,10 @@ export function TripDetails({
   const c = useColors();
   const width = Math.min(useWindowDimensions().width, 500) - 44;
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
-  const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
+  const roads = useMemo(
+    () => [{ points: route, muted: trip.excluded, bySpeed: !trip.excluded }],
+    [route, trip.excluded],
+  );
   const from = trip.from?.name ?? placeName(route[0]);
   const to = trip.to?.name ?? placeName(route[route.length - 1]);
   const google = googleMapsUrl(route);
