@@ -122,6 +122,10 @@ const MARKS_MS = 2000;
 const ARROW_MS = 1000;
 /** Done before the next position comes, as the arrow waits for the tilted map. */
 const OPENING_MS = 800;
+/** How long the map takes to another place. */
+const FLY_MS = 450;
+/** Until a new panel has told its height. */
+const PANEL_MS = 120;
 /** A car's position is old after this. */
 const FRESH_MS = 10_000;
 /** The map also hears a tap on a mark. */
@@ -230,6 +234,8 @@ export function DriverMap({
     waits?: boolean;
   }>(undefined);
   const marksAt = useRef(0);
+  /** Where the driving view was left, until the map is back. */
+  const leftAt = useRef<Position>(undefined);
   const driving = following.on && !!motion;
   const [arrow, setArrow] = useState<{ x: number; y: number }>();
   const police = answer === 'yes' && canReport();
@@ -309,18 +315,26 @@ export function DriverMap({
     [shown, seen, free, pinned, labelled, driving, width, height, panel],
   );
 
+  const landing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stay = () => clearTimeout(landing.current);
+  useEffect(() => stay, []);
+  /** Coming from far away Apple's map stops short, so it is put there once it has moved. */
+  const fly = useCallback((to: Camera) => {
+    stay();
+    map.current?.animateCamera(to, { duration: FLY_MS });
+    landing.current = setTimeout(() => map.current?.setCamera(to), FLY_MS + 100);
+  }, []);
   const go = useCallback(
-    (to: Position, shown?: number) =>
-      map.current?.animateCamera(cameraOver(to, free, shown), { duration: 450 }),
-    [free],
+    (to: Position, shown?: number) => fly(cameraOver(to, free, shown)),
+    [fly, free],
   );
   /** The driver with the station they would go to, seen as while driving. */
   const goHere = useCallback(
     (to: Position, spot: Position | undefined = nearestSpots(spots.station, to, 1)[0]?.spot) => {
       if (!spot) return go(to);
-      map.current?.animateCamera(towards(to, spot, free), { duration: 450 });
+      fly(towards(to, spot, free));
     },
-    [go, spots, free],
+    [fly, go, spots, free],
   );
   // A map that isn't there yet forgets where it is told to go, and the position can come before it.
   const [ready, setReady] = useState(false);
@@ -410,7 +424,7 @@ export function DriverMap({
     if (next.on || following.on) setMotion({ ...place, speed });
     if (next !== following) {
       setFollowing(next);
-      if (following.on && !next.on) flatten(place);
+      if (following.on && !next.on) leftAt.current = place;
       if (next.on && !following.on) {
         open(undefined);
         openReport(undefined);
@@ -429,6 +443,7 @@ export function DriverMap({
         since: time,
         ms: from ? glideMs(time - from.since) : OPENING_MS,
       };
+      stay();
       if (!from) void openFrom(gliding.current);
     }
   }
@@ -460,9 +475,17 @@ export function DriverMap({
       console.warn('Map not read', error);
     }
   }
-  /** Back to the map that has north up, after a drive. */
-  const flatten = (place: Position) =>
-    isCovered(place, spots.station) ? goHere(place) : go(place);
+  // Back from the driving view, once the other panel is as high as it will be.
+  useEffect(() => {
+    const place = leftAt.current;
+    if (driving || !place) return;
+    const timer = setTimeout(() => {
+      leftAt.current = undefined;
+      if (isCovered(place, spots.station)) goHere(place);
+      else go(place);
+    }, PANEL_MS);
+    return () => clearTimeout(timer);
+  }, [driving, spots, goHere, go]);
   useEffect(() => {
     if (!driving) return;
     let count = 0;
@@ -508,6 +531,7 @@ export function DriverMap({
         style={StyleSheet.absoluteFill}
         initialCamera={first}
         onMapReady={() => setReady(true)}
+        onTouchStart={stay}
         onRegionChangeComplete={() => {
           const time = Date.now();
           if (driving && time - marksAt.current < MARKS_MS) return;
@@ -762,7 +786,7 @@ export function DriverMap({
                   onPress={() => {
                     gliding.current = undefined;
                     setFollowing({ on: false, closed: true });
-                    flatten(motion);
+                    leftAt.current = motion;
                   }}
                   style={(p) => [s.leave, { backgroundColor: c.bg }, pressed(p)]}
                 >
