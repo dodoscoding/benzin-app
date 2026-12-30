@@ -65,12 +65,23 @@ describe('the marks', () => {
     });
     const spots = [east('one', 0), east('two', 60), east('three', 100)];
     expect(ids(pinsFor(spots, camera(0.1), size))).toEqual(['one', 'two', 'three']);
-    expect(ids(pinsFor(spots, camera(0.1), size, undefined, true))).toEqual(['one', 'three']);
+    expect(ids(pinsFor(spots, camera(0.1), size, undefined, { labelled: true }))).toEqual([
+      'one',
+      'three',
+    ]);
   });
 
   it('keeps clear of the tall pin of the chosen one', () => {
     const [chosen, above, below] = [spot('chosen', 0), spot('above', 0.007), spot('below', -0.007)];
     expect(ids(pinsFor([above, below], camera(0.1), size, chosen))).toEqual(['chosen', 'below']);
+  });
+
+  it('draws none under a button, except the chosen one', () => {
+    const hidden = ({ y }: { y: number }) => y < 380;
+    const [low, high] = [spot('low', -0.02), spot('high', 0.02)];
+    const draw = (first?: Spot) => ids(pinsFor([low, high], camera(0.1), size, first, { hidden }));
+    expect(draw()).toEqual(['low']);
+    expect(draw(high)).toEqual(['high', 'low']);
   });
 
   it('adds garages and car parks only from close up, and nothing out of sight', () => {

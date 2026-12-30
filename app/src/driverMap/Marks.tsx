@@ -47,7 +47,7 @@ export type CarLook = { color: string; bodyType: BodyType };
 const PILL = 34;
 /** The distance beside a mark is as wide as its text, which a map has to know before it is drawn. */
 const pillWidth = (label: string) => PILL + 14 + label.length * 8;
-const PIN = { width: 64, height: 92, tip: 76 };
+const PIN = { width: 64, height: 94, tip: 78 };
 const CAR = 100;
 
 /** From the middle of a mark to the place it stands for. */
@@ -63,16 +63,19 @@ export function SpotMark({
   chosen,
   label,
   look,
+  far,
 }: {
   spot: Spot;
   chosen: boolean;
   label?: string;
   look: CarLook;
+  /** Seen from far out, where the car drawn from above would cover the streets around it. */
+  far: boolean;
 }) {
   const c = useColors();
   const color = KIND_COLORS[spot.kind];
-  if (spot.kind === 'car') return <ParkedCar look={look} />;
-  if (chosen)
+  if (spot.kind === 'car' && !far) return <ParkedCar look={look} />;
+  if (chosen && spot.kind !== 'car')
     return (
       <View style={{ width: PIN.width, height: PIN.height }}>
         <Svg width={PIN.width} height={PIN.height}>
@@ -89,7 +92,7 @@ export function SpotMark({
           />
           {/* The pin of the trips' maps, larger. */}
           <Path
-            d="M32 75C27.7 57.5 6 48 6 26.5a26 26 0 0 1 52 0C58 48 36.3 57.5 32 75Z"
+            d="M32 77C27.7 59.5 6 50 6 28.5a26 26 0 0 1 52 0C58 50 36.3 59.5 32 77Z"
             fill={color}
             stroke={ON_COLOR}
             strokeWidth={3}
@@ -160,7 +163,7 @@ export function DrivenCar({ x, y, look }: { x: number; y: number; look: CarLook 
         <Defs>
           <LinearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
             <Stop offset="0" stopColor="#cfe7ff" stopOpacity={0.6} />
-            <Stop offset="1" stopColor="#cfe7ff" stopOpacity={0} />
+            <Stop offset="0.86" stopColor="#cfe7ff" stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Path d="M61 180 L4 14 Q75 -10 146 14 L89 180Z" fill="url(#beam)" />
@@ -233,7 +236,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   small: { width: 27, height: 27, borderRadius: 13.5 },
-  head: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' },
+  head: { position: 'absolute', top: 14, left: 0, right: 0, alignItems: 'center' },
   pill: {
     height: PILL,
     borderRadius: PILL / 2,

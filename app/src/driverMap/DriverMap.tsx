@@ -84,7 +84,7 @@ import {
 } from './Marks';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
-import { cameraOver, inView, shownBy, type Free } from './tilted';
+import { cameraOver, inView, onScreen, shownBy, type Free } from './tilted';
 
 /** The whole island, until something better is known. */
 const ISLAND = { latitude: 35.0, longitude: 33.3 };
@@ -93,6 +93,11 @@ const ISLAND_SHOWN = 4;
 const LABELS_BELOW = 0.06;
 /** The buttons and the clock over the top of the map. */
 const TOP = 180;
+const CLOCK = 62;
+/** The buttons above the panel, at the right. */
+const BUTTONS = { width: 92, height: 280 };
+/** How high the pin of the chosen station is. */
+const PIN_ABOVE = 78;
 const CARD = 118;
 const SIDE = 16;
 const MOST_CARDS = 12;
@@ -274,10 +279,23 @@ export function DriverMap({
   );
   const cards = off.includes('station') ? [] : nearest;
   const chosen = opened ?? cards[driving ? 0 : at]?.spot;
-  const labelled = !!here && !driving && shownBy(seen) < LABELS_BELOW;
+  // Its pin would stand under the clock.
+  const pinned = useMemo(() => {
+    const point = driving && chosen ? onScreen(seen, free)(chosen) : undefined;
+    return point === undefined || (point && point.y > CLOCK + PIN_ABOVE) ? chosen : undefined;
+  }, [chosen, driving, seen, free]);
+  const far = shownBy(seen) >= LABELS_BELOW;
+  const labelled = !!here && !driving && !far;
   const pins = useMemo(
-    () => pinsFor(shown, seen, { width, height }, chosen, labelled),
-    [shown, seen, width, height, chosen, labelled],
+    () =>
+      pinsFor(shown, seen, free, pinned, {
+        labelled,
+        hidden: ({ x, y }) =>
+          driving
+            ? y < CLOCK
+            : y < TOP || (x > width - BUTTONS.width && y > height - panel - BUTTONS.height),
+      }),
+    [shown, seen, free, pinned, labelled, driving, width, height, panel],
   );
 
   const go = useCallback(
@@ -318,6 +336,9 @@ export function DriverMap({
   }, [listed, view, opened]);
 
   async function locate() {
+    // Back to the nearest one, too.
+    open(undefined);
+    setFront(undefined);
     if (here) return goHere(here);
     const found = await currentPlace().catch(() => null);
     setMe(found);
@@ -498,7 +519,7 @@ export function DriverMap({
         }}
       >
         {pins.map((spot) => {
-          const large = spot.id === chosen?.id;
+          const large = spot.id === pinned?.id;
           const label =
             labelled && here && !large && spot.kind === 'station'
               ? distanceText(distanceKm(here, spot))
@@ -508,7 +529,7 @@ export function DriverMap({
           return (
             <Marker
               // A new key draws the mark again, as it doesn't follow changes.
-              key={`${spot.id}:${large}:${dark}:${label}`}
+              key={`${spot.id}:${large}:${dark}:${label}:${far}`}
               coordinate={{
                 latitude: spot.latitude,
                 longitude: spot.longitude,
@@ -526,7 +547,7 @@ export function DriverMap({
                 accessibilityRole="button"
                 accessibilityLabel={[titleOf(spot), label].filter(Boolean).join(', ')}
               >
-                <SpotMark spot={spot} chosen={large} label={label} look={look} />
+                <SpotMark spot={spot} chosen={large} label={label} look={look} far={far} />
               </View>
             </Marker>
           );

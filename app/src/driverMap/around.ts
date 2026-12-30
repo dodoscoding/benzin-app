@@ -26,12 +26,13 @@ const SEEN_BELOW: Partial<Record<SpotKind, number>> = {
   repair: 0.2,
   parking: 0.05,
 };
-/** Between the middles of two marks, in points of the screen. */
-const APART = 32;
-/** How far a distance reaches to the right of its mark. */
-const LABEL = 52;
-/** How much higher than other marks the chosen one is. */
-const TALL = 46;
+/** What a mark covers around its place, in points of the screen, with a little room beside it. */
+type Box = { left: number; right: number; up: number; down: number };
+const ROUND: Box = { left: 17, right: 17, up: 17, down: 17 };
+const LABELLED: Box = { left: 19, right: 74, up: 19, down: 19 };
+/** The large pin of the chosen one, which stands on its place. */
+const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
+const CAR: Box = { left: 17, right: 17, up: 28, down: 28 };
 /** More would make the map slow to move. */
 const MOST = 70;
 
@@ -44,40 +45,47 @@ export function pinsFor(
   camera: Camera,
   size: { width: number; height: number },
   first?: Spot,
-  /** Whether the stations have their distance beside them. */
-  labelled = false,
+  {
+    labelled = false,
+    hidden = () => false,
+  }: {
+    /** Whether the stations have their distance beside them. */
+    labelled?: boolean;
+    /** What lies under a button. */
+    hidden?: (point: { x: number; y: number }) => boolean;
+  } = {},
 ): Spot[] {
   const place = onScreen(camera, size);
   const seen = shownBy(camera);
-  const shown: { spot: Spot; x: number; y: number }[] = [];
-  const at = first && place(first);
-  if (first) shown.push({ spot: first, ...(at ?? { x: -1e4, y: -1e4 }) });
+  const boxOf = ({ kind }: Spot) =>
+    kind === 'car' ? CAR : kind === 'station' && labelled ? LABELLED : ROUND;
+  const shown: { spot: Spot; x: number; y: number; box: Box }[] = [];
+  if (first) {
+    const box = first.kind === 'car' ? CAR : PINNED;
+    shown.push({ spot: first, ...(place(first) ?? { x: -1e4, y: -1e4 }), box });
+  }
   const inSight = spots.flatMap((spot) => {
     if (spot.id === first?.id || seen >= (SEEN_BELOW[spot.kind] ?? Infinity)) return [];
     const point = place(spot);
     // A little beyond the edges, so that they don't appear under the finger.
     return point &&
       Math.abs(point.x - size.width / 2) < size.width * 0.6 &&
-      Math.abs(point.y - size.height / 2) < size.height * 0.6
-      ? [{ spot, ...point }]
+      Math.abs(point.y - size.height / 2) < size.height * 0.6 &&
+      !hidden(point)
+      ? [{ spot, ...point, box: boxOf(spot) }]
       : [];
   });
   for (const kind of ORDER)
     for (const one of inSight) {
       if (shown.length >= MOST) break;
       if (one.spot.kind !== kind) continue;
-      const wide = labelled && kind === 'station' ? LABEL : 0;
-      const free = shown.every((other) => {
-        const chosen = other.spot.id === first?.id;
-        const label = labelled && !chosen && other.spot.kind === 'station' ? LABEL : 0;
-        const right = one.x - other.x;
-        const across = right > 0 ? right - label : -right - wide;
-        // The chosen one is a tall pin that stands on its place.
-        const tall = chosen && one.y < other.y ? TALL : 0;
-        return (
-          Math.hypot(Math.max(0, across), Math.max(0, Math.abs(one.y - other.y) - tall)) >= APART
-        );
-      });
+      const free = shown.every(
+        ({ x, y, box }) =>
+          one.x + one.box.right <= x - box.left ||
+          one.x - one.box.left >= x + box.right ||
+          one.y + one.box.down <= y - box.up ||
+          one.y - one.box.up >= y + box.down,
+      );
       if (free) shown.push(one);
     }
   return shown.map(({ spot }) => spot);
