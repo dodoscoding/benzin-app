@@ -22,9 +22,12 @@ import { t } from '../i18n';
 /** What a driver without a car sees first. Black in light and dark. */
 export function WelcomeScreen({
   onStart,
+  onReceive,
   onTestPage,
 }: {
   onStart: () => void;
+  /** For a driver whose car is already on someone else's phone. */
+  onReceive: () => void;
   onTestPage: () => void;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
@@ -124,6 +127,15 @@ export function WelcomeScreen({
           >
             <Text style={s.buttonText}>{t('Başla')}</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (!started.current) onReceive();
+            }}
+            style={({ pressed }) => [s.second, pressed && s.pressed]}
+          >
+            <Text style={s.secondText}>{t('Paylaşılan arabayı ekle')}</Text>
+          </Pressable>
         </Animated.View>
       </SafeAreaView>
     </View>
@@ -145,6 +157,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  second: { minHeight: 44, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
+  secondText: { color: '#fff', fontSize: 16, fontWeight: '600', textAlign: 'center' },
   pressed: { opacity: 0.7 },
   buttonText: { color: '#000', fontSize: 17, fontWeight: '600' },
 });

@@ -9,7 +9,7 @@ What to enter in App Store Connect, and why. Reviewed on 2026-12-26 against the 
 | Privacy Policy URL (Turkish) | `https://dodoscoding.github.io/benzin-app/privacy/` |
 | Privacy Policy URL (English) | `https://dodoscoding.github.io/benzin-app/privacy/en/` |
 | Do you or your third-party partners collect data from this app? | **Yes** |
-| Data type | **Location → Coarse Location**, nothing else |
+| Data types | **Location → Coarse Location** and **Identifiers → User ID** (a random one, for finding and sharing a car) and **Contact Info → Name** (typed when asking to join a car), nothing else |
 | Used for | **App Functionality** only |
 | Linked to the user's identity? | **No** |
 | Used for tracking? | **No** |
@@ -31,7 +31,11 @@ Apple counts data as collected when it leaves the phone and is kept for longer t
 | Text of a search for a place, with the area rounded to a whole degree | Yes, to Apple's own search (MapKit), only when the driver searches | – Apple asks to declare what we collect, not what Apple does |
 | The driver's own places | No. Apple's map is told which area it shows, not what is there | – |
 | End of a trip | Only when the driver opens it in Apple Maps | – |
+| A shared car's records | Yes, to Google Firebase, once the driver lets someone in or joins a car. Encrypted on the phone with a key that only the invited phones have, so not readable there | – |
+| Random ID of the phone, and a hash of the car's Bluetooth address | Yes, to Google Firebase, once a car's Bluetooth is paired | User ID |
+| Name typed when asking to join a car | Yes, to Google Firebase, until the question is answered | Name |
 | Export file | Only where the driver shares it | – |
+| File of a shared car, with its Bluetooth address and without positions | Only where the driver shares it | – |
 | Names of audio systems, Bluetooth adapters, entries, papers | No | – |
 | Crash reports, analytics, push tokens | None in the app | – |
 

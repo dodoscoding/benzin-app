@@ -53,6 +53,7 @@ import {
   type Page,
 } from './src/screens/pages';
 import { allDataDeleted, startedAgain, trackingNotSwitched } from './src/popup/results';
+import { receiveCar } from './src/sharedCar/share';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TabBar, type Tab } from './src/screens/TabBar';
 import { RecordsScreen } from './src/screens/RecordsScreen';
@@ -323,7 +324,12 @@ function Dashboard() {
   // Setup stands under the welcome screen's curtain, so both are in one place.
   if (page === 'welcome' || page === 'setup') {
     return (
-      <Intro welcome={page === 'welcome'} onStart={() => setPage('setup')} onTestPage={leave}>
+      <Intro
+        welcome={page === 'welcome'}
+        onStart={() => setPage('setup')}
+        onReceive={() => void receiveCar(() => firstCarSaved(true))}
+        onTestPage={leave}
+      >
         {(covered) => <SetupScreen covered={covered} onTyped={onTyped} onSaved={firstCarSaved} />}
       </Intro>
     );

@@ -88,8 +88,12 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
   if (!confirmed && unusualValues(car).length > 0) return 'unusualValues';
   db.execSync('INSERT INTO fleet(active) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM fleet)');
   db.runSync(
-    `INSERT OR REPLACE INTO car (id, name, bodyType, tankLitres, averageConsumption)
-     VALUES ((SELECT active FROM fleet), ?, ?, ?, ?)`,
+    // Not REPLACE, which would make it a new car with a new uid.
+    `INSERT INTO car (id, name, bodyType, tankLitres, averageConsumption)
+     VALUES ((SELECT active FROM fleet), ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, bodyType = excluded.bodyType,
+       tankLitres = excluded.tankLitres, averageConsumption = excluded.averageConsumption,
+       archived = 0`,
     [car.name.trim(), car.bodyType, car.tankLitres, car.averageConsumption],
   );
   changed();

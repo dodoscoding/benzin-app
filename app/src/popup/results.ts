@@ -159,6 +159,29 @@ export function notificationsChecked(granted: boolean): void {
 
 export const nothingToShare = () => info(t('Paylaşılacak veri yok'));
 export const notShared = () => error(t('Veriler paylaşılamadı'), t('Tekrar dene.'));
+
+/** A car that came from another phone. `added` counts the entries that weren't here yet. */
+export function carReceived(isNew: boolean, added: number): void {
+  if (isNew) success(t('Araç eklendi'));
+  else if (added) success(t('{n} yeni kayıt eklendi', { n: added }));
+  else info(t('Araç güncel'));
+}
+export const carNotRead = (newer: boolean) =>
+  newer
+    ? error(t('Dosya okunamadı'), t('Dosya daha yeni bir sürümden. Uygulamayı güncelle.'))
+    : error(t('Dosya okunamadı'), t('FueLLog’da “Arabayı paylaş” ile gönderilen dosyayı seç.'));
+export const sharingFailed = () =>
+  error(t('Paylaşım değiştirilemedi'), t('İnternetini kontrol edip tekrar dene.'));
+export const invitationRefused = () =>
+  showPopup({
+    kind: 'warning',
+    title: t('Davet artık geçerli değil'),
+    detail: t('Araba eklendi ama eşitlenmiyor. Sahibinden yeni bir davet iste.'),
+  });
+export const askWithdrawn = () =>
+  info(t('Bu istek artık geçerli değil. Yeniden isterse sorarız.'));
+export const joinedCar = () => success(t('Kayıtlar artık eşitleniyor'));
+export const notAllowed = () => info(t('Arabayı kullanan kişi izin vermedi'));
 export const trackingNotSwitched = () =>
   error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
 export const weatherAnswerNotKept = (retry?: PopupButton) =>

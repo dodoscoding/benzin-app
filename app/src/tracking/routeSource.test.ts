@@ -16,9 +16,9 @@ beforeEach(() => {
 });
 
 it('reads the sound system and hears it change', async () => {
-  native.FuelBridge = { route: () => ({ uid: 'car', name: 'Golf' }) };
+  native.FuelBridge = { route: () => ({ uid: '00:12:6F:15:41:33-tacl', name: 'Golf' }) };
   const source = await import('./routeSource');
-  expect(source.currentRoute()).toEqual({ uid: 'car', name: 'Golf' });
+  expect(source.currentRoute()).toEqual({ uid: '00:12:6F:15:41:33', name: 'Golf' });
   const heard = vi.fn();
   source.onRouteChanged(heard);
   expect(listen).toHaveBeenCalledWith('BenzinAudioRoute', heard);

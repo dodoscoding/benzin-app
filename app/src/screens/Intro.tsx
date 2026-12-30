@@ -10,12 +10,14 @@ import { WelcomeScreen } from './WelcomeScreen';
 export function Intro({
   welcome,
   onStart,
+  onReceive,
   onTestPage,
   children,
 }: {
   welcome: boolean;
   /** Shows the car form. */
   onStart: () => void;
+  onReceive: () => void;
   onTestPage: () => void;
   /** The car form, shown when `welcome` is over. It is told while the liquid still covers it. */
   children: (covered: boolean) => ReactNode;
@@ -28,6 +30,7 @@ export function Intro({
         <WelcomeScreen
           // With Reduce Motion the page changes at once.
           onStart={() => (reduced === false ? setRising(true) : onStart())}
+          onReceive={onReceive}
           onTestPage={onTestPage}
         />
       ) : (

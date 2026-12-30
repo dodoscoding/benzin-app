@@ -632,6 +632,91 @@ export const en = {
     'This file shows where you have been, including your home and workplace.',
   Paylaş: 'Share',
   'Verileri paylaş': 'Share data',
+
+  // A car that two people drive
+  'Başkasıyla kullan': 'Drive it with someone',
+  'Arabayı paylaş': 'Share this car',
+  'Paylaşılan arabayı ekle': 'Add a shared car',
+  'Bu arabayı kullanan kişi dosyayı kendi telefonunda ekler ve aynı kayıtlardan devam eder. Kayıtlar kendiliğinden eşitlenmez, güncellemek için yeniden paylaşın.':
+    'The other driver adds the file on their own phone and goes on from the same records. Records don’t sync by themselves, so share again to update them.',
+  'Arabanın onun telefonunda da tanınması için önce Bluetooth’unu eşleştir.':
+    'Pair the car’s Bluetooth first, so that their phone can recognise it too.',
+  '{car} paylaşılsın mı?': 'Share {car}?',
+  'Dosyayı alan kişi bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür. Rotalar ve kayıtlı yerler eklenmez. Dosyayı yalnızca arabayı kullanan kişiye gönder.':
+    'Whoever gets the file sees this car’s fuel, its km, and the time and distance of its trips. Routes and saved places are not included. Only send it to someone who drives the car.',
+  'Dosyada {trips} yolculuk ve {fillUps} yakıt kaydı var.':
+    'Trips in the file: {trips}. Fill-ups: {fillUps}.',
+  '{car} güncellensin mi?': 'Update {car}?',
+  Güncelle: 'Update',
+  Ekle: 'Add',
+  'Bu, garajındaki {car} mı?': 'Is this the {car} in your garage?',
+  'Aynı Bluetooth’a bağlanıyor. Aynı arabaysa kayıtlar birleşir.':
+    'It connects to the same Bluetooth. If it is the same car, the records are combined.',
+  'Aynı araba, birleştir': 'Same car, combine',
+  'Ayrı araç olarak ekle': 'Add as another car',
+  '{car} eklensin mi?': 'Add {car}?',
+  '{n} yeni kayıt eklendi': ['{n} new record added', '{n} new records added'],
+  '{car} kiminle paylaşılsın?': 'Who do you share {car} with?',
+  'Adını yaz, yalnızca sende görünür. O kişi bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür, rotaları ve kayıtlı yerleri görmez. Davet bir kişilik ve 7 gün geçerlidir.':
+    'Type their name, only you see it. They will see this car’s fuel, its km, and the time and distance of its trips, but no routes or saved places. The invitation is for one person and lasts 7 days.',
+  'Davet et': 'Invite',
+  İsimsiz: 'No name',
+  'Yakıt, km ve yolculuklar bu arabayı kullananlarla kendiliğinden eşitlenir. Rotaların sende kalır.':
+    'Fuel, km and trips sync by themselves with everyone who drives this car. Your routes stay with you.',
+  'Paylaşım bitti. Kayıtlar sende duruyor ama artık eşitlenmiyor.':
+    'Sharing has ended. You keep the records, but they no longer sync.',
+  'Aynı arabayı kullanan kişi arabanın Bluetooth’unu kendi telefonunda eşleştirince burada senden izin ister. İki telefonda araba kodu farklıysa arabayı dosyayla paylaş.':
+    'When someone else pairs this car’s Bluetooth on their own phone, they ask you here to let them in. If the car code differs between the two phones, share the car as a file.',
+  'Araba kodu': 'Car code',
+  'İzin bekleniyor': 'Waiting for a yes',
+  'İzin isteği geri alınsın mı?': 'Take your request back?',
+  'Arabayı kullanan kişi isteğini artık görmez.': 'The other driver will no longer see it.',
+  'Geri al': 'Take back',
+  'Arabayı kullanan kişiden izin iste': 'Ask the other driver to let you in',
+  'Bu arabayı kullanan biri daha var': 'Someone else drives this car too',
+  'Kayıtlarınız birleşsin diye ondan izin iste. Adını yaz, o kişi görecek. İzin verirse yakıt, km ve yolculuklar iki telefonda eşitlenir.':
+    'Ask them to bring your records together. Type your name, which they will see. If they say yes, fuel, km and trips sync on both phones.',
+  'İzin iste': 'Ask',
+  '{car} için izin verildi': 'You can use {car}',
+  'Bu telefondaki {car} ile kayıtları birleşsin mi? O kişi de senin yakıtını, km’ni ve yolculuklarının saatini ve mesafesini görür, rotalarını ve kayıtlı yerlerini görmez.':
+    'Bring its records together with {car} on this phone? The other driver will also see your fuel, km and the times and distances of your trips, but not your routes or saved places.',
+  Birleştir: 'Bring together',
+  '{name} de {car} kullanıyor. İzin ver?': '{name} drives {car} too. Let them in?',
+  'Bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür, rotaları ve kayıtlı yerleri görmez. Onun telefonunda {code} yazmalı. Tanımıyorsan izin verme.':
+    'They will see this car’s fuel, km and the times and distances of its trips, but not routes or saved places. Their phone should show {code}. Say no if you don’t know them.',
+  'İzin verme': 'Say no',
+  'Bu istek artık geçerli değil. Yeniden isterse sorarız.':
+    'This request no longer stands. If they ask again, you will be asked.',
+  'Kayıtlar artık eşitleniyor': 'Records now sync',
+  'Arabayı kullanan kişi izin vermedi': 'The other driver said no',
+  Çıkar: 'Remove',
+  'Davet bekliyor': 'Invited',
+  '{name} çıkarılsın mı?': 'Remove {name}?',
+  '{name} için davet iptal edilsin mi?': 'Cancel the invitation for {name}?',
+  'Bundan sonraki kayıtları göremez. Şimdiye kadar aldıkları telefonunda kalır.':
+    'They won’t see later records. What they already have stays on their phone.',
+  'Gönderdiğin dosyayla artık eşitleme açılamaz. Dosyadaki kayıtlar okunabilir.':
+    'The file you sent can no longer start syncing. The records in it can still be read.',
+  'Daveti iptal et': 'Cancel invitation',
+  'Paylaşımı bitir': 'Stop sharing',
+  'Eşitlemeden ayrıl': 'Leave syncing',
+  'Paylaşım bitsin mi?': 'Stop sharing?',
+  'Eşitlemeden ayrılsın mı?': 'Leave syncing?',
+  'Araba ve şimdiye kadarki kayıtlar bu telefonda kalır, yenileri eşitlenmez.':
+    'The car and its records so far stay on this phone. New ones no longer sync.',
+  Bitir: 'Stop',
+  Ayrıl: 'Leave',
+  'Paylaşım değiştirilemedi': 'Sharing not changed',
+  'İnternetini kontrol edip tekrar dene.': 'Check your connection and try again.',
+  'Davet artık geçerli değil': 'The invitation is no longer valid',
+  'Araba eklendi ama eşitlenmiyor. Sahibinden yeni bir davet iste.':
+    'The car was added but doesn’t sync. Ask its owner for a new invitation.',
+  'Araç güncel': 'The car is up to date',
+  'Dosya okunamadı': 'File not read',
+  'Dosya daha yeni bir sürümden. Uygulamayı güncelle.':
+    'The file is from a newer version. Update the app.',
+  'FueLLog’da “Arabayı paylaş” ile gönderilen dosyayı seç.':
+    'Choose a file that was sent with “Share this car” in FueLLog.',
   'Gittiğin yerler de dosyaya eklensin mi?': 'Include the places you went to?',
   'Konumsuz paylaş': 'Share without locations',
   'Konumlarla paylaş': 'Share with locations',

@@ -14,6 +14,9 @@ let failing: RegExp | undefined;
 const check = (sql: string) => {
   if (failing?.test(sql)) throw new Error('disk I/O error');
 };
+vi.mock('./sharedCar/config', () => ({ sharingConfig: () => null }));
+vi.mock('expo-crypto', () => ({}));
+vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, deleteItemAsync: async () => {} }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync(sql: string) {
@@ -189,6 +192,8 @@ async function launchWithHistory() {
   app.fillUps.add({ time: NOW - 50_000_000, litres: 30, full: true });
   app.odometerReadings.add({ time: NOW - 40_000_000, km: 1000 });
   app.levelReadings.add({ time: NOW - 30_000_000, level: 0.5 });
+  app.levelReadings.add({ time: NOW - 30_000_001, level: 0.4 });
+  app.levelReadings.remove(2); // leaves its name behind, for a second phone
   [0, 1, 2, 3].forEach((i) => app.tripStore.addPoint(point(i)));
   app.tripStore.closeOpenPoints({
     startedAt: point(0).time,

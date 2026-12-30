@@ -32,6 +32,8 @@ const SERVICES: Record<string, { tr: string; en: string }> = {
   'public.api.connect.skoda-auto.cz': { tr: 'Škoda', en: 'Škoda' },
   'api.open-meteo.com': { tr: 'Open-Meteo', en: 'Open-Meteo' },
   'api.carimageryapi.com': { tr: 'CarImagery', en: 'CarImagery' },
+  'identitytoolkit.googleapis.com': { tr: 'Firebase', en: 'Firebase' },
+  'securetoken.googleapis.com': { tr: 'Firebase', en: 'Firebase' },
   'www.google.com': { tr: 'Google Maps', en: 'Google Maps' },
 };
 

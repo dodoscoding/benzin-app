@@ -32,21 +32,25 @@ const DOUBLE_TAP_MS = 1000;
  */
 let sharingSince: number | undefined;
 
+/** Shares the whole history. */
+export const shareExport = (withLocations: boolean) =>
+  shareFile(FILE_NAME, () => exportData(withLocations));
+
 /**
- * Writes the history to a file, hands it to the iOS share sheet and deletes it, however that ends.
+ * Writes the data to a file, hands it to the iOS share sheet and deletes it, however that ends.
  * Does nothing right after another call whose sheet is still opening. Resolves to 'noCar' when there
  * is nothing to share.
  */
-export async function shareExport(withLocations: boolean): Promise<'noCar' | void> {
+export async function shareFile(name: string, read: () => object | null): Promise<'noCar' | void> {
   const now = Date.now();
   if (sharingSince !== undefined && Math.abs(now - sharingSince) < DOUBLE_TAP_MS) return;
   sharingSince = now;
   try {
     deleteExportFiles();
-    const data = exportData(withLocations);
+    const data = read();
     if (!data) return 'noCar';
     folder().create();
-    const file = new File(folder(), FILE_NAME);
+    const file = new File(folder(), name);
     file.write(JSON.stringify(data));
     await Share.share({ url: file.uri });
   } finally {

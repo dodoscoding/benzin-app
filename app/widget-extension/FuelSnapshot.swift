@@ -199,13 +199,19 @@ class FuelSnapshotWriter: NSObject {
   @objc static func routes(_ json:String) {
     queue.async { _ = write(Data(json.utf8),to:"audio.routes") }
   }
+  // The address of a Bluetooth sound system without the kind of connection, as in soundSystem.ts.
+  private static func soundSystem(_ uid:String) -> String {
+    let address = #"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?=-)"#
+    guard let range = uid.range(of:address,options:.regularExpression) else { return uid }
+    return uid[range].uppercased()
+  }
   // A location wake can occur before iOS creates a React scene.
   @objc static func backgroundWake() {
     let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.uid)
     queue.async {
       guard let data = FuelSnapshot.read("audio.routes"),
         let routes = try? JSONDecoder().decode([String:String].self,from:data),
-        let id = outputs.compactMap({routes[$0]}).first else { return }
+        let id = outputs.compactMap({routes[soundSystem($0)]}).first else { return }
       activate(id)
       connected(id)
     }

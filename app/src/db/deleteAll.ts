@@ -14,6 +14,8 @@ export function emptyTables(): void {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'",
     );
     for (const { name } of tables) db.execSync(`DELETE FROM "${name}"`);
+    // Deleting the entries has just noted their names here.
+    db.execSync('DELETE FROM removed_entry');
     db.execSync("DELETE FROM sqlite_sequence WHERE name <> 'station_question'");
   });
 }
