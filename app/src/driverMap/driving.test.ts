@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cameraFor, follow, kmh, notFollowing, type Following } from './driving';
+import { cameraFor, follow, glide, glideMs, kmh, notFollowing, type Following } from './driving';
 
 const MINUTE = 60_000;
 const drive = (steps: [speed: number, minute: number][], from: Following = notFollowing) =>
@@ -76,4 +76,18 @@ it('looks ahead of the car, further at speed', () => {
 
 it('shows whole kilometres an hour, and none below nought', () => {
   expect([13.9, 0.1, -1].map(kmh)).toEqual([50, 0, 0]);
+});
+
+it('glides from one place to the next, and turns the short way', () => {
+  const at = { latitude: 35, longitude: 33 };
+  const [from, to] = [cameraFor(at, 350, 10), cameraFor({ ...at, latitude: 35.01 }, 20, 20)];
+  expect(glide(from, to, 0)).toEqual(from);
+  const end = glide(from, to, 1.2);
+  expect(end.heading).toBeCloseTo(20);
+  expect(end.center.latitude).toBeCloseTo(to.center.latitude);
+  const half = glide(from, to, 0.5);
+  expect(half.heading).toBeCloseTo(5);
+  expect(half.altitude).toBeCloseTo((from.altitude + to.altitude) / 2);
+  expect(glide(to, from, 0.5).heading).toBeCloseTo(5);
+  expect([100, 1000, 9000].map(glideMs)).toEqual([300, 1000, 1500]);
 });

@@ -46,6 +46,31 @@ export function cameraFor(at: Position, heading: number, speed: number) {
   };
 }
 
+export type Camera = ReturnType<typeof cameraFor>;
+
+/**
+ * Between two cameras, for a map that has to be moved frame by frame: Apple's jumps to each new place in
+ * a quarter of a second, whatever time it is given, and then stands until the next.
+ */
+export function glide(from: Camera, to: Camera, progress: number): Camera {
+  const part = Math.min(1, Math.max(0, progress));
+  const between = (a: number, b: number) => a + (b - a) * part;
+  // The short way round, also past north.
+  const turn = ((to.heading - from.heading + 540) % 360) - 180;
+  return {
+    center: {
+      latitude: between(from.center.latitude, to.center.latitude),
+      longitude: between(from.center.longitude, to.center.longitude),
+    },
+    heading: (from.heading + turn * part + 360) % 360,
+    pitch: between(from.pitch, to.pitch),
+    altitude: between(from.altitude, to.altitude),
+  };
+}
+
+/** How long to take to the next position: until the one after it is due. */
+export const glideMs = (sinceLast: number) => Math.min(1500, Math.max(300, sinceLast));
+
 /** What a flat map shows after the tilted one: the same place, from above. */
 export const flatCamera = ({ latitude, longitude }: Region | Position) => ({
   center: { latitude, longitude },

@@ -61,7 +61,16 @@ import {
   reach,
   zoomFor,
 } from './driverMap';
-import { cameraFor, flatCamera, follow, kmh, notFollowing } from './driving';
+import {
+  cameraFor,
+  flatCamera,
+  follow,
+  glide,
+  glideMs,
+  kmh,
+  notFollowing,
+  type Camera,
+} from './driving';
 import { LAYERS, savedLayersOff, switchLayer } from './layers';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
@@ -81,6 +90,12 @@ const SIDE = 16;
 const MOST_CARDS = 12;
 /** A car on its way shouldn't sort the lists again for every metre. */
 const MOVED_KM = 0.1;
+/** How high the flat map looks from, before and after a drive. */
+const FLAT_M = 6000;
+/** Of the driving view's frames, every other one: 30 a second. */
+const EVERY_FRAME = 2;
+/** The marks of a moving map don't have to be chosen for every frame. */
+const MARKS_MS = 2000;
 /** A car's position is old after this. */
 const FRESH_MS = 10_000;
 /** The map also hears a tap on a mark. */
@@ -183,6 +198,10 @@ export function DriverMap({
   const [following, setFollowing] = useState(notFollowing);
   const [motion, setMotion] = useState<Position & { speed: number }>();
   const latest = useRef<{ at: Position; time: number; heading: number }>(undefined);
+  const gliding = useRef<{ from: Camera; to: Camera; now?: Camera; since: number; ms: number }>(
+    undefined,
+  );
+  const marksAt = useRef(0);
   const police = answer === 'yes' && canReport();
   const report = reports.find(({ id }) => id === reportId);
   useEffect(() => {
@@ -335,11 +354,36 @@ export function DriverMap({
         setView('cards');
       }
     }
-    if (next.on) map.current?.animateCamera(cameraFor(place, direction, speed), { duration: 900 });
+    if (!next.on) gliding.current = undefined;
+    else {
+      const to = cameraFor(place, direction, speed);
+      const from = gliding.current;
+      gliding.current = {
+        // From above, the first time.
+        from: from?.now ?? { ...flatCamera(place), altitude: FLAT_M },
+        now: from?.now,
+        to,
+        since: time,
+        ms: glideMs(from ? time - from.since : 1000),
+      };
+    }
   }
   const flatten = (place: Position) =>
-    map.current?.animateCamera({ ...flatCamera(place), altitude: 6000 }, { duration: 500 });
+    map.current?.animateCamera({ ...flatCamera(place), altitude: FLAT_M }, { duration: 500 });
   const driving = following.on && !!motion;
+  useEffect(() => {
+    if (!driving) return;
+    let count = 0;
+    let frame = requestAnimationFrame(function step() {
+      frame = requestAnimationFrame(step);
+      const way = gliding.current;
+      if (!way || way.now === way.to || ++count % EVERY_FRAME) return;
+      const progress = (Date.now() - way.since) / way.ms;
+      way.now = progress >= 1 ? way.to : glide(way.from, way.to, progress);
+      map.current?.setCamera(way.now);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [driving]);
   const answered = (id: typeof question, there: boolean) => {
     ticked();
     openReport(undefined);
@@ -357,7 +401,12 @@ export function DriverMap({
         style={StyleSheet.absoluteFill}
         initialRegion={first}
         onMapReady={() => setReady(true)}
-        onRegionChangeComplete={setRegion}
+        onRegionChangeComplete={(seen) => {
+          const time = Date.now();
+          if (driving && time - marksAt.current < MARKS_MS) return;
+          marksAt.current = time;
+          setRegion(seen);
+        }}
         onPress={() => {
           if (Date.now() - markTapped.current < SAME_TAP_MS) return;
           open(undefined);
@@ -430,6 +479,7 @@ export function DriverMap({
           accessibilityLabel={driving ? t('Sürüş görünümünü kapat') : t('Haritayı kapat')}
           onPress={() => {
             if (!driving) return back();
+            gliding.current = undefined;
             setFollowing({ on: false, closed: true });
             flatten(motion);
           }}
