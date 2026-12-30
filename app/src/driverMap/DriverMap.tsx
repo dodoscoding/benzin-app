@@ -202,7 +202,8 @@ export function DriverMap({
   const { width, height } = useWindowDimensions();
   const map = useRef<MapView>(null);
   const markTapped = useRef(0);
-  const [panel, setPanel] = useState(260);
+  /** Its height, and the spot that it was measured for. */
+  const [{ panel, of }, setPanel] = useState<{ panel: number; of?: string }>({ panel: 260 });
   const [off, setOff] = useState(savedLayersOff);
   const [view, setView] = useState<'cards' | 'layers' | 'search'>('cards');
   /** The one whose details are open. */
@@ -380,26 +381,32 @@ export function DriverMap({
     else if (isCovered(found, spots.station)) goHere(found);
     else go(ISLAND, ISLAND_SHOWN);
   }
-  /** Until its panel has its height, which can cover the car. */
-  const toShow = useRef<Spot>(undefined);
-  useEffect(() => {
-    const spot = toShow.current;
-    if (driving || !spot) return;
-    const timer = setTimeout(() => {
-      toShow.current = undefined;
+  /** Moves the map only where the spot or the car can't be seen. */
+  const uncover = useCallback(
+    (spot: Spot) => {
       const car = here && seen.place(here);
       const top = height - panel;
       const covered = !!car && car.y > top - CAR_LENGTH / 2 && car.y < height;
       if (!covered && inView(spot, seen.place, free)) return;
       if (here) goHere(here, spot);
       else go(spot, shownBy(seen));
-    }, PANEL_MS);
-    return () => clearTimeout(timer);
-  }, [opened, driving, here, seen, free, height, panel, goHere, go]);
+    },
+    [here, seen, free, height, panel, goHere, go],
+  );
+  /** Until its panel has told its height, as that can cover the car. */
+  const toShow = useRef<Spot>(undefined);
+  useEffect(() => {
+    const spot = toShow.current;
+    if (driving || !spot || of !== spot.id) return;
+    toShow.current = undefined;
+    if (opened === spot) uncover(spot);
+  }, [opened, driving, of, uncover]);
   function show(spot: Spot) {
     setView('cards');
     open(spot);
-    toShow.current = spot;
+    // Its panel is there already, and won't tell its height again.
+    if (opened?.id === spot.id && of === spot.id) uncover(spot);
+    else toShow.current = spot;
   }
   const round = (p: { pressed: boolean }) => [s.round, { backgroundColor: c.panel }, pressed(p)];
   function answerQuestion(wanted: boolean) {
@@ -716,8 +723,12 @@ export function DriverMap({
         )}
 
         <View
+          // Another view for each spot, as one that keeps its height doesn't tell it again.
+          key={opened?.id ?? ''}
           pointerEvents="box-none"
-          onLayout={(e) => setPanel(Math.round(e.nativeEvent.layout.height))}
+          onLayout={(e) =>
+            setPanel({ panel: Math.round(e.nativeEvent.layout.height), of: opened?.id })
+          }
           style={s.bottom}
         >
           {draft ? (
