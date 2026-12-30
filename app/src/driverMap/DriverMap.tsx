@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
@@ -105,6 +105,10 @@ const CAR_BELOW = 46;
 const BUTTONS = { width: 92, height: 222 };
 /** How high the pin of the chosen station is. */
 const PIN_ABOVE = 78;
+/** Without room for these they would cover the ones at the top. */
+const TWO_BUTTONS = 108;
+/** Of the texts in a panel, which would cover the whole map otherwise. */
+const LARGEST = 1.6;
 const SIDE = 16;
 const MOST_CARDS = 12;
 /** The driver's car on the map moves after so many metres. */
@@ -734,7 +738,7 @@ export function DriverMap({
           </View>
         )}
 
-        {!driving && (
+        {!driving && panel < height - TOP - TWO_BUTTONS && (
           <View pointerEvents="box-none" style={[s.side, { bottom: panel + 14 }]}>
             <Pressable
               accessibilityRole="button"
@@ -847,7 +851,7 @@ export function DriverMap({
               vote={(there) => answered(report, there)}
             />
           ) : view === 'layers' ? (
-            <View style={[s.sheet, { backgroundColor: c.panel }]}>
+            <View style={[s.sheet, { backgroundColor: c.panel, maxHeight: height - TOP }]}>
               <View style={s.heading}>
                 <Txt kind="heading" color={c.text} accessibilityRole="header" style={s.flex}>
                   {t('Haritada göster')}
@@ -862,89 +866,102 @@ export function DriverMap({
                   <Icon name="close" color={c.text} size={18} />
                 </Pressable>
               </View>
-              <View accessibilityRole="radiogroup" style={s.cars}>
-                {CAR_MARKS.map(({ mark: one, label }) => (
-                  <Pressable
-                    key={one}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: one === carMark }}
-                    accessibilityLabel={`${t('Arabam')}, ${t(label)}`}
-                    onPress={() => {
-                      ticked();
-                      setCarMark(chooseCarMark(one));
-                    }}
-                    style={(p) => [
-                      s.car,
-                      { backgroundColor: c.bg, borderColor: one === carMark ? c.accent : c.bg },
-                      pressed(p),
-                    ]}
-                  >
-                    <View pointerEvents="none" style={s.preview}>
-                      <MapCar look={{ ...car, mark: one }} size={0.62} night />
-                    </View>
-                    <Txt kind="small" color={one === carMark ? c.text : c.muted} numberOfLines={1}>
+              <ScrollView alwaysBounceVertical={false} contentContainerStyle={s.rows}>
+                <View accessibilityRole="radiogroup" style={s.cars}>
+                  {CAR_MARKS.map(({ mark: one, label }) => (
+                    <Pressable
+                      key={one}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: one === carMark }}
+                      accessibilityLabel={`${t('Arabam')}, ${t(label)}`}
+                      onPress={() => {
+                        ticked();
+                        setCarMark(chooseCarMark(one));
+                      }}
+                      style={(p) => [
+                        s.car,
+                        { backgroundColor: c.bg, borderColor: one === carMark ? c.accent : c.bg },
+                        pressed(p),
+                      ]}
+                    >
+                      <View pointerEvents="none" style={s.preview}>
+                        <MapCar look={{ ...car, mark: one }} size={0.62} night />
+                      </View>
+                      <Txt
+                        kind="small"
+                        color={one === carMark ? c.text : c.muted}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {t(label)}
+                      </Txt>
+                    </Pressable>
+                  ))}
+                </View>
+                {LAYERS.map(({ kind, label }) => (
+                  <View key={kind} style={s.layer}>
+                    <Icon name={iconOf({ kind })} color={c.muted} size={20} />
+                    <Txt color={c.text} style={s.flex}>
                       {t(label)}
                     </Txt>
-                  </Pressable>
+                    <Switch
+                      accessibilityLabel={t(label)}
+                      value={!off.includes(kind)}
+                      onValueChange={() => setOff(switchLayer(off, kind))}
+                      trackColor={{ true: c.accent }}
+                      style={s.switch}
+                    />
+                  </View>
                 ))}
-              </View>
-              {LAYERS.map(({ kind, label }) => (
-                <View key={kind} style={s.layer}>
-                  <Icon name={iconOf({ kind })} color={c.muted} size={20} />
-                  <Txt color={c.text} style={s.flex}>
-                    {t(label)}
-                  </Txt>
-                  <Switch
-                    accessibilityLabel={t(label)}
-                    value={!off.includes(kind)}
-                    onValueChange={() => setOff(switchLayer(off, kind))}
-                    trackColor={{ true: c.accent }}
-                    style={s.switch}
-                  />
-                </View>
-              ))}
-              {canReport() && (
-                <View style={s.layer}>
-                  <Icon name="police" color={c.muted} size={20} />
-                  <Txt color={c.text} style={s.flex}>
-                    {t('Çevirme ve hız kontrolü')}
-                  </Txt>
-                  <Switch
-                    accessibilityLabel={t('Çevirme ve hız kontrolü')}
-                    value={police}
-                    // Switching it on says again what is sent.
-                    onValueChange={(on) => {
-                      if (!on) return answerQuestion(false);
-                      setView('cards');
-                      setAsking(true);
-                    }}
-                    trackColor={{ true: c.accent }}
-                    style={s.switch}
-                  />
-                </View>
-              )}
-              <Txt kind="small" color={c.muted}>
-                {t('Tamirciler ve otoparklar haritayı yakınlaştırınca görünür.')}
-              </Txt>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => openMap(googleMapUrl(seen))}
-                style={(p) => [s.google, { backgroundColor: c.bg }, pressed(p)]}
-              >
-                <Icon name="map" color={c.text} size={18} />
-                <Txt kind="button" color={c.text}>
-                  {t('Google Maps’te aç')}
+                {canReport() && (
+                  <View style={s.layer}>
+                    <Icon name="police" color={c.muted} size={20} />
+                    <Txt color={c.text} style={s.flex}>
+                      {t('Çevirme ve hız kontrolü')}
+                    </Txt>
+                    <Switch
+                      accessibilityLabel={t('Çevirme ve hız kontrolü')}
+                      value={police}
+                      // Switching it on says again what is sent.
+                      onValueChange={(on) => {
+                        if (!on) return answerQuestion(false);
+                        setView('cards');
+                        setAsking(true);
+                      }}
+                      trackColor={{ true: c.accent }}
+                      style={s.switch}
+                    />
+                  </View>
+                )}
+                <Txt kind="small" color={c.muted}>
+                  {t('Tamirciler ve otoparklar haritayı yakınlaştırınca görünür.')}
                 </Txt>
-              </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => openMap(googleMapUrl(seen))}
+                  style={(p) => [s.google, { backgroundColor: c.bg }, pressed(p)]}
+                >
+                  <Icon name="map" color={c.text} size={18} />
+                  <Txt kind="button" color={c.text} maxFontSizeMultiplier={LARGEST}>
+                    {t('Google Maps’te aç')}
+                  </Txt>
+                </Pressable>
+              </ScrollView>
             </View>
           ) : opened ? (
             <View style={[s.sheet, { backgroundColor: c.panel }]}>
               <View style={s.heading}>
                 <View style={s.flex}>
-                  <Txt kind="heading" color={c.text} accessibilityRole="header" numberOfLines={2}>
+                  <Txt
+                    maxFontSizeMultiplier={LARGEST}
+                    kind="heading"
+                    color={c.text}
+                    accessibilityRole="header"
+                    numberOfLines={2}
+                  >
                     {titleOf(opened)}
                   </Txt>
-                  <Txt kind="small" color={c.muted}>
+                  <Txt maxFontSizeMultiplier={LARGEST} kind="small" color={c.muted}>
                     {[
                       opened.kind === 'car'
                         ? !underWay && t('Son park ettiğin yer')
@@ -970,7 +987,10 @@ export function DriverMap({
                 </Pressable>
               </View>
               {lasts && (
-                <Txt color={lasts === 'enough' ? c.text : lasts === 'close' ? c.amber : c.red}>
+                <Txt
+                  maxFontSizeMultiplier={LARGEST}
+                  color={lasts === 'enough' ? c.text : lasts === 'close' ? c.amber : c.red}
+                >
                   {t(LASTS[lasts])}
                 </Txt>
               )}
@@ -982,7 +1002,7 @@ export function DriverMap({
                   style={(p) => [s.action, { backgroundColor: KIND_COLORS.station }, pressed(p)]}
                 >
                   <Icon name="navigate" color={ON_COLOR} size={18} />
-                  <Txt kind="button" color={ON_COLOR}>
+                  <Txt maxFontSizeMultiplier={LARGEST} kind="button" color={ON_COLOR}>
                     {t('Yol tarifi')}
                   </Txt>
                 </Pressable>
@@ -993,7 +1013,7 @@ export function DriverMap({
                     style={(p) => [s.action, { backgroundColor: c.bg }, pressed(p)]}
                   >
                     <Icon name="pump" color={c.text} size={18} />
-                    <Txt kind="button" color={c.text}>
+                    <Txt maxFontSizeMultiplier={LARGEST} kind="button" color={c.text}>
                       {t('Yakıt ekle')}
                     </Txt>
                   </Pressable>
@@ -1188,6 +1208,7 @@ const s = StyleSheet.create({
   },
   // It asks for the top by itself.
   switch: { alignSelf: 'center' },
+  rows: { gap: 14 },
   cars: { flexDirection: 'row', gap: 8 },
   car: { flex: 1, borderRadius: 20, borderWidth: 2, paddingBottom: 9, alignItems: 'center' },
   preview: {
