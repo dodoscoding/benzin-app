@@ -414,10 +414,12 @@ it('gives an unknown drive to the car on the main screen, and allows correction'
   drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
   expect(s.fleet().riding).toBe(0);
   s.tripStore.closeOpenPoints(finished);
-  expect(s.pending()).toHaveLength(0);
+  // It counts for that car at once, and still waits for the driver's word.
+  expect(s.pending()).toMatchObject([{ id: 1, carId: 2 }]);
   expect(s.loadHistory(1)?.trips).toHaveLength(0);
   expect(s.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
   s.assignTrip(1, 1);
+  expect(s.pending()).toHaveLength(0);
   expect(s.readHistory()?.trips).toHaveLength(0);
   expect(s.loadHistory(1)?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
 });
@@ -467,7 +469,7 @@ it('keeps drives that an earlier version left without a car until one is chosen'
   s.addCar({ ...car, name: 'Golf' }, null);
   drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
   s.tripStore.closeOpenPoints(finished);
-  sqlite.exec('UPDATE trip SET carId=0');
+  sqlite.exec('UPDATE trip SET carId=0, guessed=0');
   const again = await launch();
   expect(again.pending()).toHaveLength(1);
   again.assignTrip(1, 1);
@@ -489,6 +491,20 @@ it('pins the audio route at the first point even if disconnected or relaunched',
   again.tripStore.closeOpenPoints(finished);
   expect(again.loadHistory(1)?.trips).toHaveLength(1);
   expect(again.loadHistory(2)?.trips).toHaveLength(0);
+  expect(again.pending()).toHaveLength(0);
+});
+it('asks nothing about the only car, and takes leaving a guessed trip out as the answer', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.pending()).toHaveLength(0);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.lastGuessed()).toMatchObject({ id: 2, carId: 2 });
+  s.setNotMyCar(2, true);
+  expect(s.pending()).toHaveLength(0);
 });
 it('honors manual choice once over a paired device, and does not reuse it', async () => {
   const s = await launch();

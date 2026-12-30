@@ -319,7 +319,7 @@ export function FleetScreen({
         <Group
           title={t('Şimdi bağlı olan')}
           note={t(
-            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.',
+            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır ve sana hangi araçla gittiğin sorulur.',
           )}
         >
           <View style={s.row}>

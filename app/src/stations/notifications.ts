@@ -70,8 +70,27 @@ export function removeAllNotifications(): Promise<void> {
   return removed;
 }
 
-/** What a tapped notification opens: a station question, or the dates of a car. */
-export type NotificationTap = { question: number } | { papers: number };
+const CAR_QUESTION = 'which-car';
+
+/** Only the latest: the page it opens lists every trip that waits for its car. */
+export function askWhichCar({ km, car }: { km: string; car: string }): void {
+  run(async () => {
+    if (!(await getPermissionsAsync()).granted) return;
+    await scheduleNotificationAsync({
+      identifier: CAR_QUESTION,
+      content: {
+        title: t('Hangi araçla gittin?'),
+        body: t('Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.', { km, car }),
+      },
+      trigger: null,
+    });
+  });
+}
+
+export const carQuestionAnswered = () => run(() => dismissNotificationAsync(CAR_QUESTION));
+
+/** What a tapped notification opens: a station question, the dates of a car, or the trips to give a car. */
+export type NotificationTap = { question: number } | { papers: number } | { whichCar: true };
 
 let onTap: ((tap: NotificationTap) => void) | undefined;
 let waitingTap: NotificationTap | undefined;
@@ -87,7 +106,9 @@ function handleResponse({ actionIdentifier, notification }: NotificationResponse
       ? { question: questionId }
       : car !== undefined
         ? { papers: car }
-        : undefined;
+        : identifier === CAR_QUESTION
+          ? { whichCar: true as const }
+          : undefined;
   if (!tap) return;
   if (onTap) onTap(tap);
   else waitingTap = tap;

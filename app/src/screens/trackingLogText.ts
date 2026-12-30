@@ -11,6 +11,7 @@ const TEXT: Record<Exclude<TrackingStep, 'saved'>, Text> = {
   switchedOff: 'Takip durdu',
   moving: 'Hareket algılandı, kayıt başladı',
   movingByPosition: 'Hareket konumdan anlaşıldı, kayıt başladı',
+  carUnknown: 'Araç tanınmadı, yolculuk ana ekrandaki araca yazıldı',
   parkedWithoutPositions: 'Durma algılandı, kaydedilmiş konum yok',
   locationError: 'iPhone konum veremedi',
   'dropped:inaccurate': 'Kaydedilmedi: konumlar yeterince kesin değildi',

@@ -64,8 +64,8 @@ export function unpair(uid: string) {
   db.runSync('DELETE FROM paired_route WHERE uid=?', [uid]);
   changed();
 }
-// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, unless
-// a paired one connects first. Set the owner once per drive, including across a relaunch.
+// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, and the
+// driver is asked, unless a paired one connects first. Set the owner once per drive, including across a relaunch.
 export function beginDrive() {
   const state = fleet();
   if (state.riding !== null) return;
@@ -76,10 +76,16 @@ export function beginDrive() {
     (all.length <= 1 ? state.active : (bindings().find((b) => b.uid === uid)?.carId ?? 0));
   db.runSync('UPDATE fleet SET riding=?', [owner]);
 }
+/** Trips whose car the driver has yet to say. A guessed one counts for its car, `carId` 0 for none. */
 export function pending() {
-  return db.getAllSync<{ id: number; startedAt: number; distanceKm: number }>(
-    'SELECT id,startedAt,distanceKm FROM trip WHERE carId=0 ORDER BY startedAt DESC',
+  return db.getAllSync<{ id: number; carId: number; startedAt: number; distanceKm: number }>(
+    'SELECT id,carId,startedAt,distanceKm FROM trip WHERE carId=0 OR guessed=1 ORDER BY startedAt DESC',
   );
+}
+/** The trip saved last, as long as its car is only a guess. */
+export function lastGuessed() {
+  const last = db.getFirstSync<{ id: number | null }>('SELECT MAX(id) AS id FROM trip')?.id;
+  return pending().find(({ id }) => id === last);
 }
 /** Where this car's last trip before then ended, whatever was driven since. */
 export function parkedAt(carId: number, before: number): Position | null {
@@ -112,7 +118,7 @@ export function assignTrip(trip: number, owner: number, excluded = false) {
   if (!cars().some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
     measureMissedStart(trip, owner);
-    db.runSync('UPDATE trip SET carId=?,notMyCar=? WHERE id=?', [owner, Number(excluded), trip]);
+    db.runSync('UPDATE trip SET carId=?,notMyCar=?,guessed=0 WHERE id=?', [owner, Number(excluded), trip]);
     db.runSync(
       'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',
       [owner, trip],

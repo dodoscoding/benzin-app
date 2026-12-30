@@ -68,8 +68,8 @@ export const tripStore = {
         return;
       }
       const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm, guessed)
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(riding=0, 0) FROM fleet))`,
         [
           drivenCar(),
           trip.startedAt,

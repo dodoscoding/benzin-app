@@ -133,7 +133,7 @@ it('adds the dates to an existing phone without touching its records', async () 
   for (const table of ['trip', 'fill_up', 'odometer_reading', 'level_reading'])
     sqlite.exec(`DROP INDEX ${table}_uid; ALTER TABLE ${table} DROP COLUMN uid;
       ALTER TABLE ${table} DROP COLUMN changedAt`);
-  sqlite.exec('DROP TABLE place; DROP TABLE due_date; ALTER TABLE trip DROP COLUMN missedKm; PRAGMA user_version = 5');
+  sqlite.exec('DROP TABLE place; DROP TABLE due_date; ALTER TABLE trip DROP COLUMN guessed; ALTER TABLE trip DROP COLUMN missedKm; PRAGMA user_version = 5');
   const records = () =>
     ['car', 'fill_up', 'fleet'].map((t) =>
       sqlite

@@ -159,6 +159,8 @@ const STEPS = [
    -- "00:12:6F:15:41:33-tsco". Only the address is the same for every kind (soundSystem.ts).
    UPDATE OR REPLACE paired_route SET uid = upper(substr(uid, 1, 17))
      WHERE uid GLOB '[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]-*';`,
+  // Its car wasn't recognised, so it is a guess until the driver confirms or changes it.
+  `ALTER TABLE trip ADD COLUMN guessed INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

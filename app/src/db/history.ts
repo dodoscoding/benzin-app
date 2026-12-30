@@ -102,7 +102,7 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
 
 /** Marks a finished trip as made in another car, or takes that back. */
 export function setNotMyCar(tripId: number, notMyCar: boolean): void {
-  db.runSync('UPDATE trip SET notMyCar = ? WHERE carId=(SELECT active FROM fleet) AND id = ?', [
+  db.runSync('UPDATE trip SET notMyCar = ?, guessed = 0 WHERE carId=(SELECT active FROM fleet) AND id = ?', [
     Number(notMyCar),
     tripId,
   ]);

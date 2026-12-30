@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { detectPlaces } from './places/store';
 import { nearestKnownStation } from './places/stationLookup';
+import { followCarQuestions } from './tracking/carQuestion';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { onPausedChanged } from './tracking/pause';
@@ -118,7 +119,9 @@ function publishWidget() {
     console.warn('Widget update failed', error);
   }
 }
+const askAboutCar = followCarQuestions();
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
+  askAboutCar();
   detectPlaces();
   if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());

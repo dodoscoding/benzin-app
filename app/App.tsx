@@ -202,6 +202,13 @@ function Dashboard() {
       if (next.papers !== undefined) setTap({ papers: next.papers });
       return setPage(next.page);
     }
+    if ('whichCar' in tapped) {
+      if (typed.current) return; // what was typed stays, and the main screen shows the question too
+      setTap(undefined);
+      setMove(undefined);
+      setGarageCar(undefined);
+      return setPage('fleet');
+    }
     const question = stationQuestions.find(tapped.question);
     if (question?.carId) switchTo(question.carId); // the answer is saved for the car on screen
     // Without a car yet, only the card is shown, so that the driver sees which car gets the fuel.

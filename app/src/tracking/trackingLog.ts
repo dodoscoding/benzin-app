@@ -13,6 +13,7 @@ export type TrackingStep =
   | 'moving'
   | 'movingByPosition' // the report of the start was missed
   | 'saved'
+  | 'carUnknown' // the trip just saved went to the car on the main screen
   | 'parkedWithoutPositions'
   | 'locationError'
   | `dropped:${TripProblem}`
