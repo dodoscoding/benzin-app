@@ -199,7 +199,8 @@ function CarArrow({ x, y }: { x: number; y: number }) {
 function Fade({ height }: { height: number }) {
   const c = useColors();
   return (
-    <Svg pointerEvents="none" style={s.fade} width="100%" height={height}>
+    // Drawn anew for each panel, as the gradient keeps the height it was first drawn with.
+    <Svg key={height} pointerEvents="none" style={s.fade} width="100%" height={height}>
       <Defs>
         <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
