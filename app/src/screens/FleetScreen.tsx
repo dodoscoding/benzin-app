@@ -236,9 +236,7 @@ export function FleetScreen({
           />
         </Group>
         <Group title={t('Seyrüsefer ve sigorta')}>
-          <View style={own.dates}>
-            <DueDates carId={id} />
-          </View>
+          <DueDates carId={id} />
         </Group>
         {all.length > 1 && (riding === null || paired.length > 0 || pairable) && (
           <Group
@@ -424,5 +422,4 @@ const own = StyleSheet.create({
   big: { fontSize: 26, lineHeight: 34, fontWeight: '700', textAlign: 'center' },
   open: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   openText: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  dates: { paddingVertical: 4 },
 });

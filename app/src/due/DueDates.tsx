@@ -1,50 +1,47 @@
-import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { cars } from '../db/fleet';
 import { dueDateDeleted, dueDateNotDeleted, dueDateSaved, notSaved } from '../popup/results';
 import { useRetry } from '../popup/useRetry';
-import { useColors } from '../screens/colors';
+import { toneColors, useColors } from '../screens/colors';
+import { Icon } from '../screens/MainScreen';
 import { date } from '../screens/trips';
 import { useLocalDay } from '../screens/useLocalDay';
 import {
   daysLeft,
   DEFAULT_LEAD,
   fromDay,
-  isDueSoon,
   KIND_NAMES,
   KINDS,
-  LEADS,
   leftText,
   renewedDay,
+  timeLeft,
   toDay,
+  toneOf,
   type DueDate,
   type Kind,
 } from './due';
+import { DueDateSheet, KindIcon } from './DueDateSheet';
 import { allowReminders } from './reminders';
 import { deleteDueDate, dueDates, saveDueDate } from './store';
-import { locale, t } from '../i18n';
+import { t } from '../i18n';
 
-/** The last days of one car's papers. Its screen redraws after every change to the history. */
-export function DueDates({ carId }: { carId: number }) {
+/**
+ * The last days of one car's papers, a row for each. Its screen redraws after every change to the
+ * history.
+ */
+export function DueDates({
+  carId,
+  inset = 0,
+}: {
+  carId: number;
+  /** Beside the rows, where what holds them has no padding of its own. */
+  inset?: number;
+}) {
   const c = useColors();
   const now = useLocalDay();
-  const [draft, setDraft] = useState<DueDate>();
+  const [draft, setDraft] = useState<{ due: DueDate; renewing: boolean }>();
   const saved = dueDates().filter((due) => due.carId === carId);
-
-  const button = (label: string, onPress: () => void, color = c.accent, spoken?: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 44,
-        justifyContent: 'center',
-        opacity: pressed ? 0.55 : 1,
-      })}
-    >
-      <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{label}</Text>
-    </Pressable>
-  );
 
   const retrying = useRetry<Kind>();
 
@@ -64,7 +61,7 @@ export function DueDates({ carId }: { carId: number }) {
       })
       .then(dueDateSaved);
   }
-  useEffect(() => retrying.keep((kind) => (draft?.kind === kind ? save(draft) : false)));
+  useEffect(() => retrying.keep((kind) => (draft?.due.kind === kind ? save(draft.due) : false)));
 
   function remove(kind: Kind) {
     try {
@@ -78,104 +75,128 @@ export function DueDates({ carId }: { carId: number }) {
   }
 
   function open(kind: Kind) {
-    setDraft(
-      saved.find((due) => due.kind === kind) ?? {
+    setDraft({
+      due: saved.find((due) => due.kind === kind) ?? {
         carId,
         kind,
         day: toDay(new Date(now)),
         daysBefore: DEFAULT_LEAD,
       },
-    );
+      renewing: false,
+    });
   }
 
   return (
     <View>
-      {KINDS.map((kind) => {
+      {KINDS.map((kind, i) => {
         const due = saved.find((d) => d.kind === kind);
-        if (draft?.kind !== kind) {
-          if (!due)
-            return (
-              <View key={kind}>
-                {button(t('+ {kind} tarihi ekle', { kind: t(KIND_NAMES[kind]) }), () => open(kind))}
+        const days = due && daysLeft(due.day, now);
+        const left = days === undefined ? undefined : timeLeft(days);
+        const tone = due && toneOf(due, now);
+        const { color, on } = toneColors(c, tone);
+        const name = t(KIND_NAMES[kind]);
+        const lastDay = due ? date(fromDay(due.day).getTime()) : t('Son günü girilmedi');
+        return (
+          <View
+            key={kind}
+            style={[
+              { paddingHorizontal: inset },
+              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[
+                name,
+                lastDay,
+                days === undefined ? t('Tarih ekle') : leftText(days),
+              ].join(', ')}
+              accessibilityHint={due && t('Tarihi değiştirir')}
+              onPress={() => open(kind)}
+              style={({ pressed }) => [s.row, { opacity: pressed ? 0.55 : 1 }]}
+            >
+              <KindIcon kind={kind} tone={tone} />
+              <View style={s.flex}>
+                <Text style={[s.name, { color: c.text }]}>{name}</Text>
+                <Text style={[s.day, { color: c.muted }]}>{lastDay}</Text>
               </View>
-            );
-          const soon = isDueSoon(due, now);
-          return (
-            <View key={kind}>
+              {left ? (
+                <View style={s.left}>
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    // A word takes more room than a number.
+                    style={[s.big, (days === 0 || days === 1) && s.word, { color }]}
+                  >
+                    {left.big}
+                  </Text>
+                  <Text style={[s.words, { color: on ? color : c.muted }]}>{left.small}</Text>
+                </View>
+              ) : (
+                <View style={[s.pill, { backgroundColor: c.accent + '1a' }]}>
+                  <Text style={[s.pillText, { color: c.accent }]}>{t('Tarih ekle')}</Text>
+                </View>
+              )}
+            </Pressable>
+            {due && on && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityHint={t('Tarihi değiştirir')}
-                onPress={() => open(kind)}
-                style={{ minHeight: 44, justifyContent: 'center' }}
+                accessibilityLabel={t('{kind}: Yeniledim', { kind: name })}
+                onPress={() =>
+                  setDraft({ due: { ...due, day: renewedDay(due.day, now) }, renewing: true })
+                }
+                style={({ pressed }) => [
+                  s.renew,
+                  { backgroundColor: color, opacity: pressed ? 0.65 : 1 },
+                ]}
               >
-                <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
-                  {t(KIND_NAMES[kind])} · {date(fromDay(due.day).getTime())} ›
-                </Text>
-                <Text style={{ color: soon ? c.amber : c.muted, fontSize: 14 }}>
-                  {leftText(daysLeft(due.day, now))}
-                </Text>
+                <Icon name="ok" color={on} size={19} />
+                <Text style={[s.renewText, { color: on }]}>{t('Yeniledim')}</Text>
               </Pressable>
-              {soon &&
-                button(
-                  t('Yeniledim'),
-                  () => setDraft({ ...due, day: renewedDay(due.day, now) }),
-                  c.accent,
-                  t('{kind}: Yeniledim', { kind: t(KIND_NAMES[kind]) }),
-                )}
-            </View>
-          );
-        }
-        return (
-          <View key={kind} style={{ gap: 8, paddingVertical: 8 }}>
-            <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
-              {t('{kind} son günü', { kind: t(KIND_NAMES[kind]) })}
-            </Text>
-            <DateTimePicker
-              value={fromDay(draft.day)}
-              mode="date"
-              display="compact"
-              locale={locale()}
-              accentColor={c.accent}
-              onValueChange={(_, picked) => setDraft({ ...draft, day: toDay(picked) })}
-              style={{ height: 44, alignSelf: 'stretch' }}
-            />
-            <Text style={{ color: c.muted, fontSize: 14 }}>
-              {t('İlk hatırlatma kaç gün önce gelsin? Bir gün önce, son gün ve süre bittikten sonra da hatırlatılır.')}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {LEADS.map((days) => {
-                const selected = draft.daysBefore === days;
-                return (
-                  <Pressable
-                    key={days}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setDraft({ ...draft, daysBefore: days })}
-                    style={{
-                      minHeight: 44,
-                      paddingHorizontal: 14,
-                      justifyContent: 'center',
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: selected ? c.accent : c.line,
-                      backgroundColor: selected ? c.accent : undefined,
-                    }}
-                  >
-                    <Text style={{ color: selected ? c.onAccent : c.text, fontWeight: '600' }}>
-                      {t('{n} gün', { n: days })}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 22 }}>
-              {button(t('Kaydet'), () => save(draft))}
-              {button(t('Vazgeç'), () => setDraft(undefined), c.muted)}
-              {due && button(t('Sil'), () => remove(kind), '#dc4747')}
-            </View>
+            )}
           </View>
         );
       })}
+      {draft && (
+        <DueDateSheet
+          due={draft.due}
+          carName={cars().find(({ id }) => id === carId)?.name ?? ''}
+          renewing={draft.renewing}
+          now={now}
+          change={(due) => setDraft({ ...draft, due })}
+          save={() => save(draft.due)}
+          remove={
+            !draft.renewing && saved.some((due) => due.kind === draft.due.kind)
+              ? () => remove(draft.due.kind)
+              : undefined
+          }
+          close={() => setDraft(undefined)}
+        />
+      )}
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  name: { fontSize: 16, fontWeight: '600' },
+  day: { fontSize: 14 },
+  left: { alignItems: 'flex-end', flexShrink: 1, maxWidth: '45%' },
+  big: { fontSize: 32, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  word: { fontSize: 22, letterSpacing: -0.5 },
+  words: { fontSize: 13, textAlign: 'right' },
+  pill: { borderRadius: 18, paddingHorizontal: 13, paddingVertical: 7, flexShrink: 1 },
+  pillText: { fontWeight: '600' },
+  renew: {
+    minHeight: 46,
+    borderRadius: 23,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  renewText: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
+});

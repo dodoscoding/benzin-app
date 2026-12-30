@@ -11,8 +11,11 @@ import {
   renewedDay,
   toDay,
   fromDay,
+  timeLeft,
+  toneOf,
   type NamedDueDate,
 } from './due';
+import { setLanguage } from '../i18n';
 
 const due: NamedDueDate = {
   carId: 1,
@@ -95,4 +98,31 @@ it('renews a date by a year, from today once it has passed', () => {
   expect(renewedDay('2027-03-20', new Date(2027, 2, 20, 23).getTime())).toBe('2028-03-20');
   expect(renewedDay('2026-01-10', on)).toBe('2028-03-20');
   expect(renewedDay('2028-02-29', on)).toBe('2029-02-28');
+});
+
+it('splits the time left into a large part and small words', () => {
+  expect(timeLeft(143)).toEqual({ big: '143', small: 'gün kaldı' });
+  expect(timeLeft(0)).toEqual({ big: 'Bugün', small: 'bitiyor' });
+  expect(timeLeft(1)).toEqual({ big: 'Yarın', small: 'bitiyor' });
+  expect(timeLeft(-3)).toEqual({ big: '3', small: 'gün önce bitti' });
+});
+
+it('splits it in English too, with one day apart from more', () => {
+  setLanguage('en');
+  try {
+    expect(timeLeft(143)).toEqual({ big: '143', small: 'days left' });
+    expect(timeLeft(0)).toEqual({ big: 'Today', small: 'last day' });
+    expect(timeLeft(1)).toEqual({ big: 'Tomorrow', small: 'last day' });
+    expect(timeLeft(-1)).toEqual({ big: '1', small: 'day overdue' });
+    expect(timeLeft(-3)).toEqual({ big: '3', small: 'days overdue' });
+  } finally {
+    setLanguage('tr');
+  }
+});
+
+it('is far, then near from the first reminder, and over only after the last day', () => {
+  expect(toneOf(due, new Date(2027, 2, 15).getTime())).toBe('far');
+  expect(toneOf(due, new Date(2027, 2, 16).getTime())).toBe('near');
+  expect(toneOf(due, new Date(2027, 2, 31, 23, 59).getTime())).toBe('near');
+  expect(toneOf(due, new Date(2027, 3, 1, 0, 1).getTime())).toBe('over');
 });
