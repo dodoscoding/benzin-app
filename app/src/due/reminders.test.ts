@@ -59,7 +59,7 @@ async function launch() {
 
 const CAR = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7 } as const;
 const DUE = { carId: 1, kind: 'sigorta', day: '2027-03-31', daysBefore: 15 } as const;
-const ids = (day: string) => [15, 1, 0].map((n) => `due-1-sigorta-${day}-${n}`);
+const ids = (day: string) => [15, 1, 0, -1, -7].map((n) => `due-1-sigorta-${day}-${n}`);
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
@@ -78,7 +78,7 @@ it('schedules a saved date once, and leaves station questions alone', async () =
   expect([...waiting]).toEqual(['station-question-3', ...ids(DUE.day)]);
   app.changed(); // such as a recorded trip
   await settled();
-  expect(schedule).toHaveBeenCalledTimes(3);
+  expect(schedule).toHaveBeenCalledTimes(5);
 });
 
 it('replaces the reminders when the date is renewed, also a shown one', async () => {
@@ -106,7 +106,7 @@ it('stays quiet about a removed car and speaks again once it is back', async () 
   expect([...waiting]).toEqual(['station-question-3']);
   app.restoreCar(1);
   await settled();
-  expect(waiting.size).toBe(4);
+  expect(waiting.size).toBe(6);
 });
 
 it('schedules once notifications are allowed', async () => {
@@ -119,7 +119,7 @@ it('schedules once notifications are allowed', async () => {
   granted = true; // in iOS Settings
   onState('active');
   await settled();
-  expect(waiting.size).toBe(4);
+  expect(waiting.size).toBe(6);
 });
 
 it('adds the dates to an existing phone without touching its records', async () => {

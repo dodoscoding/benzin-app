@@ -258,10 +258,12 @@ export const en = {
   'Bildirimler kapalı': 'Notifications are off',
   'Tarih kaydedildi ama hatırlatma gelmez.': 'The date is saved, but you won’t get a reminder.',
   '+ {kind} tarihi ekle': '+ {kind}: add date',
+  Yeniledim: 'I’ve renewed it',
+  '{kind}: Yeniledim': '{kind}: I’ve renewed it',
   'Tarihi değiştirir': 'Changes the date',
   '{kind} son günü': '{kind}: last valid day',
-  'İlk hatırlatma kaç gün önce gelsin? Bir gün önce ve son gün de hatırlatılır.':
-    'How many days ahead should the first reminder come? You are also reminded the day before and on the last day.',
+  'İlk hatırlatma kaç gün önce gelsin? Bir gün önce, son gün ve süre bittikten sonra da hatırlatılır.':
+    'How many days ahead should the first reminder come? You are also reminded the day before, on the last day and after it has ended.',
   '{n} gün': ['{n} day', '{n} days'],
   'Tarihleri eklemek veya değiştirmek için açar': 'Opens the dates, to add or change them',
   '+ Tarih ekle': '+ Add date',

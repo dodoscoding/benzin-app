@@ -10,10 +10,12 @@ import {
   daysLeft,
   DEFAULT_LEAD,
   fromDay,
+  isDueSoon,
   KIND_NAMES,
   KINDS,
   LEADS,
   leftText,
+  renewedDay,
   toDay,
   type DueDate,
   type Kind,
@@ -29,9 +31,10 @@ export function DueDates({ carId }: { carId: number }) {
   const [draft, setDraft] = useState<DueDate>();
   const saved = dueDates().filter((due) => due.carId === carId);
 
-  const button = (label: string, onPress: () => void, color = c.accent) => (
+  const button = (label: string, onPress: () => void, color = c.accent, spoken?: string) => (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: 44,
@@ -96,22 +99,30 @@ export function DueDates({ carId }: { carId: number }) {
                 {button(t('+ {kind} tarihi ekle', { kind: t(KIND_NAMES[kind]) }), () => open(kind))}
               </View>
             );
-          const left = daysLeft(due.day, now);
+          const soon = isDueSoon(due, now);
           return (
-            <Pressable
-              key={kind}
-              accessibilityRole="button"
-              accessibilityHint={t('Tarihi değiştirir')}
-              onPress={() => open(kind)}
-              style={{ minHeight: 44, justifyContent: 'center' }}
-            >
-              <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
-                {t(KIND_NAMES[kind])} · {date(fromDay(due.day).getTime())} ›
-              </Text>
-              <Text style={{ color: left <= due.daysBefore ? c.amber : c.muted, fontSize: 14 }}>
-                {leftText(left)}
-              </Text>
-            </Pressable>
+            <View key={kind}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint={t('Tarihi değiştirir')}
+                onPress={() => open(kind)}
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
+                  {t(KIND_NAMES[kind])} · {date(fromDay(due.day).getTime())} ›
+                </Text>
+                <Text style={{ color: soon ? c.amber : c.muted, fontSize: 14 }}>
+                  {leftText(daysLeft(due.day, now))}
+                </Text>
+              </Pressable>
+              {soon &&
+                button(
+                  t('Yeniledim'),
+                  () => setDraft({ ...due, day: renewedDay(due.day, now) }),
+                  c.accent,
+                  t('{kind}: Yeniledim', { kind: t(KIND_NAMES[kind]) }),
+                )}
+            </View>
           );
         }
         return (
@@ -129,7 +140,7 @@ export function DueDates({ carId }: { carId: number }) {
               style={{ height: 44, alignSelf: 'stretch' }}
             />
             <Text style={{ color: c.muted, fontSize: 14 }}>
-              {t('İlk hatırlatma kaç gün önce gelsin? Bir gün önce ve son gün de hatırlatılır.')}
+              {t('İlk hatırlatma kaç gün önce gelsin? Bir gün önce, son gün ve süre bittikten sonra da hatırlatılır.')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {LEADS.map((days) => {

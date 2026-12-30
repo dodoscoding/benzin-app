@@ -13,6 +13,7 @@ import {
   scheduleNotificationAsync,
   type NotificationResponse,
 } from 'expo-notifications';
+import { dueCarId } from '../due/due';
 import { clock } from '../screens/trips';
 import type { StationNotifier } from './stationQuestions';
 import { t } from '../i18n';
@@ -69,15 +70,27 @@ export function removeAllNotifications(): Promise<void> {
   return removed;
 }
 
-let onTap: ((questionId: number) => void) | undefined;
-let waitingTap: number | undefined;
+/** What a tapped notification opens: a station question, or the dates of a car. */
+export type NotificationTap = { question: number } | { papers: number };
+
+let onTap: ((tap: NotificationTap) => void) | undefined;
+let waitingTap: NotificationTap | undefined;
 
 function handleResponse({ actionIdentifier, notification }: NotificationResponse): void {
   clearLastNotificationResponse();
-  const questionId = notification.request.content.data?.questionId;
-  if (actionIdentifier !== DEFAULT_ACTION_IDENTIFIER || typeof questionId !== 'number') return;
-  if (onTap) onTap(questionId);
-  else waitingTap = questionId;
+  if (actionIdentifier !== DEFAULT_ACTION_IDENTIFIER) return;
+  const { content, identifier } = notification.request;
+  const questionId = content.data?.questionId;
+  const car = dueCarId(identifier);
+  const tap =
+    typeof questionId === 'number'
+      ? { question: questionId }
+      : car !== undefined
+        ? { papers: car }
+        : undefined;
+  if (!tap) return;
+  if (onTap) onTap(tap);
+  else waitingTap = tap;
 }
 
 /** Call at every launch, outside React, because a tap can be what launched the app. */
@@ -88,15 +101,15 @@ export function prepareNotifications(): void {
 }
 
 /** Whether a tap is waiting for the screens: it launched the app, or came before they were there. */
-export function questionTapWaiting(): boolean {
+export function notificationTapWaiting(): boolean {
   return waitingTap !== undefined;
 }
 
 /**
- * Passes the question of a tapped notification to the screens, also one tapped before they were
- * there. The same tap can come twice. Returns a function that stops this.
+ * Passes a tapped notification to the screens, also one tapped before they were there. The same tap
+ * can come twice. Returns a function that stops this.
  */
-export function onQuestionTapped(listener: (questionId: number) => void): () => void {
+export function onNotificationTapped(listener: (tap: NotificationTap) => void): () => void {
   onTap = listener;
   if (waitingTap !== undefined) listener(waitingTap);
   waitingTap = undefined;
