@@ -203,13 +203,14 @@ export function Veil({ night }: { night: boolean }) {
   useEffect(() => {
     const fade = Animated.timing(shade, {
       toValue: 0,
-      delay: 200,
+      // Apple takes longer to darken its map than to light it.
+      delay: night ? 450 : 200,
       duration: 350,
       useNativeDriver: true,
     });
     fade.start();
     return () => fade.stop();
-  }, [shade]);
+  }, [shade, night]);
   return (
     <Animated.View
       pointerEvents="none"
