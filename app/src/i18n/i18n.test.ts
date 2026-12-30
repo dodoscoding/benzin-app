@@ -136,8 +136,11 @@ function textsIn(path: string): string[] {
   return texts;
 }
 
-/** Only in development builds, or not a text. The places bring their English names along. */
-const NOT_SHOWN = /simulation|placeList\.ts|TripsPreview|FuelWidget\.tsx|i18n|\.test\./;
+/**
+ * Only in development builds, or not a text. The places bring their English names along, and shops are
+ * called the same in every language.
+ */
+const NOT_SHOWN = /simulation|placeList\.ts|driverMap\/shops\.ts|TripsPreview|FuelWidget\.tsx|i18n|\.test\./;
 const DEVELOPER = [
   'Ana ekranı dene',
   'Örnek veriler',

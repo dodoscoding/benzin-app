@@ -42,6 +42,8 @@ const LINKS = [
   'www.openstreetmap.org',
   'www.geonames.org',
   'opendatacommons.org',
+  'overturemaps.org',
+  'cdla.dev',
   'carimage.dev',
   'carimageryapi.com',
   'dodoscoding.github.io',

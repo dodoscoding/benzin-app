@@ -1143,6 +1143,31 @@ export const en = {
   'Konum izinlerini kontrol edip tekrar dene.': 'Check the location permissions and try again.',
   'Cevabın kaydedilmedi.': 'Your answer was not saved.',
 
+  // The driver map
+  'Harita': 'Map',
+  'Haritada göster': 'Show on the map',
+  'Bulunduğum yere git': 'Go to where I am',
+  'Tamirci ve lastikçi': 'Garages and tyre shops',
+  'Otopark': 'Car parks',
+  'Kayıtlı yer': 'Saved place',
+  'Arabam': 'My car',
+  'Son park ettiğin yer': 'Where you parked last',
+  'kuş uçuşu {distance}': '{distance} in a straight line',
+  'Yakıtın buraya yeter.': 'You have enough fuel to get here.',
+  'Yakıtın buraya ucu ucuna yeter.': 'You have only just enough fuel to get here.',
+  'Yakıtın buraya yetmeyebilir.': 'You may not have enough fuel to get here.',
+  'Yol tarifi': 'Directions',
+  'Google Maps’i açar': 'Opens Google Maps',
+  'Tamirciler ve otoparklar haritayı yakınlaştırınca görünür.':
+    'Garages and car parks appear when you zoom in.',
+  'Bu liste şimdilik yalnız Kıbrıs’ı kapsıyor.': 'This list only covers Cyprus for now.',
+  'Konumun bilinmiyor. Haritanın ortasına yakın benzinlikler:':
+    'Your location isn’t known. Petrol stations near the middle of the map:',
+  'Konum izninin açık olduğuna bak.': 'Check that location access is on.',
+  'Benzinlik, tamirci veya yer ara': 'Search stations, garages or places',
+  'Adreslerde ve diğer yerlerde ara': 'Search addresses and other places',
+  'Bulunamadı.': 'Nothing found.',
+
   // The tracking log
   'İlk {km} km tahmini. iPhone uygulamayı yola çıktıktan sonra uyandırdı.':
     'The first {km} km is an estimate. iPhone woke the app after you had set off.',

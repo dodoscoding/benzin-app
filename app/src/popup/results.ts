@@ -115,6 +115,9 @@ export const positionNotFound = (refused: boolean) =>
         t('Konum izni kapalı. Yeri haritada da seçebilirsin.'),
       )
     : error(t('Konumun alınamadı'), t('Yeri haritada seçebilir veya tekrar deneyebilirsin.'));
+/** On the driver map, which can still be moved by hand. */
+export const hereNotFound = () =>
+  settingsWarning(t('Konumun alınamadı'), t('Konum izninin açık olduğuna bak.'));
 export const positionRough = () =>
   showPopup({
     kind: 'info',

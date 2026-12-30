@@ -6,12 +6,13 @@ import { t } from '../i18n';
 const TABS = [
   { key: 'main', label: 'Ana ekran', icon: 'car' },
   { key: 'trips', label: 'Yolculuklar', icon: 'route' },
+  { key: 'map', label: 'Harita', icon: 'map' },
   { key: 'fleet', label: 'Araçlarım', icon: 'garage' },
   { key: 'settings', label: 'Ayarlar', icon: 'settings' },
 ] as const;
 export type Tab = (typeof TABS)[number]['key'];
 
-/** The app's four main pages, always within reach of the thumb. */
+/** The app's five main pages, always within reach of the thumb. */
 export function TabBar({
   current,
   onChange,

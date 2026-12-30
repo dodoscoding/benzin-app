@@ -153,6 +153,14 @@ _Avoid_: Reminder, prompt, notification (that is only one way to ask it)
 A place the driver named, such as home, work, school, a petrol station missing from the list, or one with a name of its own. It belongs to the driver, not to a car. The app saves home, work and school by itself where the trips leave no doubt, and otherwise asks. The driver can put one anywhere: where they are now, where they stopped, found by address, or under the pin of a map. What the driver named or deleted always stands. It stays on the phone, and only the text of a search goes to Apple.
 _Avoid_: Town (that names the ends of other trips), geofence, favourite
 
+**Driver map** (Harita):
+The map as large as the screen with everything a driver looks for around them: petrol stations, garages and tyre shops, public car parks, their own places and where they left the car. It opens from the tab bar and has none itself.
+_Avoid_: Trip map (that shows the road of a trip), radar
+
+**Layer** (Haritada göster):
+One kind of thing on the driver map, which can be switched off. Garages and car parks show only from close up.
+_Avoid_: Filter, category
+
 **Typical values** (Tipik değerler):
 The middle tank size and consumption of a model's engines in one year, for a driver who doesn't know the engine.
 _Avoid_: Average (that is the entered average), default values

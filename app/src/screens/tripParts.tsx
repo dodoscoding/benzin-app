@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { markColor, placeIcon } from '../places/placeIcon';
@@ -69,10 +70,18 @@ export function Pin({
   kind,
   icon,
   muted = false,
+  symbol = kind && placeIcon(kind, icon),
+  color = '#e0322a',
+  on = '#ffffff',
 }: {
   kind?: PlaceKind;
   icon?: string | null;
   muted?: boolean;
+  /** Another picture than that of the kind. */
+  symbol?: ComponentProps<typeof Icon>['name'];
+  color?: string;
+  /** What lies on that colour. */
+  on?: string;
 }) {
   const c = useColors();
   return (
@@ -80,15 +89,15 @@ export function Pin({
       <Svg width={36} height={PIN_HEIGHT} viewBox="0 0 36 46">
         <Path
           d="M18 45C15.5 35 3 29.5 3 16.5a15 15 0 0 1 30 0C33 29.5 20.5 35 18 45Z"
-          fill={muted ? c.muted : '#e0322a'}
+          fill={muted ? c.muted : color}
           stroke="#ffffff"
           strokeWidth={2}
         />
-        {!kind && <Circle cx={18} cy={16.5} r={5.5} fill="#ffffff" />}
+        {!symbol && <Circle cx={18} cy={16.5} r={5.5} fill="#ffffff" />}
       </Svg>
-      {kind && (
+      {symbol && (
         <View style={s.head}>
-          <Icon name={placeIcon(kind, icon)} color="#ffffff" size={18} />
+          <Icon name={symbol} color={on} size={18} />
         </View>
       )}
     </View>

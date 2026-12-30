@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { openPage } from '../popup/links';
 
-/** The credits that OpenStreetMap and GeoNames ask for in an app that contains their data. */
+/** The credits of the lists that the app contains. OpenStreetMap and GeoNames ask for theirs. */
 export function MapCredit() {
   return (
     <View style={styles.credits}>
@@ -18,6 +18,13 @@ export function MapCredit() {
         onPress={() => openPage('https://www.geonames.org')}
       >
         © GeoNames (CC BY 4.0)
+      </Text>
+      <Text
+        accessibilityRole="link"
+        style={styles.credit}
+        onPress={() => openPage('https://overturemaps.org')}
+      >
+        Overture Maps Foundation (CDLA-Permissive-2.0)
       </Text>
     </View>
   );
