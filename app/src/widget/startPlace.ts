@@ -1,10 +1,10 @@
-import { nameOf } from "../places/names";
-import { placeIcon } from "../places/placeIcon";
-import { savedPlaces } from "../places/store";
-import { beginning, savedPlaceAt } from "../places/visits";
-import { placeName } from "../screens/places";
-import type { Drive } from "../screens/trips";
-import { readRoute, tripStore } from "../tracking/store";
+import { nameOf } from '../places/names';
+import { placeIcon } from '../places/placeIcon';
+import { savedPlaces } from '../places/store';
+import { beginning, savedPlaceAt } from '../places/visits';
+import { placeName } from '../screens/places';
+import type { Drive } from '../screens/trips';
+import { readRoute, tripStore } from '../tracking/store';
 
 /** Only the driver's own places have an icon. */
 export type StartPlace = { name: string; icon?: string };

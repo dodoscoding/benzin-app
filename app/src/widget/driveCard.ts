@@ -1,15 +1,15 @@
-import type { StartPlace } from "./startPlace";
-import { clock, duration, number, type Drive } from "../screens/trips";
-import { t } from "../i18n";
+import type { StartPlace } from './startPlace';
+import { clock, duration, number, type Drive } from '../screens/trips';
+import { t } from '../i18n';
 
 const NO_TRIP = {
-  tripKm: "",
-  tripSince: "",
-  tripTime: "",
-  tripFuel: "",
-  tripFrom: "",
-  tripIcon: "",
-  tripLeft: "",
+  tripKm: '',
+  tripSince: '',
+  tripTime: '',
+  tripFuel: '',
+  tripFrom: '',
+  tripIcon: '',
+  tripLeft: '',
 };
 
 /**
@@ -30,8 +30,8 @@ export function driveCard(
     // For when nothing new has come in for a while, and counting on would be a guess.
     tripTime: duration(trip),
     tripFuel: number(trip.fuelLitres, 1),
-    tripFrom: start?.name ?? "",
-    tripIcon: start?.icon ?? "",
-    tripLeft: t("çıkış {time}", { time: clock(trip.startedAt) }),
+    tripFrom: start?.name ?? '',
+    tripIcon: start?.icon ?? '',
+    tripLeft: t('çıkış {time}', { time: clock(trip.startedAt) }),
   };
 }
