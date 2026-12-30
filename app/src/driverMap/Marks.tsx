@@ -1,23 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  LinearGradient,
-  Path,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
-import type { BodyType } from '../db/rules';
+import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { placeIcon } from '../places/placeIcon';
 import { useColors } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
 import { Txt } from '../screens/tripParts';
 import { t } from '../i18n';
-import { TopCar } from '../weather/TopCar';
 import { dialShare, kmh } from './driving';
+import { MapCar, PARKED, type CarLook } from './MapCar';
 import type { Spot, SpotKind } from './spots';
 
 /** With white on them, the same in both themes. */
@@ -56,14 +46,10 @@ export const iconOf = ({ kind, place }: Pick<Spot, 'kind' | 'place'>) => {
   )[kind];
 };
 
-/** The driver's car, as it is drawn from above. */
-export type CarLook = { color: string; bodyType: BodyType };
-
 const PILL = 34;
 /** The distance beside a mark is as wide as its text, which a map has to know before it is drawn. */
 const pillWidth = (label: string) => PILL + 14 + label.length * 8;
 const PIN = { width: 64, height: 94, tip: 78 };
-const CAR = 150;
 /** What a distance beside a light takes, with its gap. */
 const besideWidth = (label: string, chosen: boolean) => 7 + label.length * (chosen ? 14 : 10.5);
 
@@ -88,13 +74,13 @@ export function SpotMark({
   chosen: boolean;
   label?: string;
   look: CarLook;
-  /** Seen from far out, where the car drawn from above would cover the streets around it. */
+  /** Seen from far out, where a drawn car would cover the streets around it. */
   far: boolean;
   night: boolean;
 }) {
   const c = useColors();
   const color = KIND_COLORS[spot.kind];
-  if (spot.kind === 'car' && !far) return <ParkedCar look={look} />;
+  if (spot.kind === 'car' && !far) return <MapCar look={look} size={PARKED} night={night} />;
   if (night) return <Light spot={spot} chosen={chosen} label={label} />;
   if (chosen && spot.kind !== 'car')
     return (
@@ -167,57 +153,6 @@ function Light({ spot, chosen, label }: { spot: Spot; chosen: boolean; label?: s
           {label}
         </Txt>
       )}
-    </View>
-  );
-}
-
-function ParkedCar({ look }: { look: CarLook }) {
-  return (
-    <View style={s.parked}>
-      <Glow size={CAR} />
-      <TopCar {...look} width={40} />
-    </View>
-  );
-}
-
-function Glow({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={KIND_COLORS.station} stopOpacity={0.6} />
-          <Stop offset="0.6" stopColor={KIND_COLORS.station} stopOpacity={0.25} />
-          <Stop offset="1" stopColor={KIND_COLORS.station} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#glow)" />
-    </Svg>
-  );
-}
-
-const AURA = 210;
-const BEAM = { width: 150, height: 180 };
-const DRIVEN = 48;
-
-/** The driver's own car on the tilted map, with its lights on the road ahead. The map turns under it. */
-export function DrivenCar({ x, y, look }: { x: number; y: number; look: CarLook }) {
-  return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      style={[s.driven, { left: x - AURA / 2, top: y - AURA / 2 }]}
-    >
-      <Glow size={AURA} />
-      <Svg width={BEAM.width} height={BEAM.height} style={s.beam}>
-        <Defs>
-          <LinearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
-            <Stop offset="0" stopColor="#cfe7ff" stopOpacity={0.6} />
-            <Stop offset="0.86" stopColor="#cfe7ff" stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Path d="M61 180 L4 14 Q75 -10 146 14 L89 180Z" fill="url(#beam)" />
-      </Svg>
-      <TopCar {...look} width={DRIVEN} />
     </View>
   );
 }
@@ -358,20 +293,6 @@ const s = StyleSheet.create({
     fontWeight: '700',
     flexShrink: 0,
     fontVariant: ['tabular-nums'],
-  },
-  parked: { width: CAR, height: CAR, alignItems: 'center', justifyContent: 'center' },
-  driven: {
-    position: 'absolute',
-    width: AURA,
-    height: AURA,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  beam: {
-    position: 'absolute',
-    left: (AURA - BEAM.width) / 2,
-    // Its lower end is at the lamps.
-    top: AURA / 2 - DRIVEN * 1.03 + 6 - BEAM.height,
   },
   dial: { width: DIAL, height: DIAL, alignItems: 'center', justifyContent: 'center' },
   speed: { fontSize: 44, lineHeight: 48, fontVariant: ['tabular-nums'] },

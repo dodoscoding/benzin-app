@@ -34,7 +34,7 @@ const LABELLED: Box = { left: 19, right: 90, up: 19, down: 19 };
 const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
 /** The glowing disc of the chosen one, with its distance beside it. */
 const LIT: Box = { left: 27, right: 118, up: 27, down: 27 };
-const CAR: Box = { left: 26, right: 26, up: 48, down: 48 };
+const CAR: Box = { left: 38, right: 38, up: 62, down: 46 };
 /** More would make the map slow to move. */
 const MOST = 70;
 

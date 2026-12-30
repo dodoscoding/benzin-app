@@ -63,10 +63,11 @@ import {
   notFollowing,
   type Camera,
 } from './driving';
+import { CAR_MARKS, chooseCarMark, savedCarMark } from './carMark';
+import { DrivenCar, MapCar, type CarLook } from './MapCar';
 import { LAYERS, savedLayersOff, switchLayer } from './layers';
 import {
   Dial,
-  DrivenCar,
   iconOf,
   KIND_COLORS,
   markOffset,
@@ -75,7 +76,6 @@ import {
   Veil,
   ON_COLOR,
   SpotMark,
-  type CarLook,
 } from './Marks';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
@@ -98,7 +98,8 @@ const LABELS_BELOW = 0.06;
 /** The buttons and the clock over the top of the map. */
 const TOP = 120;
 const CLOCK = 62;
-const CAR_LENGTH = 84;
+/** What the car takes under its place. */
+const CAR_BELOW = 46;
 /** The buttons above the panel, at the right. */
 const BUTTONS = { width: 92, height: 222 };
 /** How high the pin of the chosen station is. */
@@ -183,7 +184,7 @@ export function DriverMap({
   readRoute,
   places,
   rangeKm,
-  look,
+  look: car,
   onFill,
   back,
 }: {
@@ -193,7 +194,7 @@ export function DriverMap({
   /** Unknown until a fuel level is. */
   rangeKm?: number;
   /** The driver's car. */
-  look: CarLook;
+  look: Omit<CarLook, 'mark'>;
   onFill: () => void;
   back: () => void;
 }) {
@@ -205,6 +206,8 @@ export function DriverMap({
   /** Its height, and the spot that it was measured for. */
   const [{ panel, of }, setPanel] = useState<{ panel: number; of?: string }>({ panel: 260 });
   const [off, setOff] = useState(savedLayersOff);
+  const [carMark, setCarMark] = useState(savedCarMark);
+  const look = { ...car, mark: carMark };
   const [view, setView] = useState<'cards' | 'layers' | 'search'>('cards');
   /** The one whose details are open. */
   const [opened, open] = useState<Spot>();
@@ -386,7 +389,7 @@ export function DriverMap({
     (spot: Spot) => {
       const car = here && seen.place(here);
       const top = height - panel;
-      const covered = !!car && car.y > top - CAR_LENGTH / 2 && car.y < height;
+      const covered = !!car && car.y > top - CAR_BELOW && car.y < height;
       if (!covered && inView(spot, seen.place, free)) return;
       if (here) goHere(here, spot);
       else go(spot, shownBy(seen));
@@ -611,13 +614,14 @@ export function DriverMap({
             return (
               <Marker
                 // A new key draws the mark again, as it doesn't follow changes.
-                key={`${spot.id}:${large}:${dark}:${night}:${label}:${far}`}
+                key={`${spot.id}:${large}:${dark}:${night}:${label}:${far}:${spot.kind === 'car' ? carMark : ''}`}
                 coordinate={{
                   latitude: spot.latitude,
                   longitude: spot.longitude,
                 }}
                 centerOffset={markOffset(spot, large, night, label)}
-                zIndex={large ? 300 : spot.kind === 'car' ? 200 : 100}
+                // The car's lights reach over other marks, which have to be tapped through them.
+                zIndex={spot.kind === 'car' ? 50 : large ? 300 : 100}
                 onPress={() => {
                   markTapped.current = Date.now();
                   ticked();
@@ -666,7 +670,7 @@ export function DriverMap({
         {night && <Night width={width} height={height} />}
         {changed && !darkTheme && <Veil key={String(driving)} />}
         <StatusBar style={dark ? 'light' : 'dark'} />
-        {driving && arrow && <DrivenCar {...arrow} look={look} />}
+        {driving && arrow && <DrivenCar {...arrow} look={look} night={dark} />}
 
         {driving ? (
           ahead && (
@@ -821,6 +825,32 @@ export function DriverMap({
                 >
                   <Icon name="close" color={c.text} size={18} />
                 </Pressable>
+              </View>
+              <View accessibilityRole="radiogroup" style={s.cars}>
+                {CAR_MARKS.map(({ mark: one, label }) => (
+                  <Pressable
+                    key={one}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: one === carMark }}
+                    accessibilityLabel={`${t('Arabam')}, ${t(label)}`}
+                    onPress={() => {
+                      ticked();
+                      setCarMark(chooseCarMark(one));
+                    }}
+                    style={(p) => [
+                      s.car,
+                      { backgroundColor: c.bg, borderColor: one === carMark ? c.accent : c.bg },
+                      pressed(p),
+                    ]}
+                  >
+                    <View pointerEvents="none" style={s.preview}>
+                      <MapCar look={{ ...car, mark: one }} size={0.62} night />
+                    </View>
+                    <Txt kind="small" color={one === carMark ? c.text : c.muted} numberOfLines={1}>
+                      {t(label)}
+                    </Txt>
+                  </Pressable>
+                ))}
               </View>
               {LAYERS.map(({ kind, label }) => (
                 <View key={kind} style={s.layer}>
@@ -1122,6 +1152,15 @@ const s = StyleSheet.create({
   },
   // It asks for the top by itself.
   switch: { alignSelf: 'center' },
+  cars: { flexDirection: 'row', gap: 8 },
+  car: { flex: 1, borderRadius: 20, borderWidth: 2, paddingBottom: 9, alignItems: 'center' },
+  preview: {
+    height: 88,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   layer: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
   google: {
     minHeight: 48,

@@ -13,6 +13,7 @@
     "widget-cars": "node scripts/widget-cars.mjs",
     "widget-scenes": "node scripts/widget-scenes.mjs",
     "scenes": "node scripts/scenes/draw.mjs",
+    "map-cars": "node scripts/mapCars/draw.mjs",
     "listed-models": "node scripts/listed-models.mjs",
     "car-photos": "node scripts/car-photos.mjs"
   },
