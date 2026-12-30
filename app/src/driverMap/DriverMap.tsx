@@ -70,7 +70,7 @@ import {
   notFollowing,
   type Camera,
 } from './driving';
-import { LAYERS, savedLayersOff, savedLook, switchLayer, switchLook } from './layers';
+import { LAYERS, savedLayersOff, switchLayer } from './layers';
 import {
   Dial,
   DrivenCar,
@@ -79,7 +79,6 @@ import {
   markOffset,
   ON_COLOR,
   SpotMark,
-  TopShade,
   type CarLook,
 } from './Marks';
 import { SearchSpots } from './SearchSpots';
@@ -95,7 +94,7 @@ const LABELS_BELOW = 0.06;
 const TOP = 180;
 const CLOCK = 62;
 /** The buttons above the panel, at the right. */
-const BUTTONS = { width: 92, height: 280 };
+const BUTTONS = { width: 92, height: 222 };
 /** How high the pin of the chosen station is. */
 const PIN_ABOVE = 78;
 const CARD = 118;
@@ -197,7 +196,6 @@ export function DriverMap({
   const markTapped = useRef(0);
   const [panel, setPanel] = useState(260);
   const [off, setOff] = useState(savedLayersOff);
-  const [surface, setSurface] = useState(savedLook);
   const [view, setView] = useState<'cards' | 'layers' | 'search'>('cards');
   /** The one whose details are open. */
   const [opened, open] = useState<Spot>();
@@ -491,15 +489,7 @@ export function DriverMap({
         userInterfaceStyle={dark ? 'dark' : 'light'}
         // From close by, the other dark map has dark roads that hardly stand out from the ground.
         // Over the pictures from above the road would be hard to follow.
-        mapType={
-          driving
-            ? dark
-              ? 'mutedStandard'
-              : 'standard'
-            : surface === 'satellite'
-              ? 'hybridFlyover'
-              : 'standard'
-        }
+        mapType={driving && dark ? 'mutedStandard' : 'standard'}
         // Never before the position was read: that needs the permission, and this would ask for it.
         showsUserLocation={!!me}
         onUserLocationChange={({ nativeEvent: { coordinate } }) => {
@@ -574,8 +564,7 @@ export function DriverMap({
         ))}
       </MapView>
 
-      {surface === 'satellite' && !driving && <TopShade />}
-      <StatusBar style={dark || (surface === 'satellite' && !driving) ? 'light' : 'dark'} />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       {driving && arrow && <DrivenCar {...arrow} look={look} />}
 
       {driving ? (
@@ -653,19 +642,6 @@ export function DriverMap({
 
       {!driving && (
         <View pointerEvents="box-none" style={[s.side, { bottom: panel + 14 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              surface === 'satellite' ? t('Çizim haritaya geç') : t('Uydu görüntüsüne geç')
-            }
-            onPress={() => {
-              ticked();
-              setSurface(switchLook(surface));
-            }}
-            style={round}
-          >
-            <Icon name={surface === 'satellite' ? 'map' : 'scene'} color={c.text} size={22} />
-          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Haritada göster')}

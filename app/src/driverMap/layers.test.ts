@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { layersOffFrom, savedLayersOff, savedLook, switchLayer, switchLook } from './layers';
+import { layersOffFrom, savedLayersOff, switchLayer } from './layers';
 
 const { kept, broken } = vi.hoisted(() => ({
   kept: new Map<string, string>(),
@@ -39,12 +39,4 @@ it('still switches a layer where the choice can’t be stored', () => {
   const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   expect(switchLayer([], 'own')).toEqual(['own']);
   expect(warned).toHaveBeenCalled();
-});
-
-it('opens as a drawing, and remembers the pictures from above', () => {
-  expect(savedLook()).toBe('drawn');
-  expect(switchLook('drawn')).toBe('satellite');
-  expect(savedLook()).toBe('satellite');
-  switchLook('satellite');
-  expect(savedLook()).toBe('drawn');
 });

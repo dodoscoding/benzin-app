@@ -42,25 +42,3 @@ export function switchLayer(off: readonly SpotKind[], kind: SpotKind): SpotKind[
   }
   return next;
 }
-
-/** Apple's drawn map, or its pictures from above. */
-export type Look = 'drawn' | 'satellite';
-const LOOK_KEY = 'mapLook';
-
-export function savedLook(): Look {
-  try {
-    return storage.getItemSync(LOOK_KEY) === 'satellite' ? 'satellite' : 'drawn';
-  } catch {
-    return 'drawn';
-  }
-}
-
-export function switchLook(look: Look): Look {
-  const next = look === 'drawn' ? 'satellite' : 'drawn';
-  try {
-    storage.setItemSync(LOOK_KEY, next);
-  } catch {
-    console.warn('Look of the map not saved');
-  }
-  return next;
-}

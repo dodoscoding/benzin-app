@@ -6,7 +6,6 @@ import Svg, {
   LinearGradient,
   Path,
   RadialGradient,
-  Rect,
   Stop,
 } from 'react-native-svg';
 import type { BodyType } from '../db/rules';
@@ -210,21 +209,6 @@ export function Dial({ speed }: { speed: number }) {
   );
 }
 
-/** Behind the clock, which white is written in over the pictures from above. */
-export function TopShade() {
-  return (
-    <Svg pointerEvents="none" width="100%" height={150} style={s.shade}>
-      <Defs>
-        <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#000" stopOpacity={0.6} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#shade)" />
-    </Svg>
-  );
-}
-
 const s = StyleSheet.create({
   mark: {
     width: 32,
@@ -275,5 +259,4 @@ const s = StyleSheet.create({
   },
   dial: { width: DIAL, height: DIAL, alignItems: 'center', justifyContent: 'center' },
   speed: { fontSize: 44, lineHeight: 48, fontVariant: ['tabular-nums'] },
-  shade: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

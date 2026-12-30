@@ -1166,8 +1166,6 @@ export const en = {
   'Konum izninin açık olduğuna bak.': 'Check that location access is on.',
   'Benzinlik veya yer ara': 'Search stations or places',
   'Tamirci': 'Garages',
-  'Uydu görüntüsüne geç': 'Switch to satellite',
-  'Çizim haritaya geç': 'Switch to the drawn map',
   'Benzinlik, tamirci veya yer ara': 'Search stations, garages or places',
   'Adreslerde ve diğer yerlerde ara': 'Search addresses and other places',
   'Bulunamadı.': 'Nothing found.',
