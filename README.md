@@ -110,7 +110,7 @@ Entries are saved on the phone. Fill-ups, odometer readings and level readings c
 Shared cars sync through a Firebase project on its free Spark plan, which needs no payment card and no paid Apple account. Create it once at [console.firebase.google.com](https://console.firebase.google.com):
 
 1. Create a project. Google Analytics isn't needed.
-2. **Authentication → Sign-in method → Anonymous**: enable it.
+2. **Authentication → Sign-in method → Anonymous**: enable it. Leave the automatic clean-up of anonymous accounts off: a phone whose account it deletes loses its shared cars.
 3. **Realtime Database → Create database**, in Belgium (`europe-west1`) and in locked mode. Then replace what is under **Rules** with [database.rules.json](firebase/database.rules.json) and publish it.
 4. **Project settings → Your apps → iOS**: add an app with the bundle identifier of the build. Save the `GoogleService-Info.plist` it offers in `~/.fuellog/`. The database has to exist before, or the file lacks its address.
 
