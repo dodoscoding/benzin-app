@@ -10,6 +10,9 @@ export class AccountLost extends Error {}
 /** An account without a name, an address or a password. It only tells the phones apart. */
 const ACCOUNT = 'sharedCar.account';
 const TIMEOUT_MS = 30_000;
+/** A slow connection. 5 million characters once took 108 seconds, which is 46 a millisecond. */
+const CHARACTERS_PER_MS = 15;
+export const timeoutFor = (characters: number) => TIMEOUT_MS + characters / CHARACTERS_PER_MS;
 /** A token is renewed this long before it ends. */
 const SPARE_MS = 5 * 60_000;
 
@@ -17,9 +20,12 @@ type Session = { uid: string; token: string; until: number };
 let session: Session | undefined;
 let signingIn: Promise<Session> | undefined;
 
-async function request(url: string, init?: RequestInit): Promise<{ ok: boolean; body: any }> {
+async function request(url: string, init?: RequestInit, expected = 0): Promise<{ ok: boolean; body: any }> {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  const timer = setTimeout(
+    () => stop.abort(),
+    timeoutFor(Math.max(expected, String(init?.body ?? '').length)),
+  );
   try {
     const response = await fetch(url, { ...init, signal: stop.signal });
     const body = await response.json().catch(() => null);
@@ -83,23 +89,34 @@ export async function forgetAccount() {
 }
 
 /** One request for a path in the database. */
-async function ask(config: SharingConfig, path: string, method: string, value?: object) {
+async function ask(
+  config: SharingConfig,
+  path: string,
+  method: string,
+  value?: object,
+  expected?: number,
+) {
   const { token } = await signIn(config);
   // Only the emulator's address has a query of its own.
   const [host, query] = config.url.split('?');
   const at = `${host.replace(/\/$/, '')}/${path}.json?${query ? query + '&' : ''}auth=${token}`;
-  const { ok, body } = await request(at, {
-    method,
-    ...(value && { body: JSON.stringify(value) }),
-  });
+  const { ok, body } = await request(
+    at,
+    { method, ...(value && { body: JSON.stringify(value) }) },
+    expected,
+  );
   if (ok) return body;
   if (/permission.denied/i.test(String(body?.error))) throw new Denied(path);
   if (/auth|token/i.test(String(body?.error))) session = undefined; // the next try signs in anew
   throw Error(`Firebase refused: ${body?.error}`);
 }
 
-export const read = <T>(config: SharingConfig, path: string): Promise<T | null> =>
-  ask(config, 'cars/' + path, 'GET');
+/** `expected` is how many characters may come, which a slow connection gets the time for. */
+export const read = <T>(
+  config: SharingConfig,
+  path: string,
+  expected?: number,
+): Promise<T | null> => ask(config, 'cars/' + path, 'GET', undefined, expected);
 /** Changes every path in `values` or none. null deletes. */
 export const change = (config: SharingConfig, share: string, values: object) =>
   ask(config, 'cars/' + share, 'PATCH', values);

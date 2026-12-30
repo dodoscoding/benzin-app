@@ -205,7 +205,7 @@ async function syncCar(cloud: SharingConfig, carId: number) {
     const stamps = (await read<Record<string, number>>(cloud, `${share.id}/stamps`)) ?? {};
     for (const [phone, stamp] of Object.entries(stamps)) {
       if (phone === uid || share.seen[phone] === stamp) continue;
-      const sealed = await read<string>(cloud, `${share.id}/phones/${phone}`);
+      const sealed = await read<string>(cloud, `${share.id}/phones/${phone}`, MOST_SEALED);
       if (!sealed) continue;
       const now = Date.now() + CLOCK_MS;
       // One phone that sent something unreadable must not stop the others.

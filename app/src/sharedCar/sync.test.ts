@@ -487,6 +487,13 @@ describe.skipIf(!HOST)('a shared car', () => {
   });
 });
 
+it('gives years of records more time than a small request', async () => {
+  phone = newPhone('me');
+  const { timeoutFor } = await import('./cloud');
+  expect(timeoutFor(100)).toBeLessThan(31_000);
+  expect(timeoutFor(5_000_000)).toBeGreaterThan(108_000 * 3);
+});
+
 it('reads an invitation only when it is whole', async () => {
   phone = newPhone('me');
   const { readCarFile } = await import('./carFile');
