@@ -32,6 +32,8 @@ const ROUND: Box = { left: 17, right: 17, up: 17, down: 17 };
 const LABELLED: Box = { left: 19, right: 74, up: 19, down: 19 };
 /** The large pin of the chosen one, which stands on its place. */
 const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
+/** The glowing disc of the chosen one, with its distance beside it. */
+const LIT: Box = { left: 27, right: 100, up: 27, down: 27 };
 const CAR: Box = { left: 26, right: 26, up: 48, down: 48 };
 /** More would make the map slow to move. */
 const MOST = 70;
@@ -47,10 +49,13 @@ export function pinsFor(
   first?: Spot,
   {
     labelled = false,
+    night = false,
     hidden = () => false,
   }: {
     /** Whether the stations have their distance beside them. */
     labelled?: boolean;
+    /** Drawn as lights, without the large pin. */
+    night?: boolean;
     /** What lies under a button. */
     hidden?: (point: { x: number; y: number }) => boolean;
   } = {},
@@ -60,7 +65,7 @@ export function pinsFor(
     kind === 'car' ? CAR : kind === 'station' && labelled ? LABELLED : ROUND;
   const shown: { spot: Spot; x: number; y: number; box: Box }[] = [];
   if (first) {
-    const box = first.kind === 'car' ? CAR : PINNED;
+    const box = first.kind === 'car' ? CAR : night ? LIT : PINNED;
     shown.push({ spot: first, ...(place(first) ?? { x: -1e4, y: -1e4 }), box });
   }
   const inSight = spots.flatMap((spot) => {
@@ -157,3 +162,11 @@ export const googleMapUrl = ({ center, altitude }: Camera) =>
   'https://www.google.com/maps/@?api=1&map_action=map&layer=traffic' +
   `&center=${center.latitude.toFixed(5)},${center.longitude.toFixed(5)}` +
   `&zoom=${Math.min(20, Math.max(7, Math.round(Math.log2(1000 / shownBy({ altitude })))))}`;
+
+/** The circles around the driver, in metres: round numbers, and three that fit on the screen. */
+export function rings(altitude: number): number[] {
+  const least = altitude * 0.13;
+  const ten = 10 ** Math.floor(Math.log10(least));
+  const step = [1, 2.5, 5, 10].map((times) => times * ten).find((one) => one >= least)!;
+  return [1, 2, 3].map((times) => times * step);
+}

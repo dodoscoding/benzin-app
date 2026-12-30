@@ -121,7 +121,7 @@ export function cameraOver(at: Position, { height, top, bottom }: Free, shown = 
 /** Where the driver and the place they go to stand in the free part of the screen, from its top. */
 const STANDS = { here: 0.83, there: 0.3 };
 /** Closer than this the streets would be all there is. */
-const LOWEST = 700;
+const LOWEST = 1100;
 
 /**
  * Looks from behind the driver at a place, as the driving view does: the driver below, the place above,

@@ -9,6 +9,7 @@ import {
   nearestSpots,
   pinsFor,
   reach,
+  rings,
   shortName,
 } from './around';
 import type { Spot, SpotKind } from './spots';
@@ -73,6 +74,15 @@ describe('the marks', () => {
   it('keeps clear of the tall pin of the chosen one', () => {
     const [chosen, above, below] = [spot('chosen', 0), spot('above', 0.007), spot('below', -0.007)];
     expect(ids(pinsFor([above, below], camera(0.1), size, chosen))).toEqual(['chosen', 'below']);
+  });
+
+  it('needs less room above the chosen one at night, and more beside it', () => {
+    const [chosen, above] = [spot('chosen', 0), spot('above', 0.007)];
+    const beside = { ...spot('beside', 0), longitude: GIRNE.longitude + 0.011 };
+    const draw = (night: boolean) =>
+      ids(pinsFor([above, beside], camera(0.1), size, chosen, { night }));
+    expect(draw(false)).toEqual(['chosen', 'beside']);
+    expect(draw(true)).toEqual(['chosen', 'above']);
   });
 
   it('draws none under a button, except the chosen one', () => {
@@ -168,4 +178,11 @@ it('opens what the map shows in Google Maps, as near as it is here', () => {
   expect(searchParams.get('center')).toBe('35.33301,33.32050');
   expect(searchParams.get('zoom')).toBe('15');
   expect(googleMapUrl({ ...at, altitude: 1e7 })).toContain('zoom=7');
+});
+
+it('draws circles at round distances that grow with the height', () => {
+  expect(rings(700)).toEqual([100, 200, 300]);
+  expect(rings(1200)).toEqual([250, 500, 750]);
+  expect(rings(3000)).toEqual([500, 1000, 1500]);
+  expect(rings(60_000)).toEqual([10_000, 20_000, 30_000]);
 });

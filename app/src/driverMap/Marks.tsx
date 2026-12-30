@@ -6,6 +6,7 @@ import Svg, {
   LinearGradient,
   Path,
   RadialGradient,
+  Rect,
   Stop,
 } from 'react-native-svg';
 import type { BodyType } from '../db/rules';
@@ -13,7 +14,9 @@ import { placeIcon } from '../places/placeIcon';
 import { useColors } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
 import { Txt } from '../screens/tripParts';
+import { t } from '../i18n';
 import { TopCar } from '../weather/TopCar';
+import { dialShare, kmh } from './driving';
 import type { Spot, SpotKind } from './spots';
 
 /** With white on them, the same in both themes. */
@@ -25,6 +28,19 @@ export const KIND_COLORS: Record<SpotKind, string> = {
   car: '#121a24',
 };
 export const ON_COLOR = '#ffffff';
+/** On the dark map, where the marks shine. */
+export const NIGHT = {
+  station: '#35b6ff',
+  repair: '#ff9d3c',
+  parking: '#a08bff',
+  own: '#3fd6b8',
+  car: '#35b6ff',
+  ink: '#06121f',
+  bar: '#0d1725f5',
+  edge: '#4cc3ff66',
+  ring: '#4cc3ff80',
+  haze: '#2aa8ff1c',
+} satisfies Record<SpotKind, string> & Record<string, string>;
 
 export const iconOf = ({ kind, place }: Pick<Spot, 'kind' | 'place'>) => {
   if (kind === 'own') return placeIcon(place?.kind ?? 'other', place?.icon);
@@ -46,10 +62,13 @@ const PILL = 34;
 const pillWidth = (label: string) => PILL + 14 + label.length * 8;
 const PIN = { width: 64, height: 94, tip: 78 };
 const CAR = 150;
+/** What a distance beside a light takes, with its gap. */
+const besideWidth = (label: string, chosen: boolean) => 7 + label.length * (chosen ? 11.5 : 8.5);
 
 /** From the middle of a mark to the place it stands for. */
-export function markOffset(spot: Spot, chosen: boolean, label?: string) {
+export function markOffset(spot: Spot, chosen: boolean, night: boolean, label?: string) {
   if (spot.kind === 'car') return { x: 0, y: 0 };
+  if (night) return { x: label ? besideWidth(label, chosen) / 2 : 0, y: 0 };
   if (chosen) return { x: 0, y: PIN.height / 2 - PIN.tip };
   return { x: label ? (pillWidth(label) - PILL) / 2 : 0, y: 0 };
 }
@@ -61,6 +80,7 @@ export function SpotMark({
   label,
   look,
   far,
+  night,
 }: {
   spot: Spot;
   chosen: boolean;
@@ -68,10 +88,12 @@ export function SpotMark({
   look: CarLook;
   /** Seen from far out, where the car drawn from above would cover the streets around it. */
   far: boolean;
+  night: boolean;
 }) {
   const c = useColors();
   const color = KIND_COLORS[spot.kind];
   if (spot.kind === 'car' && !far) return <ParkedCar look={look} />;
+  if (night) return <Light spot={spot} chosen={chosen} label={label} />;
   if (chosen && spot.kind !== 'car')
     return (
       <View style={{ width: PIN.width, height: PIN.height }}>
@@ -119,11 +141,39 @@ export function SpotMark({
   );
 }
 
+function Light({ spot, chosen, label }: { spot: Spot; chosen: boolean; label?: string }) {
+  const color = NIGHT[spot.kind];
+  const wide = chosen ? 46 : spot.kind === 'station' ? 34 : 29;
+  return (
+    <View style={s.light}>
+      <View
+        style={[
+          s.disc,
+          { width: wide, height: wide, borderRadius: wide / 2 },
+          { backgroundColor: color, shadowColor: color, shadowRadius: chosen ? 16 : 9 },
+        ]}
+      >
+        <Icon name={iconOf(spot)} color={NIGHT.ink} size={wide * 0.52} weight={2.3} />
+      </View>
+      {label && (
+        <Txt
+          color={ON_COLOR}
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[s.beside, chosen && s.besideLarge, { width: besideWidth(label, chosen) }]}
+        >
+          {label}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
 function ParkedCar({ look }: { look: CarLook }) {
   return (
     <View style={s.parked}>
       <Glow size={CAR} />
-      <TopCar {...look} width={44} />
+      <TopCar {...look} width={40} />
     </View>
   );
 }
@@ -175,18 +225,8 @@ const ROUND = 2 * Math.PI * 54;
 /** Open at the bottom, as in a car. */
 const SWEEP = 0.75;
 
-/** A number inside a dial that is filled up to a share, such as the speed or the range. */
-export function Dial({
-  value,
-  unit,
-  share,
-  color,
-}: {
-  value: number | string;
-  unit: string;
-  share: number;
-  color?: string;
-}) {
+/** The speed, as a number inside a dial. */
+export function Dial({ speed }: { speed: number }) {
   const c = useColors();
   const arc = (share: number, color: string) => (
     <Circle
@@ -205,19 +245,64 @@ export function Dial({
     <View accessible style={s.dial}>
       <Svg width={DIAL} height={DIAL} style={StyleSheet.absoluteFill}>
         {arc(1, c.line)}
-        {share > 0 && arc(share, color ?? c.accent)}
+        {dialShare(speed) > 0 && arc(dialShare(speed), c.accent)}
       </Svg>
       <Txt kind="heading" color={c.text} allowFontScaling={false} style={s.speed}>
-        {value}
+        {kmh(speed)}
       </Txt>
       <Txt kind="small" color={c.muted} allowFontScaling={false}>
-        {unit}
+        {t('km/sa')}
       </Txt>
     </View>
   );
 }
 
+/** Darkens the corners, so that the eye goes to the car and the lights. */
+export function Night({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg
+      key={`${width}:${height}`}
+      pointerEvents="none"
+      width={width}
+      height={height}
+      style={StyleSheet.absoluteFill}
+    >
+      <Defs>
+        <RadialGradient
+          id="night"
+          gradientUnits="userSpaceOnUse"
+          cx={width / 2}
+          cy={height * 0.58}
+          rx={width * 0.95}
+          ry={height * 0.62}
+        >
+          <Stop offset="0.45" stopColor="#050d1a" stopOpacity={0} />
+          <Stop offset="1" stopColor="#050d1a" stopOpacity={0.75} />
+        </RadialGradient>
+      </Defs>
+      <Rect width={width} height={height} fill="url(#night)" />
+    </Svg>
+  );
+}
+
 const s = StyleSheet.create({
+  light: { flexDirection: 'row', alignItems: 'center' },
+  disc: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOpacity: 0.95,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  beside: {
+    paddingLeft: 7,
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: '#000814',
+    textShadowRadius: 4,
+  },
+  besideLarge: { fontSize: 20, lineHeight: 26 },
   mark: {
     width: 32,
     height: 32,

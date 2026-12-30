@@ -235,7 +235,6 @@ export function CarScreens({
           readRoute={source.readRoute}
           places={ownPlaces}
           rangeKm={fuel?.rangeKm}
-          tankShare={fuel ? fuel.litres / tankLitres : 0}
           look={look}
           onFill={buttons.onFill}
           back={() => setPage(mapFrom)}
