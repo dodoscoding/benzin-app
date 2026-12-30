@@ -47,7 +47,7 @@ const PILL = 34;
 /** The distance beside a mark is as wide as its text, which a map has to know before it is drawn. */
 const pillWidth = (label: string) => PILL + 14 + label.length * 8;
 const PIN = { width: 64, height: 94, tip: 78 };
-const CAR = 100;
+const CAR = 130;
 
 /** From the middle of a mark to the place it stands for. */
 export function markOffset(spot: Spot, chosen: boolean, label?: string) {
@@ -125,7 +125,7 @@ function ParkedCar({ look }: { look: CarLook }) {
   return (
     <View style={s.parked}>
       <Glow size={CAR} />
-      <TopCar {...look} width={25} />
+      <TopCar {...look} width={34} />
     </View>
   );
 }

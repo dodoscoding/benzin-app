@@ -58,7 +58,6 @@ import {
   pinsFor,
   reach,
   shortName,
-  zoomFor,
 } from './around';
 import {
   cameraFor,
@@ -83,7 +82,16 @@ import {
 } from './Marks';
 import { SearchSpots } from './SearchSpots';
 import { listedSpots, ownSpots, parkedAt, type Spot, type SpotKind } from './spots';
-import { cameraOver, inView, onScreen, placeFrom, shownBy, type Free, type Place } from './tilted';
+import {
+  cameraOver,
+  inView,
+  onScreen,
+  placeFrom,
+  shownBy,
+  towards,
+  type Free,
+  type Place,
+} from './tilted';
 
 /** The whole island, until something better is known. */
 const ISLAND = { latitude: 35.0, longitude: 33.3 };
@@ -259,7 +267,9 @@ export function DriverMap({
   );
   const [first] = useState<Camera>(() => {
     const known = spots.car[0] ?? spots.own.find(({ place }) => place?.kind === 'home');
-    return known ? cameraOver(known, free, 0.03) : cameraOver(ISLAND, free, ISLAND_SHOWN);
+    if (!known) return cameraOver(ISLAND, free, ISLAND_SHOWN);
+    const [near] = nearestSpots(spots.station, known, 1);
+    return near ? towards(known, near.spot, free) : cameraOver(known, free);
   });
   /** What the map shows. */
   const [seen, setSeen] = useState<Camera & { place: Place }>(() => ({
@@ -304,9 +314,13 @@ export function DriverMap({
       map.current?.animateCamera(cameraOver(to, free, shown), { duration: 450 }),
     [free],
   );
+  /** The driver with the station they would go to, seen as while driving. */
   const goHere = useCallback(
-    (to: Position) => go(to, zoomFor(nearestSpots(spots.station, to, 1)[0]?.km)),
-    [go, spots],
+    (to: Position, spot: Position | undefined = nearestSpots(spots.station, to, 1)[0]?.spot) => {
+      if (!spot) return go(to);
+      map.current?.animateCamera(towards(to, spot, free), { duration: 450 });
+    },
+    [go, spots, free],
   );
   // A map that isn't there yet forgets where it is told to go, and the position can come before it.
   const [ready, setReady] = useState(false);
@@ -347,15 +361,16 @@ export function DriverMap({
     else if (isCovered(found, spots.station)) goHere(found);
     else go(ISLAND, ISLAND_SHOWN);
   }
+  const reveal = (spot: Spot) => (here ? goHere(here, spot) : go(spot, shownBy(seen)));
   function show(spot: Spot) {
     setView('cards');
     open(spot);
-    if (!inView(spot, seen.place, free)) go(spot);
+    if (!inView(spot, seen.place, free)) reveal(spot);
   }
   function bringForward(spot: Spot) {
     ticked();
     setFront(spot.id);
-    if (!inView(spot, seen.place, free)) go(spot, shownBy(seen));
+    if (!inView(spot, seen.place, free)) reveal(spot);
   }
 
   const round = (p: { pressed: boolean }) => [s.round, { backgroundColor: c.panel }, pressed(p)];
@@ -447,7 +462,7 @@ export function DriverMap({
   }
   /** Back to the map that has north up, after a drive. */
   const flatten = (place: Position) =>
-    map.current?.animateCamera(cameraOver(place, free), { duration: 500 });
+    isCovered(place, spots.station) ? goHere(place) : go(place);
   useEffect(() => {
     if (!driving) return;
     let count = 0;
@@ -508,8 +523,7 @@ export function DriverMap({
         }}
         userInterfaceStyle={dark ? 'dark' : 'light'}
         // From close by, the other dark map has dark roads that hardly stand out from the ground.
-        // Over the pictures from above the road would be hard to follow.
-        mapType={driving && dark ? 'mutedStandard' : 'standard'}
+        mapType={dark ? 'mutedStandard' : 'standard'}
         // Never before the position was read: that needs the permission, and this would ask for it.
         showsUserLocation={!!me}
         onUserLocationChange={({ nativeEvent: { coordinate } }) => {

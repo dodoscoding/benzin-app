@@ -32,7 +32,7 @@ const ROUND: Box = { left: 17, right: 17, up: 17, down: 17 };
 const LABELLED: Box = { left: 19, right: 74, up: 19, down: 19 };
 /** The large pin of the chosen one, which stands on its place. */
 const PINNED: Box = { left: 33, right: 33, up: 81, down: 17 };
-const CAR: Box = { left: 17, right: 17, up: 28, down: 28 };
+const CAR: Box = { left: 21, right: 21, up: 38, down: 38 };
 /** More would make the map slow to move. */
 const MOST = 70;
 
@@ -157,7 +157,3 @@ export const googleMapUrl = ({ center, altitude }: Camera) =>
   'https://www.google.com/maps/@?api=1&map_action=map&layer=traffic' +
   `&center=${center.latitude.toFixed(5)},${center.longitude.toFixed(5)}` +
   `&zoom=${Math.min(20, Math.max(7, Math.round(Math.log2(1000 / shownBy({ altitude })))))}`;
-
-/** Far enough out to see the nearest station too, but never the whole island. */
-export const zoomFor = (km: number | undefined) =>
-  Math.min(0.6, Math.max(0.015, ((km ?? 0) / 111) * 5));

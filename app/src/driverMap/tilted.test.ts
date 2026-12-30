@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { cameraOver, inView, onScreen, placeFrom, shownBy } from './tilted';
+import { describe, expect, it } from 'vitest';
+import { cameraOver, inView, onScreen, placeFrom, shownBy, towards } from './tilted';
 
 const GIRNE = { latitude: 35.334, longitude: 33.32 };
 const free = { width: 400, height: 800, top: 180, bottom: 240 };
@@ -16,7 +16,8 @@ it('puts a place in the middle of what the buttons and the panel leave free', ()
 });
 
 it('leans back over a town, and lies flat over the island', () => {
-  expect(cameraOver(GIRNE, free).pitch).toBe(35);
+  expect(cameraOver(GIRNE, free).pitch).toBe(55);
+  expect(cameraOver(GIRNE, free, 0.03).pitch).toBe(35);
   expect(cameraOver(GIRNE, free, 1).pitch).toBe(0);
 });
 
@@ -57,4 +58,33 @@ it('learns from four points of the map where everything is', () => {
   }
   expect(place(north(-1))).toBeNull();
   expect(placeFrom([known[0], known[0], known[1], known[2]])).toBeNull();
+});
+
+describe('the way to a place', () => {
+  const east = { latitude: GIRNE.latitude, longitude: GIRNE.longitude + 0.007 };
+
+  it('stands above the driver, wherever it lies', () => {
+    for (const there of [east, north(0.006), north(-0.01), north(-0.03), north(0.2)]) {
+      const place = onScreen(towards(GIRNE, there, free), free);
+      for (const [at, y] of [
+        [GIRNE, 180 + 380 * 0.83],
+        [there, 180 + 380 * 0.3],
+      ] as const) {
+        expect(place(at)?.x).toBeCloseTo(200, 0);
+        expect(Math.abs((place(at)?.y ?? NaN) - y)).toBeLessThan(3);
+      }
+    }
+  });
+
+  it('is seen from no closer than the streets around it need', () => {
+    const near = towards(GIRNE, north(0.0004), free);
+    expect(near.altitude).toBe(towards(GIRNE, GIRNE, free).altitude);
+    expect(onScreen(near, free)(GIRNE)?.y).toBeCloseTo(180 + 380 * 0.83, 0);
+  });
+
+  it('leans less from further away', () => {
+    const [near, far] = [north(0.006), north(0.03)].map((at) => towards(GIRNE, at, free));
+    expect(near.pitch).toBeGreaterThan(far.pitch);
+    expect(near.altitude).toBeLessThan(far.altitude);
+  });
 });
