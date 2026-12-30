@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../i18n';
 import {
-  aroundSpot,
   directionsUrl,
   googleMapUrl,
   distanceText,
   findSpots,
-  inView,
   isCovered,
   nearestSpots,
   pinsFor,
@@ -15,6 +13,7 @@ import {
   zoomFor,
 } from './around';
 import type { Spot, SpotKind } from './spots';
+import { cameraOver } from './tilted';
 
 const GIRNE = { latitude: 35.34, longitude: 33.32 };
 const spot = (id: string, north: number, kind: SpotKind = 'station', name = id): Spot => ({
@@ -26,10 +25,10 @@ const spot = (id: string, north: number, kind: SpotKind = 'station', name = id):
 });
 const ids = (spots: readonly Spot[]) => spots.map(({ id }) => id);
 const size = { width: 400, height: 800 };
-const region = (latitudeDelta: number) => ({
-  ...GIRNE,
-  latitudeDelta,
-  longitudeDelta: latitudeDelta / 2,
+/** From straight above, which makes the points easy to count. */
+const camera = (shown: number) => ({
+  ...cameraOver(GIRNE, { ...size, top: 0, bottom: 0 }, shown),
+  pitch: 0,
 });
 
 afterEach(() => setLanguage('tr'));
@@ -49,13 +48,29 @@ describe('the marks', () => {
   it('leaves out one that would touch another, and the less important of the two', () => {
     // 0.001 degrees are 8 points of the screen here, and 0.01 are 80.
     const spots = [spot('garage', 0, 'repair'), spot('pump', 0.001), spot('other', 0.01)];
-    expect(ids(pinsFor(spots, region(0.1), size))).toEqual(['pump', 'other']);
+    expect(ids(pinsFor(spots, camera(0.1), size))).toEqual(['pump', 'other']);
   });
 
   it('always shows the chosen one, once', () => {
     const [chosen, pump] = [spot('garage', 0, 'repair'), spot('pump', 0.001)];
-    expect(ids(pinsFor([pump, chosen], region(0.1), size, chosen))).toEqual(['garage']);
-    expect(ids(pinsFor([], region(0.1), size, chosen))).toEqual(['garage']);
+    expect(ids(pinsFor([pump, chosen], camera(0.1), size, chosen))).toEqual(['garage']);
+    expect(ids(pinsFor([], camera(0.1), size, chosen))).toEqual(['garage']);
+  });
+
+  it('leaves room for the distances beside the stations', () => {
+    const narrow = Math.cos((GIRNE.latitude * Math.PI) / 180);
+    const east = (id: string, points: number) => ({
+      ...spot(id, 0),
+      longitude: GIRNE.longitude + (points * 0.1) / 800 / narrow,
+    });
+    const spots = [east('one', 0), east('two', 60), east('three', 100)];
+    expect(ids(pinsFor(spots, camera(0.1), size))).toEqual(['one', 'two', 'three']);
+    expect(ids(pinsFor(spots, camera(0.1), size, undefined, true))).toEqual(['one', 'three']);
+  });
+
+  it('keeps clear of the tall pin of the chosen one', () => {
+    const [chosen, above, below] = [spot('chosen', 0), spot('above', 0.007), spot('below', -0.007)];
+    expect(ids(pinsFor([above, below], camera(0.1), size, chosen))).toEqual(['chosen', 'below']);
   });
 
   it('adds garages and car parks only from close up, and nothing out of sight', () => {
@@ -65,9 +80,9 @@ describe('the marks', () => {
       spot('parking', 0.01, 'parking'),
       spot('away', 1),
     ];
-    expect(ids(pinsFor(spots, region(0.5), size))).toEqual(['pump']);
-    expect(ids(pinsFor(spots, region(0.1), size))).toEqual(['pump', 'garage']);
-    expect(ids(pinsFor(spots, region(0.04), size))).toEqual(['pump', 'garage', 'parking']);
+    expect(ids(pinsFor(spots, camera(0.5), size))).toEqual(['pump']);
+    expect(ids(pinsFor(spots, camera(0.1), size))).toEqual(['pump', 'garage']);
+    expect(ids(pinsFor(spots, camera(0.04), size))).toEqual(['pump', 'garage', 'parking']);
   });
 });
 
@@ -125,22 +140,11 @@ it('sends Google only the place to go to', () => {
   });
 });
 
-it('puts a place in the middle of what the panel leaves free', () => {
-  const seen = aroundSpot(GIRNE, { ...size, bottom: 200 }, 0.08);
-  // 100 points above the middle of the screen.
-  expect(GIRNE.latitude - seen.latitude).toBeCloseTo(0.01, 5);
-  const free = { height: 800, top: 130, bottom: 200 };
-  expect(inView(GIRNE, seen, free)).toBe(true);
-  expect(inView({ ...GIRNE, latitude: GIRNE.latitude + 0.03 }, seen, free)).toBe(false);
-  expect(inView({ ...GIRNE, latitude: GIRNE.latitude - 0.03 }, seen, free)).toBe(false);
-  expect(inView({ ...GIRNE, longitude: GIRNE.longitude + 0.03 }, seen, free)).toBe(false);
-});
-
 it('zooms out for a station that is far, within limits', () => {
-  expect(zoomFor(0.2)).toBe(0.03);
+  expect(zoomFor(0.2)).toBe(0.012);
   expect(zoomFor(5)).toBeCloseTo(0.225, 3);
   expect(zoomFor(50)).toBe(0.6);
-  expect(zoomFor(undefined)).toBe(0.03);
+  expect(zoomFor(undefined)).toBe(0.012);
 });
 
 it('leaves out of a name what every station is', () => {
@@ -156,9 +160,9 @@ it('leaves out of a name what every station is', () => {
 });
 
 it('opens what the map shows in Google Maps, as near as it is here', () => {
-  const at = { latitude: 35.33301, longitude: 33.3205, longitudeDelta: 0.02 };
-  const { searchParams } = new URL(googleMapUrl({ ...at, latitudeDelta: 0.035 }));
+  const at = { center: { latitude: 35.33301, longitude: 33.3205 }, heading: 0, pitch: 45 };
+  const { searchParams } = new URL(googleMapUrl({ ...at, altitude: 7270 }));
   expect(searchParams.get('center')).toBe('35.33301,33.32050');
   expect(searchParams.get('zoom')).toBe('15');
-  expect(googleMapUrl({ ...at, latitudeDelta: 50 })).toContain('zoom=7');
+  expect(googleMapUrl({ ...at, altitude: 1e7 })).toContain('zoom=7');
 });

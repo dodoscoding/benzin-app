@@ -1,7 +1,8 @@
-import type { Region } from '../screens/keepRegion';
 import { number } from '../screens/trips';
 import { distanceKm, type Position } from '../tracking/trip';
+import type { Camera } from './driving';
 import type { Spot, SpotKind } from './spots';
+import { onScreen, shownBy } from './tilted';
 
 /** No list of this map reaches further than Cyprus. */
 const COVERED_KM = 60;
@@ -27,6 +28,10 @@ const SEEN_BELOW: Partial<Record<SpotKind, number>> = {
 };
 /** Between the middles of two marks, in points of the screen. */
 const APART = 32;
+/** How far a distance reaches to the right of its mark. */
+const LABEL = 52;
+/** How much higher than other marks the chosen one is. */
+const TALL = 46;
 /** More would make the map slow to move. */
 const MOST = 70;
 
@@ -36,31 +41,46 @@ const MOST = 70;
  */
 export function pinsFor(
   spots: readonly Spot[],
-  region: Region,
+  camera: Camera,
   size: { width: number; height: number },
   first?: Spot,
+  /** Whether the stations have their distance beside them. */
+  labelled = false,
 ): Spot[] {
-  const x = (at: Position) =>
-    ((at.longitude - region.longitude) / region.longitudeDelta) * size.width;
-  const y = (at: Position) =>
-    ((at.latitude - region.latitude) / region.latitudeDelta) * size.height;
-  const shown: Spot[] = first ? [first] : [];
-  const inSight = spots.filter(
-    (spot) =>
-      spot.id !== first?.id &&
-      region.latitudeDelta < (SEEN_BELOW[spot.kind] ?? Infinity) &&
-      // A little beyond the edges, so that they don't appear under the finger.
-      Math.abs(x(spot)) < size.width * 0.6 &&
-      Math.abs(y(spot)) < size.height * 0.6,
-  );
+  const place = onScreen(camera, size);
+  const seen = shownBy(camera);
+  const shown: { spot: Spot; x: number; y: number }[] = [];
+  const at = first && place(first);
+  if (first) shown.push({ spot: first, ...(at ?? { x: -1e4, y: -1e4 }) });
+  const inSight = spots.flatMap((spot) => {
+    if (spot.id === first?.id || seen >= (SEEN_BELOW[spot.kind] ?? Infinity)) return [];
+    const point = place(spot);
+    // A little beyond the edges, so that they don't appear under the finger.
+    return point &&
+      Math.abs(point.x - size.width / 2) < size.width * 0.6 &&
+      Math.abs(point.y - size.height / 2) < size.height * 0.6
+      ? [{ spot, ...point }]
+      : [];
+  });
   for (const kind of ORDER)
-    for (const spot of inSight) {
-      if (shown.length >= MOST) return shown;
-      if (spot.kind !== kind) continue;
-      const free = shown.every((one) => Math.hypot(x(one) - x(spot), y(one) - y(spot)) >= APART);
-      if (free) shown.push(spot);
+    for (const one of inSight) {
+      if (shown.length >= MOST) break;
+      if (one.spot.kind !== kind) continue;
+      const wide = labelled && kind === 'station' ? LABEL : 0;
+      const free = shown.every((other) => {
+        const chosen = other.spot.id === first?.id;
+        const label = labelled && !chosen && other.spot.kind === 'station' ? LABEL : 0;
+        const right = one.x - other.x;
+        const across = right > 0 ? right - label : -right - wide;
+        // The chosen one is a tall pin that stands on its place.
+        const tall = chosen && one.y < other.y ? TALL : 0;
+        return (
+          Math.hypot(Math.max(0, across), Math.max(0, Math.abs(one.y - other.y) - tall)) >= APART
+        );
+      });
+      if (free) shown.push(one);
     }
-  return shown;
+  return shown.map(({ spot }) => spot);
 }
 
 /** Roads are longer than the straight line. Around the mountains by more than this. */
@@ -126,37 +146,11 @@ export const directionsUrl = ({ latitude, longitude }: Position) =>
   `&destination=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 
 /** What the map shows, in Google Maps with its traffic. Its own marks can only be seen there. */
-export const googleMapUrl = ({ latitude, longitude, latitudeDelta }: Region) =>
+export const googleMapUrl = ({ center, altitude }: Camera) =>
   'https://www.google.com/maps/@?api=1&map_action=map&layer=traffic' +
-  `&center=${latitude.toFixed(5)},${longitude.toFixed(5)}` +
-  `&zoom=${Math.min(20, Math.max(7, Math.round(Math.log2(1000 / latitudeDelta))))}`;
-
-/** Around a place, with it in the middle of what the panel leaves free. */
-export function aroundSpot(
-  { latitude, longitude }: Position,
-  { width, height, bottom }: { width: number; height: number; bottom: number },
-  latitudeDelta = 0.035,
-): Region {
-  const narrow = Math.cos((latitude * Math.PI) / 180);
-  return {
-    latitude: latitude - (bottom / 2 / height) * latitudeDelta,
-    longitude,
-    latitudeDelta,
-    longitudeDelta: (latitudeDelta * width) / height / narrow,
-  };
-}
-
-/** Whether a place can be seen between the buttons above and the panel below. */
-export function inView(
-  { latitude, longitude }: Position,
-  region: Region,
-  { height, top, bottom }: { height: number; top: number; bottom: number },
-) {
-  const y = (0.5 - (latitude - region.latitude) / region.latitudeDelta) * height;
-  const x = Math.abs(longitude - region.longitude) / region.longitudeDelta;
-  return x < 0.42 && y > top && y < height - bottom;
-}
+  `&center=${center.latitude.toFixed(5)},${center.longitude.toFixed(5)}` +
+  `&zoom=${Math.min(20, Math.max(7, Math.round(Math.log2(1000 / shownBy({ altitude })))))}`;
 
 /** Far enough out to see the nearest station too, but never the whole island. */
 export const zoomFor = (km: number | undefined) =>
-  Math.min(0.6, Math.max(0.03, ((km ?? 0) / 111) * 5));
+  Math.min(0.6, Math.max(0.012, ((km ?? 0) / 111) * 5));

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   cameraFor,
   carUnder,
+  dialShare,
   follow,
   glide,
   glideMs,
@@ -94,6 +95,7 @@ it('knows where the car is under the tilted map, also between two places', () =>
 
 it('shows whole kilometres an hour, and none below nought', () => {
   expect([13.9, 0.1, -1].map(kmh)).toEqual([50, 0, 0]);
+  expect([0, 75 / 3.6, 90].map(dialShare)).toEqual([0, 0.5, 1]);
 });
 
 it('glides from one place to the next, and turns the short way', () => {

@@ -29,15 +29,19 @@ export function follow(was: Following, speed: number, now: number): Following {
 
 export const kmh = (speed: number) => Math.max(0, Math.round(speed * 3.6));
 
+/** How much of the dial is filled. It is full at this many kilometres an hour. */
+const FULL_KMH = 150;
+export const dialShare = (speed: number) => Math.min(1, kmh(speed) / FULL_KMH);
+
 /** How far ahead of the car the middle of the tilted map lies. More of the road shows at speed. */
 const aheadM = (speed: number) => 80 + Math.max(0, speed) * 2.5;
 /** Always as many times higher as the middle is ahead, so that the car stays at one place of the screen. */
 const HIGHER = 4.75;
 const PITCH = 55;
-const M_PER_DEGREE = 111_320;
+export const M_PER_DEGREE = 111_320;
 
 /** So many metres from a place, in a direction. */
-function away({ latitude, longitude }: Position, heading: number, metres: number): Position {
+export function away({ latitude, longitude }: Position, heading: number, metres: number): Position {
   const angle = (heading * Math.PI) / 180;
   const narrow = Math.cos((latitude * Math.PI) / 180);
   return {

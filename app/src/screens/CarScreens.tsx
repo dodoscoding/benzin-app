@@ -35,6 +35,7 @@ import { fuelDisplay, latestTrip } from './main';
 import type { Opening } from './pages';
 import { useColors } from './colors';
 import { t } from '../i18n';
+import { NO_COLOUR } from '../weather/TopCar';
 
 const images = {
   sedan: require('./cars/sedan.png'),
@@ -157,6 +158,10 @@ export function CarScreens({
   }, [page, source, trips]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
+  const look = useMemo(
+    () => ({ color: finish?.color ?? NO_COLOUR, bodyType }),
+    [finish, bodyType],
+  );
   const preview = useCallback(
     (fill: Fill, levelBefore?: number) => fillPreview(history, fill, levelBefore),
     [history],
@@ -230,6 +235,7 @@ export function CarScreens({
           readRoute={source.readRoute}
           places={ownPlaces}
           rangeKm={fuel?.rangeKm}
+          look={look}
           onFill={buttons.onFill}
           back={() => setPage(mapFrom)}
         />

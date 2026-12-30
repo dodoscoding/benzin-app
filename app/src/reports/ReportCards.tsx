@@ -144,18 +144,22 @@ export function AheadCard({ report, km }: { report: Report; km: number }) {
   );
 }
 
-export function PoliceButton({ onPress, large = false }: { onPress: () => void; large?: boolean }) {
+/** Round over the map, or wide with its text while driving. */
+export function PoliceButton({ onPress, shape }: { onPress: () => void; shape: 'round' | 'wide' }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={t('Polis gördüm')}
       accessibilityHint={t('Bulunduğun yeri işaretler')}
       onPress={onPress}
-      style={(p) => [s.police, large && s.large, pressed(p)]}
+      style={(p) => [s.police, s[shape], pressed(p)]}
     >
-      <Icon name="police" color={ON_POLICE} size={large ? 28 : 22} />
-      <Txt kind="button" color={ON_POLICE} maxFontSizeMultiplier={1.3} style={large && s.largeText}>
-        {t('Polis gördüm')}
-      </Txt>
+      <Icon name="police" color={ON_POLICE} size={shape === 'round' ? 28 : 25} weight={2} />
+      {shape === 'wide' && (
+        <Txt kind="button" color={ON_POLICE} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {t('Polis gördüm')}
+        </Txt>
+      )}
     </Pressable>
   );
 }
@@ -163,7 +167,7 @@ export function PoliceButton({ onPress, large = false }: { onPress: () => void; 
 const s = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  sheet: { marginHorizontal: 16, borderRadius: 26, padding: 18, gap: 10 },
+  sheet: { marginHorizontal: 10, borderRadius: 36, padding: 20, gap: 10 },
   choices: { flexDirection: 'row', gap: 8, marginTop: 4 },
   choice: {
     flex: 1,
@@ -185,15 +189,22 @@ const s = StyleSheet.create({
   },
   distance: { fontSize: 42, lineHeight: 48, fontVariant: ['tabular-nums'] },
   police: {
-    minHeight: 52,
-    borderRadius: 26,
-    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 9,
     backgroundColor: POLICE,
   },
-  large: { minHeight: 64, borderRadius: 32 },
-  largeText: { fontSize: 20, lineHeight: 26 },
+  round: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 3,
+    borderColor: ON_POLICE,
+    shadowColor: POLICE,
+    shadowOpacity: 0.5,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  wide: { minHeight: 58, borderRadius: 29, paddingHorizontal: 12 },
 });
