@@ -455,6 +455,27 @@ it('adds the start that was missed since the same car was parked, live and once 
   s.setNotMyCar(2, false);
   expect(s.loadHistory(1)?.trips[1].distanceKm).toBeCloseTo(5, 1);
 });
+it('measures a missed start from where the phone was, when the car was moved without it', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  const { summariseTrip } = await import('../tracking/trip');
+  const save = (points: TripPoint[]) => {
+    points.forEach(s.tripStore.addPoint);
+    s.tripStore.closeOpenPoints(summariseTrip(points, s.tripStore.parked()));
+  };
+  const at = (time: number, points: number, km: number) =>
+    drive(time, points).map((p) => ({ ...p, latitude: p.latitude + km / 111.195 }));
+  save(at(now - 9 * HOUR, 11, 0)); // the first car ends at 2 km
+  s.addCar({ ...car, name: 'Golf' }, null);
+  save(at(now - 5 * HOUR, 11, 1.5)); // the phone comes home in the other car, to 3.5 km
+  s.selectCar(1);
+  save(at(now - HOUR, 21, 3.8)); // 1.8 km from where the first car is thought to be
+  expect(s.loadHistory(1)?.trips[1].missedKm).toBeCloseTo(0.3, 2);
+  // Given to a car that was never driven, nothing is known.
+  s.addCar({ ...car, name: 'Polo' }, null);
+  s.assignTrip(3, 3);
+  expect(s.loadHistory(3)?.trips[0].missedKm).toBe(0);
+});
 it('counts an unknown drive in progress for the car on the main screen', async () => {
   const s = await launch();
   s.saveCar(car);

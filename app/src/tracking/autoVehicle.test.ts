@@ -1,8 +1,9 @@
 import { expect, vi, it } from 'vitest';
-import { observeVehicle, startVehicleChecks, checkVehicle } from './autoVehicle';
+import { observeVehicle, startVehicleChecks, checkVehicle, nameVehicle } from './autoVehicle';
 const mock = vi.hoisted(() => ({
   route: '',
   select: vi.fn(),
+  resolve: vi.fn(),
   activate: vi.fn(),
   connected: vi.fn(),
   onRoute: () => {},
@@ -36,7 +37,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../db/fleet', () => ({
   fleet: () => ({ active: 1 }),
-  resolvePendingDrive: vi.fn(),
+  resolvePendingDrive: mock.resolve,
   selectCar: mock.select,
   audioRoute: () => ({ uid: mock.route }),
   bindings: () => [
@@ -79,4 +80,19 @@ it('updates the active widget and car on a tracking wake without a mounted React
   checkVehicle();
   expect(mock.connected).toHaveBeenLastCalledWith('');
   shutdown?.();
+});
+
+it('gives the drive to the car that an automation named, for 2 minutes and after a paired one', () => {
+  vi.useFakeTimers();
+  mock.resolve.mockClear();
+  mock.route = '';
+  nameVehicle(3);
+  checkVehicle();
+  mock.route = 'car';
+  checkVehicle();
+  mock.route = '';
+  vi.advanceTimersByTime(120_000);
+  checkVehicle();
+  expect(mock.resolve.mock.calls).toEqual([[3], [2]]);
+  vi.useRealTimers();
 });

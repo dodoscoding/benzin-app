@@ -9,6 +9,7 @@ const TEXT: Record<Exclude<TrackingStep, 'saved'>, Text> = {
   started: 'Takip başladı',
   on: 'Takip açık',
   switchedOff: 'Takip durdu',
+  askedToRecord: 'Araba bağlandı, Kestirmeler kaydı başlattı',
   moving: 'Hareket algılandı, kayıt başladı',
   movingByPosition: 'Hareket konumdan anlaşıldı, kayıt başladı',
   carUnknown: 'Araç tanınmadı, yolculuk ana ekrandaki araca yazıldı',

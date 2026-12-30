@@ -596,6 +596,7 @@ export const en = {
     'Which car were you in on these trips? They stay out of the fuel estimate until you choose.',
   'Şu yolculuklarda hangi araçtaydın? Araç tanınmadı, seçimin yakıt hesabını da düzeltir.':
     'Which car were you in on these trips? It wasn’t recognised. Your choice corrects the fuel estimate too.',
+  'Araba bağlandı, Kestirmeler kaydı başlattı': 'Car connected, Shortcuts started the recording',
   'Şimdilik burada': 'Here for now',
   'Hangi araçla gittin?': 'Which car did you drive?',
   'Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.':

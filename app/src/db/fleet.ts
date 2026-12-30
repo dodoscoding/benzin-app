@@ -1,6 +1,7 @@
 import { db } from './database';
 import { changed } from './changes';
 import {
+  distanceKm,
   MAX_ACCURACY_M,
   type Position,
   summariseTrip,
@@ -98,6 +99,24 @@ export function parkedAt(carId: number, before: number): Position | null {
   );
 }
 
+/**
+ * Where a drive with this car that was first noticed at `first` came from: where the car was parked, or
+ * the end of the last trip with any car when that is nearer. The phone was there, while this car can
+ * have been moved without it. Null for a car without trips.
+ */
+export function drivenFrom(carId: number, first: Position & { time: number }): Position | null {
+  const parked = parkedAt(carId, first.time);
+  if (!parked) return null;
+  const phone = db.getFirstSync<Position>(
+    `SELECT latitude, longitude FROM trip_point
+     JOIN (SELECT id FROM trip WHERE endedAt<=? AND EXISTS (SELECT 1 FROM trip_point WHERE tripId=trip.id)
+           ORDER BY endedAt DESC LIMIT 1) AS last ON tripId=last.id
+     WHERE accuracy BETWEEN 0 AND ? ORDER BY time DESC LIMIT 1`,
+    [first.time, MAX_ACCURACY_M],
+  );
+  return phone && distanceKm(phone, first) < distanceKm(parked, first) ? phone : parked;
+}
+
 /** Another car stood somewhere else, so the start that was missed differs too. */
 function measureMissedStart(trip: number, owner: number) {
   const points = db.getAllSync<TripPoint>(
@@ -106,7 +125,7 @@ function measureMissedStart(trip: number, owner: number) {
     [trip],
   );
   if (!points.length) return; // driven with another phone, which has measured it
-  const missedKm = summariseTrip(points, parkedAt(owner, points[0].time))?.missedKm ?? 0;
+  const missedKm = summariseTrip(points, drivenFrom(owner, points[0]))?.missedKm ?? 0;
   db.runSync('UPDATE trip SET distanceKm=distanceKm-missedKm+?, missedKm=? WHERE id=?', [
     missedKm,
     missedKm,

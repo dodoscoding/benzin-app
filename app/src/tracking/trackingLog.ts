@@ -10,6 +10,7 @@ export type TrackingStep =
   | 'started'
   | 'on' // it was running already
   | 'switchedOff'
+  | 'askedToRecord' // an automation in Shortcuts, as the car connected
   | 'moving'
   | 'movingByPosition' // the report of the start was missed
   | 'saved'

@@ -14,6 +14,11 @@ export function currentRoute(): AudioRoute | null {
   return route ? { ...route, uid: soundSystemId(route.uid) } : null;
 }
 
+/** Calls back when an automation in Shortcuts asks to record, as the car has just connected. */
+export function onDriveAsked(listener: () => void): void {
+  if (bridge) new NativeEventEmitter(bridge).addListener('BenzinDriveAsked', listener);
+}
+
 export function onRouteChanged(listener: () => void): { remove(): void } | undefined {
   if (bridge) return new NativeEventEmitter(bridge).addListener('BenzinAudioRoute', listener);
 }

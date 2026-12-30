@@ -1,4 +1,4 @@
-import { beginDrive, parkedAt } from '../db/fleet';
+import { beginDrive, drivenFrom } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
@@ -33,8 +33,11 @@ export const openSince = (): number | null =>
 
 export const tripStore = {
   parked(): Position | null {
-    const first = openSince();
-    return first === null ? null : parkedAt(drivenCar(), first);
+    const first = db.getFirstSync<Position & { time: number }>(
+      `SELECT time, latitude, longitude FROM trip_point
+       WHERE tripId IS NULL ORDER BY time LIMIT 1`,
+    );
+    return first && drivenFrom(drivenCar(), first);
   },
   addPoint(p) {
     const insert = () =>

@@ -22,15 +22,27 @@ RCT_EXPORT_METHOD(routes:(NSString *)value) {
   [NSClassFromString(@"FuelSnapshotWriter") performSelectorOnMainThread:@selector(routes:) withObject:value waitUntilDone:NO];
 }
 + (BOOL)requiresMainQueueSetup { return NO; }
-- (NSArray<NSString *> *)supportedEvents { return @[@"BenzinAudioRoute"]; }
+- (NSArray<NSString *> *)supportedEvents { return @[@"BenzinAudioRoute", @"BenzinDriveAsked"]; }
 - (void)startObserving {
   [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(routeChanged:) name:AVAudioSessionRouteChangeNotification object:nil];
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(driveAsked:) name:@"BenzinDriveAsked" object:nil];
 }
 - (void)stopObserving {
+  [NSNotificationCenter.defaultCenter removeObserver:self name:@"BenzinDriveAsked" object:nil];
   [NSNotificationCenter.defaultCenter removeObserver:self name:AVAudioSessionRouteChangeNotification object:nil];
 }
 - (void)routeChanged:(NSNotification *)note {
   [self sendEventWithName:@"BenzinAudioRoute" body:nil];
+}
+- (void)driveAsked:(NSNotification *)note {
+  [self sendEventWithName:@"BenzinDriveAsked" body:nil];
+}
+// The car's id, empty when the automation names none, or null when nothing asked for a recording.
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(driveAsked) {
+  return [NSUserDefaults.standardUserDefaults stringForKey:@"driveAsked"] ?: (id)[NSNull null];
+}
+RCT_EXPORT_METHOD(driveAnswered) {
+  [NSUserDefaults.standardUserDefaults removeObjectForKey:@"driveAsked"];
 }
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(shortcutVehicle) {
   Class writer = NSClassFromString(@"FuelSnapshotWriter");

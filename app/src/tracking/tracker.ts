@@ -315,6 +315,15 @@ export async function destroyLibraryData(): Promise<void> {
   }
 }
 
+/** Records from now on, without waiting for iOS to notice the drive. Not after it was switched off. */
+export async function recordNow(): Promise<void> {
+  await prepared();
+  await inTurn(async () => {
+    const { enabled, isMoving } = await BackgroundGeolocation.getState();
+    if (enabled && !isMoving) await BackgroundGeolocation.changePace(true);
+  });
+}
+
 /** Forces a trip to start or stop. Only for simulator checks. */
 export async function forceMoving(isMoving: boolean): Promise<void> {
   await BackgroundGeolocation.changePace(isMoving);

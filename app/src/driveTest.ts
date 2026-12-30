@@ -8,6 +8,7 @@ import { onPausedChanged } from './tracking/pause';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { note } from './tracking/trackingLog';
+import { followAskedDrives } from './tracking/askedDrive';
 import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
 import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
 import { bridge, currentRoute } from './tracking/routeSource';
@@ -141,5 +142,7 @@ export const prepareDriveTest = () => {
   startVehicleChecks();
   startAutoScene();
   detectPlaces();
-  return prepareTracking(recorder);
+  const prepared = prepareTracking(recorder);
+  followAskedDrives();
+  return prepared;
 };
