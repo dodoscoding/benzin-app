@@ -586,7 +586,7 @@ export const en = {
   'Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.':
     'Which car were you in on these trips? They stay out of the fuel estimate until you choose.',
   'Başka araç, hesaba katma': 'Another car, leave it out',
-  '+ Araç ekle': '+ Add car',
+  'Araç ekle': 'Add car',
   'Kaldırılan araçlar': 'Removed cars',
   'Geri getir': 'Bring back',
   'Bildirim izni açık': 'Notifications are allowed',

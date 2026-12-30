@@ -121,6 +121,7 @@ export function GarageImage({
   savedCar = false,
   opening = false,
   road,
+  roadWidth,
   onMirrored,
   style,
   fallback,
@@ -139,10 +140,13 @@ export function GarageImage({
   opening?: boolean;
   /** The road it stands on, as wide as the screen. Without one there is only the picture. */
   road?: Road;
+  /** How wide that road is, where it isn't the whole screen. */
+  roadWidth?: number;
   /** Tells whether the car faces the other way than in most photos. */
   onMirrored?: (mirrored: boolean) => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width: screen } = useWindowDimensions();
+  const width = roadWidth ?? screen;
   const { id, color } = finish;
   const renderedKey = id + ':' + color;
   const [base, setBase] = useState<{ id: string; png: string; cached: boolean }>();
