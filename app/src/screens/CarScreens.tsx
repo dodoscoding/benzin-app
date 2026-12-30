@@ -48,10 +48,11 @@ type OpenEntry =
   | { kind: 'fill'; answers?: { question: StationQuestion; full: boolean | null } };
 
 /**
- * A tapped notification or widget, which shows the main screen. Without a question for the widget,
- * or when the notification's is closed already. A new object each time.
+ * A tapped notification or widget, which shows the main screen, or with `papers` the dates, that
+ * car's first. Without a question for the widget, or when the notification's is closed already. A
+ * new object each time.
  */
-export type Tap = { question?: StationQuestion };
+export type Tap = { question?: StationQuestion; papers?: number };
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
@@ -123,9 +124,14 @@ export function CarScreens({
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
+  /** The car of a tapped reminder, until the dates are opened from the card. */
+  const [papersCar, setPapersCar] = useState<number>();
+  const [taps, countTaps] = useState(0);
   if (tap !== handledTap) {
     setHandledTap(tap);
-    if (tap) setPage('main');
+    if (tap) setPage(tap.papers === undefined ? 'main' : 'papers');
+    if (tap) setPapersCar(tap.papers);
+    if (tap) countTaps(taps + 1);
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
   useEffect(() => {
@@ -172,7 +178,15 @@ export function CarScreens({
           onFill={(question, full) => setEntry({ kind: 'fill', answers: { question, full } })}
         />
       )}
-      {activeId !== undefined && <PapersCard carId={activeId} onOpen={() => setPage('papers')} />}
+      {activeId !== undefined && (
+        <PapersCard
+          carId={activeId}
+          onOpen={() => {
+            setPapersCar(undefined);
+            setPage('papers');
+          }}
+        />
+      )}
     </>
   );
   const screens = (
@@ -194,7 +208,8 @@ export function CarScreens({
           />
         </OwnPlaces.Provider>
       ) : page === 'papers' && activeId !== undefined ? (
-        <PapersScreen carId={activeId} back={back} />
+        // A tapped reminder starts it again: at the top, and without another date's sheet over it.
+        <PapersScreen key={taps} carId={activeId} tapped={papersCar} back={back} />
       ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}

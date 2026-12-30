@@ -238,9 +238,7 @@ export function FleetScreen({
           />
         </Group>
         <Group title={t('Seyrüsefer ve sigorta')}>
-          <View style={own.dates}>
-            <DueDates carId={id} />
-          </View>
+          <DueDates carId={id} />
         </Group>
         {/* A single car is paired too: its sound system is what a second driver's phone knows it by. */}
         {(choosable || paired.length > 0 || pairable) && (
@@ -451,5 +449,4 @@ const own = StyleSheet.create({
   big: { fontSize: 26, lineHeight: 34, fontWeight: '700', textAlign: 'center' },
   open: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   openText: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  dates: { paddingVertical: 4 },
 });

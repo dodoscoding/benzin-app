@@ -28,7 +28,11 @@ import { subscribe, readHistory } from './src/db/history';
 import { renameCar } from './src/screens/renameCar';
 import type { Sample } from './src/fuel/sampleHistory';
 import { MapCredit } from './src/stations/MapCredit';
-import { onQuestionTapped, questionTapWaiting } from './src/stations/notifications';
+import {
+  notificationTapWaiting,
+  onNotificationTapped,
+  type NotificationTap,
+} from './src/stations/notifications';
 import { offerNotifications } from './src/stations/offerNotifications';
 import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
@@ -41,6 +45,7 @@ import { followSensors, stopFollowing } from './src/tyreSensors/listen';
 import { Intro } from './src/screens/Intro';
 import { LocationIntro } from './src/screens/LocationIntro';
 import {
+  afterDueTap,
   afterWidgetTap,
   openingPage,
   pageAfterFirstCar,
@@ -109,7 +114,7 @@ function Dashboard() {
   const onTyped = useCallback((value: boolean) => {
     typed.current = value;
   }, []);
-  const { opening, onOpened, onBusy, onTapped } = useOpening(page, questionTapWaiting);
+  const { opening, onOpened, onBusy, onTapped } = useOpening(page, notificationTapWaiting);
   const [move, setMove] = useState<number>();
   /** The car whose page is open in the garage. */
   const [garageCar, setGarageCar] = useState<OpenCar>();
@@ -189,18 +194,21 @@ function Dashboard() {
     };
   }, [refresh]);
 
-  useEffect(
-    () =>
-      onQuestionTapped((id) => {
-        onTapped();
-        const question = stationQuestions.find(id);
-        if (question?.carId) switchTo(question.carId); // the answer is saved for the car on screen
-        // Without a car yet, only the card is shown, so that the driver sees which car gets the fuel.
-        setTap({ question: question?.carId ? question : undefined });
-        openCar();
-      }),
-    [openCar, onTapped, switchTo],
-  );
+  const followNotification = useEffectEvent((tapped: NotificationTap) => {
+    onTapped();
+    if ('papers' in tapped) {
+      const next = afterDueTap(page, openingPage(garage), typed.current, tapped.papers);
+      // The car isn't switched: its dates are only shown first.
+      if (next.papers !== undefined) setTap({ papers: next.papers });
+      return setPage(next.page);
+    }
+    const question = stationQuestions.find(tapped.question);
+    if (question?.carId) switchTo(question.carId); // the answer is saved for the car on screen
+    // Without a car yet, only the card is shown, so that the driver sees which car gets the fuel.
+    setTap({ question: question?.carId ? question : undefined });
+    openCar();
+  });
+  useEffect(() => onNotificationTapped((tapped) => followNotification(tapped)), []);
 
   // The widget opens the app by its URL, which names its car. A URL from elsewhere can do no more
   // than show the main screen or switch between the saved cars.
@@ -256,7 +264,10 @@ function Dashboard() {
     const start = async () => {
       if (!(await locationNeverAsked())) return startTracking();
       // Not over what was opened on the car's screens meanwhile.
-      if (page !== 'car' || !carBusy.current) goFromHere('locationIntro');
+      if (page !== 'car' || !carBusy.current) {
+        setTap(undefined); // or it would open its page again on the way back
+        goFromHere('locationIntro');
+      }
     };
     void (on ? start() : pauseTracking())
       .then(refresh)
@@ -287,8 +298,8 @@ function Dashboard() {
       readStatus();
       // At the root, so that it is there on the welcome screen too.
       allDataDeleted(result);
+      setTap(undefined); // also one that came meanwhile, or it would open its page later
       if (result === 'deleted') {
-        setTap(undefined);
         setPreview(undefined);
         setPage('welcome');
         return;
