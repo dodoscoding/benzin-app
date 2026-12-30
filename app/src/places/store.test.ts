@@ -105,7 +105,7 @@ it('saves home by itself from trips that were already there, and not again once 
   store.detectPlaces(at(29, 12));
   store.detectPlaces(at(29, 13));
   expect(store.savedPlaces()).toEqual([
-    { id: 1, kind: 'home', name: null, auto: 1, ...HOME },
+    { id: 1, kind: 'home', name: null, icon: null, auto: 1, ...HOME },
   ]);
   store.removePlace(1);
   store.detectPlaces(at(29, 14));
@@ -128,8 +128,24 @@ it('keeps named and refused places apart, and one home', () => {
   expect(store.savedPlaces()[0]).toMatchObject(SCHOOL);
   expect(store.refusedPlaces()).toEqual([{ latitude: 35, longitude: 33 }]);
   const [, gym] = store.savedPlaces();
-  expect(store.savePlace(gym, 'work', undefined, gym.id)).toBe(true);
+  expect(store.savePlace(gym, 'work', undefined, { replaces: gym.id })).toBe(true);
   expect(store.savedPlaces().map(({ kind }) => kind)).toEqual(['home', 'work']);
   store.removePlace(store.savedPlaces()[0].id);
   expect(store.savedPlaces()).toHaveLength(1);
+});
+
+it('keeps the picture and the new spot of a place that is changed', () => {
+  store.savePlace(HOME, 'other', 'Spor', { icon: 'gym' });
+  const [{ id }] = store.savedPlaces();
+  store.savePlace(SCHOOL, 'other', 'Havuz', { icon: 'sea', replaces: id });
+  expect(store.savedPlaces()).toMatchObject([{ name: 'Havuz', icon: 'sea', auto: 0, ...SCHOOL }]);
+  store.savePlace(SCHOOL, 'school', '', { icon: 'sea', replaces: store.savedPlaces()[0].id });
+  expect(store.savedPlaces()).toMatchObject([{ kind: 'school', name: null, icon: null }]);
+});
+
+it('forgets a refusal once the driver names the place', () => {
+  store.refusePlace({ ...HOME, latitude: HOME.latitude + 0.0005 });
+  store.refusePlace(SCHOOL);
+  store.savePlace(HOME, 'home');
+  expect(store.refusedPlaces()).toEqual([SCHOOL]);
 });

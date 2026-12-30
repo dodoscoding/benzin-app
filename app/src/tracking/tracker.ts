@@ -1,4 +1,5 @@
 import BackgroundGeolocation, {
+  type CurrentPositionRequest,
   type Location,
   type ProviderChangeEvent,
 } from 'react-native-background-geolocation';
@@ -186,19 +187,29 @@ async function start(): Promise<void> {
  * Roughly where the phone is now, or null without location access. Never opens an iOS window, and
  * the position is not stored.
  */
-export async function currentPlace(): Promise<{ latitude: number; longitude: number } | null> {
+export const currentPlace = () =>
+  placeNow({ samples: 1, maximumAge: 600_000, desiredAccuracy: 1000 });
+
+/** As precisely as iOS gives it, with how many metres it may be off: to name the place one is at. */
+export const exactPlace = () => placeNow({ samples: 3, maximumAge: 10_000, desiredAccuracy: 10 });
+
+async function placeNow(
+  wanted: Pick<CurrentPositionRequest, 'samples' | 'maximumAge' | 'desiredAccuracy'>,
+): Promise<{ latitude: number; longitude: number; accuracy: number } | null> {
   await prepared();
   const { status, enabled } = await BackgroundGeolocation.getProviderState();
   const { Always, WhenInUse } = BackgroundGeolocation.AuthorizationStatus;
   if (!enabled || (status !== Always && status !== WhenInUse)) return null;
   const { coords } = await BackgroundGeolocation.getCurrentPosition({
-    samples: 1,
+    ...wanted,
     persist: false,
     timeout: 15,
-    maximumAge: 600_000,
-    desiredAccuracy: 1000,
   });
-  return { latitude: coords.latitude, longitude: coords.longitude };
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy: coords.accuracy,
+  };
 }
 
 /** Shows the iOS permission prompts the first time. */

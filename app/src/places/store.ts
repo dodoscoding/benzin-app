@@ -3,10 +3,12 @@ import { db } from '../db/database';
 import type { Position } from '../tracking/trip';
 import { endNames, type EndNames } from './names';
 import { MAX_ACCURACY_M } from '../tracking/trip';
+import type { OwnIcon } from './placeIcon';
 import { placeTiles, recentStops, type Halt } from './tiles';
 import {
   autoChanges,
   certainPlaces,
+  isAt,
   type PlaceKind,
   type SavedPlace,
   type TripEnds,
@@ -44,7 +46,7 @@ export function readTripEnds(since = 0): TripEnds[] {
 
 export const savedPlaces = () =>
   db.getAllSync<SavedPlace>(
-    'SELECT id, kind, name, latitude, longitude, auto FROM place WHERE kind IS NOT NULL ORDER BY id',
+    'SELECT id, kind, name, icon, latitude, longitude, auto FROM place WHERE kind IS NOT NULL ORDER BY id',
   );
 
 const RECENT_MS = 14 * 24 * 3_600_000;
@@ -91,16 +93,22 @@ export function savePlace(
   { latitude, longitude }: Position,
   kind: PlaceKind,
   name?: string,
-  replaces?: number,
+  { replaces, icon }: { replaces?: number; icon?: OwnIcon } = {},
 ): boolean {
   const own = kind === 'other' ? name?.trim() : null;
   if (own === '' || own === undefined) return false;
   db.withTransactionSync(() => {
     if (replaces !== undefined) db.runSync('DELETE FROM place WHERE id=?', [replaces]);
+    // It is wanted now. A refusal left behind would outlive the place, unseen.
+    for (const { id, ...at } of db.getAllSync<Position & { id: number }>(
+      'SELECT id, latitude, longitude FROM place WHERE kind IS NULL',
+    ))
+      if (isAt(at, { latitude, longitude })) db.runSync('DELETE FROM place WHERE id=?', [id]);
     if (kind === 'home') db.runSync("DELETE FROM place WHERE kind='home'");
-    db.runSync('INSERT INTO place (kind, name, latitude, longitude) VALUES (?, ?, ?, ?)', [
+    db.runSync('INSERT INTO place (kind, name, icon, latitude, longitude) VALUES (?, ?, ?, ?, ?)', [
       kind,
       own,
+      (kind === 'other' && icon) || null,
       latitude,
       longitude,
     ]);
@@ -143,6 +151,6 @@ export function refusePlace({ latitude, longitude }: Position) {
 
 /** Kept as a refused place, or the app would find it again by itself. */
 export function removePlace(id: number) {
-  db.runSync('UPDATE place SET kind=NULL, name=NULL, auto=0 WHERE id=?', [id]);
+  db.runSync('UPDATE place SET kind=NULL, name=NULL, icon=NULL, auto=0 WHERE id=?', [id]);
   changed();
 }
