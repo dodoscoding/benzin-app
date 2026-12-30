@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { useColors } from '../screens/colors';
 import { Icon } from '../screens/MainScreen';
 import { pressed, Txt } from '../screens/tripParts';
 import { nameOf } from './names';
-import { placeIcon } from './placeIcon';
+import { markColor, placeIcon } from './placeIcon';
 import { PlaceSheet, type OpenPlace } from './PlaceSheet';
 import { readPlaces } from './store';
 import { shortQuestion } from './tiles';
@@ -17,7 +17,6 @@ const SIDE = 16;
 /** The driver's own places, the ones to confirm and one to add. `trips` changes with the history. */
 export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
   const c = useColors();
-  const width = Math.floor((useWindowDimensions().width - 2 * SIDE - 2 * GAP) / 3);
   const [open, setOpen] = useState<OpenPlace>();
   const { named, suggested, stops } = useMemo(() => {
     void trips; // read again whenever these change
@@ -27,6 +26,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
     ...named.map((place) => ({
       key: `${place.id}`,
       icon: placeIcon(place.kind),
+      color: markColor(place.kind),
       title: nameOf(place),
       below: place.auto ? t('Otomatik') : t('{n} kez', { n: place.visits }),
       asks: false,
@@ -35,6 +35,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
     ...suggested.map((place) => ({
       key: `${place.latitude},${place.longitude}`,
       icon: placeIcon(place.guess),
+      color: undefined,
       title: shortQuestion(place.guess),
       below: place.guess === 'other' ? t('Adlandır') : t('Onayla'),
       asks: true,
@@ -43,6 +44,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
     {
       key: 'add',
       icon: 'plus' as const,
+      color: undefined,
       title: t('Yer ekle'),
       below: '',
       asks: true,
@@ -57,7 +59,7 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
         style={s.row}
         contentContainerStyle={s.tiles}
       >
-        {tiles.map(({ key, icon, title, below, asks, opens }) => (
+        {tiles.map(({ key, icon, color, title, below, asks, opens }) => (
           <Pressable
             key={key}
             accessibilityRole="button"
@@ -65,29 +67,30 @@ export function PlaceTiles({ trips }: { trips: readonly unknown[] }) {
             onPress={() => setOpen(opens)}
             style={(p) => [
               s.tile,
-              { width },
               asks
-                ? { borderColor: c.muted, borderStyle: 'dashed' }
+                ? { borderColor: c.line, borderStyle: 'dashed' }
                 : { borderColor: c.panel, backgroundColor: c.panel },
               pressed(p),
             ]}
           >
-            <View style={[s.icon, !asks && { backgroundColor: c.accent + '26' }]}>
-              <Icon name={icon} color={asks ? c.muted : c.accent} size={24} />
+            <View style={[s.icon, { backgroundColor: color ?? c.accent + '26' }]}>
+              <Icon name={icon} color={color ? '#ffffff' : c.accent} size={19} />
             </View>
-            <Txt kind="button" color={c.text} numberOfLines={1} adjustsFontSizeToFit>
-              {title}
-            </Txt>
-            {!!below && (
-              <Txt
-                kind="small"
-                color={asks ? c.accent : c.muted}
-                numberOfLines={1}
-                style={asks && s.strong}
-              >
-                {below}
+            <View style={s.texts}>
+              <Txt kind="button" color={c.text} numberOfLines={1}>
+                {title}
               </Txt>
-            )}
+              {!!below && (
+                <Txt
+                  kind="small"
+                  color={asks ? c.accent : c.muted}
+                  numberOfLines={1}
+                  style={s.below}
+                >
+                  {below}
+                </Txt>
+              )}
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -100,14 +103,17 @@ const s = StyleSheet.create({
   // To the edges of the screen, so that tiles leave under them.
   row: { marginHorizontal: -SIDE, flexGrow: 0 },
   tiles: { paddingHorizontal: SIDE, gap: GAP },
-  tile: { minHeight: 118, borderRadius: 22, borderWidth: 1.5, padding: 11 },
-  icon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  tile: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
+    gap: 10,
+    minHeight: 60,
+    borderRadius: 30,
+    borderWidth: 1.5,
+    paddingLeft: 10,
+    paddingRight: 18,
   },
-  strong: { fontWeight: '600' },
+  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  texts: { maxWidth: 150 },
+  below: { fontSize: 13, lineHeight: 17 },
 });

@@ -17,6 +17,8 @@ const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitude
 const NAME_LEFT = 12;
 /** Apple's name and a gap, so that its “Legal” stands beside it and not on it. */
 const NAME_WIDTH = 62;
+/** On a small map the name is at the top, as a card's sky rises over the bottom. */
+const SMALL_NAME = { top: 12, right: 0, bottom: 0, left: 16 };
 
 export type Road = {
   points: readonly RoutePoint[];
@@ -150,8 +152,10 @@ export function TripMap({
   // the front, new keys add all of them again in order.
   const order = shown.map(({ points: [p], aside }) => `${p.latitude}${aside}`).join();
   const insets = { top: 0, right: 0, bottom: covered, left: NAME_LEFT };
-  // White around the road makes it stand out on a small dark map.
-  const edge = dark && !small ? '#0b1a30' : '#ffffff';
+  const name = small ? SMALL_NAME : insets;
+  // A glow makes the road stand out on a small dark map.
+  const glows = dark && small;
+  const edge = dark ? '#0b1a30' : '#ffffff';
   const line = (
     key: string,
     points: readonly RoutePoint[],
@@ -193,16 +197,17 @@ export function TripMap({
         pitchEnabled={false}
         mapPadding={google ? insets : undefined}
         paddingAdjustmentBehavior="never"
-        // A small map is not covered, and keeps the places that Apple gives them.
-        appleLogoInsets={small ? undefined : insets}
-        legalLabelInsets={small ? undefined : { ...insets, left: NAME_LEFT + NAME_WIDTH }}
+        appleLogoInsets={name}
+        legalLabelInsets={{ ...name, left: name.left + NAME_WIDTH }}
       >
         {shown.map(({ points, muted, aside, runs }, i) => {
           const z = (aside ? 0 : 100) + 2 * i;
           if (aside)
             return line('road' + i, points, satellite ? '#ffffffb0' : c.muted + 'b0', 3, z);
           return [
-            line('edge' + i, points, edge, 9, z),
+            glows
+              ? line('edge' + i, points, (muted ? c.muted : c.accent) + '48', 14, z)
+              : line('edge' + i, points, edge, small ? 8 : 9, z),
             ...(runs
               ? runs.map((run, j) =>
                   line(`run${i}:${j}`, run.points, speeds[run.band].color, 5, z + 1),
@@ -218,7 +223,7 @@ export function TripMap({
             pin={false}
             z={kind === 'station' ? 150 : 160}
           >
-            <PlaceMark kind={kind} />
+            <PlaceMark kind={kind} small={small} />
           </Mark>
         ))}
         {shown.flatMap(({ points, muted, aside }, i) => {

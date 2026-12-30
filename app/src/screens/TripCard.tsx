@@ -13,10 +13,12 @@ import { TripMap } from './TripMap';
 import { TripSky } from './TripSky';
 import { clock, duration, number, road, type Drive } from './trips';
 
-const MAP = 200;
-const TEXTS = 116;
-/** Room for the pin above the road, and for the map's name below it. */
-const EDGES = { top: 60, right: 40, bottom: 34, left: 40 };
+const MAP = 216;
+const TEXTS = 104;
+/** Over the lower end of the map, where the sky begins. */
+const FADE = 64;
+/** Room for the map's name and the pin above the road, and for the sky below it. */
+const EDGES = { top: 62, right: 36, bottom: FADE + 4, left: 36 };
 const WHITE = '#ffffff';
 const noRoute: RoutePoint[] = [];
 
@@ -35,10 +37,7 @@ export const TripCard = memo(function TripCard({
 }) {
   const route = useMemo(() => readRoute?.(trip) ?? noRoute, [readRoute, trip]);
   const drawn = route.length > 1;
-  const roads = useMemo(
-    () => [{ points: route, muted: trip.excluded, bySpeed: !trip.excluded }],
-    [route, trip.excluded],
-  );
+  const roads = useMemo(() => [{ points: route, muted: trip.excluded }], [route, trip.excluded]);
   const running = trip.id === null;
   const google = running ? null : googleMapsUrl(route);
   const title = wayName(route, trip) ?? road(trip);
@@ -61,15 +60,16 @@ export const TripCard = memo(function TripCard({
         style={pressed}
       >
         {drawn && <TripMap small routes={roads} width={width} height={MAP} edges={EDGES} />}
-        <View>
+        <View style={drawn && s.sky}>
           <TripSky
             startedAt={trip.startedAt}
             place={route[0]}
             muted={trip.excluded}
             width={width}
-            height={TEXTS}
+            height={drawn ? FADE + TEXTS : TEXTS + 8}
+            fade={drawn ? FADE : 0}
           />
-          <View style={s.head}>
+          <View style={[s.head, { top: drawn ? FADE + 4 : 14 }]}>
             <View style={s.flex}>
               <WayTitle trip={trip} title={title} />
               {other && (
@@ -110,7 +110,7 @@ export const TripCard = memo(function TripCard({
           onPress={() => openMap(google)}
           style={(p) => [s.google, pressed(p)]}
         >
-          <Icon name="navigate" color={WHITE} size={22} />
+          <Icon name="navigate" color={WHITE} size={20} />
         </Pressable>
       )}
     </View>
@@ -153,10 +153,10 @@ const s = StyleSheet.create({
   way: { flexDirection: 'row', gap: 7 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   flex: { flex: 1 },
+  sky: { marginTop: -FADE },
   card: { borderRadius: 28, overflow: 'hidden' },
   head: {
     position: 'absolute',
-    top: 14,
     left: 20,
     right: 20,
     flexDirection: 'row',
@@ -178,10 +178,10 @@ const s = StyleSheet.create({
     position: 'absolute',
     right: 16,
     bottom: 13,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#ffffff30',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ffffff26',
     alignItems: 'center',
     justifyContent: 'center',
   },
