@@ -624,10 +624,12 @@ private struct Amount: View {
   let number: String
   let unit: String
   let size: CGFloat
+  var unitColor: Color?
   var body: some View {
     HStack(alignment:.firstTextBaseline,spacing:size * 0.1) {
       Text(number).font(.system(size:size,weight:.bold)).monospacedDigit()
       Text(unit).font(.system(size:max(11,size * 0.44),weight:.semibold))
+        .foregroundStyle(unitColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground))
     }.lineLimit(1)
   }
 }
@@ -692,21 +694,29 @@ private struct DriveFuel: View {
   }
 }
 
-/// The drive on the lock screen: the car, and what the trip has come to. It is plain, whatever the theme.
+/// The drive on the lock screen: the car on the road of the widgets, and what the trip has come to.
 struct DriveCard: View {
   let drive: Drive
-  static let ground = Color(red:24/255,green:32/255,blue:43/255)
+  static let ground = Color(red:0.06,green:0.09,blue:0.13)
   /// iOS cuts off what is higher.
   private let height: CGFloat = 160
 
+  @ViewBuilder private var road: some View {
+    if let picture = drive.entry.road?.picture(small:false) {
+      Image(uiImage:picture).resizable().scaledToFill()
+    } else {
+      LinearGradient(colors:[Color(red:27/255,green:38/255,blue:54/255),Color(red:70/255,green:90/255,blue:120/255)],
+                     startPoint:.topLeading,endPoint:.bottomTrailing)
+    }
+  }
   @ViewBuilder private var car: some View {
     if let image = drive.entry.car {
-      Image(uiImage:image).resizable().scaledToFit()
+      Image(uiImage:image).resizable().scaledToFit().colorMultiply(drive.entry.road?.tone ?? .white)
         .frame(width:172,height:92,alignment:.bottom)
         .background(alignment:.bottom) {
           // Dark right under the wheels, or the car seems to float.
-          EllipticalGradient(stops:[.init(color:.black.opacity(0.6),location:0),
-                                    .init(color:.black.opacity(0.45),location:0.6),
+          EllipticalGradient(stops:[.init(color:.black.opacity(0.85),location:0),
+                                    .init(color:.black.opacity(0.75),location:0.6),
                                     .init(color:.black.opacity(0),location:1)])
             .frame(width:168,height:16).offset(y:6)
         }
@@ -737,31 +747,54 @@ struct DriveCard: View {
   }
   var body: some View {
     texts.frame(maxWidth:.infinity).frame(height:height)
-      // As a background, so that the picture can't make the card larger.
-      .background(alignment:.bottomTrailing) { car }
-      .background(alignment:.trailing) {
-        // A little light behind the car, or a dark one is lost on the card.
-        EllipticalGradient(colors:[Color(red:132/255,green:156/255,blue:192/255).opacity(0.34),.clear])
-          .frame(width:260,height:160)
+      // As backgrounds, so that the pictures can't make the card larger.
+      .background {
+        // The near drops or flakes fall in front of the car.
+        if let near = drive.entry.road?.falling(small:false) {
+          Color.clear.overlay { Image(uiImage:near).resizable().scaledToFill() }.clipped()
+        }
       }
-      .background(DriveCard.ground)
+      .background(alignment:.bottomTrailing) { car }
+      .background {
+        Color.clear.overlay(alignment:.bottom) { road }.clipped()
+          .overlay {
+            // The fuel line stands on the light lines of the road.
+            LinearGradient(stops:[.init(color:.black.opacity(0.62),location:0),
+                                  .init(color:.black.opacity(0.3),location:0.24),
+                                  .init(color:.clear,location:0.46)],startPoint:.bottom,endPoint:.top)
+          }
+      }
       .foregroundStyle(.white)
   }
 }
 
-/// How full the tank is, as a ring: a dark car would be lost on the black of the Dynamic Island.
+/// How full the tank is, as a ring. A car this small would be lost on the black of the Dynamic Island.
 private struct FuelRing: View {
   let drive: Drive
   private var tint: Color { drive.entry.low ? Drive.amber : Drive.ring }
   var body: some View {
     ZStack {
-      Circle().stroke(.white.opacity(0.25),lineWidth:3)
+      Circle().stroke(.white.opacity(0.25),lineWidth:3.4)
       if let level = drive.entry.fraction, level > 0 {
         Circle().trim(from:0,to:min(1,level))
-          .stroke(tint,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(-90))
+          .stroke(tint,style:StrokeStyle(lineWidth:3.4,lineCap:.round)).rotationEffect(.degrees(-90))
       }
       Image(systemName:"fuelpump.fill").font(.system(size:10)).foregroundStyle(tint)
-    }.padding(1.5).frame(width:25,height:25)
+    }.padding(1.7).frame(width:27,height:27)
+  }
+}
+
+/// The car between what is driven and what is left, with a light behind it, as the island is black.
+private struct IslandCar: View {
+  let drive: Drive
+  var body: some View {
+    if let image = drive.entry.car {
+      Image(uiImage:image).resizable().scaledToFit().frame(width:98,height:50)
+        .background {
+          EllipticalGradient(colors:[Color(red:150/255,green:176/255,blue:214/255).opacity(0.34),.clear])
+            .frame(width:150,height:76)
+        }
+    }
   }
 }
 
@@ -771,9 +804,9 @@ private struct IslandNumber: View {
   let alignment: HorizontalAlignment
   var body: some View {
     VStack(alignment:alignment,spacing:0) {
-      Amount(number:km,unit:"km",size:34).minimumScaleFactor(0.7)
+      Amount(number:km,unit:"km",size:30).minimumScaleFactor(0.6)
       Text(name).font(.system(size:13,weight:.medium)).opacity(0.7)
-    }
+    }.frame(maxWidth:.infinity,alignment:Alignment(horizontal:alignment,vertical:.top))
   }
 }
 
@@ -793,15 +826,16 @@ struct DriveActivity: Widget {
         }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(spacing:8) {
-            HStack(alignment:.top) {
+            // Both sides are as wide, so that the car stands in the middle.
+            HStack(alignment:.top,spacing:4) {
               if drive.since != nil {
                 IslandNumber(km:drive.km,name:Words.pick("gidilen","driven"),alignment:.leading)
-              } else { Text(drive.last).font(.system(size:18,weight:.bold)).lineLimit(2) }
-              Spacer(minLength:8)
+              } else { Text(drive.last).font(.system(size:18,weight:.bold)).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading) }
+              IslandCar(drive:drive)
               if drive.entry.fraction != nil {
                 IslandNumber(km:drive.range.replacingOccurrences(of:" km",with:""),name:Words.pick("menzil","range"),alignment:.trailing)
-                  .foregroundStyle(drive.entry.low ? Drive.amber : .white)
-              }
+                  .foregroundStyle(drive.entry.low ? Drive.amber : Drive.blue)
+              } else { Color.clear.frame(maxWidth:.infinity,maxHeight:1) }
             }
             DriveFuel(drive:drive,withRange:false)
           }.padding(.horizontal,6)
@@ -809,7 +843,7 @@ struct DriveActivity: Widget {
       } compactLeading: { FuelRing(drive:drive) }
         compactTrailing: {
           Group {
-            if drive.since != nil { Amount(number:drive.km,unit:"km",size:15) }
+            if drive.since != nil { Amount(number:drive.km,unit:"km",size:16,unitColor:tint) }
             else { Text(drive.range).font(.system(size:14,weight:.bold)) }
           }.lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
         }
