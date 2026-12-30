@@ -1,24 +1,37 @@
-import { AppState } from 'react-native';
-import { detectPlaces } from './places/store';
-import { nearestKnownStation } from './places/stationLookup';
-import { stationNotifier } from './stations/notifications';
-import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
-import { onPausedChanged } from './tracking/pause';
-import { TripRecorder } from './tracking/recorder';
-import { markWidgetSent, tripStore } from './tracking/store';
-import { note } from './tracking/trackingLog';
-import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
-import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
-import { bridge, currentRoute } from './tracking/routeSource';
-import { cars, fleet, setRouteReader } from './db/fleet';
-import { loadHistory, readHistory, subscribe } from './db/history';
-import { snapshot } from './widget/snapshot';
-import { savedFinish } from './garage/GarageScreen';
-import { onSceneChanged } from './screens/savedScene';
-import { startAutoScene } from './weather/autoScene';
-import { onArtwork } from './widget/artwork';
-import { currentWarning, keepWarning } from './widget/warning';
-import { currentLanguage, type Language, locale, onLanguageChanged } from './i18n';
+import { AppState } from "react-native";
+import { detectPlaces } from "./places/store";
+import { nearestKnownStation } from "./places/stationLookup";
+import { stationNotifier } from "./stations/notifications";
+import {
+  createStationQuestions,
+  withStationQuestions,
+} from "./stations/stationQuestions";
+import { onPausedChanged } from "./tracking/pause";
+import { TripRecorder } from "./tracking/recorder";
+import { markWidgetSent, tripStore } from "./tracking/store";
+import { note } from "./tracking/trackingLog";
+import { checkVehicle, startVehicleChecks } from "./tracking/autoVehicle";
+import {
+  onLocationProblemChanged,
+  onTrackingWake,
+  prepareTracking,
+} from "./tracking/tracker";
+import { bridge, currentRoute } from "./tracking/routeSource";
+import { cars, fleet, setRouteReader } from "./db/fleet";
+import { loadHistory, readHistory, subscribe } from "./db/history";
+import { snapshot } from "./widget/snapshot";
+import { startPlace } from "./widget/startPlace";
+import { savedFinish } from "./garage/GarageScreen";
+import { onSceneChanged } from "./screens/savedScene";
+import { startAutoScene } from "./weather/autoScene";
+import { onArtwork } from "./widget/artwork";
+import { currentWarning, keepWarning } from "./widget/warning";
+import {
+  currentLanguage,
+  type Language,
+  locale,
+  onLanguageChanged,
+} from "./i18n";
 
 const listeners = new Set<() => void>();
 
@@ -28,9 +41,15 @@ export function onTripsChanged(listener: () => void): () => void {
 }
 
 export const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  new Date(ms).toLocaleTimeString(locale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
-export const stationQuestions = createStationQuestions(nearestKnownStation, stationNotifier);
+export const stationQuestions = createStationQuestions(
+  nearestKnownStation,
+  stationNotifier,
+);
 
 let lastActive: number | undefined;
 let sentLanguage: Language | undefined;
@@ -63,7 +82,9 @@ function publishWidget() {
     }
     const active = fleet().active;
     const vehicles = cars();
-    const catalog = JSON.stringify(vehicles.map((car) => ({ id: String(car.id), name: car.name })));
+    const catalog = JSON.stringify(
+      vehicles.map((car) => ({ id: String(car.id), name: car.name })),
+    );
     for (const id of sent.keys()) {
       if (!vehicles.some((v) => v.id === id)) sent.delete(id);
     }
@@ -76,12 +97,15 @@ function publishWidget() {
     const warning = currentWarning();
     for (const { id } of vehicles) {
       const history = id === active ? readHistory() : loadHistory(id);
-      const data = snapshot(history, savedFinish(id), warning);
+      const data = snapshot(history, savedFinish(id), warning, startPlace);
       const previous = sent.get(id);
-      const signature = JSON.stringify({ ...data, photo: '', catalog });
+      const signature = JSON.stringify({ ...data, photo: "", catalog });
       const newPhoto = !!data.photo && previous?.photo !== data.artKey;
       const finished = JSON.stringify([
-        { ...history, trips: history?.trips.filter((trip) => trip.id !== null) },
+        {
+          ...history,
+          trips: history?.trips.filter((trip) => trip.id !== null),
+        },
         data.artKey,
         data.scene,
         data.roads,
@@ -93,19 +117,31 @@ function publishWidget() {
       const now = Date.now();
       // A clock that was moved back doesn't count as too soon.
       const soon =
-        !!previous && now >= previous.redrawnAt && now - previous.redrawnAt < TRIP_UPDATE_MS;
+        !!previous &&
+        now >= previous.redrawnAt &&
+        now - previous.redrawnAt < TRIP_UPDATE_MS;
       const quiet = soon && !newPhoto && previous.finished === finished;
-      if (previous?.signature === signature && !newPhoto && (quiet || !previous.behind)) continue;
-      if (!newPhoto) data.photo = '';
+      if (
+        previous?.signature === signature &&
+        !newPhoto &&
+        (quiet || !previous.behind)
+      )
+        continue;
+      if (!newPhoto) data.photo = "";
       bridge.publish(
-        JSON.stringify({ ...data, vehicle: String(id), catalog, ...(quiet && { quiet: 'yes' }) }),
+        JSON.stringify({
+          ...data,
+          vehicle: String(id),
+          catalog,
+          ...(quiet && { quiet: "yes" }),
+        }),
       );
       sent.set(id, {
         signature,
         finished,
         redrawnAt: quiet ? previous.redrawnAt : now,
         behind: quiet,
-        photo: newPhoto || previous?.photo === data.artKey ? data.artKey : '',
+        photo: newPhoto || previous?.photo === data.artKey ? data.artKey : "",
       });
     }
     keepWarning(warning);
@@ -114,17 +150,20 @@ function publishWidget() {
       lastActive = active;
     }
   } catch (error) {
-    console.warn('Widget update failed', error);
+    console.warn("Widget update failed", error);
   }
 }
-const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
-  detectPlaces();
-  if (sent.size) markWidgetSent(Date.now());
-  listeners.forEach((listener) => listener());
-});
+const recorder = new TripRecorder(
+  withStationQuestions(tripStore, stationQuestions),
+  () => {
+    detectPlaces();
+    if (sent.size) markWidgetSent(Date.now());
+    listeners.forEach((listener) => listener());
+  },
+);
 
 export const prepareDriveTest = () => {
-  note(AppState.currentState === 'background' ? 'woken' : 'opened');
+  note(AppState.currentState === "background" ? "woken" : "opened");
   setRouteReader(currentRoute);
   subscribe(publishWidget);
   onArtwork(publishWidget);

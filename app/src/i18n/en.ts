@@ -939,6 +939,7 @@ export const en = {
   'güncelleme {stamp}': 'updated {stamp}',
   'Seviye gir': 'Enter level',
   'Sürüş {km} km': 'Trip {km} km',
+  'çıkış {time}': 'left {time}',
   'Son sürüş {km} km': 'Last trip {km} km',
   // The driver's own places
   'Ev': 'Home',
