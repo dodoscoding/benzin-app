@@ -202,7 +202,7 @@ function Fade({ height }: { height: number }) {
       <Defs>
         <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
-          <Stop offset="0.45" stopColor={c.bg} stopOpacity={1} />
+          <Stop offset="0.36" stopColor={c.bg} stopOpacity={1} />
           <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
         </LinearGradient>
       </Defs>

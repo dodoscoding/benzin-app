@@ -107,5 +107,7 @@ it('glides from one place to the next, and turns the short way', () => {
   expect(half.heading).toBeCloseTo(5);
   expect(half.altitude).toBeCloseTo((from.altitude + to.altitude) / 2);
   expect(glide(to, from, 0.5).heading).toBeCloseTo(5);
+  const above = { ...from, pitch: 0, altitude: to.altitude * 9 };
+  expect(glide(above, to, 0.5).altitude).toBeCloseTo(to.altitude * 3);
   expect([100, 1000, 9000].map(glideMs)).toEqual([300, 1000, 1500]);
 });

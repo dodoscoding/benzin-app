@@ -79,7 +79,11 @@ export function glide(from: Camera, to: Camera, progress: number): Camera {
     },
     heading: (from.heading + turn * part + 360) % 360,
     pitch: between(from.pitch, to.pitch),
-    altitude: between(from.altitude, to.altitude),
+    // While it tilts it also comes down a long way, which looks even only in equal shares.
+    altitude:
+      from.pitch === to.pitch
+        ? between(from.altitude, to.altitude)
+        : from.altitude * (to.altitude / from.altitude) ** part,
   };
 }
 
