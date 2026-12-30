@@ -42,18 +42,18 @@ export function MapCar({ look, size, night }: { look: CarLook; size: number; nig
   const { shape, light } = models[look.bodyType];
   const model = { width: MODEL.width * size, height: MODEL.height * size };
   const under = { width: GROUND.width * size, height: GROUND.height * size };
+  // Apple's map takes a tap for whatever mark is there, so the mark is only as large as the car.
+  const out = { left: (model.width - under.width) / 2, top: (model.height - under.height) / 2 };
   return (
-    <View style={[under, s.middle]}>
-      <Image accessible={false} fadeDuration={0} source={ground} style={[s.over, under]} />
-      <View style={model}>
-        <Image
-          accessible={false}
-          fadeDuration={0}
-          source={shape}
-          style={[s.over, model, { tintColor: look.color }]}
-        />
-        <Image accessible={false} fadeDuration={0} source={light} style={[s.over, model]} />
-      </View>
+    <View style={model}>
+      <Image accessible={false} fadeDuration={0} source={ground} style={[s.over, under, out]} />
+      <Image
+        accessible={false}
+        fadeDuration={0}
+        source={shape}
+        style={[s.over, model, { tintColor: look.color }]}
+      />
+      <Image accessible={false} fadeDuration={0} source={light} style={[s.over, model]} />
     </View>
   );
 }

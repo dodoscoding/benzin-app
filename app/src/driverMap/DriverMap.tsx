@@ -620,7 +620,7 @@ export function DriverMap({
                   longitude: spot.longitude,
                 }}
                 centerOffset={markOffset(spot, large, night, label)}
-                // The car's lights reach over other marks, which have to be tapped through them.
+                // The car's lights reach under the other marks.
                 zIndex={spot.kind === 'car' ? 50 : large ? 300 : 100}
                 onPress={() => {
                   markTapped.current = Date.now();
