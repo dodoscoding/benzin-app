@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
+import type { Tone } from '../due/due';
 
 // Local to the previews until the shared theme lands in #7.
 // The widget (widget/FuelWidget.tsx) can't import these and has copies of them: change both.
@@ -14,6 +15,7 @@ const light = {
   amber: '#a85a00',
   onAmber: '#fff8ee',
   red: '#c8102e',
+  onRed: '#ffffff',
 };
 /** Also for the screens that are black in both themes. */
 export const dark = {
@@ -27,6 +29,7 @@ export const dark = {
   amber: '#f5ab3d',
   onAmber: '#2b1900',
   red: '#ff6961',
+  onRed: '#2b0503',
 };
 
 /** The popup's solid colours, with white on them. The same in both themes. */
@@ -50,4 +53,14 @@ export function useDark() {
 
 export function useColors() {
   return useDark() ? dark : light;
+}
+
+/**
+ * The colour of a due date, and of what lies on it where it fills a surface: only one that is near
+ * or over does. Without a date it invites to enter one.
+ */
+export function toneColors(c: typeof light, tone?: Tone): { color: string; on?: string } {
+  if (tone === 'near') return { color: c.amber, on: c.onAmber };
+  if (tone === 'over') return { color: c.red, on: c.onRed };
+  return { color: tone ? c.text : c.accent };
 }

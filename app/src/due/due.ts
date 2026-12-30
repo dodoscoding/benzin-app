@@ -7,6 +7,8 @@ export const KINDS = ['seyrusefer', 'sigorta'] as const;
 export type Kind = (typeof KINDS)[number];
 export const KIND_NAMES: Record<Kind, Text> = { seyrusefer: 'Seyrüsefer', sigorta: 'Sigorta' };
 
+export const KIND_ICONS = { seyrusefer: 'licence', sigorta: 'shield' } as const;
+
 /** How many days ahead the first reminder can come. */
 export const LEADS = [7, 15, 30] as const;
 export const DEFAULT_LEAD = 15;
@@ -44,6 +46,22 @@ export function leftText(days: number): string {
 /** Whether it has come within its reminder's time, or has passed. */
 export const isDueSoon = ({ day, daysBefore }: DueDate, now: number) =>
   daysLeft(day, now) <= daysBefore;
+
+/** The time left as the pages show it: a large number or word, with small words beside it. */
+export function timeLeft(days: number): { big: string; small: string } {
+  if (days === 0) return { big: t('Bugün'), small: t('bitiyor') };
+  if (days === 1) return { big: t('Yarın'), small: t('bitiyor') };
+  if (days > 0) return { big: String(days), small: t('gün kaldı') };
+  // The number stands on its own, so English needs the words for one day as a text of their own.
+  return { big: String(-days), small: days === -1 ? t('gün önce bitti|bir') : t('gün önce bitti') };
+}
+
+/** The last day itself is not over yet. */
+export type Tone = 'over' | 'near' | 'far';
+export function toneOf(due: DueDate, now: number): Tone {
+  if (daysLeft(due.day, now) < 0) return 'over';
+  return isDueSoon(due, now) ? 'near' : 'far';
+}
 
 /**
  * The last day after renewing: a year after the old one, or after today once that has passed. The

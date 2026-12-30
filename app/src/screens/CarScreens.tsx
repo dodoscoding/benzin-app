@@ -126,10 +126,12 @@ export function CarScreens({
   const [handledTap, setHandledTap] = useState<Tap>();
   /** The car of a tapped reminder, until the dates are opened from the card. */
   const [papersCar, setPapersCar] = useState<number>();
+  const [taps, countTaps] = useState(0);
   if (tap !== handledTap) {
     setHandledTap(tap);
     if (tap) setPage(tap.papers === undefined ? 'main' : 'papers');
     if (tap) setPapersCar(tap.papers);
+    if (tap) countTaps(taps + 1);
     if (tap?.question) setEntry({ kind: 'fill', answers: { question: tap.question, full: null } });
   }
   useEffect(() => {
@@ -206,7 +208,8 @@ export function CarScreens({
           />
         </OwnPlaces.Provider>
       ) : page === 'papers' && activeId !== undefined ? (
-        <PapersScreen carId={activeId} tapped={papersCar} back={back} />
+        // A tapped reminder starts it again: at the top, and without another date's sheet over it.
+        <PapersScreen key={taps} carId={activeId} tapped={papersCar} back={back} />
       ) : page === 'fuel' ? (
         <FuelScreen
           estimate={estimate}
