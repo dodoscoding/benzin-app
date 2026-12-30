@@ -35,6 +35,8 @@ const PAUSE_MS = 5_000;
 const EVERY_MS = 60_000;
 /** Clocks differ a little. Without this an entry from a phone that is ahead would be refused. */
 const CLOCK_MS = 10 * 60_000;
+/** What the database's rules take from one phone, decades of driving. */
+const MOST_SEALED = 5_000_000;
 const INVITATION_MS = 7 * 24 * 60 * 60_000;
 
 const listeners = new Set<() => void>();
@@ -222,8 +224,11 @@ async function syncCar(cloud: SharingConfig, carId: number) {
     const text = JSON.stringify(file);
     const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, text);
     if (digest === shareOf(carId)?.sent) return;
+    const sealed = await seal(text, key);
+    // The refusal would look as if the owner had removed this phone.
+    if (sealed.length > MOST_SEALED) throw Error('Too many records to share');
     await change(cloud, share.id, {
-      [`phones/${uid}`]: await seal(text, key),
+      [`phones/${uid}`]: sealed,
       [`stamps/${uid}`]: { '.sv': 'timestamp' },
     });
     updateShare(carId, share.id, { sent: digest });

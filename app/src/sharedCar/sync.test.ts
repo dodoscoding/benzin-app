@@ -462,6 +462,18 @@ describe.skipIf(!HOST)('a shared car', () => {
     });
   });
 
+  it('stays shared when the records are too many for the database', async () => {
+    await invited();
+    mine.sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<45000)
+      INSERT INTO fill_up(time, litres, full, carId) SELECT i, 1, 0, 1 FROM n`);
+    const app = await on(mine);
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await app.sync();
+    expect(warned).toHaveBeenCalledOnce();
+    expect(app.shareOf(1)?.ended).toBeUndefined();
+    warned.mockRestore();
+  });
+
   it('does not bring a removed car back', async () => {
     const app = await join(theirs, await invited());
     app.addCar({ ...golf, name: 'Kia' }, null);
