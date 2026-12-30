@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelSide, smoothed } from './roadLine';
+import { labelPlace, smoothed } from './roadLine';
 
 const at = (latitude: number, longitude: number) => ({ latitude, longitude });
 /** 0.001 degrees of longitude are one point of the screen. */
@@ -36,15 +36,15 @@ describe('smoothed', () => {
   });
 });
 
-describe('labelSide', () => {
+describe('labelPlace', () => {
   const map = { width: 200, height: 100, from: 60 };
-  const label = { width: 50, height: 20 };
-  const side = (longitude: number, road = [at(35.04, 33), at(35.04, 33.01)]) =>
-    labelSide(at(35, longitude), road, region, map, label);
+  const label = { width: 50, height: 20, rise: 22 };
+  const place = (longitude: number, road = [at(35.04, 33), at(35.04, 33.01)]) =>
+    labelPlace(at(35, longitude), road, region, map, label);
   it('stays between the texts and the edge of the card', () => {
-    expect(side(32.98)).toBe('right'); // 80 from the left
-    expect(side(33.08)).toBe('left'); // 180 from the left
-    expect(labelSide(at(35, 33), [], region, { ...map, from: 170 }, label)).toBeNull();
+    expect(place(32.98)).toEqual({ side: 'right', rise: 0 }); // 80 from the left
+    expect(place(33.08)).toEqual({ side: 'left', rise: 0 }); // 180 from the left
+    expect(labelPlace(at(35, 33), [], region, { ...map, from: 170 }, label)).toBeNull();
   });
   it('covers as little of the road as it can', () => {
     const east = [
@@ -52,14 +52,14 @@ describe('labelSide', () => {
       ...Array.from({ length: 20 }, (_, i) => at(35, 33.02 + i * POINT)),
       at(35.04, 33.04),
     ];
-    expect(side(33.02, east)).toBe('left');
-    // To the right it covers the road, and to the left are the texts.
+    expect(place(33.02, east)).toEqual({ side: 'left', rise: 0 });
+    // To the right it covers the road, and to the left are the texts: it goes below.
     const [first, ...rest] = east;
     const west = [first, ...rest.map((p) => ({ ...p, longitude: p.longitude - 0.04 }))];
-    expect(side(32.98, west)).toBeNull();
+    expect(place(32.98, west)).toEqual({ side: 'right', rise: -1 });
   });
   it('leaves the marks at the ends free', () => {
-    expect(side(33.02, [at(35, 33.05), at(35.04, 33)])).toBe('left');
-    expect(side(33.02, [at(35, 33.05), at(35, 32.99)])).toBeNull();
+    expect(place(33.02, [at(35, 33.05), at(35.04, 33)])).toEqual({ side: 'left', rise: 0 });
+    expect(place(33.02, [at(35, 33.05), at(35, 32.99)])).toEqual({ side: 'right', rise: 1 });
   });
 });

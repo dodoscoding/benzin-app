@@ -8,7 +8,7 @@ import type { Position, RoutePoint } from '../tracking/trip';
 import { keepRegion, type Region } from './keepRegion';
 import { Icon } from './MainScreen';
 import { OwnPlaces } from './marks';
-import { labelSide, smoothed } from './roadLine';
+import { labelPlace, smoothed } from './roadLine';
 import { regionFor } from './route';
 import { fastest, speedRuns, speeds } from './speed';
 import type { TripLook } from './tripLook';
@@ -26,6 +26,8 @@ const NAME_WIDTH = 78;
 const LABEL = { width: 82, height: 22 };
 /** From the middle of the point to the label's far end. */
 const REACH = LABEL.width + 10;
+/** How far above or below its point the label may stand. */
+const RISE = 22;
 const INK = '#10151d';
 
 const WHITE = '#ffffff';
@@ -81,9 +83,9 @@ export function RoadMap({
   const top = useMemo(() => {
     const top = muted || look === 'colour' ? null : fastest(route);
     if (!top) return null;
-    const size = { ...LABEL, width: REACH };
-    const side = labelSide(top.point, route, region, { width, height, from: left - 74 }, size);
-    return side && { ...top, side };
+    const size = { ...LABEL, width: REACH, rise: RISE };
+    const place = labelPlace(top.point, route, region, { width, height, from: left - 74 }, size);
+    return place && { ...top, ...place };
   }, [route, region, look, muted, width, height, left]);
   const drawn = (
     key: string,
@@ -144,7 +146,7 @@ export function RoadMap({
         )}
         {top && (
           <Marker
-            key={`top:${look}:${top.side}`}
+            key={`top:${look}:${top.side}:${top.rise}`}
             coordinate={top.point}
             anchor={{ x: 0.5, y: 0.5 }}
             centerOffset={{ x: ((top.side === 'right' ? 1 : -1) * (REACH - POINT)) / 2, y: 0 }}
@@ -152,7 +154,13 @@ export function RoadMap({
           >
             <View style={[s.top, top.side === 'left' && s.turned]}>
               <View style={[s.point, { backgroundColor: INK }]} />
-              <View style={s.label}>
+              <View
+                style={[
+                  s.label,
+                  top.rise > 0 && { marginBottom: 2 * RISE },
+                  top.rise < 0 && { marginTop: 2 * RISE },
+                ]}
+              >
                 <Txt kind="small" color={WHITE} allowFontScaling={false} style={s.kmh}>
                   {top.kmh}
                   <Txt kind="small" color="#cfd9e5" allowFontScaling={false} style={s.unit}>
@@ -214,7 +222,7 @@ const s = StyleSheet.create({
   },
   top: {
     width: REACH,
-    height: LABEL.height,
+    height: LABEL.height + 2 * RISE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

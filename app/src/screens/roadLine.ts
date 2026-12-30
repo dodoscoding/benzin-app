@@ -70,48 +70,53 @@ export function smoothed(road: readonly Position[], region: Region, width: numbe
 }
 
 /** The part of the road that a label may cover. */
-const MOST_COVERED = 0.05;
+const MOST_COVERED = 0.1;
 /** Half the size of a mark. */
 const MARK = 11;
 
+/** Where a label stands: at the right or left of its point, and 1 above, 0 beside or -1 below it. */
+export type LabelPlace = { side: 'left' | 'right'; rise: -1 | 0 | 1 };
+
 /**
- * On which side of a point a label covers less of the road, or null where it fits on neither: between
- * the texts of the card, which end at `from`, and its edge, and beside the marks at both ends of the
- * road. All in points of the screen.
+ * The place around a point where a label covers the least of the road, or null where it fits nowhere:
+ * between the texts of the card, which end at `from`, and its edges, and beside the marks at both ends
+ * of the road. `rise` is how far above or below the point it may stand. All in points of the screen.
  */
-export function labelSide(
+export function labelPlace(
   at: Position,
   road: readonly Position[],
   region: Region,
   map: { width: number; height: number; from: number },
-  label: { width: number; height: number },
-): 'left' | 'right' | null {
+  label: { width: number; height: number; rise: number },
+): LabelPlace | null {
   const x = (p: Position) =>
     ((p.longitude - region.longitude) / region.longitudeDelta + 0.5) * map.width;
   const y = (p: Position) =>
     ((region.latitude - p.latitude) / region.latitudeDelta + 0.5) * map.height;
   const [px, py] = [x(at), y(at)];
+  const half = label.height / 2;
   const ends = [road[0], road[road.length - 1]].filter(Boolean);
-  const sides = (['right', 'left'] as const)
-    .map((side) => {
+  const places = ([0, 1, -1] as const).flatMap((rise) =>
+    (['right', 'left'] as const).map((side) => {
       const [left, right] = side === 'right' ? [px, px + label.width] : [px - label.width, px];
+      const middle = py - rise * label.rise;
+      const within = (p: Position, more: number) =>
+        x(p) > left - more && x(p) < right + more && Math.abs(y(p) - middle) < half + more;
       return {
         side,
+        rise,
         fits:
           left >= map.from &&
           right <= map.width - 4 &&
-          !ends.some(
-            (p) =>
-              x(p) > left - MARK &&
-              x(p) < right + MARK &&
-              Math.abs(y(p) - py) < label.height / 2 + MARK,
-          ),
-        covers: road.filter(
-          (p) => x(p) > left && x(p) < right && Math.abs(y(p) - py) < label.height / 2,
-        ).length,
+          middle - half >= 4 &&
+          middle + half <= map.height - 4 &&
+          !ends.some((p) => within(p, MARK)),
+        covers: road.filter((p) => within(p, 0)).length,
       };
-    })
+    }),
+  );
+  const [best] = places
     .filter(({ fits, covers }) => fits && covers <= road.length * MOST_COVERED)
     .sort((a, b) => a.covers - b.covers);
-  return sides[0]?.side ?? null;
+  return best ? { side: best.side, rise: best.rise } : null;
 }
