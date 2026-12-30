@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { ReadRoute } from '../fuel/historySource';
 import { selected as ticked } from '../haptics';
 import { t, type Text } from '../i18n';
@@ -59,10 +60,12 @@ import {
   nearestSpots,
   pinsFor,
   reach,
+  shortName,
   zoomFor,
 } from './driverMap';
 import {
   cameraFor,
+  carUnder,
   flatCamera,
   follow,
   glide,
@@ -84,7 +87,7 @@ const ISLAND: Region = {
 };
 /** The buttons and the clock over the top of the map. */
 const TOP = 130;
-const CARD = 146;
+const CARD = 150;
 const GAP = 10;
 const SIDE = 16;
 const MOST_CARDS = 12;
@@ -96,6 +99,9 @@ const FLAT_M = 6000;
 const EVERY_FRAME = 2;
 /** The marks of a moving map don't have to be chosen for every frame. */
 const MARKS_MS = 2000;
+/** How often the arrow is laid over the car again. It hardly moves on the screen. */
+const ARROW_MS = 1000;
+const ARROW = 104;
 /** A car's position is old after this. */
 const FRESH_MS = 10_000;
 /** The map also hears a tap on a mark. */
@@ -134,26 +140,72 @@ const KIND_NAMES: Record<SpotKind, Text> = {
   car: 'Arabam',
 };
 
+/** With white on them, the same in both themes. The stations stand out, as they are what the map is for. */
+const KIND_COLORS: Record<SpotKind, string> = {
+  station: '#1670e0',
+  repair: '#b8621b',
+  parking: '#5b6b80',
+  own: '#6a55c8',
+  car: '#121a24',
+};
+const ON_COLOR = '#ffffff';
+
 const iconOf = ({ kind, place }: Spot) => {
   if (kind === 'own') return placeIcon(place?.kind ?? 'other', place?.icon);
-  return ({ station: 'pump', repair: 'wrench', parking: 'parking', car: 'car' } as const)[kind];
+  return (
+    {
+      station: 'pump',
+      repair: 'wrench',
+      parking: 'parking',
+      car: 'car',
+    } as const
+  )[kind];
 };
 const titleOf = (spot: Spot) => spot.name || t(KIND_NAMES[spot.kind]);
 
 /** A small round mark, or a large pin for the one the driver looks at. */
 function SpotMark({ spot, chosen }: { spot: Spot; chosen: boolean }) {
-  const c = useColors();
-  if (chosen) return <Pin symbol={iconOf(spot)} color={c.accent} on={c.onAccent} />;
-  const car = spot.kind === 'car';
+  const color = KIND_COLORS[spot.kind];
+  if (chosen) return <Pin symbol={iconOf(spot)} color={color} on={ON_COLOR} />;
+  const small = spot.kind === 'repair' || spot.kind === 'parking';
+  return (
+    <View style={[s.mark, small && s.smallMark, { backgroundColor: color }]}>
+      <Icon name={iconOf(spot)} color={ON_COLOR} size={small ? 13 : 17} weight={2.3} />
+    </View>
+  );
+}
+
+/** The driver's own car, over the middle of the road ahead. The map turns under it. */
+function CarArrow({ x, y }: { x: number; y: number }) {
   return (
     <View
-      style={[
-        s.mark,
-        { backgroundColor: car ? c.accent : c.panel, borderColor: car ? c.onAccent : c.line },
-      ]}
+      pointerEvents="none"
+      style={[s.arrow, { left: x - ARROW / 2, top: y - ARROW / 2 }]}
+      accessible={false}
     >
-      <Icon name={iconOf(spot)} color={car ? c.onAccent : c.text} size={16} />
+      <View style={s.arrowDisc}>
+        <Svg width={26} height={26} viewBox="0 0 24 24">
+          <Path d="M12 2.5 20 21l-8-4.2L4 21Z" fill={ON_COLOR} />
+        </Svg>
+      </View>
     </View>
+  );
+}
+
+/** The map runs out under the cards, so that no road or name is cut off between them. */
+function Fade() {
+  const c = useColors();
+  return (
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+      <Defs>
+        <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={c.bg} stopOpacity={0} />
+          <Stop offset="0.55" stopColor={c.bg} stopOpacity={0.85} />
+          <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#fade)" />
+    </Svg>
   );
 }
 
@@ -198,10 +250,16 @@ export function DriverMap({
   const [following, setFollowing] = useState(notFollowing);
   const [motion, setMotion] = useState<Position & { speed: number }>();
   const latest = useRef<{ at: Position; time: number; heading: number }>(undefined);
-  const gliding = useRef<{ from: Camera; to: Camera; now?: Camera; since: number; ms: number }>(
-    undefined,
-  );
+  const gliding = useRef<{
+    from: Camera;
+    to: Camera;
+    now?: Camera;
+    since: number;
+    ms: number;
+  }>(undefined);
   const marksAt = useRef(0);
+  const driving = following.on && !!motion;
+  const [arrow, setArrow] = useState<{ x: number; y: number }>();
   const police = answer === 'yes' && canReport();
   const report = reports.find(({ id }) => id === reportId);
   useEffect(() => {
@@ -220,7 +278,11 @@ export function DriverMap({
     return { ...listedSpots(), own: ownSpots(places, nameOf), car };
   }, [trips, readRoute, places]);
   const all = useMemo(() => Object.values(spots).flat(), [spots]);
-  const shown = useMemo(() => all.filter(({ kind }) => !off.includes(kind)), [all, off]);
+  const shown = useMemo(
+    // On the way only what a driver would stop for.
+    () => all.filter(({ kind }) => !off.includes(kind) && (!driving || kind === 'station')),
+    [all, off, driving],
+  );
 
   const [first] = useState<Region>(() => {
     const known = spots.car[0] ?? spots.own.find(({ place }) => place?.kind === 'home');
@@ -240,7 +302,7 @@ export function DriverMap({
     nearest.findIndex(({ spot }) => spot.id === front),
   );
   const cards = off.includes('station') ? [] : nearest;
-  const chosen = opened ?? cards[at]?.spot;
+  const chosen = opened ?? cards[driving ? 0 : at]?.spot;
   const pins = useMemo(
     () => pinsFor(shown, region, { width, height }, chosen),
     [shown, region, width, height, chosen],
@@ -370,10 +432,10 @@ export function DriverMap({
   }
   const flatten = (place: Position) =>
     map.current?.animateCamera({ ...flatCamera(place), altitude: FLAT_M }, { duration: 500 });
-  const driving = following.on && !!motion;
   useEffect(() => {
     if (!driving) return;
     let count = 0;
+    let laid = 0;
     let frame = requestAnimationFrame(function step() {
       frame = requestAnimationFrame(step);
       const way = gliding.current;
@@ -381,8 +443,20 @@ export function DriverMap({
       const progress = (Date.now() - way.since) / way.ms;
       way.now = progress >= 1 ? way.to : glide(way.from, way.to, progress);
       map.current?.setCamera(way.now);
+      const car = carUnder(way.now);
+      if (!car || Date.now() - laid < ARROW_MS) return;
+      laid = Date.now();
+      map.current
+        ?.pointForCoordinate(car)
+        .then(({ x, y }) =>
+          setArrow((was) => (was && Math.hypot(was.x - x, was.y - y) < 3 ? was : { x, y })),
+        )
+        .catch((error: unknown) => console.warn('Car not found on the map', error));
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      setArrow(undefined);
+    };
   }, [driving]);
   const answered = (id: typeof question, there: boolean) => {
     ticked();
@@ -390,6 +464,7 @@ export function DriverMap({
     if (id) void vote(id, there);
   };
 
+  const docked = driving && !draft && !question && !asking;
   const insets = { top: 0, right: 0, bottom: panel, left: 12 };
   const openedKm = opened && here ? distanceKm(here, opened) : null;
   const lasts = reach(openedKm, rangeKm);
@@ -428,7 +503,11 @@ export function DriverMap({
         paddingAdjustmentBehavior="never"
         appleLogoInsets={insets}
         // Its text stands lower than the name.
-        legalLabelInsets={{ ...insets, bottom: panel + 9, left: insets.left + NAME_WIDTH }}
+        legalLabelInsets={{
+          ...insets,
+          bottom: panel + 9,
+          left: insets.left + NAME_WIDTH,
+        }}
       >
         {pins.map((spot) => {
           const large = spot.id === chosen?.id;
@@ -436,7 +515,10 @@ export function DriverMap({
             <Marker
               // A new key draws the mark again, as it doesn't follow changes.
               key={`${spot.id}:${large}:${dark}`}
-              coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
+              coordinate={{
+                latitude: spot.latitude,
+                longitude: spot.longitude,
+              }}
               centerOffset={{ x: 0, y: large ? -PIN_HEIGHT / 2 : 0 }}
               zIndex={large ? 300 : spot.kind === 'car' ? 200 : 100}
               onPress={() => {
@@ -473,25 +555,24 @@ export function DriverMap({
         ))}
       </MapView>
 
-      <View pointerEvents="box-none" style={s.top}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={driving ? t('Sürüş görünümünü kapat') : t('Haritayı kapat')}
-          onPress={() => {
-            if (!driving) return back();
-            gliding.current = undefined;
-            setFollowing({ on: false, closed: true });
-            flatten(motion);
-          }}
-          style={round}
-        >
-          <Icon name="close" color={c.text} size={22} />
-        </Pressable>
-        {driving && ahead ? (
-          <View style={s.flex}>
+      {driving && arrow && <CarArrow {...arrow} />}
+
+      {driving ? (
+        ahead && (
+          <View pointerEvents="none" style={s.ahead}>
             <AheadCard report={ahead} km={distanceKm(motion, ahead)} />
           </View>
-        ) : (
+        )
+      ) : (
+        <View pointerEvents="box-none" style={s.top}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Haritayı kapat')}
+            onPress={back}
+            style={round}
+          >
+            <Icon name="close" color={c.text} size={22} />
+          </Pressable>
           <View pointerEvents="box-none" style={{ gap: 10 }}>
             <Pressable
               accessibilityRole="button"
@@ -515,14 +596,15 @@ export function DriverMap({
               <Icon name="target" color={here ? c.accent : c.text} size={23} />
             </Pressable>
           </View>
-        )}
-      </View>
+        </View>
+      )}
 
       <View
         pointerEvents="box-none"
         onLayout={(e) => setPanel(Math.round(e.nativeEvent.layout.height))}
-        style={s.bottom}
+        style={[s.bottom, docked && s.docked]}
       >
+        {!driving && <Fade />}
         {draft ? (
           <DraftSheet choose={(kind) => void settle(kind)} takeBack={takeBack} />
         ) : question ? (
@@ -536,26 +618,43 @@ export function DriverMap({
         ) : asking ? (
           <ReportsQuestion answer={answerQuestion} />
         ) : driving ? (
-          <View style={[s.sheet, { backgroundColor: c.panel }]}>
+          <View style={[s.dash, { backgroundColor: c.panel }]}>
             <View style={s.drive}>
-              <View accessible style={s.flex}>
+              <View accessible style={s.pace}>
                 <Txt kind="heading" color={c.text} maxFontSizeMultiplier={1.2} style={s.speed}>
                   {kmh(motion.speed)}
                 </Txt>
-                <Txt kind="small" color={c.muted}>
+                <Txt color={c.muted} maxFontSizeMultiplier={1.2}>
                   {t('km/sa')}
                 </Txt>
               </View>
               {here && nearest[0] && (
-                <View accessible style={s.flex}>
-                  <Txt kind="heading" color={c.text} maxFontSizeMultiplier={1.2} style={s.distance}>
+                <View
+                  accessible
+                  accessibilityLabel={`${distanceText(nearest[0].km)}, ${t('en yakın benzinlik')}`}
+                  style={s.next}
+                >
+                  <View style={s.pump}>
+                    <Icon name="pump" color={ON_COLOR} size={18} weight={2.1} />
+                  </View>
+                  <Txt kind="heading" color={c.text} maxFontSizeMultiplier={1.2} style={s.nextKm}>
                     {distanceText(nearest[0].km)}
-                  </Txt>
-                  <Txt kind="small" color={c.muted} numberOfLines={1}>
-                    {t('en yakın benzinlik')}
                   </Txt>
                 </View>
               )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Sürüş görünümünü kapat')}
+                hitSlop={8}
+                onPress={() => {
+                  gliding.current = undefined;
+                  setFollowing({ on: false, closed: true });
+                  flatten(motion);
+                }}
+                style={(p) => [s.leave, { backgroundColor: c.bg }, pressed(p)]}
+              >
+                <Icon name="close" color={c.text} size={20} />
+              </Pressable>
             </View>
             {canReport() && <PoliceButton large onPress={() => void mark()} />}
           </View>
@@ -626,7 +725,9 @@ export function DriverMap({
                       : opened.name && opened.kind !== 'own' && t(KIND_NAMES[opened.kind]),
                     placeName(opened),
                     openedKm !== null &&
-                      t('kuş uçuşu {distance}', { distance: distanceText(openedKm) }),
+                      t('kuş uçuşu {distance}', {
+                        distance: distanceText(openedKm),
+                      }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -725,13 +826,13 @@ export function DriverMap({
                       }}
                       style={(p) => [
                         s.card,
-                        { backgroundColor: on ? c.accent : c.panel },
+                        { backgroundColor: on ? KIND_COLORS.station : c.panel },
                         pressed(p),
                       ]}
                     >
                       <Txt
                         kind="heading"
-                        color={on ? c.onAccent : c.text}
+                        color={on ? ON_COLOR : c.text}
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.2}
                         style={here ? s.distance : s.whole}
@@ -739,12 +840,12 @@ export function DriverMap({
                         {here ? distanceText(km) : (town ?? titleOf(spot))}
                       </Txt>
                       <Txt
-                        kind="small"
-                        color={on ? c.onAccent : c.muted}
-                        numberOfLines={2}
+                        color={on ? ON_COLOR : c.muted}
+                        numberOfLines={1}
                         maxFontSizeMultiplier={1.2}
+                        style={s.cardName}
                       >
-                        {spot.name || (here && town) || t('Benzinlik')}
+                        {shortName(spot.name) || (here && town) || t('Benzinlik')}
                       </Txt>
                     </Pressable>
                   );
@@ -752,21 +853,18 @@ export function DriverMap({
               </ScrollView>
             )}
             <View style={s.last}>
-              {canReport() && <PoliceButton onPress={() => void mark()} />}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('Benzinlik, tamirci veya yer ara')}
                 onPress={() => setView('search')}
-                style={(p) => [
-                  s.search,
-                  !canReport() && s.flex,
-                  { backgroundColor: c.panel },
-                  pressed(p),
-                ]}
+                style={(p) => [s.search, { backgroundColor: c.panel }, pressed(p)]}
               >
                 <Icon name="search" color={c.text} size={22} />
-                {!canReport() && <Txt color={c.muted}>{t('Benzinlik, tamirci veya yer ara')}</Txt>}
+                <Txt color={c.muted} numberOfLines={1} maxFontSizeMultiplier={1.3} style={s.flex}>
+                  {canReport() ? t('Ara') : t('Benzinlik, tamirci veya yer ara')}
+                </Txt>
               </Pressable>
+              {canReport() && <PoliceButton onPress={() => void mark()} />}
             </View>
           </>
         )}
@@ -810,29 +908,97 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   mark: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: ON_COLOR,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 12, paddingBottom: 36 },
+  smallMark: { width: 25, height: 25, borderRadius: 12.5, borderWidth: 1.5 },
+  arrow: {
+    position: 'absolute',
+    width: ARROW,
+    height: ARROW,
+    borderRadius: ARROW / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: KIND_COLORS.station + '40',
+  },
+  arrowDisc: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 4,
+    borderColor: ON_COLOR,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: KIND_COLORS.station,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  ahead: { position: 'absolute', top: 60, left: SIDE, right: SIDE },
+  bottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    gap: 12,
+    paddingBottom: 36,
+  },
+  docked: { paddingBottom: 0 },
   row: { flexGrow: 0 },
   card: {
     width: CARD,
-    height: 104,
-    borderRadius: 26,
-    padding: 16,
+    minHeight: 80,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
     justifyContent: 'space-between',
   },
+  cardName: { fontSize: 15, lineHeight: 20 },
   whole: { flexShrink: 0 },
-  distance: { flexShrink: 0, fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  speed: { fontSize: 44, lineHeight: 50, fontVariant: ['tabular-nums'] },
-  drive: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  distance: {
+    flexShrink: 0,
+    fontSize: 25,
+    lineHeight: 30,
+    fontVariant: ['tabular-nums'],
+  },
+  // Down to the edge of the screen, so that nothing of the map looks out from under it.
+  dash: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 38,
+    gap: 12,
+  },
+  drive: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  pace: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  speed: { fontSize: 50, lineHeight: 58, fontVariant: ['tabular-nums'] },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  pump: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: KIND_COLORS.station,
+  },
+  nextKm: { fontSize: 22, lineHeight: 28, fontVariant: ['tabular-nums'] },
+  leave: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   last: { flexDirection: 'row', gap: 10, marginHorizontal: SIDE },
   search: {
-    minWidth: 52,
+    flex: 1,
     minHeight: 52,
     borderRadius: 26,
     paddingHorizontal: 15,
@@ -840,7 +1006,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  note: { marginHorizontal: SIDE, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
+  note: {
+    marginHorizontal: SIDE,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
   sheet: { marginHorizontal: SIDE, borderRadius: 26, padding: 18, gap: 12 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   shut: {

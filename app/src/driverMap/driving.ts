@@ -30,23 +30,38 @@ export function follow(was: Following, speed: number, now: number): Following {
 export const kmh = (speed: number) => Math.max(0, Math.round(speed * 3.6));
 
 /** How far ahead of the car the middle of the tilted map lies. More of the road shows at speed. */
-const aheadM = (speed: number) => 150 + Math.max(0, speed) * 8;
+const aheadM = (speed: number) => 80 + Math.max(0, speed) * 2.5;
+/** Always as many times higher as the middle is ahead, so that the car stays at one place of the screen. */
+const HIGHER = 4.75;
+const PITCH = 55;
+const M_PER_DEGREE = 111_320;
+
+/** So many metres from a place, in a direction. */
+function away({ latitude, longitude }: Position, heading: number, metres: number): Position {
+  const angle = (heading * Math.PI) / 180;
+  const narrow = Math.cos((latitude * Math.PI) / 180);
+  return {
+    latitude: latitude + (metres * Math.cos(angle)) / M_PER_DEGREE,
+    longitude: longitude + (metres * Math.sin(angle)) / (M_PER_DEGREE * narrow),
+  };
+}
 
 /** Where a map looks from that turns with the car. A car that stands keeps its last direction. */
 export function cameraFor(at: Position, heading: number, speed: number) {
   const metres = aheadM(speed);
-  const angle = (heading * Math.PI) / 180;
-  const north = (metres * Math.cos(angle)) / 111_320;
-  const east = (metres * Math.sin(angle)) / (111_320 * Math.cos((at.latitude * Math.PI) / 180));
   return {
-    center: { latitude: at.latitude + north, longitude: at.longitude + east },
+    center: away(at, heading, metres),
     heading,
-    pitch: 55,
-    altitude: 700 + metres * 2,
+    pitch: PITCH,
+    altitude: metres * HIGHER,
   };
 }
 
 export type Camera = ReturnType<typeof cameraFor>;
+
+/** Where the car is under a driving view. Null while the map is still tilting. */
+export const carUnder = ({ center, heading, pitch, altitude }: Camera) =>
+  pitch === PITCH ? away(center, heading, -altitude / HIGHER) : null;
 
 /**
  * Between two cameras, for a map that has to be moved frame by frame: Apple's jumps to each new place in

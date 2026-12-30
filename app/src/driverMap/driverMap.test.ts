@@ -10,6 +10,7 @@ import {
   nearestSpots,
   pinsFor,
   reach,
+  shortName,
   zoomFor,
 } from './driverMap';
 import type { Spot, SpotKind } from './spots';
@@ -139,4 +140,13 @@ it('zooms out for a station that is far, within limits', () => {
   expect(zoomFor(5)).toBeCloseTo(0.225, 3);
   expect(zoomFor(50)).toBe(0.6);
   expect(zoomFor(undefined)).toBe(0.03);
+});
+
+it('leaves out of a name what every station is', () => {
+  expect(
+    ['K-Pet Kaya Ltd. Petrol İstasyonu', 'Eva Petrol', 'Akrotiri Service Station', 'Shell'].map(
+      shortName,
+    ),
+  ).toEqual(['K-Pet Kaya', 'Eva Petrol', 'Akrotiri', 'Shell']);
+  expect(shortName('Petrol İstasyonu')).toBe('Petrol İstasyonu');
 });

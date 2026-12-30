@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { distanceText } from '../driverMap/driverMap';
 import { t } from '../i18n';
 import { useColors } from '../screens/colors';
@@ -121,7 +122,15 @@ export function ReportSheet({
 export function AheadCard({ report, km }: { report: Report; km: number }) {
   return (
     <View accessible accessibilityRole="alert" style={s.ahead}>
-      <Icon name={reportIcon(report.kind)} color={ON_POLICE} size={34} />
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="ahead" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={POLICE} />
+            <Stop offset="1" stopColor="#a8163a" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#ahead)" />
+      </Svg>
       <View style={s.flex}>
         <Txt kind="heading" color={ON_POLICE} style={s.distance} maxFontSizeMultiplier={1.2}>
           {distanceText(km)}
@@ -130,6 +139,7 @@ export function AheadCard({ report, km }: { report: Report; km: number }) {
           {reportName(report.kind)}, {seenText(report)}
         </Txt>
       </View>
+      <Icon name={reportIcon(report.kind)} color={ON_POLICE} size={46} />
     </View>
   );
 }
@@ -168,21 +178,22 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     borderRadius: 26,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    overflow: 'hidden',
     backgroundColor: POLICE,
   },
-  distance: { fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'] },
+  distance: { fontSize: 42, lineHeight: 48, fontVariant: ['tabular-nums'] },
   police: {
-    flex: 1,
     minHeight: 52,
     borderRadius: 26,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     backgroundColor: POLICE,
   },
-  large: { flex: 0, minHeight: 68, borderRadius: 34 },
+  large: { minHeight: 64, borderRadius: 32 },
   largeText: { fontSize: 20, lineHeight: 26 },
 });

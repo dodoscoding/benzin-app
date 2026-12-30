@@ -74,10 +74,13 @@ export function Icon({
   name,
   color,
   size = 21,
+  weight = 1.8,
 }: {
   name: keyof typeof paths;
   color: string;
   size?: number;
+  /** Of its lines. A small one needs more to be seen on a map. */
+  weight?: number;
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -85,7 +88,7 @@ export function Icon({
         d={paths[name]}
         fill="none"
         stroke={color}
-        strokeWidth={1.8}
+        strokeWidth={weight}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

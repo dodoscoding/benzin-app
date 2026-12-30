@@ -21,7 +21,10 @@ export function nearestSpots(spots: readonly Spot[], at: Position, most: number)
 /** The first is drawn before all others where two would touch. */
 const ORDER: readonly SpotKind[] = ['car', 'own', 'station', 'repair', 'parking'];
 /** How much of the map may be seen, in degrees of latitude, before these would only crowd it. */
-const SEEN_BELOW: Partial<Record<SpotKind, number>> = { repair: 0.2, parking: 0.05 };
+const SEEN_BELOW: Partial<Record<SpotKind, number>> = {
+  repair: 0.2,
+  parking: 0.05,
+};
 /** Between the middles of two marks, in points of the screen. */
 const APART = 32;
 /** More would make the map slow to move. */
@@ -68,6 +71,16 @@ export function distanceText(km: number) {
   const metres = Math.round((km * 1000) / 50) * 50;
   if (metres < 1000) return `${metres} m`;
   return `${number(km, km < 9.95 ? 1 : 0)} km`;
+}
+
+/** What says only that it is a company or a petrol station. A card doesn't have to repeat it. */
+const COMMON =
+  /[\s,.&-]+(ltd|şti|petrol [iİ]stasyonu|(petrol|service|filling|gas) station|λτδ)[\s.]*$/iu;
+
+/** “K-Pet Kaya Ltd. Petrol İstasyonu” is “K-Pet Kaya” on a card. */
+export function shortName(name: string): string {
+  const short = name.replace(COMMON, '');
+  return short === name || !short ? name : shortName(short);
 }
 
 /** Whether the fuel lasts as far as a place. Null while the range or the distance isn't known. */
