@@ -4,7 +4,9 @@ import { markColor, placeIcon } from '../places/placeIcon';
 import type { PlaceKind } from '../places/visits';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import type { StopMark } from './marks';
 import { speeds } from './speed';
+import { timeText } from './trips';
 
 type TripTextProps = TextProps & {
   kind?: 'heading' | 'button' | 'body' | 'small';
@@ -126,7 +128,35 @@ export function PlaceMark({ kind }: { kind: PlaceKind }) {
   );
 }
 
+/** A stop on the way: a parking sign or the picture of a known place, and how long it was. */
+export function StopSign({ kind, icon, from, until, small = false }: StopMark & { small?: boolean }) {
+  return (
+    <View style={[s.stop, small && s.smallStop]}>
+      <Icon name={kind ? placeIcon(kind, icon) : 'parking'} color="#ffffff" size={small ? 14 : 16} />
+      {!small && (
+        <Text allowFontScaling={false} style={s.stopTime}>
+          {timeText(until - from)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  stop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+    backgroundColor: '#1b56c4',
+    paddingLeft: 6,
+    paddingRight: 9,
+  },
+  smallStop: { width: 24, height: 24, paddingLeft: 0, paddingRight: 0, justifyContent: 'center' },
+  stopTime: { color: '#ffffff', fontSize: 13, lineHeight: 17, fontWeight: '600' },
   mark: { borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   start: { width: 28, height: 28, borderWidth: 3, backgroundColor: '#ffffff' },
   dot: { width: 10, height: 10, borderRadius: 5 },

@@ -12,6 +12,7 @@ const TEXT: Record<Exclude<TrackingStep, 'saved'>, Text> = {
   askedToRecord: 'Araba bağlandı, Kestirmeler kaydı başlattı',
   moving: 'Hareket algılandı, kayıt başladı',
   movingByPosition: 'Hareket konumdan anlaşıldı, kayıt başladı',
+  waitingInCar: 'Araba durdu, bağlantı sürdüğü için yolculuk bitmedi',
   carUnknown: 'Araç tanınmadı, yolculuk ana ekrandaki araca yazıldı',
   parkedWithoutPositions: 'Durma algılandı, kaydedilmiş konum yok',
   locationError: 'iPhone konum veremedi',

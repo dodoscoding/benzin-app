@@ -1,22 +1,24 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { t } from '../i18n';
+import { nameOf } from '../places/names';
 import { openMap } from '../popup/links';
 import { PopupHost } from '../popup/PopupHost';
-import type { Position } from '../tracking/trip';
+import type { RoutePoint } from '../tracking/trip';
 import { useColors } from './colors';
 import { Icon } from './MainScreen';
+import { OwnPlaces, stopMarks } from './marks';
 import { placeName, wayName } from './places';
 import { googleMapsUrl } from './route';
-import { EndMark, Expand, pressed, Txt } from './tripParts';
+import { EndMark, Expand, pressed, StopSign, Txt } from './tripParts';
 import { TripMap } from './TripMap';
-import { clock, date, duration, number, road, type Drive } from './trips';
+import { clock, date, duration, number, road, timeText, type Drive } from './trips';
 
 const MAP = 220;
 /** Keeps the road off the map's edges. */
 const EDGES = { top: 60, right: 40, bottom: 32, left: 40 };
-const noRoute: Position[] = [];
+const noRoute: RoutePoint[] = [];
 
 /** One trip: its road, when it was, what it took, and what can be done with it. */
 export function TripDetails({
@@ -42,6 +44,8 @@ export function TripDetails({
     () => [{ points: route, muted: trip.excluded, bySpeed: !trip.excluded }],
     [route, trip.excluded],
   );
+  const places = useContext(OwnPlaces);
+  const stops = useMemo(() => stopMarks(route, places), [route, places]);
   const from = trip.from?.name ?? placeName(route[0]);
   const to = trip.to?.name ?? placeName(route[route.length - 1]);
   const google = googleMapsUrl(route);
@@ -117,6 +121,26 @@ export function TripDetails({
                 </View>
               </View>
             </View>
+            {stops.length > 0 && (
+              <View style={[s.card, s.stops, { backgroundColor: c.panel }]}>
+                <Txt kind="small" color={c.muted} accessibilityRole="header">
+                  {t('Yoldaki duraklar')}
+                </Txt>
+                {stops.map((stop) => (
+                  <View key={stop.from} accessible style={s.stop}>
+                    <StopSign {...stop} small />
+                    <Txt color={c.text} style={s.flex}>
+                      {stop.kind
+                        ? nameOf({ kind: stop.kind, name: stop.name ?? null })
+                        : (placeName(stop) ?? t('Durak'))}
+                    </Txt>
+                    <Txt color={c.muted} kind="small">
+                      {`${clock(stop.from)} · ${timeText(stop.until - stop.from)}`}
+                    </Txt>
+                  </View>
+                ))}
+              </View>
+            )}
             <View style={s.facts}>
               {(
                 [
@@ -237,6 +261,8 @@ const s = StyleSheet.create({
   },
   body: { gap: 12, paddingBottom: 40 },
   card: { borderRadius: 22, overflow: 'hidden' },
+  stops: { paddingHorizontal: 18, paddingVertical: 14, gap: 10 },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   way: {
     flexDirection: 'row',
     gap: 10,

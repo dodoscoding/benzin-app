@@ -25,6 +25,22 @@ let vehicleCheck = () => {};
 export function onTrackingWake(check: () => void) {
   vehicleCheck = check;
 }
+let heartbeat = () => {};
+/** Every minute or so of a stop during which `keepAwake` is on. */
+export function onHeartbeat(check: () => void) {
+  heartbeat = check;
+}
+
+/**
+ * Keeps iOS from suspending the app while the car stands. It takes battery, so only for as long as
+ * the phone is connected to the car.
+ */
+export function keepAwake(on: boolean): void {
+  BackgroundGeolocation.setConfig({ app: { preventSuspend: on } }).catch((error) =>
+    console.warn('Staying awake not switched', error),
+  );
+}
+
 let ready: Promise<unknown> | undefined;
 let recorder: TripRecorder | undefined;
 /** Set while data is deleted and until tracking starts again: what still arrives is dropped. */
@@ -83,7 +99,7 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
       locationAuthorizationRequest: 'Always',
       disableLocationAuthorizationAlert: true, // the app says what is wrong itself
     },
-    app: { stopOnTerminate: false, startOnBoot: true },
+    app: { stopOnTerminate: false, startOnBoot: true, preventSuspend: false, heartbeatInterval: 60 },
     logger: { logLevel: BackgroundGeolocation.LogLevel.Verbose, logMaxDays: 7 },
   });
   vehicleCheck();
@@ -113,6 +129,9 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
   });
   BackgroundGeolocation.onActivityChange?.(() => {
     if (!dropping) vehicleCheck();
+  });
+  BackgroundGeolocation.onHeartbeat?.(() => {
+    if (!dropping) heartbeat();
   });
   BackgroundGeolocation.onProviderChange(() => void refreshLocationProblem());
 }
@@ -356,6 +375,8 @@ export async function stopTracking(): Promise<void> {
     await BackgroundGeolocation.stop();
     note('switchedOff');
     dropping = true;
-    recorder?.resume(false, Date.now());
+    recorder?.reset();
+    recorder?.close(); // also in a stop, with the car still connected
+    vehicleCheck();
   });
 }

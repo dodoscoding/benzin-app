@@ -13,6 +13,7 @@ export type TrackingStep =
   | 'askedToRecord' // an automation in Shortcuts, as the car connected
   | 'moving'
   | 'movingByPosition' // the report of the start was missed
+  | 'waitingInCar' // it stands, and the phone is still connected to it
   | 'saved'
   | 'carUnknown' // the trip just saved went to the car on the main screen
   | 'parkedWithoutPositions'

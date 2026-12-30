@@ -9,9 +9,16 @@ import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { note } from './tracking/trackingLog';
 import { followAskedDrives } from './tracking/askedDrive';
-import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
-import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
-import { bridge, currentRoute } from './tracking/routeSource';
+import { CarStay } from './tracking/carStay';
+import { checkVehicle, connectionToCar, startVehicleChecks } from './tracking/autoVehicle';
+import {
+  keepAwake,
+  onHeartbeat,
+  onLocationProblemChanged,
+  onTrackingWake,
+  prepareTracking,
+} from './tracking/tracker';
+import { bridge, currentRoute, onRouteChanged } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
@@ -126,7 +133,8 @@ const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestio
   detectPlaces();
   if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
-});
+}, () => connectionToCar() === 'same');
+const stay = new CarStay(recorder, connectionToCar, keepAwake);
 
 export const prepareDriveTest = () => {
   note(AppState.currentState === 'background' ? 'woken' : 'opened');
@@ -138,11 +146,22 @@ export const prepareDriveTest = () => {
   onPausedChanged(publishWidget);
   onLanguageChanged(publishWidget);
   publishWidget();
-  onTrackingWake(checkVehicle);
+  onTrackingWake(() => {
+    checkVehicle();
+    stay.check();
+  });
   startVehicleChecks();
+  // After the checks above, so that a late connection has its drive by now.
+  onRouteChanged(() => stay.check(true));
+  onHeartbeat(() => stay.check(true));
   startAutoScene();
   detectPlaces();
   const prepared = prepareTracking(recorder);
   followAskedDrives();
+  // The car may be standing with the phone in it, as after iOS had ended the app.
+  void prepared.then(
+    () => stay.check(true),
+    () => {},
+  );
   return prepared;
 };

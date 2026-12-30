@@ -1,12 +1,21 @@
 import { AppState } from 'react-native';
 import { audioRoute, bindings, fleet, selectCar, resolvePendingDrive } from '../db/fleet';
 import { subscribe } from '../db/changes';
+import type { Connection } from './carStay';
 import { bridge, onRouteChanged } from './routeSource';
 
 let listener: ((id: number | undefined) => void) | undefined;
 let last: string | undefined;
 let connected: number | undefined;
 let started = false;
+
+/** Which car's sound system is connected, against the car of the drive in progress. */
+export function connectionToCar(): Connection {
+  const uid = audioRoute()?.uid;
+  const car = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
+  if (car === undefined) return 'none';
+  return car === fleet().riding ? 'same' : 'other';
+}
 
 /** The car that an automation in Shortcuts named, for the drive that begins now. */
 let named: { id: number; until: number } | undefined;

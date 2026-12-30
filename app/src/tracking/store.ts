@@ -98,7 +98,7 @@ export const tripStore = {
 /** The accurate points of a trip, without the walk to and from the car. */
 export function readRoute(trip: { id: number | null; startedAt: number; endedAt: number }) {
   return db.getAllSync<RoutePoint>(
-    `SELECT latitude, longitude, speed FROM trip_point
+    `SELECT latitude, longitude, speed, time FROM trip_point
      WHERE tripId IS ? AND accuracy BETWEEN 0 AND ? AND time BETWEEN ? AND ? ORDER BY time`,
     [trip.id, MAX_ACCURACY_M, trip.startedAt, trip.endedAt],
   );

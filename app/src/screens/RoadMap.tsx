@@ -7,12 +7,12 @@ import { savedPlaceAt } from '../places/visits';
 import type { Position, RoutePoint } from '../tracking/trip';
 import { keepRegion, type Region } from './keepRegion';
 import { Icon } from './MainScreen';
-import { OwnPlaces } from './marks';
+import { OwnPlaces, stopMarks } from './marks';
 import { labelPlace, smoothed } from './roadLine';
 import { regionFor } from './route';
 import { fastest, speedRuns, speeds } from './speed';
 import type { TripLook } from './tripLook';
-import { Pin, PIN_HEIGHT, Txt } from './tripParts';
+import { Pin, PIN_HEIGHT, StopSign, Txt } from './tripParts';
 
 /** Room for the marks around the road. The texts of the card are to the left of it. */
 const EDGES = { right: 34, bottom: 36 };
@@ -80,6 +80,7 @@ export function RoadMap({
     [route, region, width],
   );
   const road = useMemo(() => runs.flatMap(({ points }) => points), [runs]);
+  const stops = useMemo(() => stopMarks(route, places), [route, places]);
   const top = useMemo(() => {
     const top = muted || look === 'colour' ? null : fastest(route);
     if (!top) return null;
@@ -171,6 +172,16 @@ export function RoadMap({
             </View>
           </Marker>
         )}
+        {stops.map((stop) => (
+          <Marker
+            key={`stop:${stop.from}:${stop.until}:${stop.kind}:${stop.icon}`}
+            coordinate={{ latitude: stop.latitude, longitude: stop.longitude }}
+            anchor={{ x: 0.5, y: 0.5 }}
+            zIndex={550}
+          >
+            <StopSign {...stop} small />
+          </Marker>
+        ))}
         {[route[0], route[route.length - 1]].map((at, i) => {
           const place = savedPlaceAt(at, places);
           const pin = look === 'colour' && i === 1;

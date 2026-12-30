@@ -57,7 +57,13 @@ vi.mock('expo-sqlite/kv-store', () => ({
 }));
 
 const car = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
-const recorder = { resume: vi.fn(), point: vi.fn(), motion: vi.fn() };
+const recorder = {
+  resume: vi.fn(),
+  point: vi.fn(),
+  motion: vi.fn(),
+  reset: vi.fn(),
+  close: vi.fn(),
+};
 
 /** Loads the app as a launch does, on the database as it is. */
 async function launch() {

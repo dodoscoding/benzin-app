@@ -27,8 +27,8 @@ const EARTH_RADIUS_KM = 6371;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 export type Position = Pick<TripPoint, 'latitude' | 'longitude'>;
-/** A point of a drawn route. Made-up routes have no speeds. */
-export type RoutePoint = Position & Partial<Pick<TripPoint, 'speed'>>;
+/** A point of a drawn route. Made-up routes have no speeds or times. */
+export type RoutePoint = Position & Partial<Pick<TripPoint, 'speed' | 'time'>>;
 
 export function distanceKm(a: Position, b: Position): number {
   const dLat = radians(b.latitude - a.latitude);

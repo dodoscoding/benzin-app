@@ -1,5 +1,5 @@
 import { expect, vi, it } from 'vitest';
-import { observeVehicle, startVehicleChecks, checkVehicle, nameVehicle } from './autoVehicle';
+import { observeVehicle, startVehicleChecks, checkVehicle, connectionToCar, nameVehicle } from './autoVehicle';
 const mock = vi.hoisted(() => ({
   route: '',
   select: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('../db/fleet', () => ({
-  fleet: () => ({ active: 1 }),
+  fleet: () => ({ active: 1, riding: 2 }),
   resolvePendingDrive: mock.resolve,
   selectCar: mock.select,
   audioRoute: () => ({ uid: mock.route }),
@@ -95,4 +95,12 @@ it('gives the drive to the car that an automation named, for 2 minutes and after
   checkVehicle();
   expect(mock.resolve.mock.calls).toEqual([[3], [2]]);
   vi.useRealTimers();
+});
+
+it('tells the car being driven from another one and from earbuds', () => {
+  const [mine, other, none] = ['car', 'other', 'earbuds'].map((route) => {
+    mock.route = route;
+    return connectionToCar();
+  });
+  expect([mine, other, none]).toEqual(['same', 'other', 'none']);
 });
