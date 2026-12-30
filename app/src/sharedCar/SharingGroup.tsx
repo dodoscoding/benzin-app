@@ -5,9 +5,11 @@ import { useColors } from '../screens/colors';
 import { Group, Row } from '../screens/rows';
 import { t } from '../i18n';
 import { sharingConfig } from './config';
+import { askForCar } from './doorQuestions';
+import { askOf, canAsk, carCode, stopAsking } from './doors';
 import { askToShareCar } from './share';
 import { shareOf } from './shares';
-import { leave, onShareChanged, people, removePerson, type Person } from './sync';
+import { leave, onShareChanged, people, removePerson, tell, type Person } from './sync';
 
 /** Who else drives the car, on its page. */
 export function SharingGroup({
@@ -23,6 +25,7 @@ export function SharingGroup({
   const c = useColors();
   const [share, setShare] = useState(() => shareOf(carId));
   const [drivers, setDrivers] = useState<Person[]>([]);
+  const [door, setDoor] = useState<{ code?: string; asked?: { tag: string; code: string }; tag?: string }>({});
   useEffect(() => {
     let shown = true;
     const update = () => {
@@ -30,6 +33,13 @@ export function SharingGroup({
       people(carId)
         .then((found) => shown && setDrivers(found))
         .catch((e) => console.warn('Drivers not read', e));
+      if (sharingConfig())
+        Promise.all([carCode(carId), askOf(carId), canAsk(carId)])
+          .then(
+            ([code, asked, tag]) =>
+              shown && setDoor({ code: code ?? undefined, asked: asked ?? undefined, tag: tag ?? undefined }),
+          )
+          .catch((e) => console.warn('Car code not read', e));
     };
     update();
     const stop = onShareChanged(update);
@@ -37,7 +47,7 @@ export function SharingGroup({
       shown = false;
       stop();
     };
-  }, [carId]);
+  }, [carId, paired]);
 
   const failed = (e: unknown) => {
     console.error('Sharing not changed', e);
@@ -63,7 +73,9 @@ export function SharingGroup({
     : share?.ended
       ? t('Paylaşım bitti. Kayıtlar sende duruyor ama artık eşitlenmiyor.')
       : sharingConfig()
-        ? t('Davet ettiğin kişi dosyayı kendi telefonunda ekler. Sonra kayıtlar kendiliğinden eşitlenir.')
+        ? t(
+            'Aynı arabayı kullanan kişi arabanın Bluetooth’unu kendi telefonunda eşleştirince burada senden izin ister. İki telefonda araba kodu farklıysa arabayı dosyayla paylaş.',
+          )
         : t(
             'Bu arabayı kullanan kişi dosyayı kendi telefonunda ekler ve aynı kayıtlardan devam eder. Kayıtlar kendiliğinden eşitlenmez, güncellemek için yeniden paylaşın.',
           );
@@ -110,9 +122,36 @@ export function SharingGroup({
           onPress={() => askToShareCar(carId, name)}
         />
       )}
+      {!share && door.asked && (
+        <Row
+          label={t('İzin bekleniyor')}
+          value={door.asked.code}
+          opens={false}
+          onPress={() =>
+            confirm(
+              t('İzin isteği geri alınsın mı?'),
+              t('Arabayı kullanan kişi isteğini artık görmez.'),
+              t('Geri al'),
+              async () => {
+                const cloud = sharingConfig();
+                if (cloud && door.asked) await stopAsking(cloud, door.asked.tag);
+                tell();
+              },
+            )
+          }
+        />
+      )}
+      {!share && door.tag && (
+        <Row
+          label={t('Arabayı kullanan kişiden izin iste')}
+          opens={false}
+          onPress={() => door.tag && askForCar(door.tag)}
+        />
+      )}
+      {door.code && <Row first={guest} label={t('Araba kodu')} value={door.code} opens={false} />}
       {live && (
         <Row
-          first={guest}
+          first={guest && !door.code}
           label={share.owner ? t('Paylaşımı bitir') : t('Eşitlemeden ayrıl')}
           opens={false}
           color={c.red}

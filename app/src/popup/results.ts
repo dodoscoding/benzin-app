@@ -178,6 +178,8 @@ export const invitationRefused = () =>
     title: t('Davet artık geçerli değil'),
     detail: t('Araba eklendi ama eşitlenmiyor. Sahibinden yeni bir davet iste.'),
   });
+export const joinedCar = () => success(t('Kayıtlar artık eşitleniyor'));
+export const notAllowed = () => info(t('Arabayı kullanan kişi izin vermedi'));
 export const trackingNotSwitched = () =>
   error(t('Takip değiştirilemedi'), t('Konum izinlerini kontrol edip tekrar dene.'));
 export const weatherAnswerNotKept = (retry?: PopupButton) =>

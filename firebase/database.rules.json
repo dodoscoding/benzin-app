@@ -41,6 +41,49 @@
           ".validate": false
         }
       }
+    },
+    "doors": {
+      "$tag": {
+        "here": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid && $tag.matches(/^[0-9a-f]{64}$/) && (!data.exists() || !newData.exists())",
+            ".validate": "newData.val() === now"
+          }
+        },
+        "asks": {
+          ".read": "auth != null && data.parent().child('here').child(auth.uid).exists()",
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid && (!newData.exists() || data.parent().parent().child('here').child(auth.uid).exists())",
+            ".validate": "newData.hasChildren(['key', 'name', 'at'])",
+            "key": {
+              ".validate": "newData.isString() && newData.val().length === 44"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "answers": {
+          "$guest": {
+            ".read": "auth != null && $guest === auth.uid",
+            ".write": "auth != null && $guest === auth.uid && !newData.exists()",
+            "$from": {
+              ".write": "auth != null && $from === auth.uid && newData.exists() && data.parent().parent().parent().child('here').child(auth.uid).exists() && data.parent().parent().parent().child('asks').child($guest).exists()",
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

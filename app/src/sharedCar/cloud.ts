@@ -82,12 +82,12 @@ export async function forgetAccount() {
   await SecureStore.deleteItemAsync(ACCOUNT);
 }
 
-/** One request for `path` below `cars`. */
+/** One request for a path in the database. */
 async function ask(config: SharingConfig, path: string, method: string, value?: object) {
   const { token } = await signIn(config);
   // Only the emulator's address has a query of its own.
   const [host, query] = config.url.split('?');
-  const at = `${host.replace(/\/$/, '')}/cars/${path}.json?${query ? query + '&' : ''}auth=${token}`;
+  const at = `${host.replace(/\/$/, '')}/${path}.json?${query ? query + '&' : ''}auth=${token}`;
   const { ok, body } = await request(at, {
     method,
     ...(value && { body: JSON.stringify(value) }),
@@ -99,8 +99,15 @@ async function ask(config: SharingConfig, path: string, method: string, value?: 
 }
 
 export const read = <T>(config: SharingConfig, path: string): Promise<T | null> =>
-  ask(config, path, 'GET');
+  ask(config, 'cars/' + path, 'GET');
 /** Changes every path in `values` or none. null deletes. */
 export const change = (config: SharingConfig, share: string, values: object) =>
-  ask(config, share, 'PATCH', values);
-export const erase = (config: SharingConfig, share: string) => ask(config, share, 'DELETE');
+  ask(config, 'cars/' + share, 'PATCH', values);
+export const erase = (config: SharingConfig, share: string) =>
+  ask(config, 'cars/' + share, 'DELETE');
+
+/** The same for where phones that know a car's Bluetooth find each other (doors.ts). */
+export const readDoor = <T>(config: SharingConfig, path: string): Promise<T | null> =>
+  ask(config, 'doors/' + path, 'GET');
+export const changeDoor = (config: SharingConfig, tag: string, values: object) =>
+  ask(config, 'doors/' + tag, 'PATCH', values);

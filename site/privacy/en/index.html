@@ -13,7 +13,7 @@
 <p class="muted">Effective 29 December 2026</p>
 
 <div class="summary">
-<p><strong>In short:</strong> Your trips, location records and fuel entries stay on your phone unless you share them. You don’t create an account. If you share a car with someone, that car’s records sync in encrypted form through Google Firebase. The app has no ads, analytics or tracking. A few features send a request to another service. What each one sends is listed below.</p>
+<p><strong>In short:</strong> Your trips, location records and fuel entries stay on your phone unless you share them. You don’t create an account. If you pair a car’s Bluetooth, a code for that car goes to Google Firebase, so that someone else who drives it can find you and ask you to let them in. If you share a car with someone, that car’s records sync in encrypted form through Google Firebase. The app has no ads, analytics or tracking. A few features send a request to another service. What each one sends is listed below.</p>
 </div>
 
 <h2>Who is responsible</h2>
@@ -44,7 +44,9 @@
 <tr><td>You tap “Open in Google Maps” on a trip</td><td>The start and end of that trip, and at most nine points between them.</td><td><a href="https://policies.google.com/privacy">Google Maps</a>.</td></tr>
 <tr><td>You use “Share data”</td><td>A file with your records. Locations are only added if you choose so.</td><td>The person or app you pick in the share sheet.</td></tr>
 <tr><td>You use “Share this car”</td><td>That car’s name, picture choice and Bluetooth address, its fuel and km entries, and the time, distance and average speed of its trips. Routes and saved places are not included.</td><td>The person or app you pick in the share sheet.</td></tr>
-<tr><td>You invite someone to a shared car, or accept an invitation</td><td>The same records, encrypted on your phone. Only the invited phones have the key, so neither Google nor we can read them. Your phone also gets a random ID without a name or email, and Google sees your IP address. Your records are deleted there when sharing ends or you delete all data.</td><td>Google Firebase</td></tr>
+<tr><td>You pair a car’s Bluetooth in the app</td><td>A code calculated from the Bluetooth address, a random ID for your phone and when it was first there. The address itself isn’t sent, but someone who knows it can calculate the same code and learn that FueLLog is used in this car. They can’t learn your records, name or location. Google sees your IP address. It is deleted there when you unpair or remove the car or delete all data, once the app is online.</td><td>Google Firebase</td></tr>
+<tr><td>You ask another driver of the car to let you in</td><td>The name you type and a key. Phones that have paired the same car can see them. They are deleted after a yes or a no, or when you take the request back.</td><td>Google Firebase</td></tr>
+<tr><td>You let someone into a shared car, or join one</td><td>The same records, encrypted on your phone. Only the phones that were let in have the key, so neither Google nor we can read them. Your phone also gets a random ID without a name or email, and Google sees your IP address. Your records are deleted there when sharing ends or you delete all data.</td><td>Google Firebase</td></tr>
 </tbody>
 </table>
 </div>

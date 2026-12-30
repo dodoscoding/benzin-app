@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Invitation } from './carFile';
+import type { Question } from './doors';
 
 /**
  * Phones with the app's real code and the real rules, on Firebase's own emulator:
@@ -127,7 +128,8 @@ async function on(which: Phone) {
   const sync = await import('./sync');
   const shares = await import('./shares');
   const cloud = await import('./cloud');
-  return { ...history, ...fleet, ...merge, ...sync, ...shares, ...cloud };
+  const doors = await import('./doors');
+  return { ...history, ...fleet, ...doors, ...merge, ...sync, ...shares, ...cloud };
 }
 
 /** The database as it is, past the rules. */
@@ -151,6 +153,7 @@ describe.skipIf(!HOST)('a shared car', () => {
     theirs = newPhone('ayse');
     strangers = newPhone('stranger');
     await raw('cars', { method: 'DELETE' });
+    await raw('doors', { method: 'DELETE' });
     const rules = readFileSync(new URL('../../../firebase/database.rules.json', import.meta.url));
     expect(await raw('.settings/rules', { method: 'PUT', body: rules })).toEqual({ status: 'ok' });
   });
@@ -321,6 +324,142 @@ describe.skipIf(!HOST)('a shared car', () => {
     const [share] = Object.values<Record<string, object>>(await raw('cars'));
     expect(JSON.stringify(share)).not.toContain('ayse');
     expect(theirs.keychain.size).toBe(0);
+  });
+
+  describe('found by its Bluetooth', () => {
+    const address = '00:12:6F:15:41:33';
+    type App = Awaited<ReturnType<typeof on>>;
+    /** Someone who entered the car alone. Returns the app and what it asks the driver. */
+    async function drives(who: Phone, amount: number, name = 'Golf') {
+      const app = await on(who);
+      if (!app.readHistory()) {
+        app.saveCar({ ...golf, name });
+        app.pairRoute(1, { uid: address, name: 'VW BT' });
+        app.fillUps.add({ time: Date.now() - amount * HOUR, litres: amount, full: false });
+      }
+      return check(app);
+    }
+    async function check(app: App) {
+      const questions: Question[] = [];
+      app.setQuestionListener((question) => questions.push(question));
+      await app.sync();
+      return { app, questions };
+    }
+    const only = <K extends Question['kind']>(questions: Question[], kind: K) => {
+      expect(questions.map((question) => question.kind)).toEqual([kind]);
+      return questions[0] as Extract<Question, { kind: K }>;
+    };
+    /** Both have the car, and the second one has asked. */
+    async function asked() {
+      expect((await drives(mine, 40)).questions).toEqual([]);
+      const { app, questions } = await drives(theirs, 12, 'Araba');
+      await app.ask(config, only(questions, 'found').tag, 'Ayşe');
+      return app.askOf(1);
+    }
+
+    it('brings two cars together after a yes on each side', async () => {
+      const waiting = await asked();
+      let { app, questions } = await drives(mine, 40);
+      const ask = only(questions, 'asked');
+      expect(ask).toMatchObject({ uid: 'ayse', name: 'Ayşe' });
+      expect(await app.askCode(ask.key)).toBe(waiting?.code);
+      await app.allow(ask);
+      expect((await check(app)).questions).toEqual([]);
+
+      ({ app, questions } = await drives(theirs, 12));
+      const allowed = only(questions, 'allowed');
+      expect(allowed.car).toBe('Golf');
+      expect(litres(app)).toEqual([12]);
+      await app.join(allowed);
+      expect(litres(app)).toEqual([40, 12]);
+      expect(app.cars()).toEqual([{ id: 1, name: 'Araba' }]);
+      ({ app } = await drives(mine, 40));
+      expect(litres(app)).toEqual([40, 12]);
+      expect(await app.people(1)).toMatchObject([{ uid: 'ayse', name: 'Ayşe' }]);
+
+      // The permanent id settles on the first driver's, and nothing goes back and forth.
+      const { uid } = app.carFile(1)!;
+      for (const which of [theirs, mine, theirs]) await (await on(which)).sync();
+      expect((await on(theirs)).carFile(1)!.uid).toBe(uid);
+      const [share] = Object.values<{ stamps: object }>(await raw('cars'));
+      for (const which of [mine, theirs]) await (await on(which)).sync();
+      expect(Object.values<{ stamps: object }>(await raw('cars'))[0].stamps).toEqual(share.stamps);
+      // The one who joined has left the door.
+      const [door] = Object.values<Record<string, object>>(await raw('doors'));
+      expect(Object.keys(door)).toEqual(['here']);
+      expect(Object.keys(door.here)).toEqual(['me']);
+    });
+
+    it('sends nothing after a no, and asks neither side again', async () => {
+      await asked();
+      let { app, questions } = await drives(mine, 40);
+      await app.refuse(only(questions, 'asked'));
+      expect((await check(app)).questions).toEqual([]);
+      ({ app, questions } = await drives(theirs, 12));
+      await app.stopAsking(config, only(questions, 'refused').tag);
+      expect((await check(app)).questions).toEqual([]);
+      expect(await app.canAsk(1)).not.toBeNull();
+      expect(await raw('cars')).toBeNull();
+    });
+
+    it('shows a stranger who knows the address neither the car nor an answer', async () => {
+      await asked();
+      let { app, questions } = await drives(mine, 40);
+      await app.allow(only(questions, 'asked'));
+      const all = JSON.stringify([await raw('doors'), await raw('cars')]);
+      expect(all).not.toMatch(/Golf|Araba|litres|12:6F|126F/i);
+      const share = app.shareOf(1)!.id;
+      expect(all.match(new RegExp(share, 'g'))).toHaveLength(1); // only its own place
+
+      app = await on(strangers);
+      const [tag] = Object.keys(await raw('doors'));
+      for (const path of ['', tag, `${tag}/answers`, `${tag}/answers/ayse`, `${tag}/asks`])
+        await expect(app.readDoor(config, path)).rejects.toThrow(app.Denied);
+      const now = { '.sv': 'timestamp' };
+      const ask = { key: 'k'.repeat(44), name: 'Ayşe', at: now };
+      for (const values of [
+        { 'asks/stranger': ask }, // without being there
+        { 'here/stranger': now, 'asks/ayse': ask },
+        { 'here/stranger': 1 },
+        { 'here/me': null },
+        { 'answers/ayse/stranger': 'no' },
+        { 'answers/ayse/me': 'no' },
+        { 'answers/ayse': null },
+        { other: 1 },
+      ])
+        await expect(app.changeDoor(config, tag, values)).rejects.toThrow(app.Denied);
+      await expect(app.read(config, share)).rejects.toThrow(app.Denied);
+    });
+
+    it('ignores an answer that is no invitation for this phone', async () => {
+      await asked();
+      const [tag] = Object.keys(await raw('doors'));
+      const app = await on(strangers);
+      await app.changeDoor(config, tag, { 'here/stranger': { '.sv': 'timestamp' } });
+      await app.changeDoor(config, tag, { 'answers/ayse/stranger': 'a.b.c' });
+      expect((await drives(theirs, 12)).questions).toEqual([]);
+    });
+
+    it('leaves nothing at the door after unpairing, removing or deleting', async () => {
+      await asked();
+      let app = await on(theirs);
+      await app.forgetSharing();
+      app = await on(mine);
+      app.unpair(address);
+      await app.sync();
+      expect(await raw('doors')).toBeNull();
+      expect(theirs.keychain.size).toBe(0);
+    });
+
+    it('does not offer a car again that the driver has left', async () => {
+      await asked();
+      let { app, questions } = await drives(mine, 40);
+      await app.allow(only(questions, 'asked'));
+      ({ app, questions } = await drives(theirs, 12));
+      await app.join(only(questions, 'allowed'));
+      await app.leave(1);
+      expect((await check(app)).questions).toEqual([]);
+    });
   });
 
   it('does not bring a removed car back', async () => {

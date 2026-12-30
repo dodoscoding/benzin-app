@@ -88,6 +88,18 @@ export function findCar(file: CarFile): { same?: Known; alike?: Known } {
   return {};
 }
 
+/**
+ * The car here is the one that another phone knows as `uid`, so both call it that from now on. Without
+ * this each phone could take over the other's name for it, again and again.
+ */
+export function nameCar(carId: number, uid: string) {
+  db.withTransactionSync(() => {
+    // An earlier copy that was removed here gives the name up.
+    db.runSync('UPDATE car SET uid=lower(hex(randomblob(16))) WHERE uid=? AND id<>?', [uid, carId]);
+    db.runSync('UPDATE car SET uid=? WHERE id=?', [uid, carId]);
+  });
+}
+
 const uidsOf = (sql: string, carId: number) =>
   new Set(db.getAllSync<{ uid: string }>(sql, [carId]).map((row) => row.uid));
 

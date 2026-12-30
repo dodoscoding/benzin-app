@@ -38,7 +38,8 @@ export function Row({
   label: string;
   /** A second line under the label. */
   detail?: string;
-  onPress: () => void;
+  /** Without it the row only tells something. */
+  onPress?: () => void;
   first?: boolean;
   color?: string;
   /** What is set now, at the end of the row. */
@@ -49,7 +50,8 @@ export function Row({
   const c = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : 'text'}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
         s.row,

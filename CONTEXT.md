@@ -120,6 +120,9 @@ _Avoid_: Expiry, renewal date, deadline
 A car that is on more than one phone, under one permanent id (`uid`). The file that brings it holds the car, its entries and the times and distances of its trips, never a route or an own place. Its **owner** (Sahibi) invites the others, one invitation (Davet) for each, and can remove them. Bluetooth only tells which car the phone is in, and shows nobody anything.
 _Avoid_: Export (that is the driver's whole history), account (nobody signs in)
 
+**Door** (`doors.ts`):
+Where phones that paired the same Bluetooth address find each other, under a hash of it. The later one **asks** (İzin iste), a driver who was there before says yes or no, and a yes carries the invitation, locked for the phone that asked. The **car code** (Araba kodu) is the start of that hash, for checking by eye that two phones see the same address.
+
 ### Fuel history
 
 **City trip / Highway trip** (Şehir içi / Şehir dışı):

@@ -665,8 +665,28 @@ export const en = {
     'Fuel, km and trips sync by themselves with everyone who drives this car. Your routes stay with you.',
   'Paylaşım bitti. Kayıtlar sende duruyor ama artık eşitlenmiyor.':
     'Sharing has ended. You keep the records, but they no longer sync.',
-  'Davet ettiğin kişi dosyayı kendi telefonunda ekler. Sonra kayıtlar kendiliğinden eşitlenir.':
-    'The person you invite adds the file on their own phone. After that the records sync by themselves.',
+  'Aynı arabayı kullanan kişi arabanın Bluetooth’unu kendi telefonunda eşleştirince burada senden izin ister. İki telefonda araba kodu farklıysa arabayı dosyayla paylaş.':
+    'When someone else pairs this car’s Bluetooth on their own phone, they ask you here to let them in. If the car code differs between the two phones, share the car as a file.',
+  'Araba kodu': 'Car code',
+  'İzin bekleniyor': 'Waiting for a yes',
+  'İzin isteği geri alınsın mı?': 'Take your request back?',
+  'Arabayı kullanan kişi isteğini artık görmez.': 'The other driver will no longer see it.',
+  'Geri al': 'Take back',
+  'Arabayı kullanan kişiden izin iste': 'Ask the other driver to let you in',
+  'Bu arabayı kullanan biri daha var': 'Someone else drives this car too',
+  'Kayıtlarınız birleşsin diye ondan izin iste. Adını yaz, o kişi görecek. İzin verirse yakıt, km ve yolculuklar iki telefonda eşitlenir.':
+    'Ask them to bring your records together. Type your name, which they will see. If they say yes, fuel, km and trips sync on both phones.',
+  'İzin iste': 'Ask',
+  '{car} için izin verildi': 'You can use {car}',
+  'Bu telefondaki {car} ile kayıtları birleşsin mi? O kişi de senin yakıtını, km’ni ve yolculuklarının saatini ve mesafesini görür, rotalarını ve kayıtlı yerlerini görmez.':
+    'Bring its records together with {car} on this phone? The other driver will also see your fuel, km and the times and distances of your trips, but not your routes or saved places.',
+  Birleştir: 'Bring together',
+  '{name} de {car} kullanıyor. İzin ver?': '{name} drives {car} too. Let them in?',
+  'Bu arabanın yakıtını, km’sini ve yolculuklarının saatini ve mesafesini görür, rotaları ve kayıtlı yerleri görmez. Onun telefonunda {code} yazmalı. Tanımıyorsan izin verme.':
+    'They will see this car’s fuel, km and the times and distances of its trips, but not routes or saved places. Their phone should show {code}. Say no if you don’t know them.',
+  'İzin verme': 'Say no',
+  'Kayıtlar artık eşitleniyor': 'Records now sync',
+  'Arabayı kullanan kişi izin vermedi': 'The other driver said no',
   Çıkar: 'Remove',
   'Davet bekliyor': 'Invited',
   '{name} çıkarılsın mı?': 'Remove {name}?',

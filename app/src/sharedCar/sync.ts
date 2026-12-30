@@ -5,7 +5,17 @@ import { subscribe } from '../db/changes';
 import { readCarFile, type Invitation } from './carFile';
 import { AccountLost, change, Denied, erase, forgetAccount, read, signIn } from './cloud';
 import { sharingConfig, type SharingConfig } from './config';
-import { carFile, mergeCar } from './merge';
+import {
+  answer,
+  checkDoors,
+  closeDoors,
+  doorsToCheck,
+  forgetAnswers,
+  stayQuiet,
+  type Answer,
+  type Ask,
+} from './doors';
+import { carFile, mergeCar, nameCar } from './merge';
 import { newKey, randomId, seal, unseal } from './seal';
 import {
   addShare,
@@ -34,7 +44,7 @@ export function onShareChanged(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
-const tell = () => listeners.forEach((listener) => listener());
+export const tell = () => listeners.forEach((listener) => listener());
 
 function config(): SharingConfig {
   const found = sharingConfig();
@@ -74,6 +84,29 @@ export async function accept(carId: number, { share, code, key }: Invitation) {
   await sync();
 }
 
+/** Lets in the person who asked at the car's door. The records go first, so that they find them. */
+export async function allow(question: Ask) {
+  const { carId } = question;
+  const invitation = await invite(carId, question.name);
+  await sync();
+  const file = carFile(carId);
+  try {
+    if (!file) throw Error('The car is gone');
+    await answer(config(), question, { invitation, uid: file.uid, car: file.car.name });
+  } catch (error) {
+    await removePerson(carId, { code: invitation.code }).catch(() => {}); // it ends by itself too
+    throw error;
+  }
+}
+
+export const refuse = (question: Ask) => answer(config(), question);
+
+/** Goes on with the car of the person who said yes. The next sync also leaves the door. */
+export async function join({ carId, uid, invitation }: Answer) {
+  nameCar(carId, uid);
+  await accept(carId, invitation);
+}
+
 export type Person = { name?: string; uid?: string; code: string };
 
 /** For the owner: who drives the car, and who has yet to accept. */
@@ -110,6 +143,7 @@ export async function removePerson(carId: number, { uid, code }: Person) {
 /** The owner ends it for everyone, anyone else only leaves. */
 export async function leave(carId: number) {
   await dropShare(carId);
+  await stayQuiet(carId); // the others are still there, which would ask at once to join them again
   tell();
   void sync();
 }
@@ -119,6 +153,7 @@ export async function forgetSharing() {
   for (const carId of sharedCars()) await dropShare(carId);
   if (!sharingConfig()) return;
   if (leftShares().length) await tellLeft(config());
+  await closeDoors(config());
   await forgetAccount();
 }
 
@@ -201,14 +236,17 @@ async function syncCar(cloud: SharingConfig, carId: number) {
 
 async function syncAll() {
   const cloud = sharingConfig();
-  if (!cloud || !(sharedCars().length || leftShares().length)) return;
+  if (!cloud || !(sharedCars().length || leftShares().length || doorsToCheck())) return;
   try {
     if (leftShares().length) await tellLeft(cloud);
     for (const carId of sharedCars()) await syncCar(cloud, carId);
+    // Its questions need someone who looks at the screen.
+    if (AppState.currentState === 'active') await checkDoors(cloud);
   } catch (error) {
     if (!(error instanceof AccountLost)) throw error;
     for (const carId of sharedCars()) updateShare(carId, shareOf(carId)!.id, { ended: true });
     setLeft([]);
+    forgetAnswers();
     tell();
   }
 }
@@ -239,7 +277,7 @@ export function sync(): Promise<void> {
 export function startSync() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   subscribe(() => {
-    if (timer || !sharedCars().length) return;
+    if (timer || !(sharedCars().length || doorsToCheck())) return;
     // While driving, the history changes every minute.
     const wait = Math.max(PAUSE_MS, Math.min(EVERY_MS, last + EVERY_MS - Date.now()));
     timer = setTimeout(() => {
