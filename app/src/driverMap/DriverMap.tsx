@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
+import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import type { ReadRoute } from '../fuel/historySource';
 import { selected as ticked } from '../haptics';
@@ -178,6 +179,12 @@ const LASTS_SHORT = {
   short: 'yakıtın yetmeyebilir',
 } as const;
 
+/** Nobody touches the phone on the way, and its screen would go dark. */
+function StayLit() {
+  useKeepAwake();
+  return null;
+}
+
 /** Everything a driver looks for around them, on a map as large as the screen. */
 export function DriverMap({
   trips,
@@ -289,6 +296,8 @@ export function DriverMap({
   }));
 
   const here = useMemo(() => (me && isCovered(me, spots.station) ? me : null), [me, spots]);
+  /** On the way the circles go with the car, which is drawn again more often. */
+  const around = (here && underWay && onTheWay) || here;
   const from = here ?? seen.center;
   const { latitude, longitude } = from;
   const nearest = useMemo(
@@ -448,7 +457,10 @@ export function DriverMap({
     if (next.on || following.on) setMotion({ ...place, speed });
     if (next !== following) {
       setFollowing(next);
-      if (following.on && !next.on) leftAt.current = place;
+      if (following.on && !next.on) {
+        leftAt.current = place;
+        setMe(place);
+      }
       if (next.on && !following.on) {
         open(undefined);
         openReport(undefined);
@@ -592,11 +604,11 @@ export function DriverMap({
           }}
         >
           {night &&
-            here &&
+            around &&
             rings(seen.altitude).map((radius, i) => (
               <Circle
                 key={i}
-                center={{ latitude: here.latitude, longitude: here.longitude }}
+                center={{ latitude: around.latitude, longitude: around.longitude }}
                 radius={radius}
                 strokeColor={NIGHT.ring}
                 strokeWidth={1.5}
@@ -670,6 +682,7 @@ export function DriverMap({
         {night && <Night width={width} height={height} />}
         {changed && !darkTheme && <Veil key={String(driving)} night={night} />}
         <StatusBar style={dark ? 'light' : 'dark'} />
+        {driving && <StayLit />}
         {driving && arrow && <DrivenCar {...arrow} look={look} night={dark} />}
 
         {driving ? (
@@ -755,7 +768,7 @@ export function DriverMap({
                   {here && nearest[0] ? (
                     <View
                       accessible
-                      accessibilityLabel={`${t('en yakın benzinlik')}, ${distanceText(nearest[0].km)}`}
+                      accessibilityLabel={`${t('en yakın benzinlik')}, ${distanceText(distanceKm(motion, nearest[0].spot))}`}
                       style={[s.line, s.flex]}
                     >
                       <View style={s.badge}>
@@ -769,7 +782,7 @@ export function DriverMap({
                           maxFontSizeMultiplier={1.1}
                           style={s.nextKm}
                         >
-                          {distanceText(nearest[0].km)}
+                          {distanceText(distanceKm(motion, nearest[0].spot))}
                         </Txt>
                         <Txt
                           kind="small"
@@ -792,6 +805,7 @@ export function DriverMap({
                       gliding.current = undefined;
                       setFollowing({ on: false, closed: true });
                       leftAt.current = motion;
+                      setMe({ latitude: motion.latitude, longitude: motion.longitude });
                     }}
                     style={(p) => [s.leave, { backgroundColor: c.bg }, pressed(p)]}
                   >
@@ -911,7 +925,7 @@ export function DriverMap({
                   <Txt kind="small" color={c.muted}>
                     {[
                       opened.kind === 'car'
-                        ? t('Son park ettiğin yer')
+                        ? !underWay && t('Son park ettiğin yer')
                         : opened.name && opened.kind !== 'own' && t(KIND_NAMES[opened.kind]),
                       placeName(opened),
                       openedKm !== null &&

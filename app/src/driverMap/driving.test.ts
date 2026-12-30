@@ -102,7 +102,9 @@ it('shows whole kilometres an hour, and none below nought', () => {
 it('glides from one place to the next, and turns the short way', () => {
   const at = { latitude: 35, longitude: 33 };
   const [from, to] = [cameraFor(at, 350, 10), cameraFor({ ...at, latitude: 35.01 }, 20, 20)];
-  expect(glide(from, to, 0)).toEqual(from);
+  const start = glide(from, to, 0);
+  expect(start.heading).toBe(350);
+  expect(start.center.latitude).toBeCloseTo(from.center.latitude);
   const end = glide(from, to, 1.2);
   expect(end.heading).toBeCloseTo(20);
   expect(end.center.latitude).toBeCloseTo(to.center.latitude);
@@ -113,6 +115,19 @@ it('glides from one place to the next, and turns the short way', () => {
   const above = { ...from, pitch: 0, altitude: to.altitude * 9 };
   expect(glide(above, to, 0.5).altitude).toBeCloseTo(to.altitude * 3);
   expect([100, 1000, 9000].map(glideMs)).toEqual([300, 1000, 1500]);
+});
+
+it('keeps the car on its way while the map turns in a sharp bend', () => {
+  const [before, after] = [
+    { latitude: 35, longitude: 33 },
+    { latitude: 35.0001, longitude: 33.0001 },
+  ];
+  const [from, to] = [cameraFor(before, 350, 8), cameraFor(after, 80, 5)];
+  for (const part of [0.25, 0.5, 0.75]) {
+    const car = carUnder(glide(from, to, part))!;
+    expect(car.latitude).toBeCloseTo(35 + 0.0001 * part, 6);
+    expect(car.longitude).toBeCloseTo(33 + 0.0001 * part, 6);
+  }
 });
 
 it('flies down to a place without passing it, and arrives exactly', () => {

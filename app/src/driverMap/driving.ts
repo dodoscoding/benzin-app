@@ -76,12 +76,17 @@ export function glide(from: Camera, to: Camera, progress: number): Camera {
   const between = (a: number, b: number) => a + (b - a) * part;
   // The short way round, also past north.
   const turn = ((to.heading - from.heading + 540) % 360) - 180;
+  const heading = (from.heading + turn * part + 360) % 360;
+  const [a, b] = [carUnder(from), carUnder(to)];
+  // The map turns around the car. Around its own middle it would take the car off the road in a bend.
+  const [start, end] = a && b ? [a, b] : [from.center, to.center];
+  const place = {
+    latitude: between(start.latitude, end.latitude),
+    longitude: between(start.longitude, end.longitude),
+  };
   return {
-    center: {
-      latitude: between(from.center.latitude, to.center.latitude),
-      longitude: between(from.center.longitude, to.center.longitude),
-    },
-    heading: (from.heading + turn * part + 360) % 360,
+    center: a && b ? away(place, heading, between(from.altitude, to.altitude) / HIGHER) : place,
+    heading,
     pitch: between(from.pitch, to.pitch),
     // While it tilts it also comes down a long way, which looks even only in equal shares.
     altitude:

@@ -79,7 +79,7 @@ export function answerReports(wanted: boolean) {
 }
 /** A build without the Firebase project has no reports. */
 export const canReport = () => REPORTS_OPEN && sharingConfig() !== null;
-const cloudIfWanted = () => (reportsAnswer() === 'yes' ? sharingConfig() : null);
+const cloudIfWanted = () => (REPORTS_OPEN && reportsAnswer() === 'yes' ? sharingConfig() : null);
 
 function failed(error: unknown) {
   console.warn('Reports not reached', error);
