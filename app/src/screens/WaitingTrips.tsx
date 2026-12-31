@@ -6,7 +6,7 @@ import { clock, date, number } from './trips';
 import { t } from '../i18n';
 
 /**
- * The trips whose car isn't known, each with the cars to choose from. Whoever
+ * The trips whose car wasn't recognised, each with the cars to choose from. Whoever
  * shows it draws it again when the history changes.
  */
 export function WaitingTrips() {
@@ -18,7 +18,9 @@ export function WaitingTrips() {
   return (
     <View style={s.all}>
       <Text style={[s.text, { color: c.text }]}>
-        {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
+        {waiting.some(({ carId }) => carId === 0)
+          ? t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')
+          : t('Şu yolculuklarda hangi araçtaydın? Araç tanınmadı, seçimin yakıt hesabını da düzeltir.')}
       </Text>
       {waiting.map((trip) => (
         <Group
@@ -30,6 +32,7 @@ export function WaitingTrips() {
               key={v.id}
               first={i === 0}
               label={v.name}
+              value={v.id === trip.carId ? t('Şimdilik burada') : undefined}
               opens={false}
               onPress={() => assignTrip(trip.id, v.id)}
             />
@@ -37,7 +40,7 @@ export function WaitingTrips() {
           <Row
             label={t('Başka araç, hesaba katma')}
             opens={false}
-            onPress={() => assignTrip(trip.id, active, true)}
+            onPress={() => assignTrip(trip.id, trip.carId || active, true)}
           />
         </Group>
       ))}

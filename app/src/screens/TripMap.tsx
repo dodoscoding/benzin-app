@@ -5,10 +5,10 @@ import type { Position, RoutePoint } from '../tracking/trip';
 import { useColors, useDark } from './colors';
 import { keepRegion } from './keepRegion';
 import { googleMap } from './mapProvider';
-import { endKinds, marksFor, OwnPlaces } from './marks';
+import { endKinds, marksFor, OwnPlaces, stopMarks } from './marks';
 import { regionFor, thinned, type Edges } from './route';
 import { speedRuns, speeds } from './speed';
-import { Pin, PIN_HEIGHT, PlaceMark, StartMark } from './tripParts';
+import { Pin, PIN_HEIGHT, PlaceMark, StartMark, StopSign } from './tripParts';
 
 /** Cyprus, where no trip says better. */
 const ISLAND = { latitude: 35.12, longitude: 33.4, latitudeDelta: 1.7, longitudeDelta: 2.2 };
@@ -132,14 +132,19 @@ export function TripMap({
   );
   const keep = useMemo(() => keepRegion(region), [region]);
   const places = useContext(OwnPlaces);
+  const stops = useMemo(
+    // From all the points: a thinned road can lack the ones of a stop.
+    () => routes.filter(({ aside }) => !aside).flatMap(({ points }) => stopMarks(points, places)),
+    [routes, places],
+  );
   const marks = useMemo(
     () =>
       marksFor(
         shown.filter(({ aside }) => !aside).map(({ points }) => points),
         region,
-        { places, apart: APART / width },
+        { places, apart: APART / width, stops },
       ),
-    [shown, region, places, width],
+    [shown, region, places, width, stops],
   );
   const placed = useRef(false);
   useEffect(() => {
@@ -219,6 +224,17 @@ export function TripMap({
             z={kind === 'station' ? 150 : 160}
           >
             <PlaceMark kind={kind} />
+          </Mark>
+        ))}
+        {stops.map((stop) => (
+          <Mark
+            key={`stop:${stop.from}:${stop.until}:${stop.kind}:${stop.icon}`}
+            google={google}
+            at={{ latitude: stop.latitude, longitude: stop.longitude }}
+            pin={false}
+            z={180}
+          >
+            <StopSign {...stop} small={small} />
           </Mark>
         ))}
         {shown.flatMap(({ points, muted, aside }, i) => {

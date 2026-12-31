@@ -16,22 +16,43 @@ const STALE_AFTER_MS = 10 * 60_000;
 export class TripRecorder {
   private moving = false;
   private stoppedAt = 0;
+  /** The car stands, but the phone is still in it: the trip goes on when it drives. */
+  private held = false;
 
   constructor(
     private readonly store: TripStore,
     private readonly onTrip: (trip: Trip) => void,
+    /** Whether the phone is still connected to the car of the open points. */
+    private readonly inCar: () => boolean = () => false,
   ) {}
+
+  get waiting(): boolean {
+    return this.held && !this.moving;
+  }
+  get recording(): boolean {
+    return this.moving;
+  }
+
+  /** Files the open points, or keeps them open while the phone is still in the car. */
+  private stop(): void {
+    if (this.store.openPoints().length && this.inCar()) {
+      this.held = true;
+      note('waitingInCar');
+    } else this.close();
+  }
 
   /** Call once at launch, before any events. */
   resume(isMoving: boolean, now: number): void {
     this.moving = isMoving; // first, so that it holds also when closing fails
     const newest = Math.max(0, ...this.store.openPoints().map((p) => p.time));
-    if (!isMoving || now - newest > STALE_AFTER_MS) this.close();
+    if (now - newest > STALE_AFTER_MS) this.close();
+    else if (!isMoving) this.stop();
   }
 
   /** Forgets the trip in progress, after its points were deleted or are about to be. */
   reset(): void {
     this.moving = false;
+    this.held = false;
   }
 
   /**
@@ -56,12 +77,13 @@ export class TripRecorder {
       if (this.moving && !this.store.openPoints().length) note('parkedWithoutPositions');
       this.moving = false;
       this.stoppedAt = point.time;
-      this.close();
+      this.stop();
     }
   }
 
   /** Files the open points as a finished trip, or drops them when they make none. */
   close(): void {
+    this.held = false;
     const points = this.store.openPoints();
     if (points.length === 0) return;
     const result = judgeTrip(points, this.store.parked?.() ?? null);

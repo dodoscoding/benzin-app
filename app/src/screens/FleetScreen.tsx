@@ -4,7 +4,6 @@ import {
   Alert,
   AppState,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,7 +14,6 @@ import {
 } from 'react-native';
 import { subscribe } from '../db/changes';
 import {
-  assignTrip,
   audioRoute,
   bindings,
   cars,
@@ -58,7 +56,6 @@ export function FleetScreen({
   back,
   add,
   edit,
-  move,
   car,
   onCar,
 }: {
@@ -67,7 +64,6 @@ export function FleetScreen({
   /** Opens the form of a car, which is the open car from then on. */
   edit: (id: number) => void;
   /** A trip to give to another car. */
-  move?: number;
   car?: OpenCar;
   onCar: (car?: OpenCar) => void;
 }) {
@@ -144,41 +140,6 @@ export function FleetScreen({
         : active === id
           ? t('Ana ekranda')
           : undefined;
-  if (move)
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        {page(
-          'move',
-          back,
-          <>
-            <Back label={t('Ana ekran')} onPress={back} />
-            {title(t('Yolculuğu taşı'))}
-            <Text style={[own.text, { color: c.muted }]}>
-              {t('Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.')}
-            </Text>
-            <View style={own.cars}>
-              {all
-                .filter((v) => v.id !== active)
-                .map((v) => (
-                  <CarCard
-                    key={v.id}
-                    {...v}
-                    state={t('Bu araca taşı')}
-                    width={width}
-                    onPress={() => {
-                      assignTrip(move, v.id);
-                      selectCar(v.id);
-                      back();
-                    }}
-                  />
-                ))}
-            </View>
-          </>,
-          own.list,
-        )}
-      </SafeAreaView>
-    );
-
   const opened = car && all.find((v) => v.id === car.id);
   if (opened && car.tyres)
     return page(
@@ -319,7 +280,7 @@ export function FleetScreen({
         <Group
           title={t('Şimdi bağlı olan')}
           note={t(
-            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.',
+            'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır ve sana hangi araçla gittiğin sorulur.',
           )}
         >
           <View style={s.row}>

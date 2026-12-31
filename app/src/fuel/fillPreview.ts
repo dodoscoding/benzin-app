@@ -1,4 +1,4 @@
-import { estimate, type FillUp, type FuelHistory, type Trip } from 'fuel-engine';
+import { estimate, kmBetween, type FillUp, type FuelHistory, type Trip } from 'fuel-engine';
 import { readingBefore } from '../db/rules';
 
 /**
@@ -18,16 +18,11 @@ export function fillPreview(history: FuelHistory, fillUp: FillUp, levelBefore?: 
   return fuel && { litres: fuel.litres, rangeKm: fuel.rangeKm };
 }
 
-/** The part of a trip driven by then, assuming a constant speed. */
+/** The part of a trip driven by then. */
 const driven = (trip: Trip, time: number): Trip =>
   trip.endedAt <= time
     ? trip
-    : {
-        ...trip,
-        endedAt: time,
-        distanceKm:
-          (trip.distanceKm * (time - trip.startedAt)) / (trip.endedAt - trip.startedAt),
-      };
+    : { ...trip, endedAt: time, distanceKm: kmBetween(trip, trip.startedAt, time) };
 
 /** The litres the estimate had at a moment, or null where the level wasn't known yet. */
 export function litresAt(history: FuelHistory, time: number) {

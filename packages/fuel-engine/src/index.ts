@@ -1,3 +1,3 @@
 export { estimate } from './estimate';
-export { tripFuel } from './trip';
+export { kmBetween, tripFuel } from './trip';
 export type * from './types';

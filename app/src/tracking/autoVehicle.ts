@@ -1,12 +1,28 @@
 import { AppState } from 'react-native';
 import { audioRoute, bindings, fleet, selectCar, resolvePendingDrive } from '../db/fleet';
 import { subscribe } from '../db/changes';
+import type { Connection } from './carStay';
 import { bridge, onRouteChanged } from './routeSource';
 
 let listener: ((id: number | undefined) => void) | undefined;
 let last: string | undefined;
 let connected: number | undefined;
 let started = false;
+
+/** Which car's sound system is connected, against the car of the drive in progress. */
+export function connectionToCar(): Connection {
+  const uid = audioRoute()?.uid;
+  const car = uid ? bindings().find((b) => b.uid === uid)?.carId : undefined;
+  if (car === undefined) return 'none';
+  return car === fleet().riding ? 'same' : 'other';
+}
+
+/** The car that an automation in Shortcuts named, for the drive that begins now. */
+let named: { id: number; until: number } | undefined;
+const NAMED_MS = 120_000;
+export function nameVehicle(id: number) {
+  named = { id, until: Date.now() + NAMED_MS };
+}
 
 // No screen is needed. Check before the recorder pins the first point to a car.
 export function checkVehicle(force = false) {
@@ -20,7 +36,8 @@ export function checkVehicle(force = false) {
     last = token;
     connected = id;
     if (changed || force) bridge.connected(id ? String(id) : '');
-    if (matched) resolvePendingDrive(matched);
+    const driven = matched ?? (named && Date.now() < named.until ? named.id : undefined);
+    if (driven) resolvePendingDrive(driven);
     if (!changed) return;
     if (id && AppState.currentState === 'background') bridge.activate(String(id));
     if (listener) listener(id);

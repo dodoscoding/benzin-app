@@ -134,6 +134,28 @@ struct StartDriveCard: LiveActivityIntent {
   }
 }
 
+/// For an automation in Shortcuts, run when the car's Bluetooth or CarPlay connects: iOS wakes the
+/// app for it at once, while it reports leaving the parking place only some hundred metres later.
+@available(iOS 17.0, *)
+struct StartRecording: AppIntent {
+  static var title: LocalizedStringResource = "Sürüş kaydını başlat"
+  static var openAppWhenRun = false
+  @Parameter(title:"Araç") var car: Vehicle?
+
+  @MainActor func perform() async throws -> some IntentResult {
+    let key = "driveAsked"
+    UserDefaults.standard.set(car?.id ?? "",forKey:key)
+    NotificationCenter.default.post(name:Notification.Name("BenzinDriveAsked"),object:nil)
+    // The app removes it once it records. Until then iOS must not suspend it again.
+    for _ in 0..<40 {
+      if UserDefaults.standard.string(forKey:key) == nil { break }
+      try? await Task.sleep(for:.milliseconds(500))
+    }
+    UserDefaults.standard.removeObject(forKey:key)
+    return .result()
+  }
+}
+
 @available(iOS 17.0, *)
 struct EndDriveCard: LiveActivityIntent {
   static var title: LocalizedStringResource = "Benzin araç kartını kapat"

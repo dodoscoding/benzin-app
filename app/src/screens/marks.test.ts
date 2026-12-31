@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedPlace } from '../places/visits';
-import { endKinds, marksFor } from './marks';
+import { endKinds, marksFor, stopMarks } from './marks';
 
 const at = (latitude: number, longitude: number) => ({ latitude, longitude });
 const place = (kind: SavedPlace['kind'], latitude: number, longitude: number): SavedPlace => ({
@@ -43,4 +43,24 @@ it('knows the own places at the ends of a road', () => {
   const home = place('home', 35.2005, 33.3);
   expect(endKinds(road, [home])).toEqual(['home', undefined]);
   expect(endKinds([], [home])).toEqual([undefined, undefined]);
+});
+
+it("gives a stop on the way the picture of the driver's place or of a station there", () => {
+  const minute = 60_000;
+  const stopped = [
+    { ...at(35.2, 33.3), time: 0 },
+    { ...at(35.2, 33.4), time: 5 * minute },
+    { ...at(35.2, 33.4005), time: 30 * minute },
+    { ...at(35.2, 33.5), time: 35 * minute },
+  ];
+  const kinds = (places: SavedPlace[], listed: [number, number][]) =>
+    stopMarks(stopped, places, listed).map(({ kind }) => kind);
+  expect(kinds([], [])).toEqual([undefined]);
+  expect(kinds([], [[35.2005, 33.4]])).toEqual(['station']);
+  expect(kinds([place('home', 35.2005, 33.4)], [[35.2005, 33.4]])).toEqual(['home']);
+});
+
+it('leaves out another mark where the car stopped', () => {
+  const stops = [at(35.2, 33.4)];
+  expect(marksFor([road], region, { places: [], listed: [[35.2, 33.401]], apart: 0.05, stops })).toEqual([]);
 });

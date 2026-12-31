@@ -25,6 +25,9 @@ export function entrySaved(entry: Entry): void {
   );
 }
 
+export const tripMoved = (car: string) => success(t('Yolculuk {car} aracına taşındı', { car }));
+export const tripNotMoved = () => error(t('Yolculuk taşınamadı'));
+
 export const levelSaved = () => success(t('Yakıt seviyesi kaydedildi'));
 
 const settingsWarning = (title: string, detail: string) =>

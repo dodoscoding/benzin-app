@@ -1,15 +1,24 @@
 import { AppState } from 'react-native';
 import { detectPlaces } from './places/store';
 import { nearestKnownStation } from './places/stationLookup';
+import { followCarQuestions } from './tracking/carQuestion';
 import { stationNotifier } from './stations/notifications';
 import { createStationQuestions, withStationQuestions } from './stations/stationQuestions';
 import { onPausedChanged } from './tracking/pause';
 import { TripRecorder } from './tracking/recorder';
 import { markWidgetSent, tripStore } from './tracking/store';
 import { note } from './tracking/trackingLog';
-import { checkVehicle, startVehicleChecks } from './tracking/autoVehicle';
-import { onLocationProblemChanged, onTrackingWake, prepareTracking } from './tracking/tracker';
-import { bridge, currentRoute } from './tracking/routeSource';
+import { followAskedDrives } from './tracking/askedDrive';
+import { CarStay } from './tracking/carStay';
+import { checkVehicle, connectionToCar, startVehicleChecks } from './tracking/autoVehicle';
+import {
+  keepAwake,
+  onHeartbeat,
+  onLocationProblemChanged,
+  onTrackingWake,
+  prepareTracking,
+} from './tracking/tracker';
+import { bridge, currentRoute, onRouteChanged } from './tracking/routeSource';
 import { cars, fleet, setRouteReader } from './db/fleet';
 import { loadHistory, readHistory, subscribe } from './db/history';
 import { snapshot } from './widget/snapshot';
@@ -118,11 +127,14 @@ function publishWidget() {
     console.warn('Widget update failed', error);
   }
 }
+const askAboutCar = followCarQuestions();
 const recorder = new TripRecorder(withStationQuestions(tripStore, stationQuestions), () => {
+  askAboutCar();
   detectPlaces();
   if (sent.size) markWidgetSent(Date.now());
   listeners.forEach((listener) => listener());
-});
+}, () => connectionToCar() === 'same');
+const stay = new CarStay(recorder, connectionToCar, keepAwake);
 
 export const prepareDriveTest = () => {
   note(AppState.currentState === 'background' ? 'woken' : 'opened');
@@ -134,9 +146,22 @@ export const prepareDriveTest = () => {
   onPausedChanged(publishWidget);
   onLanguageChanged(publishWidget);
   publishWidget();
-  onTrackingWake(checkVehicle);
+  onTrackingWake(() => {
+    checkVehicle();
+    stay.check();
+  });
   startVehicleChecks();
+  // After the checks above, so that a late connection has its drive by now.
+  onRouteChanged(() => stay.check(true));
+  onHeartbeat(() => stay.check(true));
   startAutoScene();
   detectPlaces();
-  return prepareTracking(recorder);
+  const prepared = prepareTracking(recorder);
+  followAskedDrives();
+  // The car may be standing with the phone in it, as after iOS had ended the app.
+  void prepared.then(
+    () => stay.check(true),
+    () => {},
+  );
+  return prepared;
 };

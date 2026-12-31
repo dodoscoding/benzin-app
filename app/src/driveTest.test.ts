@@ -54,7 +54,9 @@ vi.mock('./tracking/tracker', () => ({
   currentLocationProblem: () => null,
   onLocationProblemChanged() {},
   onTrackingWake() {},
-  prepareTracking() {},
+  async prepareTracking() {},
+  keepAwake() {},
+  onHeartbeat() {},
 }));
 
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();

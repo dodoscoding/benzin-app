@@ -49,7 +49,7 @@ function exportCar(carId: number, removed: boolean) {
     removed,
     car: { name, bodyType, tankLitres, averageConsumption },
     trips: history.trips.map(
-      ({ id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar }) => ({
+      ({ id, startedAt, endedAt, distanceKm, averageMovingKmh, notMyCar, stops }) => ({
         id,
         startedAt,
         endedAt,
@@ -57,6 +57,8 @@ function exportCar(carId: number, removed: boolean) {
         averageMovingKmh,
         notMyCar,
         inProgress: id === null,
+        // Without them the engine would spread the driving over the standing too. Times only, no place.
+        ...(stops && { stops: stops.map(({ from, until }) => ({ from, until })) }),
       }),
     ),
     fillUps: history.fillUps.map(({ time, litres, full }) => ({ time, litres, full })),

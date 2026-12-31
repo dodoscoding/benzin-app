@@ -1,5 +1,6 @@
 import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
-import { tripStore } from '../tracking/store';
+import { stopsOf } from '../tracking/stops';
+import { readRoute, tripStore } from '../tracking/store';
 import { summariseTrip } from '../tracking/trip';
 import { changed, subscribe } from './changes';
 import { fleet } from './fleet';
@@ -43,6 +44,35 @@ export function readHistory(): SavedHistory | null {
   return cached;
 }
 
+/** A saved trip's points never change, so its stops are worked out once. */
+const savedStops = new Map<string, NonNullable<Trip['stops']>>();
+
+/** An entry the driver is still typing is seldom older. Once saved, any entry finds its trip. */
+const RECENT_MS = 7 * 24 * 3_600_000;
+
+/**
+ * Adds where the car stood on the way, which the fuel engine keeps apart from the driving. It only
+ * matters to an entry made during the trip, and there may be years of trips, so the points of the
+ * others aren't read.
+ */
+function withStops<T extends Trip & { id: number | null }>(
+  trip: T,
+  entered: readonly { time: number }[],
+): T {
+  // The times keep a new database from getting the stops of another trip with the same id.
+  const key = `${trip.id} ${trip.startedAt} ${trip.endedAt}`;
+  let stops = savedStops.get(key);
+  if (!stops) {
+    const needed =
+      Date.now() - trip.endedAt < RECENT_MS ||
+      entered.some(({ time }) => time > trip.startedAt && time < trip.endedAt);
+    if (!needed) return trip;
+    stops = stopsOf(readRoute(trip)).map(({ from, until }) => ({ from, until }));
+    if (trip.id !== null) savedStops.set(key, stops);
+  }
+  return stops.length ? { ...trip, stops } : trip;
+}
+
 /** A removed car's history is only read when asked for. */
 export function loadHistory(id = fleet().active, removedToo = false): SavedHistory | null {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -61,20 +91,25 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
   const current = (riding === 0 ? active : riding) === id 
     ? summariseTrip(tripStore.openPoints(), tripStore.parked())
     : null;
+  const fillUps = db
+    .getAllSync<Saved<FillUp>>(
+      `SELECT id, time, litres, full FROM fill_up WHERE carId=${id} ORDER BY time`,
+    )
+    .map((fillUp) => ({ ...fillUp, full: Boolean(fillUp.full) }));
+  const odometerReadings = db.getAllSync<Saved<OdometerReading>>(
+    `SELECT id, time, km FROM odometer_reading WHERE carId=${id} ORDER BY time`,
+  );
+  const levelReadings = db.getAllSync<Saved<LevelReading>>(
+    `SELECT id, time, level FROM level_reading WHERE carId=${id} ORDER BY time`,
+  );
+  const entered = [...fillUps, ...odometerReadings, ...levelReadings];
+  const all = current ? [...trips, { ...current, id: null, notMyCar: false }] : trips;
   return {
     car,
-    trips: current ? [...trips, { ...current, id: null, notMyCar: false }] : trips,
-    fillUps: db
-      .getAllSync<Saved<FillUp>>(
-        `SELECT id, time, litres, full FROM fill_up WHERE carId=${id} ORDER BY time`,
-      )
-      .map((fillUp) => ({ ...fillUp, full: Boolean(fillUp.full) })),
-    odometerReadings: db.getAllSync(
-      `SELECT id, time, km FROM odometer_reading WHERE carId=${id} ORDER BY time`,
-    ),
-    levelReadings: db.getAllSync(
-      `SELECT id, time, level FROM level_reading WHERE carId=${id} ORDER BY time`,
-    ),
+    trips: all.map((trip) => withStops(trip, entered)),
+    fillUps,
+    odometerReadings,
+    levelReadings,
   };
 }
 
@@ -102,7 +137,7 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
 
 /** Marks a finished trip as made in another car, or takes that back. */
 export function setNotMyCar(tripId: number, notMyCar: boolean): void {
-  db.runSync('UPDATE trip SET notMyCar = ? WHERE carId=(SELECT active FROM fleet) AND id = ?', [
+  db.runSync('UPDATE trip SET notMyCar = ?, guessed = 0 WHERE carId=(SELECT active FROM fleet) AND id = ?', [
     Number(notMyCar),
     tripId,
   ]);

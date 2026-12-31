@@ -32,7 +32,8 @@ const library = {
   ready: vi.fn(async (_config: unknown) => ({ isMoving: false })),
   start: vi.fn(async () => {}),
   stop: vi.fn(async () => {}),
-  getState: vi.fn(async () => ({ enabled: false })),
+  getState: vi.fn(async (): Promise<{ enabled: boolean; isMoving?: boolean }> => ({ enabled: false })),
+  changePace: vi.fn(async (_isMoving: boolean) => {}),
   getProviderState: vi.fn(async () => provider()),
   requestPermission: vi.fn(async (_permission: string) => STATUS.Always),
   onProviderChange: vi.fn((_listener: () => void) => {}),
@@ -56,7 +57,13 @@ vi.mock('expo-sqlite/kv-store', () => ({
 }));
 
 const car = { name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 } as const;
-const recorder = { resume: vi.fn(), point: vi.fn(), motion: vi.fn() };
+const recorder = {
+  resume: vi.fn(),
+  point: vi.fn(),
+  motion: vi.fn(),
+  reset: vi.fn(),
+  close: vi.fn(),
+};
 
 /** Loads the app as a launch does, on the database as it is. */
 async function launch() {
@@ -134,6 +141,18 @@ it.each([
     expect(await app.needsLocationIntro()).toBe(explains);
   },
 );
+
+it.each([
+  ['on', { enabled: true, isMoving: false }, 1],
+  ['off', { enabled: false, isMoving: false }, 0],
+  ['recording already', { enabled: true, isMoving: true }, 0],
+])('records at once when asked with tracking %s', async (_, state, times) => {
+  const app = await launch();
+  library.getState.mockImplementation(async () => state);
+  void app.prepare();
+  await app.recordNow();
+  expect(library.changePace).toHaveBeenCalledTimes(times);
+});
 
 it('leaves tracking alone when it is on already', async () => {
   const app = await launch();

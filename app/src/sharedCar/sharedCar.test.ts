@@ -281,7 +281,9 @@ it('names the cars and entries of a phone that is updated, and shortens its pair
     .prepare("SELECT name FROM sqlite_master WHERE type='trigger'")
     .all())
     mine.sqlite.exec(`DROP TRIGGER ${name}`);
-  mine.sqlite.exec('DROP TABLE removed_entry; DROP INDEX car_uid; ALTER TABLE car DROP COLUMN uid;');
+  mine.sqlite.exec(
+    'DROP TABLE removed_entry; DROP INDEX car_uid; ALTER TABLE car DROP COLUMN uid; ALTER TABLE trip DROP COLUMN guessed;',
+  );
   for (const table of ['trip', 'fill_up', 'odometer_reading', 'level_reading'])
     mine.sqlite.exec(
       `DROP INDEX ${table}_uid; ALTER TABLE ${table} DROP COLUMN uid; ALTER TABLE ${table} DROP COLUMN changedAt;`,

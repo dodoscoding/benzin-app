@@ -61,6 +61,16 @@ describe('summariseTrip', () => {
   });
 });
 
+it('keeps a drive with a stop in it as one trip, with the way before and after', () => {
+  const out = drive(31, 20); // 6 km
+  const stop = drive(24, 0, { time: 310_000, km: 6 }); // 4 minutes
+  const back = drive(31, 20, { time: 550_000, km: 6 });
+  const trip = summariseTrip([...out, ...stop, ...back])!;
+  expect(trip.distanceKm).toBeCloseTo(12, 1);
+  expect(trip.startedAt).toBe(0);
+  expect(trip.endedAt).toBe(850_000);
+});
+
 describe('a start that was missed', () => {
   const north = (km: number) => ({ latitude: 35 + km / KM_PER_DEGREE, longitude: 33 });
   const points = drive(61, 20);
@@ -89,6 +99,14 @@ describe('a start that was missed', () => {
   it('is not added after a walk to the car, as the start was recorded', () => {
     const all = [...drive(10, 1, { time: -200_000, km: -0.1 }), ...points];
     expect(summariseTrip(all, north(-1))).toEqual(trip);
+  });
+
+  // As on 30 December: iOS woke the app at a stop on the way, where the car stood for 3 minutes.
+  it('counts also when the app was woken while the car stood on the way', () => {
+    const stop = { ...points[0], id: 'stop', time: -172_000, speed: 0 };
+    const whole = summariseTrip([stop, ...points], north(-0.3))!;
+    expect(whole.missedKm).toBeCloseTo(0.3, 2);
+    expect(whole.distanceKm).toBeCloseTo(trip.distanceKm + 0.3, 2);
   });
 
   it('keeps a short drive of which only the end was recorded', () => {

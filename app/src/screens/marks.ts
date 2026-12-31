@@ -1,13 +1,33 @@
 import { createContext } from 'react';
 import { savedPlaceAt, type PlaceKind, type SavedPlace } from '../places/visits';
 import { stations } from '../stations/stations';
-import { distanceKm, type Position } from '../tracking/trip';
+import { stopsOf, type TripStop } from '../tracking/stops';
+import { distanceKm, type Position, type RoutePoint } from '../tracking/trip';
 import type { Region } from './keepRegion';
 
 /** The driver's own places, for the maps of the trips page. */
 export const OwnPlaces = createContext<readonly SavedPlace[]>([]);
 
 export type Mark = Position & { kind: PlaceKind };
+/** Where the car stood on the way. The kind is that of a known place, else it is only a stop. */
+export type StopMark = TripStop & { kind?: PlaceKind; icon?: string | null; name?: string | null };
+
+const AT_STATION_KM = 0.1;
+
+/** The stops of a trip, with what the places are to the driver. */
+export const stopMarks = (
+  points: readonly RoutePoint[],
+  places: readonly SavedPlace[],
+  listed: readonly (readonly [latitude: number, longitude: number])[] = stations,
+): StopMark[] =>
+  stopsOf(points).map((stop) => {
+    const place = savedPlaceAt(stop, places);
+    if (place) return { ...stop, kind: place.kind, icon: place.icon, name: place.name };
+    const station = listed.some(
+      ([latitude, longitude]) => distanceKm(stop, { latitude, longitude }) <= AT_STATION_KM,
+    );
+    return station ? { ...stop, kind: 'station' } : stop;
+  });
 
 /** Wide enough for the station's forecourt and an inexact position, and not for the next street. */
 const AT_ROAD_KM = 0.12;
@@ -38,10 +58,13 @@ export function marksFor(
   {
     places,
     apart,
+    stops = [],
     listed = stations,
   }: {
     places: readonly SavedPlace[];
     apart: number;
+    /** They have marks of their own, which come first. */
+    stops?: readonly Position[];
     listed?: readonly (readonly [latitude: number, longitude: number])[];
   },
 ): Mark[] {
@@ -52,7 +75,7 @@ export function marksFor(
     { latitude: region.latitude, longitude: region.longitude - region.longitudeDelta / 2 },
     { latitude: region.latitude, longitude: region.longitude + region.longitudeDelta / 2 },
   );
-  const taken = roads.flatMap((points) => [points[0], points[points.length - 1]]);
+  const taken = [...roads.flatMap((points) => [points[0], points[points.length - 1]]), ...stops];
   const marks: Mark[] = [];
   const add = (mark: Mark) => {
     if (taken.some((other) => distanceKm(mark, other) < apart * width)) return;

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { SectionList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, SectionList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
+import { selected as ticked } from '../haptics';
 import { t } from '../i18n';
 import { useColors } from './colors';
 import { DayCard } from './DayCard';
@@ -29,6 +30,8 @@ export function TripsScreen({
   waiting,
   places,
   carId,
+  vehicles = [],
+  onSwitch,
 }: {
   onSettings?: () => void;
   tracking?: 'on' | 'limited' | 'off';
@@ -45,6 +48,9 @@ export function TripsScreen({
   places?: ReactNode;
   /** The car of these trips, for its picture. */
   carId?: number;
+  /** With several cars, their trips are one tap apart. */
+  vehicles?: readonly { id: number; name: string }[];
+  onSwitch?: (id: number) => void;
 }) {
   const c = useColors();
   const width = useWindowDimensions().width - 2 * SIDE;
@@ -109,6 +115,40 @@ export function TripsScreen({
               </Txt>
               {places}
             </View>
+            {vehicles.length > 1 && onSwitch && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                accessibilityLabel={t('Araç seç')}
+                style={s.cars}
+                contentContainerStyle={s.carRow}
+              >
+                {vehicles.map(({ id, name }) => {
+                  const on = id === carId;
+                  return (
+                    <Pressable
+                      key={id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => {
+                        if (on) return;
+                        ticked();
+                        onSwitch(id);
+                      }}
+                      style={(p) => [
+                        s.chip,
+                        { backgroundColor: on ? c.accent : c.panel },
+                        pressed(p),
+                      ]}
+                    >
+                      <Txt kind="button" color={on ? c.onAccent : c.text} style={s.carName}>
+                        {name}
+                      </Txt>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
             {waiting}
           </View>
         }
@@ -153,7 +193,14 @@ export function TripsScreen({
         }}
         renderItem={({ item }) => (
           <View style={s.item}>
-            <TripCard trip={item} look={look} width={width} readRoute={readRoute} onOpen={onOpen} />
+            <TripCard
+              trip={item}
+              look={look}
+              width={width}
+              readRoute={readRoute}
+              onOpen={onOpen}
+              onMove={onMove}
+            />
           </View>
         )}
       />
@@ -184,6 +231,11 @@ const s = StyleSheet.create({
     paddingBottom: 10,
   },
   item: { paddingBottom: 12 },
+  // To the edges of the screen, past the list's own.
+  cars: { marginHorizontal: -SIDE, flexGrow: 0 },
+  carRow: { paddingHorizontal: SIDE, gap: 8 },
+  chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
+  carName: { fontSize: 15 },
   last: { paddingTop: 14, paddingBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: {

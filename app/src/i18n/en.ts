@@ -561,10 +561,8 @@ export const en = {
   'Sürüş sürüyor': 'Trip in progress',
   'Sıradaki sürüş için seçili': 'Chosen for the next trip',
   'Ana ekranda': 'On the main screen',
-  'Yolculuğu taşı': 'Move the trip',
   'Yolculuk seçtiğin araca taşınır. İki aracın yakıt tahmini yeniden hesaplanır.':
     'The trip moves to the car you choose. The fuel estimates of both cars are recalculated.',
-  'Bu araca taşı': 'Move to this car',
   Uygun: 'OK',
   'Kontrol et': 'Check',
   'Ana ekranda göster': 'Show on the main screen',
@@ -579,8 +577,8 @@ export const en = {
   '{device} ile eşleştir': 'Pair with {device}',
   'Aracı otomatik tanı': 'Recognise the car automatically',
   'Şimdi bağlı olan': 'Connected now',
-  'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır, yolculuğu açıp başka araca taşıyabilirsin.':
-    'To pair it, open the car’s page. Trips that aren’t recognised go to the car on the main screen. Open a trip to move it to another car.',
+  'Eşleştirmek için aracın sayfasını aç. Tanınmayan sürüşler ana ekrandaki araca yazılır ve sana hangi araçla gittiğin sorulur.':
+    'To pair it, open the car’s page. Trips that aren’t recognised go to the car on the main screen, and you are asked which car you drove.',
   'Bağlı cihaz yok': 'No device connected',
   'Araç ses sistemini iPhone’da ses çıkışı olarak seç':
     'Choose the car’s sound system as the iPhone’s audio output',
@@ -594,6 +592,22 @@ export const en = {
   'Kilit ekranı bildirimlerini kontrol et': 'Check the lock screen notifications',
   'Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.':
     'Which car were you in on these trips? They stay out of the fuel estimate until you choose.',
+  'Şu yolculuklarda hangi araçtaydın? Araç tanınmadı, seçimin yakıt hesabını da düzeltir.':
+    'Which car were you in on these trips? It wasn’t recognised. Your choice corrects the fuel estimate too.',
+  'Araba bağlandı, Kestirmeler kaydı başlattı': 'Car connected, Shortcuts started the recording',
+  'Araba durdu, bağlantı sürdüğü için yolculuk bitmedi':
+    'Car stopped, trip goes on as it is still connected',
+  'Yoldaki duraklar': 'Stops on the way',
+  'Durak': 'Stop',
+  'Şimdilik burada': 'Here for now',
+  'Yolculuk {car} aracına taşındı': 'Trip moved to {car}',
+  'Yolculuk taşınamadı': 'Trip not moved',
+  'Araç seç': 'Choose a car',
+  'Hangi araçla gittin?': 'Which car did you drive?',
+  'Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.':
+    'The car wasn’t recognised. {km} km went to {car} for now.',
+  'Araç tanınmadı, yolculuk ana ekrandaki araca yazıldı':
+    'Car not recognised, the trip went to the car on the main screen',
   'Başka araç, hesaba katma': 'Another car, leave it out',
   'Araç ekle': 'Add car',
   'Kaldırılan araçlar': 'Removed cars',

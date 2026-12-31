@@ -143,6 +143,22 @@ it('gives the fuel engine the same estimate as the app shows', async () => {
   }
 });
 
+it('says when the car stood on the way, so that a fill-up there gives the same estimate', async () => {
+  const s = await launch();
+  s.saveCar({ name: 'C 200', bodyType: 'sedan', tankLitres: 50, averageConsumption: 7.2 });
+  const from = now - 5 * HOUR;
+  const until = from + 100_000 + 2 * HOUR;
+  // 2 km, two hours standing, then 8 km more.
+  const points = drive(from, 51).map((p, i) => ({ ...p, time: p.time + (i > 10 ? 2 * HOUR : 0) }));
+  points.forEach((p) => s.tripStore.addPoint(p));
+  const endedAt = points.at(-1)!.time;
+  s.tripStore.closeOpenPoints({ startedAt: from, endedAt, distanceKm: 10, averageMovingKmh: 72 });
+  s.fillUps.add({ time: until - 600_000, litres: 40, full: true });
+  const exported = file(s.exportData(false)).cars[0];
+  expect(exported.trips[0].stops).toEqual([{ from: from + 100_000, until: until + 10_000 }]);
+  expect(estimate(exported)).toEqual(file(fuelState(s.storedSource.read()).estimate));
+});
+
 it('has the GPS points only with locations, each with its trip', async () => {
   const s = await history();
   expect(s.exportData(false)).not.toHaveProperty('points');

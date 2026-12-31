@@ -17,6 +17,7 @@ const tap = (identifier: string, data = {}, actionIdentifier = 'default') =>
     notification: { request: { identifier, content: { data } } },
   }) as unknown as NotificationResponse;
 const QUESTION = tap('station-question-3', { questionId: 3 });
+const WHICH_CAR = tap('which-car');
 const DUE = tap('due-2-sigorta-2027-03-31-15');
 
 async function start() {
@@ -33,6 +34,7 @@ beforeEach(() => {
 it.each([
   [QUESTION, { question: 3 }],
   [DUE, { papers: 2 }],
+  [WHICH_CAR, { whichCar: true }],
 ])('keeps the tap that launched the app until the screens are there', async (response, expected) => {
   launch = response;
   const app = await start();

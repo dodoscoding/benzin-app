@@ -1,6 +1,7 @@
 import { db } from './database';
 import { changed } from './changes';
 import {
+  distanceKm,
   MAX_ACCURACY_M,
   type Position,
   summariseTrip,
@@ -64,8 +65,8 @@ export function unpair(uid: string) {
   db.runSync('DELETE FROM paired_route WHERE uid=?', [uid]);
   changed();
 }
-// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, unless
-// a paired one connects first. Set the owner once per drive, including across a relaunch.
+// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, and the
+// driver is asked, unless a paired one connects first. Set the owner once per drive, including across a relaunch.
 export function beginDrive() {
   const state = fleet();
   if (state.riding !== null) return;
@@ -76,10 +77,16 @@ export function beginDrive() {
     (all.length <= 1 ? state.active : (bindings().find((b) => b.uid === uid)?.carId ?? 0));
   db.runSync('UPDATE fleet SET riding=?', [owner]);
 }
+/** Trips whose car the driver has yet to say. A guessed one counts for its car, `carId` 0 for none. */
 export function pending() {
-  return db.getAllSync<{ id: number; startedAt: number; distanceKm: number }>(
-    'SELECT id,startedAt,distanceKm FROM trip WHERE carId=0 ORDER BY startedAt DESC',
+  return db.getAllSync<{ id: number; carId: number; startedAt: number; distanceKm: number }>(
+    'SELECT id,carId,startedAt,distanceKm FROM trip WHERE carId=0 OR guessed=1 ORDER BY startedAt DESC',
   );
+}
+/** The trip saved last, as long as its car is only a guess. */
+export function lastGuessed() {
+  const last = db.getFirstSync<{ id: number | null }>('SELECT MAX(id) AS id FROM trip')?.id;
+  return pending().find(({ id }) => id === last);
 }
 /** Where this car's last trip before then ended, whatever was driven since. */
 export function parkedAt(carId: number, before: number): Position | null {
@@ -92,6 +99,24 @@ export function parkedAt(carId: number, before: number): Position | null {
   );
 }
 
+/**
+ * Where a drive with this car that was first noticed at `first` came from: where the car was parked, or
+ * the end of the last trip with any car when that is nearer. The phone was there, while this car can
+ * have been moved without it. Null for a car without trips.
+ */
+export function drivenFrom(carId: number, first: Position & { time: number }): Position | null {
+  const parked = parkedAt(carId, first.time);
+  if (!parked) return null;
+  const phone = db.getFirstSync<Position>(
+    `SELECT latitude, longitude FROM trip_point
+     JOIN (SELECT id FROM trip WHERE endedAt<=? AND EXISTS (SELECT 1 FROM trip_point WHERE tripId=trip.id)
+           ORDER BY endedAt DESC LIMIT 1) AS last ON tripId=last.id
+     WHERE accuracy BETWEEN 0 AND ? ORDER BY time DESC LIMIT 1`,
+    [first.time, MAX_ACCURACY_M],
+  );
+  return phone && distanceKm(phone, first) < distanceKm(parked, first) ? phone : parked;
+}
+
 /** Another car stood somewhere else, so the start that was missed differs too. */
 function measureMissedStart(trip: number, owner: number) {
   const points = db.getAllSync<TripPoint>(
@@ -100,7 +125,7 @@ function measureMissedStart(trip: number, owner: number) {
     [trip],
   );
   if (!points.length) return; // driven with another phone, which has measured it
-  const missedKm = summariseTrip(points, parkedAt(owner, points[0].time))?.missedKm ?? 0;
+  const missedKm = summariseTrip(points, drivenFrom(owner, points[0]))?.missedKm ?? 0;
   db.runSync('UPDATE trip SET distanceKm=distanceKm-missedKm+?, missedKm=? WHERE id=?', [
     missedKm,
     missedKm,
@@ -108,11 +133,13 @@ function measureMissedStart(trip: number, owner: number) {
   ]);
 }
 
+/** Gives a trip to a car, or with `excluded` leaves it out of that car's fuel, also of a removed one. */
 export function assignTrip(trip: number, owner: number, excluded = false) {
-  if (!cars().some((c) => c.id === owner)) return;
+  const known = excluded ? [...cars(), ...removedCars()] : cars();
+  if (!known.some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
     measureMissedStart(trip, owner);
-    db.runSync('UPDATE trip SET carId=?,notMyCar=? WHERE id=?', [owner, Number(excluded), trip]);
+    db.runSync('UPDATE trip SET carId=?,notMyCar=?,guessed=0 WHERE id=?', [owner, Number(excluded), trip]);
     db.runSync(
       'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',
       [owner, trip],

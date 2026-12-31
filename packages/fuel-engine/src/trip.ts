@@ -11,10 +11,24 @@ export function tripFuel(trip: Trip, consumption: Consumption): number {
   return (trip.distanceKm * consumption[tripKind(trip)]) / 100;
 }
 
-/** The part of a trip driven between two moments, assuming a constant speed. */
+/** How long the car stood between two moments. */
+function standingBetween(trip: Trip, from: number, to: number): number {
+  return (trip.stops ?? []).reduce(
+    (ms, stop) => ms + Math.max(0, Math.min(stop.until, to) - Math.max(stop.from, from)),
+    0,
+  );
+}
+
+/** The part of a trip driven between two moments, assuming a constant speed while driving. */
 export function kmBetween(trip: Trip, from: number, to: number): number {
-  const overlap = Math.min(trip.endedAt, to) - Math.max(trip.startedAt, from);
-  return overlap <= 0 ? 0 : (trip.distanceKm * overlap) / (trip.endedAt - trip.startedAt);
+  const start = Math.max(trip.startedAt, from);
+  const end = Math.min(trip.endedAt, to);
+  if (end <= start) return 0;
+  const whole = trip.endedAt - trip.startedAt;
+  const driving = whole - standingBetween(trip, trip.startedAt, trip.endedAt);
+  // Stops that leave no time to drive in can't be right.
+  if (driving <= 0) return (trip.distanceKm * (end - start)) / whole;
+  return (trip.distanceKm * (end - start - standingBetween(trip, start, end))) / driving;
 }
 
 /** The city share of the distance driven. */
