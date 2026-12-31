@@ -527,6 +527,20 @@ it('asks nothing about the only car, and takes leaving a guessed trip out as the
   s.setNotMyCar(2, true);
   expect(s.pending()).toHaveLength(0);
 });
+it('leaves out a guessed trip of a removed car, but gives it no trip of its own', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.removeCar(2)).toBe(true);
+  s.assignTrip(1, 2); // as its own
+  s.assignTrip(1, 9, true); // no such car
+  expect(s.pending()).toMatchObject([{ id: 1, carId: 2 }]);
+  s.assignTrip(1, 2, true);
+  expect(s.pending()).toHaveLength(0);
+  expect(s.loadHistory(2, true)?.trips).toMatchObject([{ id: 1, notMyCar: true }]);
+});
 it('honors manual choice once over a paired device, and does not reuse it', async () => {
   const s = await launch();
   s.saveCar(car);

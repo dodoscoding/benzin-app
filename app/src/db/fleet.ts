@@ -133,8 +133,10 @@ function measureMissedStart(trip: number, owner: number) {
   ]);
 }
 
+/** Gives a trip to a car, or with `excluded` leaves it out of that car's fuel, also of a removed one. */
 export function assignTrip(trip: number, owner: number, excluded = false) {
-  if (!cars().some((c) => c.id === owner)) return;
+  const known = excluded ? [...cars(), ...removedCars()] : cars();
+  if (!known.some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
     measureMissedStart(trip, owner);
     db.runSync('UPDATE trip SET carId=?,notMyCar=?,guessed=0 WHERE id=?', [owner, Number(excluded), trip]);
