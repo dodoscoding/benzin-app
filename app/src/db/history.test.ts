@@ -32,6 +32,11 @@ vi.mock('expo-sqlite', () => ({
   }),
 }));
 
+// The recorder keeps its log there.
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
+}));
+
 const now = new Date(2026, 11, 23, 12).getTime();
 const HOUR = 3_600_000;
 const car: SavedCar = {
@@ -527,6 +532,20 @@ it('asks nothing about the only car, and takes leaving a guessed trip out as the
   s.setNotMyCar(2, true);
   expect(s.pending()).toHaveLength(0);
 });
+it('leaves out a guessed trip of a removed car, but gives it no trip of its own', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  s.tripStore.closeOpenPoints(finished);
+  expect(s.removeCar(2)).toBe(true);
+  s.assignTrip(1, 2); // as its own
+  s.assignTrip(1, 9, true); // no such car
+  expect(s.pending()).toMatchObject([{ id: 1, carId: 2 }]);
+  s.assignTrip(1, 2, true);
+  expect(s.pending()).toHaveLength(0);
+  expect(s.loadHistory(2, true)?.trips).toMatchObject([{ id: 1, notMyCar: true }]);
+});
 it('honors manual choice once over a paired device, and does not reuse it', async () => {
   const s = await launch();
   s.saveCar(car);
@@ -682,4 +701,70 @@ it('saves the purchase and its corrected level both or neither', async () => {
     sqlite.exec('DROP TRIGGER full_disk');
   }
   expect(s.readHistory()).toMatchObject({ fillUps: [], levelReadings: [] });
+});
+
+/** 20 km, two hours standing with the engine off, then 100 km more on the same road. */
+const out = now - 5 * HOUR;
+const onward = out + 1_000_000 + 2 * HOUR;
+const stopOnTheWay = [
+  drive(out, 101),
+  drive(onward, 501).map((p) => ({ ...p, latitude: p.latitude + 20 / 111.195 })),
+];
+const fillUpWhileStanding = { time: onward - 300_000, litres: 30, full: true };
+
+/** Records the drives, as one trip when the phone stays in the car between them. */
+async function record(drives: TripPoint[][], stayInCar: boolean, arrive = true) {
+  const s = await launch();
+  s.saveCar(car);
+  const { TripRecorder } = await import('../tracking/recorder');
+  let inCar = stayInCar;
+  const recorder = new TripRecorder(
+    s.tripStore,
+    () => {},
+    () => inCar,
+  );
+  drives.forEach((points, i) => {
+    recorder.motion(true, points[0]);
+    points.forEach((p) => recorder.point(p));
+    if (i === drives.length - 1) {
+      if (!arrive) return;
+      inCar = false;
+    }
+    recorder.motion(false, points.at(-1)!);
+  });
+  s.fillUps.add(fillUpWhileStanding);
+  return s;
+}
+
+it('counts the fuel of a trip with a long stop as that of the two drives it was', async () => {
+  const apart = (await record(stopOnTheWay, false)).readHistory()!;
+  expect(apart.trips).toHaveLength(2);
+  expect(estimate(apart).fuel?.litres).toBeCloseTo(43.88, 2); // 100 km on the highway since
+
+  sqlite = new DatabaseSync(':memory:');
+  const s = await record(stopOnTheWay, true);
+  const held = s.readHistory()!;
+  expect(held.trips).toHaveLength(1);
+  expect(held.trips[0]).toMatchObject({ stops: [{ from: out + 1_000_000, until: onward }] });
+  expect(estimate(held).fuel?.litres).toBeCloseTo(43.88, 2);
+  // The same after a restart.
+  expect((await launch()).readHistory()).toEqual(held);
+});
+
+it('knows the stop of the trip in progress too', async () => {
+  const history = (await record(stopOnTheWay, true, false)).readHistory()!;
+  expect(history.trips).toMatchObject([
+    { id: null, stops: [{ from: out + 1_000_000, until: onward }] },
+  ]);
+  expect(estimate(history).fuel?.litres).toBeCloseTo(43.88, 2);
+});
+
+it('finds the stop of an old trip once something was entered during it', async () => {
+  const s = await record(stopOnTheWay, true);
+  s.fillUps.remove(1);
+  vi.setSystemTime(now + 30 * 24 * HOUR);
+  const later = await launch();
+  expect(later.readHistory()?.trips[0].stops).toBeUndefined(); // it changes nothing
+  later.fillUps.add(fillUpWhileStanding);
+  expect(estimate(later.readHistory()!).fuel?.litres).toBeCloseTo(43.88, 2);
 });
