@@ -11,6 +11,7 @@ export type Trip = {
   distanceKm: number;
   averageMovingKmh: number;
   notMyCar: boolean;
+  stops?: readonly { from: number; until: number }[]; // where the car stood on the way
 };
 
 export type FillUp = {

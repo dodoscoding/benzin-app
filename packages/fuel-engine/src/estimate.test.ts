@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimate, tripFuel, type FuelHistory, type Trip } from './index';
+import { estimate, kmBetween, tripFuel, type FuelHistory, type Trip } from './index';
 
 const HOUR = 3_600_000;
 
@@ -158,6 +158,47 @@ describe('fuel level', () => {
     const at = (current: Trip) => estimate(history({ fillUps: [fullAt(0)], trips: [current] })).fuel;
     expect(at(started)?.litres).toBeCloseTo(50);
     expect(at(underway)?.litres).toBeCloseTo(44.05);
+  });
+});
+
+/** 100 km on the highway, two hours standing, then 100 km more. */
+const tripWithStop = () =>
+  trip({ endedAt: 5 * HOUR, stops: [{ from: 2 * HOUR, until: 4 * HOUR }] });
+
+describe('a stop on the way', () => {
+  it('has all the driving after it still to come when the tank is filled during it', () => {
+    const fillUps = [fullAt(3.5 * HOUR)];
+    const { fuel } = estimate(history({ fillUps, trips: [tripWithStop()] }));
+    expect(fuel?.litres).toBeCloseTo(44.05); // 100 km of highway
+  });
+
+  it('has all the driving before it done when the odometer is read during it', () => {
+    const odometerReadings = [
+      { time: 0, km: 1000 },
+      { time: 3.5 * HOUR, km: 1100 },
+    ];
+    const { fuel, warnings } = estimate(
+      history({ fillUps: [fullAt(0)], trips: [tripWithStop()], odometerReadings }),
+    );
+    expect(warnings).toEqual([]);
+    expect(fuel?.litres).toBeCloseTo(38.1); // 200 km of highway, none missing
+  });
+});
+
+describe('the km between two moments', () => {
+  it('are spread over the driving time, and over the whole time without stops', () => {
+    expect(kmBetween(tripWithStop(), HOUR, 2.5 * HOUR)).toBe(100);
+    expect(kmBetween(trip({ endedAt: 5 * HOUR }), HOUR, 2.5 * HOUR)).toBe(75);
+  });
+
+  it('count only the part of a stop that falls within the trip', () => {
+    const stops = [{ from: 0, until: 2 * HOUR }]; // the trip starts an hour in
+    expect(kmBetween(trip({ endedAt: 4 * HOUR, stops }), 2 * HOUR, 3 * HOUR)).toBe(100);
+  });
+
+  it('are spread over the whole time when the stops leave none to drive in', () => {
+    const stops = [{ from: 0, until: 6 * HOUR }];
+    expect(kmBetween(trip({ stops }), HOUR, 2 * HOUR)).toBe(100);
   });
 });
 

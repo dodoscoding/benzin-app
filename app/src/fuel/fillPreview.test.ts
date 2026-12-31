@@ -98,3 +98,19 @@ describe('the estimate at a moment', () => {
     expect(litresAt(later, 0)).toBeNull();
   });
 });
+
+describe('the estimate at a moment of a trip with a stop', () => {
+  // 30 L on a full tank at 0, then from hour 1 to 5 a trip of 300 km in the city, standing from 2 to 4.
+  const stopped: CarHistory = {
+    ...history(300),
+    trips: [{ ...trip(300), endedAt: 5 * HOUR, stops: [{ from: 2 * HOUR, until: 4 * HOUR }] }],
+  };
+
+  it('has all the driving before the stop done while standing', () => {
+    expect(litresAt(stopped, 2.5 * HOUR)).toBeCloseTo(35.6); // 150 km
+  });
+
+  it('leaves the standing out after it', () => {
+    expect(litresAt(stopped, 4.5 * HOUR)).toBeCloseTo(28.4); // 225 km
+  });
+});
