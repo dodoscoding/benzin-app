@@ -4,6 +4,9 @@ import type { BodyType } from '../db/rules';
 const BODY =
   'M100 8 C128 8 152 13 162 30 C170 44 172 66 172 92 L173 300 C173 340 171 372 163 388 C154 402 128 406 100 406 C72 406 46 402 37 388 C29 372 27 340 27 300 L28 92 C28 66 30 44 38 30 C48 13 72 8 100 8 Z';
 
+/** The light grey of a car without a chosen colour. */
+export const NO_COLOUR = '#8d99a6';
+
 /** Where the cabin ends: a sedan has a boot behind it, the others are glass and roof to the tail. */
 const cabins: Record<BodyType, { roof: number; glass: number }> = {
   sedan: { roof: 282, glass: 326 },

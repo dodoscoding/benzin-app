@@ -35,7 +35,7 @@ import { forecast } from './forecast';
 import { placeNote, weatherPlace } from './place';
 import { recommend } from './recommend';
 import { latestOnly, shownAfter, type Shown } from './shownWeather';
-import { TopCar } from './TopCar';
+import { NO_COLOUR, TopCar } from './TopCar';
 import { addTemperature, readTyres, saveTyres } from './tyreStore';
 import { usualFor } from './usualFor';
 import { t } from '../i18n';
@@ -57,9 +57,6 @@ const NO_WHEELS: Record<Wheel, string> = {
   rearRight: '',
 };
 const MISTYPED = 'Bütün değerleri aynı birimle gir: 2,3 (bar), 33 (psi) veya 230 (kPa).';
-/** The light grey of a car without a chosen colour. */
-const NO_COLOUR = '#8d99a6';
-
 /** One car's tyres on a drawing of the car, and what the coming days' weather asks for. */
 export function TyresPage({ carId }: { carId: number }) {
   const c = useColors();

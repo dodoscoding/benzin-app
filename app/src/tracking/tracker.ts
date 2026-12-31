@@ -41,6 +41,12 @@ export function keepAwake(on: boolean): void {
   );
 }
 
+let position: (point: TripPoint) => void = () => {};
+/** Hears every position of a drive, also with the app in the background. */
+export function onPosition(listener: (point: TripPoint) => void) {
+  position = listener;
+}
+
 let ready: Promise<unknown> | undefined;
 let recorder: TripRecorder | undefined;
 /** Set while data is deleted and until tracking starts again: what still arrives is dropped. */
@@ -112,7 +118,9 @@ async function setUp(tripRecorder: TripRecorder): Promise<void> {
     (location) => {
       if (!location.sample && !dropping) {
         vehicleCheck();
-        tripRecorder.point(toPoint(location), location.is_moving);
+        const point = toPoint(location);
+        tripRecorder.point(point, location.is_moving);
+        position(point);
       }
     },
     // Without this, the library passes errors such as "no position" to the handler above.

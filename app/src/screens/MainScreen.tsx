@@ -64,16 +64,23 @@ const paths = {
   health: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
   sea: 'M2 9q2.5-3 5 0t5 0 5 0 5 0M2 15q2.5-3 5 0t5 0 5 0 5 0',
   star: 'm12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1L7.6 14 3 9.6l6.3-.8Z',
+  police: 'M3.5 10C6 6.5 9 5 12 5s6 1.5 8.5 5l-2.7 3.2H6.2ZM6.2 13.2V16q5.8 3 11.6 0v-2.8M12 8v2.2',
+  map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14',
+  wrench:
+    'M14.5 6.5a4.3 4.3 0 0 1 5.5-3l-2.8 2.8.5 2 2 .5L22.5 6a4.3 4.3 0 0 1-5.8 5.3L8 20a2.3 2.3 0 0 1-3.3-3.3l8.7-8.7q.2-.8 1.1-1.5Z',
   garage: 'M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10',
 };
 export function Icon({
   name,
   color,
   size = 21,
+  weight = 1.8,
 }: {
   name: keyof typeof paths;
   color: string;
   size?: number;
+  /** Of its lines. A small one needs more to be seen on a map. */
+  weight?: number;
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -81,7 +88,7 @@ export function Icon({
         d={paths[name]}
         fill="none"
         stroke={color}
-        strokeWidth={1.8}
+        strokeWidth={weight}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

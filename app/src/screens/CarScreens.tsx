@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { SafeAreaView, type View } from 'react-native';
+import { SafeAreaView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { fillPreview, litresAt } from '../fuel/fillPreview';
 import { fuelState } from '../fuel/fuelState';
@@ -18,6 +18,7 @@ import { FuelScreen, type SavedFill } from './FuelScreen';
 import { askToDelete } from './askToDelete';
 import { MainScreen } from './MainScreen';
 import { OpeningOverlay } from './OpeningOverlay';
+import { DriverMap } from '../driverMap/DriverMap';
 import { savedPlaces } from '../places/store';
 import { OwnPlaces } from './marks';
 import { TripsScreen } from './TripsScreen';
@@ -34,6 +35,7 @@ import { fuelDisplay, latestTrip } from './main';
 import type { Opening } from './pages';
 import { useColors } from './colors';
 import { t } from '../i18n';
+import { NO_COLOUR } from '../weather/TopCar';
 
 const images = {
   sedan: require('./cars/sedan.png'),
@@ -53,6 +55,9 @@ type OpenEntry =
  * new object each time.
  */
 export type Tap = { question?: StationQuestion; papers?: number };
+
+/** What the tab bar can open here. */
+export type StartPage = 'main' | 'trips' | 'map';
 
 /** The main screen and the pages behind it, for the history of one car. */
 export function CarScreens({
@@ -94,7 +99,7 @@ export function CarScreens({
   /** Called after a fill-up was saved that doesn't answer a station question. */
   onFillUpTyped?: () => void;
   /** The page it opens on. */
-  startPage?: 'main' | 'trips';
+  startPage?: StartPage;
   onSettings?: () => void;
   onRecords?: () => void;
   tracking?: 'on' | 'off' | 'limited';
@@ -120,7 +125,9 @@ export function CarScreens({
     () => previewFinish ?? (activeId ? savedFinish(activeId) : undefined),
     [activeId, previewFinish],
   );
-  const [page, setPage] = useState<'main' | 'fuel' | 'trips' | 'papers'>(startPage);
+  const [page, setPage] = useState<StartPage | 'fuel' | 'papers'>(startPage);
+  /** Where the map goes back to when it is closed, as it has no tab bar. */
+  const [mapFrom, setMapFrom] = useState<StartPage>('main');
   const [entry, setEntry] = useState<OpenEntry>();
   const tankBar = useRef<ComponentRef<typeof View>>(null);
   const [handledTap, setHandledTap] = useState<Tap>();
@@ -147,10 +154,14 @@ export function CarScreens({
   );
   const ownPlaces = useMemo(() => {
     void trips; // read again whenever these change, as PlaceTiles does
-    return page === 'trips' && source.withPlaces ? savedPlaces() : [];
+    return (page === 'trips' || page === 'map') && source.withPlaces ? savedPlaces() : [];
   }, [page, source, trips]);
   const { fuel } = estimate;
   const { name, bodyType, tankLitres } = history.car;
+  const look = useMemo(
+    () => ({ color: finish?.color ?? NO_COLOUR, bodyType }),
+    [finish, bodyType],
+  );
   const preview = useCallback(
     (fill: Fill, levelBefore?: number) => fillPreview(history, fill, levelBefore),
     [history],
@@ -160,6 +171,13 @@ export function CarScreens({
   const tabs: Partial<Record<Tab, () => void>> = {
     main: back,
     trips: () => setPage('trips'),
+    // The previews have no position and no places.
+    ...(source.withPlaces && {
+      map: () => {
+        setMapFrom(page === 'trips' ? 'trips' : 'main');
+        setPage('map');
+      },
+    }),
     ...(onFleet && { fleet: onFleet }),
     ...(onSettings && { settings: onSettings }),
   };
@@ -189,8 +207,10 @@ export function CarScreens({
       )}
     </>
   );
+  // The map lies under the clock and the home indicator.
+  const Frame = page === 'map' ? View : SafeAreaView;
   const screens = (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <Frame style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="auto" />
       {page === 'trips' ? (
         <OwnPlaces.Provider value={ownPlaces}>
@@ -209,6 +229,16 @@ export function CarScreens({
             onSetExcluded={source.setNotMyCar}
           />
         </OwnPlaces.Provider>
+      ) : page === 'map' ? (
+        <DriverMap
+          trips={trips}
+          readRoute={source.readRoute}
+          places={ownPlaces}
+          rangeKm={fuel?.rangeKm}
+          look={{ ...look, carId: activeId }}
+          onFill={buttons.onFill}
+          back={() => setPage(mapFrom)}
+        />
       ) : page === 'papers' && activeId !== undefined ? (
         // A tapped reminder starts it again: at the top, and without another date's sheet over it.
         <PapersScreen key={taps} carId={activeId} tapped={papersCar} back={back} />
@@ -323,7 +353,7 @@ export function CarScreens({
               })}
         />
       )}
-    </SafeAreaView>
+    </Frame>
   );
   // Beside the screens, not inside them, so that it covers the status bar too.
   return (

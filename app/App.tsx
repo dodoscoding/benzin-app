@@ -38,7 +38,7 @@ import { storedSource } from './src/fuel/storedSource';
 import { CarForm } from './src/screens/CarForm';
 import { useColors } from './src/screens/colors';
 import { SetupScreen } from './src/setup/SetupScreen';
-import { CarScreens, type Tap } from './src/screens/CarScreens';
+import { CarScreens, type StartPage, type Tap } from './src/screens/CarScreens';
 import { deleteAllData } from './src/deleteAllData';
 import { autoRead } from './src/liveFuel/auto';
 import { followSensors, stopFollowing } from './src/tyreSensors/listen';
@@ -112,7 +112,7 @@ function Dashboard() {
   // The tutorial as opened from the main screen, not after the first car.
   const [reopened, setReopened] = useState(false);
   /** What the car's screens open on, when they are reached from another tab. */
-  const [startPage, setStartPage] = useState<'main' | 'trips'>('main');
+  const [startPage, setStartPage] = useState<StartPage>('main');
   const [deleting, setDeleting] = useState(false);
   const typed = useRef(false);
   const onTyped = useCallback((value: boolean) => {

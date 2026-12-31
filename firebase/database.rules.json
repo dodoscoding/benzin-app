@@ -84,6 +84,59 @@
           ".validate": false
         }
       }
+    },
+    "reports": {
+      ".read": "auth != null && query.orderByChild === 'at' && query.limitToLast <= 200",
+      ".indexOn": "at",
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && $id.matches(/^[0-9a-f]{32}$/) && newData.parent().parent().child('reporters').child(auth.uid).child('last').val() === $id && newData.parent().parent().child('reporters').child(auth.uid).child('at').val() === now && newData.child('at').val() === now && newData.child('yes').val() === 0 && newData.child('no').val() === 0) || (data.exists() && newData.exists() && !data.parent().parent().child('votes').child($id).child(auth.uid).exists() && data.parent().parent().child('reporters').child(auth.uid).child('last').val() !== $id && newData.child('kind').val() === data.child('kind').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lon').val() === data.child('lon').val() && ((newData.parent().parent().child('votes').child($id).child(auth.uid).val() === 'yes' && newData.child('at').val() === now && newData.child('yes').val() === data.child('yes').val() + 1 && newData.child('no').val() === 0) || (newData.parent().parent().child('votes').child($id).child(auth.uid).val() === 'no' && newData.child('at').val() === data.child('at').val() && newData.child('yes').val() === data.child('yes').val() && newData.child('no').val() === data.child('no').val() + 1))) || (data.exists() && !newData.exists() && (data.child('at').val() < now - 7200000 || data.parent().parent().child('reporters').child(auth.uid).child('last').val() === $id)))",
+        ".validate": "newData.hasChildren(['kind', 'lat', 'lon', 'at', 'yes', 'no'])",
+        "kind": {
+          ".validate": "newData.val() === 'check' || newData.val() === 'speed'"
+        },
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= 34.5 && newData.val() <= 35.75"
+        },
+        "lon": {
+          ".validate": "newData.isNumber() && newData.val() >= 32.2 && newData.val() <= 34.65"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "yes": {
+          ".validate": "newData.isNumber()"
+        },
+        "no": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "reporters": {
+      "$uid": {
+        ".write": "auth != null && $uid === auth.uid && (!data.exists() || data.child('at').val() < now - 60000)",
+        ".validate": "newData.hasChildren(['last', 'at'])",
+        "last": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "votes": {
+      "$id": {
+        ".write": "auth != null && !newData.exists() && !newData.parent().parent().child('reports').child($id).exists()",
+        "$uid": {
+          ".write": "auth != null && $uid === auth.uid && !data.exists() && newData.parent().parent().parent().child('reports').child($id).exists()",
+          ".validate": "newData.val() === 'yes' || newData.val() === 'no'"
+        }
+      }
     }
   }
 }

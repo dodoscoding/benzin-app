@@ -41,7 +41,7 @@ The [first version plan](docs/superpowers/specs/2026-12-22-mobile-app-design.md)
 
 ## License
 
-FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The [list of places](app/src/screens/placeList.ts) contains data from [GeoNames](https://www.geonames.org), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The instructions below are for authorized developers and testers.
+FueLLog is proprietary. The [license](LICENSE) reserves rights in the app, its code and its original assets. The [petrol station list](app/src/stations/stations.ts) is excluded: it is a database from OpenStreetMap, © OpenStreetMap contributors, available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). So is the [list of car parks](app/src/driverMap/parking.ts), from the same database and under the same license. The [names of stations and garages](app/src/driverMap/shops.ts) come from [Overture Maps](https://overturemaps.org), available under the [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/). `python3 app/scripts/driver_places.py` downloads both again. The [list of places](app/src/screens/placeList.ts) contains data from [GeoNames](https://www.geonames.org), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The instructions below are for authorized developers and testers.
 
 ## Development and testing
 
@@ -114,7 +114,7 @@ Shared cars sync through a Firebase project on its free Spark plan, which needs 
 3. **Realtime Database → Create database**, in Belgium (`europe-west1`) and in locked mode. Then replace what is under **Rules** with [database.rules.json](firebase/database.rules.json) and publish it.
 4. **Project settings → Your apps → iOS**: add an app with the bundle identifier of the build. Save the `GoogleService-Info.plist` it offers in `~/.fuellog/`. The database has to exist before, or the file lacks its address.
 
-Build the app again after that. Every phone needs a build with the same project. The records are encrypted on the phones, and the key only travels in the invitation, or locked for the phone that was let in. After a change to the rules, publish them again. To try the rules and the sync on Firebase's emulator, see [sync.test.ts](app/src/sharedCar/sync.test.ts).
+Build the app again after that. Every phone needs a build with the same project. The records are encrypted on the phones, and the key only travels in the invitation, or locked for the phone that was let in. After a change to the rules, publish them again. The marks of police checks on the driver map use the same project, and don't work until its rules have `reports`, `reporters` and `votes`. To try the rules and the sync on Firebase's emulator, see [sync.test.ts](app/src/sharedCar/sync.test.ts).
 
 ### Share the history
 
@@ -164,6 +164,7 @@ FueLLog uses React Native, Expo, and TypeScript.
 | [Station questions](app/src/stations/stationQuestions.ts) and [station stop](app/src/stations/stationStop.ts) | Notice a stop at a petrol station from the recorded points, and keep the question until the driver answers it or no answer is needed. [All distances and times](app/src/stations/limits.ts) are in one file |
 | [Export](app/src/export/exportData.ts) and [its file](app/src/export/exportFile.ts) | Say what the shared file holds, hand it to the share sheet and delete it |
 | [Shared car](app/src/sharedCar/merge.ts) and [its file](app/src/sharedCar/carFile.ts) | Say what another driver's phone gets of a car, check such a file, and bring the entries of both phones together |
+| [Reports](app/src/reports/watch.ts) and [the driver map](app/src/driverMap/around.ts) | Mark police checks for others, warn a driver who comes near, and show what is around the car |
 | [Sync](app/src/sharedCar/sync.ts) and [its rules](firebase/database.rules.json) | Invite, accept, remove and leave, and carry the encrypted file between the phones. The rules decide who may read or write what |
 | [Doors](app/src/sharedCar/doors.ts) and [their questions](app/src/sharedCar/doorQuestions.ts) | Let phones that know a car by the same Bluetooth address find each other, and send an invitation only after a driver's yes |
 | [Deleting all data](app/src/deleteAllData.ts) | Stops tracking, then removes the driver's data everywhere the app keeps it |

@@ -50,6 +50,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('./garage/GarageScreen', () => ({ savedFinish: () => undefined }));
 vi.mock('./stations/notifications', () => ({ stationNotifier: { schedule() {}, cancel() {} } }));
+vi.mock('./reports/watch', () => ({ driven() {} }));
 vi.mock('./tracking/tracker', () => ({
   currentLocationProblem: () => null,
   onLocationProblemChanged() {},
@@ -57,6 +58,7 @@ vi.mock('./tracking/tracker', () => ({
   async prepareTracking() {},
   keepAwake() {},
   onHeartbeat() {},
+  onPosition() {},
 }));
 
 const NOW = new Date(2026, 11, 24, 12, 0).getTime();

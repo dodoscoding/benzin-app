@@ -70,6 +70,20 @@ export function removeAllNotifications(): Promise<void> {
   return removed;
 }
 
+const REPORT_AHEAD = 'report-ahead';
+
+/** What another driver marked on the road ahead. Only the latest, as the car has passed the others. */
+export function warnAhead(title: string, body: string): void {
+  run(async () => {
+    if (!(await getPermissionsAsync()).granted) return;
+    await scheduleNotificationAsync({
+      identifier: REPORT_AHEAD,
+      content: { title, body, sound: true, interruptionLevel: 'timeSensitive' },
+      trigger: null,
+    });
+  });
+}
+
 const CAR_QUESTION = 'which-car';
 
 /** Only the latest: the page it opens lists every trip that waits for its car. */
