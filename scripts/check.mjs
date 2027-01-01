@@ -1,5 +1,6 @@
 // What CI runs, so that a change can be checked the same way before pushing: `npm run check`.
-// Every check runs even when another fails. `npm run check -- lint test` runs only those.
+// Every check runs even when another fails. `npm run check -- lint test` runs only those, and
+// `npm run check -- --skip lint test` all but those.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -69,7 +70,10 @@ const together = {
   },
 };
 
-const asked = process.argv.slice(2);
+const args = process.argv.slice(2);
+const skip = args[0] === '--skip';
+const asked = skip ? args.slice(1) : args;
+const wanted = (name) => (skip ? !asked.includes(name) : !asked.length || asked.includes(name));
 const unknown = asked.filter((name) => !(name in first) && !(name in together));
 if (unknown.length) {
   console.error(`No such check: ${unknown.join(', ')}`);
@@ -79,7 +83,7 @@ if (unknown.length) {
 
 const failed = [];
 const check = async ([name, start]) => {
-  if (asked.length && !asked.includes(name)) return;
+  if (!wanted(name)) return;
   const from = Date.now();
   const { ok, skipped, output } = await start();
   const seconds = ((Date.now() - from) / 1000).toFixed(1);
