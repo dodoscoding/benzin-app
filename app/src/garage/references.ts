@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 
 // Static paths let Metro bundle each reference.
 const images: Record<string, () => number> = {
+  'nissan-micra-2008': () => require('./references/nissan-micra-2008.png'),
   'toyota-vitz-2018': () => require('./references/toyota-vitz-2018.png'),
   'honda-fit-2019': () => require('./references/honda-fit-2019.png'),
   'mazda-demio-2017': () => require('./references/mazda-demio-2017.png'),

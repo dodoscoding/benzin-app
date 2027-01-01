@@ -1344,7 +1344,7 @@
   {
     "id": "suzuki-spacia-2018",
     "name": "Suzuki Spacia",
-    "year": 2018,
+    "year": 2017,
     "png": "bundle:suzuki-spacia-2018",
     "provider": "CarImagery",
     "kktc": true,
@@ -2106,7 +2106,18 @@
     "id": "nissan-micra-2008",
     "name": "Nissan Micra",
     "year": 2008,
-    "png": "https://api.carimageryapi.com/img/62/62964aa8f1cdac6973dc638c9cb8e9a310e1120c.png",
+    "png": "bundle:nissan-micra-2008",
+    "provider": "CarImagery",
+    "kktc": true,
+    "from": 2005,
+    "to": 2010
+  },
+  {
+    "id": "nissan-march-2008",
+    "name": "Nissan March",
+    "year": 2008,
+    "png": "bundle:nissan-micra-2008",
+    "provider": "CarImagery",
     "kktc": true,
     "from": 2005,
     "to": 2010
@@ -2128,5 +2139,482 @@
     "kktc": true,
     "from": 2007,
     "to": 2011
+  },
+  {
+    "id": "honda-cr-v-2019",
+    "name": "Honda CR-V",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/df/dfafd26bd27094cfa8ec70f59ee2bc210112a04e.png",
+    "kktc": true,
+    "from": 2017,
+    "to": 2022
+  },
+  {
+    "id": "toyota-hilux-2012",
+    "name": "Toyota Hilux",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/1f/1fe43979d6213741f1538b7f9f1747a1c18e924b.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2015
+  },
+  {
+    "id": "toyota-land-cruiser-2015",
+    "name": "Toyota Land Cruiser",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/58/58de23ad7bc17e19a62b443562582b27d1f2c8bf.png",
+    "kktc": true,
+    "from": 2010,
+    "to": 2021
+  },
+  {
+    "id": "mitsubishi-l200-2018",
+    "name": "Mitsubishi L200",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/25/25f671acddee30eaa5642cb04cbeab2d91099d3d.png",
+    "kktc": true,
+    "from": 2015,
+    "to": 2023
+  },
+  {
+    "id": "nissan-navara-2018",
+    "name": "Nissan Navara",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/ac/ac053407a78a598289267f6e677356798c005817.png",
+    "kktc": true,
+    "from": 2015,
+    "to": 2021
+  },
+  {
+    "id": "ford-ranger-2016",
+    "name": "Ford Ranger",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/79/793c25f542874b4236e1d24e826f2cff4122ceed.png",
+    "kktc": true,
+    "from": 2012,
+    "to": 2021
+  },
+  {
+    "id": "suzuki-jimny-2021",
+    "name": "Suzuki Jimny",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/1b/1b0776fa30b1626c7aaf5b04ec6d5d1ae54057fd.png",
+    "kktc": true,
+    "from": 2019,
+    "to": 2026
+  },
+  {
+    "id": "suzuki-sx4-2016",
+    "name": "Suzuki SX4",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/5b/5b3810847ed9bc28fe16e64816b5763a9258fc77.png",
+    "kktc": true,
+    "from": 2014,
+    "to": 2021
+  },
+  {
+    "id": "suzuki-sx4-2009",
+    "name": "Suzuki SX4",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/3d/3d8ef90907cbaaf1a60d5efe2ea686e27113f38a.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2013
+  },
+  {
+    "id": "mazda-cx-5-2014",
+    "name": "Mazda CX-5",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/2c/2ccef7a3f114c3139d873582609a404df455bdd3.png",
+    "kktc": true,
+    "from": 2012,
+    "to": 2016
+  },
+  {
+    "id": "mazda-3-2016",
+    "name": "Mazda 3",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/4e/4ef8403a4b0660ced9e1b9828334f4d4aaedce5e.png",
+    "kktc": true,
+    "from": 2014,
+    "to": 2018
+  },
+  {
+    "id": "mazda-3-2011",
+    "name": "Mazda 3",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/ad/adb4c25936ee055028a43dfa997ddef2a4bd017b.png",
+    "kktc": true,
+    "from": 2009,
+    "to": 2013
+  },
+  {
+    "id": "mazda-3-2007",
+    "name": "Mazda 3",
+    "year": 2007,
+    "png": "https://api.carimageryapi.com/img/15/155874845a51f854086096ba61a403dfb3b6aec4.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2008
+  },
+  {
+    "id": "mazda-axela-2011",
+    "name": "Mazda Axela",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/9a/9a6accf41b9900e3d3cf8bbf8c6aacf1296ee30b.png",
+    "kktc": true,
+    "from": 2009,
+    "to": 2013
+  },
+  {
+    "id": "mazda-axela-2007",
+    "name": "Mazda Axela",
+    "year": 2007,
+    "png": "https://api.carimageryapi.com/img/37/3766cf64f205d9330504835fd550767c0d6573e0.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2008
+  },
+  {
+    "id": "mazda-6-2010",
+    "name": "Mazda 6",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/a7/a7ecbff808757a7b0e2f5c21cb5c1bcceb917ec9.png",
+    "kktc": true,
+    "from": 2008,
+    "to": 2012
+  },
+  {
+    "id": "toyota-auris-2010",
+    "name": "Toyota Auris",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/db/db59505e7a642ea88579cc10a4648c962ecaa061.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2012
+  },
+  {
+    "id": "toyota-aygo-2010",
+    "name": "Toyota Aygo",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/65/651c72fce5f5b804db353a946548bbd87fa01da1.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2013
+  },
+  {
+    "id": "toyota-avensis-2007",
+    "name": "Toyota Avensis",
+    "year": 2007,
+    "png": "https://api.carimageryapi.com/img/12/12b979d2040dd64b63147eef64c7ad73c4581563.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2008
+  },
+  {
+    "id": "toyota-c-hr-2019",
+    "name": "Toyota C-HR",
+    "year": 2019,
+    "png": "https://api.carimageryapi.com/img/d1/d1581889a10bcae9b536cb62a79917906617c9dd.png",
+    "kktc": true,
+    "from": 2017,
+    "to": 2023
+  },
+  {
+    "id": "toyota-harrier-2022",
+    "name": "Toyota Harrier",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/47/4789305988e5e7f334f16350edc0d45631f3b11c.png",
+    "kktc": true,
+    "from": 2021,
+    "to": 2026
+  },
+  {
+    "id": "toyota-harrier-2008",
+    "name": "Toyota Harrier",
+    "year": 2008,
+    "png": "https://api.carimageryapi.com/img/19/191bf88d03328e3c0756567d7b50286babb496f6.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2013
+  },
+  {
+    "id": "honda-hr-v-2023",
+    "name": "Honda HR-V",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/2f/2ff182e8e3e84475aeb684c9f0b6b90ba3608ce7.png",
+    "kktc": true,
+    "from": 2022,
+    "to": 2026
+  },
+  {
+    "id": "honda-insight-2011",
+    "name": "Honda Insight",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/e6/e63ee8c4c9e3d5be053d15661b17c1e931f080b3.png",
+    "kktc": true,
+    "from": 2010,
+    "to": 2014
+  },
+  {
+    "id": "mercedes-benz-a-class-2015",
+    "name": "Mercedes-Benz A-Class",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/7d/7d3cf9b7fc107be360a42d896fe98a75dd9029e2.png",
+    "kktc": true,
+    "from": 2012,
+    "to": 2017
+  },
+  {
+    "id": "mercedes-benz-a-class-2008",
+    "name": "Mercedes-Benz A-Class",
+    "year": 2008,
+    "png": "https://api.carimageryapi.com/img/6d/6da81f7dc44bf108874991dec5ff66fe455701f1.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2011
+  },
+  {
+    "id": "mercedes-benz-c-class-2017",
+    "name": "Mercedes-Benz C-Class",
+    "year": 2017,
+    "png": "https://api.carimageryapi.com/img/45/4542c29316aeec4d5fc6bf5232f27ff1fa6cb43d.png",
+    "kktc": true,
+    "from": 2014,
+    "to": 2020
+  },
+  {
+    "id": "mercedes-benz-c-class-2010",
+    "name": "Mercedes-Benz C-Class",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/fd/fd9f89800f0fd28fc9fe1f3f2319d3896ed0f455.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2013
+  },
+  {
+    "id": "mercedes-benz-glc-2018",
+    "name": "Mercedes-Benz GLC",
+    "year": 2018,
+    "png": "https://api.carimageryapi.com/img/a9/a9d25acc48b13fb6ab8ad346cfc53f545a49fe91.png",
+    "kktc": true,
+    "from": 2016,
+    "to": 2022
+  },
+  {
+    "id": "mercedes-benz-cla-2016",
+    "name": "Mercedes-Benz CLA",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/87/87668412a784b66d8c973609de4c0fbf3965b97e.png",
+    "kktc": true,
+    "from": 2013,
+    "to": 2018
+  },
+  {
+    "id": "mercedes-benz-cla-2021",
+    "name": "Mercedes-Benz CLA",
+    "year": 2021,
+    "png": "https://api.carimageryapi.com/img/17/1786379fc3917810136d90d01611d1c28ef00a3f.png",
+    "kktc": true,
+    "from": 2019,
+    "to": 2024
+  },
+  {
+    "id": "bmw-1-series-2015",
+    "name": "BMW 1 Series",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/c4/c4d78d9c9dbf579b4d31f4f7d1536037c7910772.png",
+    "kktc": true,
+    "from": 2011,
+    "to": 2018
+  },
+  {
+    "id": "bmw-1-series-2008",
+    "name": "BMW 1 Series",
+    "year": 2008,
+    "png": "https://api.carimageryapi.com/img/e9/e9abc8ea2635ef61a9e15d6926d6b6f0c03cf57b.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2010
+  },
+  {
+    "id": "bmw-3-series-2015",
+    "name": "BMW 3 Series",
+    "year": 2015,
+    "png": "https://api.carimageryapi.com/img/59/59f1df223f50dd846b9990d676160f35bdd97c83.png",
+    "kktc": true,
+    "from": 2012,
+    "to": 2018
+  },
+  {
+    "id": "bmw-x5-2016",
+    "name": "BMW X5",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/ea/ea65548148b383d5de2ea48b21f05793afe4c7ef.png",
+    "kktc": true,
+    "from": 2014,
+    "to": 2018
+  },
+  {
+    "id": "bmw-x5-2010",
+    "name": "BMW X5",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/27/271ada9c16a0c0db5af272fe9bf60d6883d44f79.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2013
+  },
+  {
+    "id": "audi-a3-2016",
+    "name": "Audi A3",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/ec/ecc38f62f6c645c007da48ff10e54c80d2f8f360.png",
+    "kktc": true,
+    "from": 2013,
+    "to": 2019
+  },
+  {
+    "id": "audi-a3-2009",
+    "name": "Audi A3",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/b1/b1d547e412bfb0fdfb422ebce6cdcb356aab3813.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2012
+  },
+  {
+    "id": "mitsubishi-colt-2009",
+    "name": "Mitsubishi Colt",
+    "year": 2009,
+    "png": "https://api.carimageryapi.com/img/5e/5e6afaae87090af8ab9fa1d4ebaa67e407a3e6bb.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2012
+  },
+  {
+    "id": "toyota-passo-2012",
+    "name": "Toyota Passo",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/d9/d9396f93d79959e5b36e3dd0a5af1d4968b8eada.png",
+    "kktc": true,
+    "from": 2010,
+    "to": 2015
+  },
+  {
+    "id": "toyota-sienta-2024",
+    "name": "Toyota Sienta",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/cf/cf7e678f088131a7d2bad3e60e24af21d5659574.png",
+    "kktc": true,
+    "from": 2022,
+    "to": 2026
+  },
+  {
+    "id": "toyota-noah-2010",
+    "name": "Toyota Noah",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/15/1537c99dcf0f46ab8e60ea7444d1dc76058443a0.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2013
+  },
+  {
+    "id": "toyota-voxy-2010",
+    "name": "Toyota Voxy",
+    "year": 2010,
+    "png": "https://api.carimageryapi.com/img/36/3663ba0932a99f25ca33784575778c830dea848d.png",
+    "kktc": true,
+    "from": 2007,
+    "to": 2013
+  },
+  {
+    "id": "toyota-alphard-2011",
+    "name": "Toyota Alphard",
+    "year": 2011,
+    "png": "https://api.carimageryapi.com/img/7a/7a6aea280e5e8ccd18c83cb0b21f48e75062fc51.png",
+    "kktc": true,
+    "from": 2008,
+    "to": 2014
+  },
+  {
+    "id": "nissan-serena-2013",
+    "name": "Nissan Serena",
+    "year": 2013,
+    "png": "https://api.carimageryapi.com/img/71/71ff2d1d978f89e248cf9962528258770ba6e5d7.png",
+    "kktc": true,
+    "from": 2011,
+    "to": 2016
+  },
+  {
+    "id": "honda-freed-2012",
+    "name": "Honda Freed",
+    "year": 2012,
+    "png": "https://api.carimageryapi.com/img/9c/9c9153bfac8c440818a2ef9059b11ac1b0015789.png",
+    "kktc": true,
+    "from": 2008,
+    "to": 2016
+  },
+  {
+    "id": "suzuki-wagon-r-2014",
+    "name": "Suzuki Wagon R",
+    "year": 2014,
+    "png": "https://api.carimageryapi.com/img/5b/5b0e8dcf59ac06d23c0d78c11debce262368a0c8.png",
+    "kktc": true,
+    "from": 2012,
+    "to": 2016
+  },
+  {
+    "id": "suzuki-hustler-2022",
+    "name": "Suzuki Hustler",
+    "year": 2022,
+    "png": "https://api.carimageryapi.com/img/5d/5d26f97be0316abb6b158f61e9b769ac0245a1ef.png",
+    "kktc": true,
+    "from": 2020,
+    "to": 2026
+  },
+  {
+    "id": "suzuki-spacia-2020",
+    "name": "Suzuki Spacia",
+    "year": 2020,
+    "png": "https://api.carimageryapi.com/img/d9/d9aac67aec283433110259b07ae00e2def15704f.png",
+    "kktc": true,
+    "from": 2018,
+    "to": 2023
+  },
+  {
+    "id": "nissan-patrol-2016",
+    "name": "Nissan Patrol",
+    "year": 2016,
+    "png": "https://api.carimageryapi.com/img/7c/7c637d7a25bdf9ea51805d934a19948c0db4b037.png",
+    "kktc": true,
+    "from": 2013,
+    "to": 2026
+  },
+  {
+    "id": "lexus-nx-2023",
+    "name": "Lexus NX",
+    "year": 2023,
+    "png": "https://api.carimageryapi.com/img/46/46c94a0d022ce2d7478a5e386b2dd43e098ef3a7.png",
+    "kktc": true,
+    "from": 2022,
+    "to": 2026
+  },
+  {
+    "id": "toyota-corolla-2005",
+    "name": "Toyota Corolla",
+    "year": 2005,
+    "png": "https://api.carimageryapi.com/img/d6/d62ee261ca357e8e91690168d087c0cef28dad2e.png",
+    "kktc": true,
+    "from": 2005,
+    "to": 2006
+  },
+  {
+    "id": "toyota-alphard-2024",
+    "name": "Toyota Alphard",
+    "year": 2024,
+    "png": "https://api.carimageryapi.com/img/36/362c64bd431695611bba325d90a1a1ec9e25058a.png",
+    "kktc": true,
+    "from": 2023,
+    "to": 2026
   }
 ]
