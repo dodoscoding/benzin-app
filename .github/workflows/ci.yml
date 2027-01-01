@@ -11,6 +11,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
+    name: check (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Lint and the bundle are the slowest, so each has a machine to itself.
+          - { name: lint, checks: lint }
+          - { name: bundle, checks: bundle }
+          # Names what it leaves out, so that a check added to check.mjs runs here.
+          - { name: rest, checks: --skip lint bundle }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,4 +30,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run check -- ${{ matrix.checks }}
