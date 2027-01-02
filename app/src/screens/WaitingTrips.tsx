@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { assignTrip, cars, fleet, pending } from '../db/fleet';
+import { assignTrip, cars, deleteUnknownTrip, pending } from '../db/fleet';
+import { askToDelete } from './askToDelete';
 import { useColors } from './colors';
 import { Group, Row } from './rows';
 import { clock, date, number } from './trips';
@@ -11,16 +12,13 @@ import { t } from '../i18n';
  */
 export function WaitingTrips() {
   const c = useColors();
-  const { active } = fleet();
   const all = cars();
   const waiting = pending();
   if (!waiting.length) return null;
   return (
     <View style={s.all}>
       <Text style={[s.text, { color: c.text }]}>
-        {waiting.some(({ carId }) => carId === 0)
-          ? t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')
-          : t('Şu yolculuklarda hangi araçtaydın? Araç tanınmadı, seçimin yakıt hesabını da düzeltir.')}
+        {t('Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.')}
       </Text>
       {waiting.map((trip) => (
         <Group
@@ -32,15 +30,14 @@ export function WaitingTrips() {
               key={v.id}
               first={i === 0}
               label={v.name}
-              value={v.id === trip.carId ? t('Şimdilik burada') : undefined}
               opens={false}
               onPress={() => assignTrip(trip.id, v.id)}
             />
           ))}
           <Row
-            label={t('Başka araç, hesaba katma')}
+            label={t('Benim aracım değildi, sil')}
             opens={false}
-            onPress={() => assignTrip(trip.id, trip.carId || active, true)}
+            onPress={() => askToDelete(trip.startedAt, () => deleteUnknownTrip(trip.id))}
           />
         </Group>
       ))}

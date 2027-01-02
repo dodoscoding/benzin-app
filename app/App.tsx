@@ -72,7 +72,7 @@ import { onPausedChanged, shownPaused } from './src/tracking/pause';
 import { FleetScreen, type OpenCar } from './src/screens/FleetScreen';
 import { observeVehicle } from './src/tracking/autoVehicle';
 import { askTripCar } from './src/screens/askTripCar';
-import { cars, pending, fleet, removedCars, selectCar } from './src/db/fleet';
+import { cars, pending, fleet, removedCars, selectCar, unwantedDrive } from './src/db/fleet';
 import { onLanguageChanged, t } from './src/i18n';
 const STATUS_TEXT = {
   off: 'Takip kapalı',
@@ -102,9 +102,6 @@ export default function App() {
     </>
   );
 }
-
-/** The same one each time, so that the cards of the trips aren't drawn again. */
-const moveTrip = (trip: number) => askTripCar(trip, fleet().active);
 
 function Dashboard() {
   const c = useColors();
@@ -376,9 +373,9 @@ function Dashboard() {
           leaveCar('fleet');
         }}
         waiting={pending().length}
-        riding={fleet().riding}
+        riding={unwantedDrive() ? null : fleet().riding}
         vehicles={cars()}
-        onMove={moveTrip}
+        onMove={askTripCar}
         questions={stationQuestions}
         tap={tap}
         onFillUpTyped={offerNotifications}

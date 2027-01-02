@@ -2,8 +2,9 @@ import type { FillUp, LevelReading, OdometerReading, Trip } from 'fuel-engine';
 import { stopsOf } from '../tracking/stops';
 import { readRoute, tripStore } from '../tracking/store';
 import { summariseTrip } from '../tracking/trip';
+import type { Drive } from '../screens/trips';
 import { changed, subscribe } from './changes';
-import { fleet } from './fleet';
+import { fleet, unwantedDrive } from './fleet';
 import { db } from './database';
 import {
   carProblem,
@@ -86,9 +87,9 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
        FROM trip WHERE carId=${id} ORDER BY startedAt`,
     )
     .map((trip) => ({ ...trip, notMyCar: Boolean(trip.notMyCar) }));
-  const { riding, active } = fleet();
-  // An unrecognised drive counts for the car on the main screen, as it will once it is saved.
-  const current = (riding === 0 ? active : riding) === id 
+  const { riding } = fleet();
+  // A drive whose car isn't recognised counts for none, as it will once it is saved.
+  const current = riding === id
     ? summariseTrip(tripStore.openPoints(), tripStore.parked())
     : null;
   const fillUps = db
@@ -111,6 +112,24 @@ export function loadHistory(id = fleet().active, removedToo = false): SavedHisto
     odometerReadings,
     levelReadings,
   };
+}
+
+/** The trips whose car isn't known, with the one in progress. They take no fuel from any car. */
+export function unknownTrips(): Drive[] {
+  const saved = db.getAllSync<Saved<Trip> & { missedKm: number }>(
+    `SELECT id, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm
+     FROM trip WHERE carId=0 ORDER BY startedAt DESC`,
+  );
+  const current =
+    fleet().riding === 0 && !unwantedDrive()
+      ? summariseTrip(tripStore.openPoints(), tripStore.parked())
+      : null;
+  return [...(current ? [{ ...current, id: null }] : []), ...saved].map((trip) => ({
+    ...trip,
+    fuelLitres: 0,
+    excluded: true,
+    unknown: true,
+  }));
 }
 
 /**
@@ -137,7 +156,7 @@ export function saveCar(car: SavedCar, confirmed = false): CarProblem | 'unusual
 
 /** Marks a finished trip as made in another car, or takes that back. */
 export function setNotMyCar(tripId: number, notMyCar: boolean): void {
-  db.runSync('UPDATE trip SET notMyCar = ?, guessed = 0 WHERE carId=(SELECT active FROM fleet) AND id = ?', [
+  db.runSync('UPDATE trip SET notMyCar = ? WHERE carId=(SELECT active FROM fleet) AND id = ?', [
     Number(notMyCar),
     tripId,
   ]);

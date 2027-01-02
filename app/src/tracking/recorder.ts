@@ -7,6 +7,8 @@ export interface TripStore {
   openPoints(): TripPoint[];
   /** Where the car of the open points stood before them, when that is known. */
   parked?(): Position | null;
+  /** Whether the driver wants no trip of the open points, as they are in no car of theirs. */
+  unwanted?(): boolean;
   /** Files the open points under the trip, or drops them when it is null. */
   closeOpenPoints(trip: Trip | null): void;
 }
@@ -86,6 +88,11 @@ export class TripRecorder {
     this.held = false;
     const points = this.store.openPoints();
     if (points.length === 0) return;
+    if (this.store.unwanted?.()) {
+      this.store.closeOpenPoints(null);
+      note('dropped:notPaired', { points: points.length });
+      return;
+    }
     const result = judgeTrip(points, this.store.parked?.() ?? null);
     const trip = typeof result === 'string' ? null : result;
     this.store.closeOpenPoints(trip);

@@ -161,6 +161,8 @@ const STEPS = [
      WHERE uid GLOB '[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]-*';`,
   // Its car wasn't recognised, so it is a guess until the driver confirms or changes it.
   `ALTER TABLE trip ADD COLUMN guessed INTEGER NOT NULL DEFAULT 0;`,
+  // Nothing is guessed any more: such a trip has no car (0) until the driver says which one it was.
+  `UPDATE trip SET carId = 0, guessed = 0 WHERE guessed = 1;`,
 ];
 
 export function migrate(db: SQLiteDatabase): void {

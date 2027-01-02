@@ -7,6 +7,7 @@ import {
   summariseTrip,
   type TripPoint,
 } from '../tracking/trip';
+import { onlyPaired } from '../tracking/onlyPaired';
 import type { BodyType } from './rules';
 
 export function fleet() {
@@ -65,26 +66,33 @@ export function unpair(uid: string) {
   db.runSync('DELETE FROM paired_route WHERE uid=?', [uid]);
   changed();
 }
-// 0 is a car that isn't recognised: the drive goes to the car on the main screen when it ends, and the
-// driver is asked, unless a paired one connects first. Set the owner once per drive, including across a relaunch.
+// 0 is a car that isn't recognised: the drive stays without one until the driver says which it was,
+// unless a paired one connects first. Set the owner once per drive, including across a relaunch.
 export function beginDrive() {
   const state = fleet();
   if (state.riding !== null) return;
   const all = cars();
-  const uid = all.length > 1 ? audioRoute()?.uid : undefined;
+  // The only car needs no recognising, unless the driver wants nothing else recorded.
+  const sure = all.length <= 1 && !onlyPaired();
+  const uid = sure ? undefined : audioRoute()?.uid;
   const owner =
     state.nextCar ??
-    (all.length <= 1 ? state.active : (bindings().find((b) => b.uid === uid)?.carId ?? 0));
+    (sure ? state.active : (bindings().find((b) => b.uid === uid)?.carId ?? 0));
   db.runSync('UPDATE fleet SET riding=?', [owner]);
 }
-/** Trips whose car the driver has yet to say. A guessed one counts for its car, `carId` 0 for none. */
+/** Whether the drive in progress is none that the driver wants kept. Another car may still connect. */
+export const unwantedDrive = () => fleet().riding === 0 && onlyPaired();
+/** Trips whose car the driver has yet to say. They count for none. */
 export function pending() {
-  return db.getAllSync<{ id: number; carId: number; startedAt: number; distanceKm: number }>(
-    'SELECT id,carId,startedAt,distanceKm FROM trip WHERE carId=0 OR guessed=1 ORDER BY startedAt DESC',
+  return db.getAllSync<{ id: number; startedAt: number; distanceKm: number }>(
+    'SELECT id,startedAt,distanceKm FROM trip WHERE carId=0 ORDER BY startedAt DESC',
   );
 }
-/** The trip saved last, as long as its car is only a guess. */
-export function lastGuessed() {
+/** The car a trip counts for, 0 while that isn't known. */
+export const carOfTrip = (trip: number) =>
+  db.getFirstSync<{ carId: number }>('SELECT carId FROM trip WHERE id=?', [trip])?.carId;
+/** The trip saved last, as long as its car isn't known. */
+export function lastUnknown() {
   const last = db.getFirstSync<{ id: number | null }>('SELECT MAX(id) AS id FROM trip')?.id;
   return pending().find(({ id }) => id === last);
 }
@@ -102,11 +110,11 @@ export function parkedAt(carId: number, before: number): Position | null {
 /**
  * Where a drive with this car that was first noticed at `first` came from: where the car was parked, or
  * the end of the last trip with any car when that is nearer. The phone was there, while this car can
- * have been moved without it. Null for a car without trips.
+ * have been moved without it. Null for a car without trips. While the car isn't known (0), only the phone tells.
  */
 export function drivenFrom(carId: number, first: Position & { time: number }): Position | null {
   const parked = parkedAt(carId, first.time);
-  if (!parked) return null;
+  if (!parked && carId !== 0) return null;
   const phone = db.getFirstSync<Position>(
     `SELECT latitude, longitude FROM trip_point
      JOIN (SELECT id FROM trip WHERE endedAt<=? AND EXISTS (SELECT 1 FROM trip_point WHERE tripId=trip.id)
@@ -114,6 +122,7 @@ export function drivenFrom(carId: number, first: Position & { time: number }): P
      WHERE accuracy BETWEEN 0 AND ? ORDER BY time DESC LIMIT 1`,
     [first.time, MAX_ACCURACY_M],
   );
+  if (!parked) return phone;
   return phone && distanceKm(phone, first) < distanceKm(parked, first) ? phone : parked;
 }
 
@@ -133,17 +142,29 @@ function measureMissedStart(trip: number, owner: number) {
   ]);
 }
 
-/** Gives a trip to a car, or with `excluded` leaves it out of that car's fuel, also of a removed one. */
-export function assignTrip(trip: number, owner: number, excluded = false) {
-  const known = excluded ? [...cars(), ...removedCars()] : cars();
-  if (!known.some((c) => c.id === owner)) return;
+/** Gives a trip to a car. */
+export function assignTrip(trip: number, owner: number) {
+  if (!cars().some((c) => c.id === owner)) return;
   db.withTransactionSync(() => {
     measureMissedStart(trip, owner);
-    db.runSync('UPDATE trip SET carId=?,notMyCar=?,guessed=0 WHERE id=?', [owner, Number(excluded), trip]);
+    db.runSync('UPDATE trip SET carId=?,notMyCar=0 WHERE id=?', [owner, trip]);
     db.runSync(
       'UPDATE station_question SET carId=? WHERE stoppedAt IN (SELECT time FROM trip_point WHERE tripId=?)',
       [owner, trip],
     );
+  });
+  changed();
+}
+
+/** Deletes a trip without a car, such as one on a bus. Permanent, so ask the driver first. */
+export function deleteUnknownTrip(trip: number) {
+  if (carOfTrip(trip) !== 0) return;
+  // First not the driver's own, which also takes back what was asked about its stops at stations.
+  db.runSync('UPDATE trip SET notMyCar=1 WHERE id=?', [trip]);
+  changed();
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM trip_point WHERE tripId=?', [trip]);
+    db.runSync('DELETE FROM trip WHERE id=?', [trip]);
   });
   changed();
 }

@@ -974,8 +974,9 @@ describe('with two cars', () => {
       expect(app.asked()).toEqual([0]);
     }
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    expect(carOf(app)).toBe(1); // the car on the main screen
-    app.assignTrip(app.readHistory()!.trips[0].id!, 2);
+    expect(carOf(app)).toBe(0); // until the driver says which it was
+    app.assignTrip(app.pending()[0].id, 2);
+    app.selectCar(1);
     expect(app.asked()).toEqual([]);
     app.selectCar(2);
     expect(app.asked()).toEqual([0]);
@@ -989,12 +990,13 @@ describe('with two cars', () => {
     expect(carOf(app)).toBe(2);
   });
 
-  it('closes the question of a trip that is given to a car as "Başka araç"', async () => {
+  it('closes the question of a trip that is deleted, as it was in no car of the driver', async () => {
     const app = await twoCars(null);
     app.play(...ARRIVE, PARK);
     app.recorder.motion(false, at(5 * MINUTE, 10, 0));
-    app.assignTrip(app.readHistory()!.trips[0].id!, 2, true);
+    app.deleteUnknownTrip(app.pending()[0].id);
     expect(carOf(app)).toBeUndefined();
+    expect(app.pending()).toHaveLength(0);
   });
 
   it('deletes a question after 7 days also while the other car is on screen', async () => {

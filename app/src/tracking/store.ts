@@ -1,4 +1,4 @@
-import { beginDrive, drivenFrom } from '../db/fleet';
+import { beginDrive, drivenFrom, unwantedDrive } from '../db/fleet';
 import { changed } from '../db/changes';
 import { db } from '../db/database';
 import type { TripStore } from './recorder';
@@ -16,14 +16,9 @@ export type SavedTrip = Trip & { id: number; widgetSentAt: number | null };
 const POINT_CHANGE_MS = 60_000;
 let lastPointChange = -Infinity;
 
-/** A car that isn't recognised is taken to be the one on the main screen. 0 without any. */
-function drivenCar(): number {
-  return db.getFirstSync<{ carId: number }>(
-    `SELECT CASE WHEN riding=0
-       THEN COALESCE((SELECT id FROM car WHERE id=active AND archived=0),0)
-       ELSE COALESCE(riding,active) END AS carId FROM fleet`,
-  )!.carId;
-}
+/** 0 while the car isn't recognised. */
+const drivenCar = (): number =>
+  db.getFirstSync<{ carId: number }>('SELECT COALESCE(riding,active) AS carId FROM fleet')!.carId;
 
 /** When the trip in progress began, or null without one. */
 export const openSince = (): number | null =>
@@ -32,6 +27,7 @@ export const openSince = (): number | null =>
   )?.time ?? null;
 
 export const tripStore = {
+  unwanted: unwantedDrive,
   parked(): Position | null {
     const first = db.getFirstSync<Position & { time: number }>(
       `SELECT time, latitude, longitude FROM trip_point
@@ -71,8 +67,8 @@ export const tripStore = {
         return;
       }
       const { lastInsertRowId } = db.runSync(
-        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm, guessed)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(riding=0, 0) FROM fleet))`,
+        `INSERT INTO trip (carId, startedAt, endedAt, distanceKm, averageMovingKmh, missedKm)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [
           drivenCar(),
           trip.startedAt,

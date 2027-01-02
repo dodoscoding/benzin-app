@@ -23,7 +23,6 @@ import { savedPlaces } from '../places/store';
 import { OwnPlaces } from './marks';
 import { TripsScreen } from './TripsScreen';
 import { PlaceTiles } from '../places/PlaceTiles';
-import { WaitingTrips } from './WaitingTrips';
 import { EntrySheet } from './EntrySheet';
 import type { Fill } from './entries';
 import { PapersCard } from '../due/PapersCard';
@@ -152,6 +151,11 @@ export function CarScreens({
     () => (page === 'trips' && source.withPlaces?.(trips)) || trips,
     [page, source, trips],
   );
+  const unknown = useMemo(() => {
+    void history; // read again whenever anything changes
+    const all = (page === 'trips' && source.unknownTrips?.()) || [];
+    return source.withPlaces?.(all) ?? all;
+  }, [page, source, history]);
   const ownPlaces = useMemo(() => {
     void trips; // read again whenever these change, as PlaceTiles does
     return (page === 'trips' || page === 'map') && source.withPlaces ? savedPlaces() : [];
@@ -218,7 +222,7 @@ export function CarScreens({
             onSettings={onSettings}
             tracking={tracking}
             onMove={vehicles && vehicles.length > 1 ? onMove : undefined}
-            waiting={waiting ? <WaitingTrips /> : undefined}
+            unknown={unknown}
             places={source.withPlaces && trips.length ? <PlaceTiles trips={trips} /> : undefined}
             trips={placed}
             carId={activeId}
@@ -280,9 +284,11 @@ export function CarScreens({
           fleetNotice={
             waiting
               ? t('{n} sürüş için araç seç', { n: waiting })
-              : riding != null && vehicles && vehicles.length > 1
+              : riding === 0
+                ? t('Sürüş · {car}', { car: t('Belirsiz') })
+                : riding != null && vehicles && vehicles.length > 1
                 ? t('Sürüş · {car}', {
-                    car: vehicles.find((v) => v.id === (riding || activeId))?.name ?? name,
+                    car: vehicles.find((v) => v.id === riding)?.name ?? name,
                   })
                 : undefined
           }

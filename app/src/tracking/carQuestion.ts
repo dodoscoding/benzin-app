@@ -1,4 +1,4 @@
-import { cars, lastGuessed, pending } from '../db/fleet';
+import { lastUnknown, pending } from '../db/fleet';
 import { subscribe } from '../db/changes';
 import { number } from '../screens/trips';
 import { askWhichCar, carQuestionAnswered } from '../stations/notifications';
@@ -18,11 +18,10 @@ export function followCarQuestions(): () => void {
     }
   });
   return () => {
-    const trip = lastGuessed();
+    const trip = lastUnknown();
     if (!trip) return;
     open = true;
     note('carUnknown');
-    const car = cars().find(({ id }) => id === trip.carId)?.name;
-    if (car) askWhichCar({ km: number(trip.distanceKm, 1), car });
+    askWhichCar(number(trip.distanceKm, 1));
   };
 }

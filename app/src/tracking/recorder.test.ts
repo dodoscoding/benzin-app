@@ -39,6 +39,15 @@ beforeEach(() => {
 });
 
 describe('TripRecorder', () => {
+  it('drops a drive that the driver wants no trip of', () => {
+    Object.assign(store, { unwanted: () => true });
+    recorder.motion(true, point(0));
+    for (let i = 1; i <= 20; i++) recorder.point(point(i));
+    recorder.motion(false, point(21));
+    expect(trips).toHaveLength(0);
+    expect(store.openPoints()).toHaveLength(0);
+  });
+
   it('reports one trip when the car stops', () => {
     recorder.resume(false, 0);
     recorder.motion(true, point(0));

@@ -3,7 +3,14 @@ import type { Trip } from '../tracking/trip';
 import { locale, t } from '../i18n';
 
 /** The trip in progress has no id until it finishes. */
-export type Drive = Trip & EndNames & { id: number | null; fuelLitres: number; excluded: boolean };
+export type Drive = Trip &
+  EndNames & {
+    id: number | null;
+    fuelLitres: number;
+    excluded: boolean;
+    /** Its car isn't known yet. Then it is excluded too. */
+    unknown?: boolean;
+  };
 
 export const number = (n: number, digits = 0) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });

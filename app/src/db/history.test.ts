@@ -32,9 +32,10 @@ vi.mock('expo-sqlite', () => ({
   }),
 }));
 
-// The recorder keeps its log there.
+// The recorder keeps its log there, and the driver's choice of drives.
+const kv = vi.hoisted(() => new Map<string, string>());
 vi.mock('expo-sqlite/kv-store', () => ({
-  default: { getItemSync: () => null, setItemSync() {}, removeItemSync() {} },
+  default: { getItemSync: (key: string) => kv.get(key) ?? null, setItemSync() {}, removeItemSync() {} },
 }));
 
 const now = new Date(2026, 11, 23, 12).getTime();
@@ -70,6 +71,7 @@ function drive(startedAt: number, points: number): TripPoint[] {
 
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:');
+  kv.clear();
   vi.useFakeTimers({ now, toFake: ['Date'] });
 });
 
@@ -409,7 +411,7 @@ it('keeps existing records separate when adding vehicles and changing the active
 });
 
 const finished = { startedAt: now - HOUR, endedAt: now, distanceKm: 10, averageMovingKmh: 40 };
-it('gives an unknown drive to the car on the main screen, and allows correction', async () => {
+it('keeps an unknown drive apart from every car until the driver says which it was', async () => {
   const s = await launch();
   s.saveCar(car);
   s.addCar({ ...car, name: 'Golf' }, null);
@@ -419,12 +421,14 @@ it('gives an unknown drive to the car on the main screen, and allows correction'
   drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
   expect(s.fleet().riding).toBe(0);
   s.tripStore.closeOpenPoints(finished);
-  // It counts for that car at once, and still waits for the driver's word.
-  expect(s.pending()).toMatchObject([{ id: 1, carId: 2 }]);
+  expect(s.pending()).toMatchObject([{ id: 1 }]);
+  expect(s.lastUnknown()).toMatchObject({ id: 1 });
+  expect(s.unknownTrips()).toMatchObject([{ id: 1, unknown: true, excluded: true, fuelLitres: 0 }]);
   expect(s.loadHistory(1)?.trips).toHaveLength(0);
-  expect(s.readHistory()?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
+  expect(s.readHistory()?.trips).toHaveLength(0);
   s.assignTrip(1, 1);
   expect(s.pending()).toHaveLength(0);
+  expect(s.unknownTrips()).toHaveLength(0);
   expect(s.readHistory()?.trips).toHaveLength(0);
   expect(s.loadHistory(1)?.trips).toMatchObject([{ id: 1, notMyCar: false }]);
 });
@@ -453,10 +457,12 @@ it('adds the start that was missed since the same car was parked, live and once 
   expect(s.loadHistory(2)?.trips[0].distanceKm).toBeCloseTo(4, 1);
   // The first car still stands where its own last trip ended, 4 km from the first start.
   s.selectCar(1);
+  s.chooseNext(1);
   save(further(drive(now - HOUR, 21), 5.5));
   expect(s.loadHistory(1)?.trips[1].missedKm).toBeCloseTo(1.5, 1);
   // Given back, also as a trip of another car first, the second trip is measured as before.
-  s.assignTrip(2, 1, true);
+  s.assignTrip(2, 1);
+  s.setNotMyCar(2, true);
   s.setNotMyCar(2, false);
   expect(s.loadHistory(1)?.trips[1].distanceKm).toBeCloseTo(5, 1);
 });
@@ -472,8 +478,10 @@ it('measures a missed start from where the phone was, when the car was moved wit
     drive(time, points).map((p) => ({ ...p, latitude: p.latitude + km / 111.195 }));
   save(at(now - 9 * HOUR, 11, 0)); // the first car ends at 2 km
   s.addCar({ ...car, name: 'Golf' }, null);
+  s.chooseNext(2);
   save(at(now - 5 * HOUR, 11, 1.5)); // the phone comes home in the other car, to 3.5 km
   s.selectCar(1);
+  s.chooseNext(1);
   save(at(now - HOUR, 21, 3.8)); // 1.8 km from where the first car is thought to be
   expect(s.loadHistory(1)?.trips[1].missedKm).toBeCloseTo(0.3, 2);
   // Given to a car that was never driven, nothing is known.
@@ -481,23 +489,27 @@ it('measures a missed start from where the phone was, when the car was moved wit
   s.assignTrip(3, 3);
   expect(s.loadHistory(3)?.trips[0].missedKm).toBe(0);
 });
-it('counts an unknown drive in progress for the car on the main screen', async () => {
+it('counts an unknown drive in progress for no car', async () => {
   const s = await launch();
   s.saveCar(car);
   s.addCar({ ...car, name: 'Golf' }, null);
   drive(now - HOUR, 100).forEach(s.tripStore.addPoint);
-  expect(s.loadHistory(2)?.trips).toMatchObject([{ id: null }]);
+  expect(s.unknownTrips()).toMatchObject([{ id: null }]);
+  expect(s.loadHistory(2)?.trips).toHaveLength(0);
   expect(s.loadHistory(1)?.trips).toHaveLength(0);
 });
-it('keeps drives that an earlier version left without a car until one is chosen', async () => {
+it('takes back what an earlier version guessed, and nothing the driver chose', async () => {
   const s = await launch();
   s.saveCar(car);
   s.addCar({ ...car, name: 'Golf' }, null);
   drive(now - HOUR, 6).forEach(s.tripStore.addPoint);
   s.tripStore.closeOpenPoints(finished);
-  sqlite.exec('UPDATE trip SET carId=0, guessed=0');
+  drive(now, 6).forEach(s.tripStore.addPoint);
+  s.tripStore.closeOpenPoints(finished);
+  sqlite.exec('UPDATE trip SET carId=2, guessed=(id=1); PRAGMA user_version = 12');
   const again = await launch();
-  expect(again.pending()).toHaveLength(1);
+  expect(again.pending()).toMatchObject([{ id: 1 }]);
+  expect(again.loadHistory(2)?.trips).toMatchObject([{ id: 2 }]);
   again.assignTrip(1, 1);
   expect(again.pending()).toHaveLength(0);
   expect(again.loadHistory(1)?.trips).toHaveLength(1);
@@ -519,32 +531,54 @@ it('pins the audio route at the first point even if disconnected or relaunched',
   expect(again.loadHistory(2)?.trips).toHaveLength(0);
   expect(again.pending()).toHaveLength(0);
 });
-it('asks nothing about the only car, and takes leaving a guessed trip out as the answer', async () => {
+it('asks nothing about the only car', async () => {
   const s = await launch();
   s.saveCar(car);
   s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
   s.tripStore.closeOpenPoints(finished);
   expect(s.pending()).toHaveLength(0);
-  s.addCar({ ...car, name: 'Golf' }, null);
-  s.tripStore.addPoint(drive(now, 1)[0]);
-  s.tripStore.closeOpenPoints(finished);
-  expect(s.lastGuessed()).toMatchObject({ id: 2, carId: 2 });
-  s.setNotMyCar(2, true);
-  expect(s.pending()).toHaveLength(0);
+  expect(s.readHistory()?.trips).toHaveLength(1);
 });
-it('leaves out a guessed trip of a removed car, but gives it no trip of its own', async () => {
+it('measures the missed start of an unknown drive from where the phone was', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  drive(now - 5 * HOUR, 11).forEach(s.tripStore.addPoint); // ends at 2 km
+  s.tripStore.closeOpenPoints({ ...finished, startedAt: now - 5 * HOUR, endedAt: now - 5 * HOUR + 100_000 });
+  s.addCar({ ...car, name: 'Golf' }, null);
+  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
+  expect(s.fleet().riding).toBe(0);
+  expect(s.tripStore.parked()?.latitude).toBeCloseTo(41 + 2 / 111.195, 5);
+});
+it('deletes a trip without a car together with its points, but none of a car', async () => {
   const s = await launch();
   s.saveCar(car);
   s.addCar({ ...car, name: 'Golf' }, null);
-  s.tripStore.addPoint(drive(now - HOUR, 1)[0]);
-  s.tripStore.closeOpenPoints(finished);
-  expect(s.removeCar(2)).toBe(true);
-  s.assignTrip(1, 2); // as its own
-  s.assignTrip(1, 9, true); // no such car
-  expect(s.pending()).toMatchObject([{ id: 1, carId: 2 }]);
-  s.assignTrip(1, 2, true);
+  for (const at of [now - 2 * HOUR, now - HOUR]) {
+    drive(at, 6).forEach(s.tripStore.addPoint);
+    s.tripStore.closeOpenPoints({ ...finished, startedAt: at, endedAt: at + 50_000 });
+  }
+  s.assignTrip(1, 1);
+  s.deleteUnknownTrip(1);
+  s.deleteUnknownTrip(2);
   expect(s.pending()).toHaveLength(0);
-  expect(s.loadHistory(2, true)?.trips).toMatchObject([{ id: 1, notMyCar: true }]);
+  expect(s.loadHistory(1)?.trips).toHaveLength(1);
+  expect(sqlite.prepare('SELECT DISTINCT tripId FROM trip_point').all()).toEqual([{ tripId: 1 }]);
+});
+it('wants only drives of a paired car once the driver chose that', async () => {
+  const s = await launch();
+  s.saveCar(car);
+  expect(s.tripStore.unwanted()).toBe(false);
+  kv.set('onlyPairedCars', '1');
+  s.tripStore.addPoint(drive(now, 1)[0]); // the only car, but it isn't connected
+  expect(s.tripStore.unwanted()).toBe(true);
+  expect(s.unknownTrips()).toHaveLength(0);
+  s.tripStore.closeOpenPoints(null);
+  const device = { name: 'BMW', uid: 'one' };
+  s.pairRoute(1, device);
+  s.setRouteReader(() => device);
+  s.tripStore.addPoint(drive(now, 1)[0]);
+  expect(s.fleet().riding).toBe(1);
+  expect(s.tripStore.unwanted()).toBe(false);
 });
 it('honors manual choice once over a paired device, and does not reuse it', async () => {
   const s = await launch();

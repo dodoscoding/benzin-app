@@ -1,6 +1,6 @@
 import type { FillUp } from 'fuel-engine';
 import { subscribe as onStorageChange } from '../db/changes';
-import { cars, fleet } from '../db/fleet';
+import { cars, fleet, unwantedDrive } from '../db/fleet';
 import { db } from '../db/database';
 import { addAnswer, hasTypedFillUp } from '../db/history';
 import type { FillUpProblem } from '../db/rules';
@@ -142,6 +142,7 @@ export function createStationQuestions(lookup: StationLookup, notifier: StationN
 
   /** The car being driven, which need not be the one on screen. 0 when it isn't known yet. */
   function drivenCar(): number | null {
+    if (unwantedDrive()) return null;
     const { riding, active } = fleet();
     const carId = riding ?? active;
     return cars().some(({ id }) => carId === 0 || id === carId) ? carId : null;

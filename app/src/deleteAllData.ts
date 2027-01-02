@@ -9,6 +9,7 @@ import { stationQuestions } from './driveTest';
 import { deleteExportFiles } from './export/exportFile';
 import { deleteGarage } from './garage/garageStore';
 import { removeAllNotifications } from './stations/notifications';
+import { setOnlyPaired } from './tracking/onlyPaired';
 import { setPaused } from './tracking/pause';
 import { forgetTrackingLog } from './tracking/trackingLog';
 import { destroyLibraryData, stopTrackingThen } from './tracking/tracker';
@@ -64,6 +65,7 @@ async function remove(goOn: () => Promise<void>): Promise<DeletionResult> {
     // First: a car saved from here on may come with a new picture.
     await attempt('garage', deleteGarage);
     await attempt('tracking choice', () => setPaused(false));
+    await attempt('choice of drives', () => setOnlyPaired(false));
     await attempt('station questions in memory', () => stationQuestions.forget());
     await attempt('history in memory', changed);
   }

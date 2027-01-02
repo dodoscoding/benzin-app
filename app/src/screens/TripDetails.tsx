@@ -68,7 +68,7 @@ export function TripDetails({
                 {wayName(route, trip) ?? road(trip)}
               </Txt>
               <Txt kind="small" color={c.muted}>
-                {trip.excluded ? `${day}, ${t('Başka araç')}` : day}
+                {trip.excluded ? `${day}, ${trip.unknown ? t('Belirsiz') : t('Başka araç')}` : day}
               </Txt>
             </View>
             <Pressable
@@ -149,7 +149,9 @@ export function TripDetails({
                   ['meter', t('Ortalama hız'), number(trip.averageMovingKmh), t('km/sa')],
                   ['pump', t('Tahmini yakıt'), number(trip.fuelLitres, 2), 'L'],
                 ] as const
-              ).map(([icon, label, value, unit]) => (
+              )
+                .filter(([icon]) => icon !== 'pump' || !trip.unknown)
+                .map(([icon, label, value, unit]) => (
                 <View key={label} accessible style={[s.fact, { backgroundColor: c.panel }]}>
                   <View style={s.factLabel}>
                     <Icon name={icon} color={color} size={18} />
@@ -206,7 +208,7 @@ export function TripDetails({
                     >
                       <Icon name="garage" color={c.accent} />
                       <Txt color={c.text} kind="button" style={s.flex}>
-                        {t('Başka aracıma taşı')}
+                        {trip.unknown ? t('Aracı seç') : t('Başka aracıma taşı')}
                       </Txt>
                       <Icon name="next" color={c.muted} size={17} />
                     </Pressable>
@@ -217,9 +219,13 @@ export function TripDetails({
                     onPress={() => onExclude(!trip.excluded)}
                     style={(p) => [s.choice, pressed(p)]}
                   >
-                    <Icon name={trip.excluded ? 'ok' : 'close'} color={c.accent} />
+                    <Icon name={trip.excluded && !trip.unknown ? 'ok' : 'close'} color={c.accent} />
                     <Txt kind="button" color={c.text} style={s.flex}>
-                      {trip.excluded ? t('Bu benim aracım') : t('Bu benim aracım değil')}
+                      {trip.unknown
+                        ? t('Benim aracım değildi, sil')
+                        : trip.excluded
+                          ? t('Bu benim aracım')
+                          : t('Bu benim aracım değil')}
                     </Txt>
                   </Pressable>
                 </View>

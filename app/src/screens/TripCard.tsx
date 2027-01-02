@@ -11,7 +11,7 @@ import { RoadMap } from './RoadMap';
 import { speedShares } from './speed';
 import type { TripLook } from './tripLook';
 import { pressed, SpeedBar, Txt } from './tripParts';
-import { clock, consumption, duration, number, road, type Drive } from './trips';
+import { clock, consumption, dayName, duration, number, road, type Drive } from './trips';
 import { TripShade } from './TripShade';
 
 const HEIGHTS: Record<TripLook, number> = { satellite: 172, colour: 186 };
@@ -42,11 +42,16 @@ export const TripCard = memo(function TripCard({
   const drawn = route.length > 1;
   const shares = useMemo(() => speedShares(route), [route]);
   const title = wayName(route, trip) ?? road(trip);
-  const when = trip.id === null ? t('Sürüş sürüyor') : clock(trip.startedAt);
+  // Those without a car stand apart from the days.
+  const day = trip.unknown ? `${dayName(trip)}, ` : '';
+  const when = trip.id === null ? t('Sürüş sürüyor') : day + clock(trip.startedAt);
   const took = duration(trip);
   const fuel = `${number(trip.fuelLitres, 1)} L`;
   const average = consumption(trip);
-  const other = trip.excluded ? `${t('Başka araç')}, ${t('yakıt hesabı dışında')}` : null;
+  const other = trip.excluded
+    ? `${trip.unknown ? t('Belirsiz') : t('Başka araç')}, ${t('yakıt hesabı dışında')}`
+    : null;
+  const moveLabel = trip.unknown ? t('Aracı seç') : t('Başka aracıma taşı');
   const move = onMove && trip.id !== null ? () => onMove(trip.id!) : undefined;
   const height = HEIGHTS[look];
   const colour = look === 'colour';
@@ -54,12 +59,19 @@ export const TripCard = memo(function TripCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, when, `${number(trip.distanceKm, 1)} km`, took, fuel, other]
+      accessibilityLabel={[
+        title,
+        when,
+        `${number(trip.distanceKm, 1)} km`,
+        took,
+        !trip.unknown && fuel,
+        other,
+      ]
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={drawn ? t('Yolculuğu haritada açar') : t('Yolculuk ayrıntılarını açar')}
       // VoiceOver doesn't find a button inside another one.
-      accessibilityActions={move && [{ name: 'move', label: t('Başka aracıma taşı') }]}
+      accessibilityActions={move && [{ name: 'move', label: moveLabel }]}
       onAccessibilityAction={move}
       onPress={() => onOpen(trip.id, drawn)}
       style={(p) => [s.card, { height }, pressed(p)]}

@@ -12,7 +12,8 @@ import app from '../../app.json';
 import { CarAccounts } from '../carLink/CarAccounts';
 import { CAR_ACCOUNTS } from '../carLink/reading';
 import { ObdCard } from '../obd/ObdCard';
-import { fleet } from '../db/fleet';
+import { bindings, cars, fleet } from '../db/fleet';
+import { onlyPaired, setOnlyPaired } from '../tracking/onlyPaired';
 import { TyresPage } from '../weather/TyresPage';
 import { MapCredit } from '../stations/MapCredit';
 import { useColors } from './colors';
@@ -88,6 +89,40 @@ function confirmDeletion(onDelete: () => void) {
 function ActiveCarTyres() {
   const car = fleet().active;
   return <TyresPage key={car} carId={car} />;
+}
+
+/** Whether trips in a car that isn't the driver's own are kept, and which cars would be missed. */
+function OnlyPairedRow() {
+  const c = useColors();
+  const [only, setOnly] = useState(onlyPaired);
+  const paired = bindings();
+  const missed = cars().filter(({ id }) => !paired.some(({ carId }) => carId === id));
+  const warns = only && missed.length > 0;
+  return (
+    <View style={s.row}>
+      <View style={{ flex: 1 }}>
+        <Text style={[s.label, { color: c.text }]}>{t('Yalnız eşleşen araçlarım')}</Text>
+        <Text style={[s.state, { color: warns ? c.amber : c.muted }]}>
+          {warns
+            ? t('Eşleştirilmedi, yolculukları kaydedilmez: {cars}', {
+                cars: missed.map(({ name }) => name).join(', '),
+              })
+            : only
+              ? t('Başka araçtaki yolculuklar kaydedilmez')
+              : t('Her araçtaki yolculuk kaydedilir')}
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel={t('Yalnız eşleşen araçlarım')}
+        value={only}
+        onValueChange={(on) => {
+          setOnlyPaired(on);
+          setOnly(on);
+        }}
+        trackColor={{ true: c.accent }}
+      />
+    </View>
+  );
 }
 
 /** The optional extras. Each has a page of its own, so that the list stays short. */
@@ -262,6 +297,7 @@ export function SettingsScreen({
             trackColor={{ true: c.accent }}
           />
         </View>
+        <OnlyPairedRow />
         {!!error && (
           <Text accessibilityRole="alert" style={[own.error, { color: c.amber }]}>
             {error}

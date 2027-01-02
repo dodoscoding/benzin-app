@@ -2,7 +2,9 @@ import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } 
 import { Pressable, ScrollView, SectionList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadRoute } from '../fuel/historySource';
 import { selected as ticked } from '../haptics';
+import { deleteUnknownTrip } from '../db/fleet';
 import { t } from '../i18n';
+import { askToDelete } from './askToDelete';
 import { useColors } from './colors';
 import { DayCard } from './DayCard';
 import { Icon } from './MainScreen';
@@ -17,6 +19,8 @@ import { byDay, dayName, number, totals, type Drive } from './trips';
 import { useLocalDay } from './useLocalDay';
 
 const SIDE = 16;
+const UNKNOWN = 'unknown';
+const noTrips: readonly Drive[] = [];
 
 export function TripsScreen({
   onMove,
@@ -27,7 +31,7 @@ export function TripsScreen({
   onSetExcluded,
   back,
   onReading,
-  waiting,
+  unknown = noTrips,
   places,
   carId,
   vehicles = [],
@@ -42,8 +46,8 @@ export function TripsScreen({
   /** Without it there is no arrow, as on a page of the tab bar. */
   back?: () => void;
   onReading?: () => void;
-  /** Trips that belong to no car yet. With them the page doesn't say that nothing was recorded. */
-  waiting?: ReactNode;
+  /** Trips whose car isn't known. They stand above those of whichever car is shown. */
+  unknown?: readonly Drive[];
   /** The driver's own places, beside the title. */
   places?: ReactNode;
   /** The car of these trips, for its picture. */
@@ -57,11 +61,16 @@ export function TripsScreen({
   const now = useLocalDay();
   const look = useSyncExternalStore(onTripLookChanged, savedTripLook, savedTripLook);
   const days = useMemo(() => byDay(trips), [trips]);
+  const sections = useMemo(
+    () => (unknown.length ? [{ key: UNKNOWN, data: [...unknown] }, ...days] : days),
+    [unknown, days],
+  );
+  const all = useMemo(() => [...unknown, ...trips], [unknown, trips]);
   /** The trip in progress has the id null. */
   const [openId, open] = useState<number | null>();
   const [mapId, openMap] = useState<number | null>();
-  const opened = openId === undefined ? undefined : trips.find(({ id }) => id === openId);
-  const onMap = mapId === undefined ? undefined : trips.find(({ id }) => id === mapId);
+  const opened = openId === undefined ? undefined : all.find(({ id }) => id === openId);
+  const onMap = mapId === undefined ? undefined : all.find(({ id }) => id === mapId);
   const onOpen = useCallback(
     (id: number | null, hasRoute: boolean) => (hasRoute ? openMap(id) : open(id)),
     [],
@@ -74,6 +83,10 @@ export function TripsScreen({
       onMap={close}
       back={close}
       onExclude={(excluded) => {
+        if (trip.id !== null && trip.unknown) {
+          const { id, startedAt } = trip;
+          return askToDelete(startedAt, () => deleteUnknownTrip(id));
+        }
         if (trip.id !== null) onSetExcluded(trip.id, excluded);
         close();
       }}
@@ -82,7 +95,7 @@ export function TripsScreen({
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <SectionList
-        sections={days}
+        sections={sections}
         stickySectionHeadersEnabled={false}
         keyExtractor={({ id }) => String(id)}
         showsVerticalScrollIndicator={false}
@@ -149,18 +162,15 @@ export function TripsScreen({
                 })}
               </ScrollView>
             )}
-            {waiting}
           </View>
         }
         ListEmptyComponent={
-          waiting ? undefined : (
-            <View style={s.inset}>
-              <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
-            </View>
-          )
+          <View style={s.inset}>
+            <NoTrips tracking={tracking} onSettings={onSettings} onReading={onReading} />
+          </View>
         }
         ListFooterComponent={
-          trips.length ? (
+          all.length ? (
             <Txt kind="small" color={c.muted} style={s.note}>
               {googleMap
                 ? t(
@@ -171,6 +181,17 @@ export function TripsScreen({
           ) : undefined
         }
         renderSectionHeader={({ section: { key, data } }) => {
+          if (key === UNKNOWN)
+            return (
+              <View style={s.unknown}>
+                <Txt kind="heading" color={c.text} accessibilityRole="header">
+                  {t('Belirsiz')}
+                </Txt>
+                <Txt kind="small" color={c.muted}>
+                  {t('Araç tanınmadı. Hangi araçla gittiğini araba simgesinden seç. O zamana kadar yakıt hesabına katılmaz.')}
+                </Txt>
+              </View>
+            );
           if (key === days[0].key)
             return (
               <View style={s.last}>
@@ -207,7 +228,7 @@ export function TripsScreen({
       {onMap && (
         <MapPage
           trip={onMap}
-          trips={trips}
+          trips={all}
           readRoute={readRoute}
           back={() => openMap(undefined)}
           details={details}
@@ -231,6 +252,7 @@ const s = StyleSheet.create({
     paddingBottom: 10,
   },
   item: { paddingBottom: 12 },
+  unknown: { gap: 2, paddingHorizontal: 6, paddingTop: 14, paddingBottom: 10 },
   // To the edges of the screen, past the list's own.
   cars: { marginHorizontal: -SIDE, flexGrow: 0 },
   carRow: { paddingHorizontal: SIDE, gap: 8 },

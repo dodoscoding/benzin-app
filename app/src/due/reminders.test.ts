@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 // The real storage code on Node's SQLite, as in the storage tests.
 let sqlite: DatabaseSync;
+vi.mock('expo-sqlite/kv-store', () => ({ default: { getItemSync: () => null } }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
     execSync: (sql: string) => sqlite.exec(sql),

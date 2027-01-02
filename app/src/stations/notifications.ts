@@ -87,14 +87,14 @@ export function warnAhead(title: string, body: string): void {
 const CAR_QUESTION = 'which-car';
 
 /** Only the latest: the page it opens lists every trip that waits for its car. */
-export function askWhichCar({ km, car }: { km: string; car: string }): void {
+export function askWhichCar(km: string): void {
   run(async () => {
     if (!(await getPermissionsAsync()).granted) return;
     await scheduleNotificationAsync({
       identifier: CAR_QUESTION,
       content: {
         title: t('Hangi araçla gittin?'),
-        body: t('Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.', { km, car }),
+        body: t('Araç tanınmadı. {km} km “Belirsiz” olarak kaydedildi.', { km }),
       },
       trigger: null,
     });

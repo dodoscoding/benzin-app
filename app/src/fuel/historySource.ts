@@ -1,5 +1,6 @@
 import type { FillUp, FuelHistory, LevelReading, OdometerReading, Trip } from 'fuel-engine';
 import type { EndNames } from '../places/names';
+import type { Drive } from '../screens/trips';
 import type { RoutePoint } from '../tracking/trip';
 import {
   readingBefore,
@@ -47,6 +48,8 @@ export interface HistorySource {
   removeFillUp?: (id: number) => void;
   /** Where a trip went, in order. Without it, or when nothing was kept, no route is drawn. */
   readRoute?: ReadRoute;
+  /** The trips whose car isn't known, the last first. */
+  unknownTrips?: () => Drive[];
   /** Adds the names of the driver's own places, such as home. Without it, trips go by their towns. */
   withPlaces?: <T extends { startedAt: number }>(trips: readonly T[]) => (T & EndNames)[];
 }

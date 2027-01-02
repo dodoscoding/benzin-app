@@ -133,7 +133,7 @@ export function FleetScreen({
     </Text>
   );
   const stateOf = (id: number) =>
-    (riding === 0 ? active : riding) === id
+    riding === id
       ? t('Sürüş sürüyor')
       : riding === null && nextCar === id
         ? t('Sıradaki sürüş için seçili')

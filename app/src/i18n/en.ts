@@ -595,23 +595,31 @@ export const en = {
   'Kilit ekranı bildirimlerini kontrol et': 'Check the lock screen notifications',
   'Şu yolculuklarda hangi araçtaydın? Seçene kadar yakıt hesabına katılmazlar.':
     'Which car were you in on these trips? They stay out of the fuel estimate until you choose.',
-  'Şu yolculuklarda hangi araçtaydın? Araç tanınmadı, seçimin yakıt hesabını da düzeltir.':
-    'Which car were you in on these trips? It wasn’t recognised. Your choice corrects the fuel estimate too.',
   'Araba bağlandı, Kestirmeler kaydı başlattı': 'Car connected, Shortcuts started the recording',
   'Araba durdu, bağlantı sürdüğü için yolculuk bitmedi':
     'Car stopped, trip goes on as it is still connected',
   'Yoldaki duraklar': 'Stops on the way',
   'Durak': 'Stop',
-  'Şimdilik burada': 'Here for now',
   'Yolculuk {car} aracına taşındı': 'Trip moved to {car}',
   'Yolculuk taşınamadı': 'Trip not moved',
   'Araç seç': 'Choose a car',
   'Hangi araçla gittin?': 'Which car did you drive?',
-  'Araç tanınmadı. {km} km şimdilik {car} aracına yazıldı.':
-    'The car wasn’t recognised. {km} km went to {car} for now.',
-  'Araç tanınmadı, yolculuk ana ekrandaki araca yazıldı':
-    'Car not recognised, the trip went to the car on the main screen',
-  'Başka araç, hesaba katma': 'Another car, leave it out',
+  Belirsiz: 'Unknown',
+  'Aracı seç': 'Choose the car',
+  'Araç tanınmadı. {km} km “Belirsiz” olarak kaydedildi.':
+    'The car wasn’t recognised. {km} km were saved as “Unknown”.',
+  'Araç tanınmadı, yolculuk “Belirsiz” olarak kaydedildi':
+    'Car not recognised, the trip was saved as “Unknown”',
+  'Araç tanınmadı. Hangi araçla gittiğini araba simgesinden seç. O zamana kadar yakıt hesabına katılmaz.':
+    'The car wasn’t recognised. Choose which one it was with the car icon. Until then it stays out of the fuel estimate.',
+  'Yolculuk seçtiğin araca yazılır ve yakıt tahmini yeniden hesaplanır.':
+    'The trip goes to the car you choose, and the fuel estimate is worked out again.',
+  'Benim aracım değildi, sil': 'Not my car, delete it',
+  'Yalnız eşleşen araçlarım': 'Only my paired cars',
+  'Başka araçtaki yolculuklar kaydedilmez': 'Trips in any other car aren’t saved',
+  'Her araçtaki yolculuk kaydedilir': 'Trips in any car are saved',
+  'Eşleştirilmedi, yolculukları kaydedilmez: {cars}': 'Not paired, trips aren’t saved: {cars}',
+  'Kaydedilmedi: eşleştirdiğin bir araç bağlı değildi': 'Not saved: no car you paired was connected',
   'Araç ekle': 'Add car',
   'Kaldırılan araçlar': 'Removed cars',
   'Geri getir': 'Bring back',

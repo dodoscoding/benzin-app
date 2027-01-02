@@ -15,10 +15,10 @@ export type TrackingStep =
   | 'movingByPosition' // the report of the start was missed
   | 'waitingInCar' // it stands, and the phone is still connected to it
   | 'saved'
-  | 'carUnknown' // the trip just saved went to the car on the main screen
+  | 'carUnknown' // the trip just saved has no car yet
   | 'parkedWithoutPositions'
   | 'locationError'
-  | `dropped:${TripProblem}`
+  | `dropped:${TripProblem | 'notPaired'}`
   | `problem:${LocationProblem | 'none'}`;
 
 export type TrackingNote = { at: number; step: TrackingStep; km?: number; points?: number };

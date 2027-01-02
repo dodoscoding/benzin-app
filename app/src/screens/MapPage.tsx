@@ -212,7 +212,8 @@ export function MapPage({
                 {dayName(trip)}
                 {one &&
                   `, ${clock(one.drive.startedAt)}${one.drive.id === null ? '' : ' – ' + clock(one.drive.endedAt)}`}
-                {one?.drive.excluded && `, ${t('Başka araç')}`}
+                {one?.drive.excluded &&
+                  `, ${one.drive.unknown ? t('Belirsiz') : t('Başka araç')}`}
               </Txt>
             </View>
             {one && (
